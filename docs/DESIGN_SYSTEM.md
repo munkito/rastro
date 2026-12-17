@@ -1,6 +1,6 @@
 # Sistema de diseño de Rastro
 
-Versión 0.1 · 17/12/2026 · Estado: **propuesta, pendiente de que el usuario la confirme** (el usuario no ha indicado preferencias visuales). Los tokens se implementarán en `apps/web/src/ui/tokens.css` y en `tailwind.config.ts`. Este documento se actualiza en el mismo commit que cambie un token.
+Versión 0.1 · 17/12/2026 · Estado: **aprobada el 17/12/2026**; se ajustará con capturas reales cuando haya interfaz en F1. Los tokens se implementarán en `apps/web/src/ui/tokens.css` y en `tailwind.config.ts`. Este documento se actualiza en el mismo commit que cambie un token.
 
 ## 1. Principios
 

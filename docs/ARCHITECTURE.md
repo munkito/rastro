@@ -94,7 +94,7 @@ apps/web/src/
     auth/  cases/  admin/
     graph/
       store/            # Zustand: selección, paneles, cola de operaciones pendientes
-      model/            # graphology + aplicar operaciones + fusión (TS) + deshacer
+      model/            # graphology + aplicar operaciones confirmadas + deshacer (sin fusión: la hace el servidor)
       render/           # sigma v4, programas de nodo con atlas de iconos, LOD
       canvas/           # interacción: arrastre, lazo, menú contextual, pegar
       panels/           # detalle, lista virtualizada, salida de transforms
@@ -107,7 +107,7 @@ El trabajo pesado (detección al pegar en lotes grandes y, en F3, los layouts) v
 
 ### 3.3 Paquetes de datos
 
-- `packages/schema`: YAML de tipos, JSON Schemas (`entity-type`, `package`, `transform-manifest`), generador de tipos TS y Python, y `merge-cases.json` (vectores de fusión compartidos).
+- `packages/schema`: YAML de tipos, JSON Schemas (`entity-type`, `package`, `transform-manifest`), y generador de tipos TS y Python.
 - `plugins/core`: los tipos de entidad base y los transforms 1–6 en el MVP.
 - `plugins/examples`: el servidor remoto de ejemplo (F6).
 
@@ -145,7 +145,7 @@ Volúmenes: `pgdata` y `evidence`. Límites de memoria pensados para el PC de re
 
 ## 7. Pruebas
 
-- **Núcleo (TDD):** fusión (vectores compartidos Python/TS), operaciones y reconciliación, normalizadores, cifrado, SSRF, caché y cuotas.
+- **Núcleo (TDD):** fusión (solo en Python), operaciones y reconciliación, normalizadores, cifrado, SSRF, caché y cuotas.
 - **Transforms:** respx con cassettes grabadas; nunca red en CI.
 - **Contrato:** `rastro-sdk verify` sobre cada paquete.
 - **Frontend:** Vitest + Testing Library; E2E con Playwright (`--trace off`).

@@ -42,9 +42,9 @@ Fuente: la especificación original (no publicada). Si algo de aquí contradice 
 | F1-05 | Lienzo con paleta de entidades por categorías y buscador | Arrastrar un tipo al lienzo crea una entidad con su `sample_value` |
 | F1-06 | Edición de entidades y enlaces | Crear, editar (doble clic edita el valor), borrar, fijar (pin) y multiselección (rectángulo, lazo, Ctrl+clic) |
 | F1-07 | Pegar texto detecta tipos con `regex_detect` | Pegar 1.000 IP, dominios o emails mezclados crea 1.000 entidades del tipo correcto en menos de 3 s en el cliente (NFR de la especificación) |
-| F1-08 | **Fusión** como función pura | Tests que cubren las 5 reglas de la sección 3.2: subtipo conserva el más específico, normalización (dominio en minúsculas sin punto final, IP canónica, email en minúsculas, teléfono E.164), conflictos `strict` que impiden fusionar, propiedades `loose` con historial, notas concatenadas con autor, bookmark más reciente, peso máximo, procedencia acumulada, enlaces reasignados y duplicados con `count` sumado. La función es determinista: mismo orden de entrada, mismo resultado |
+| F1-08 | **Fusión** como función pura, **solo en el servidor** | Tests que cubren las 5 reglas de la sección 3.2: subtipo conserva el más específico, normalización (dominio en minúsculas sin punto final, IP canónica, email en minúsculas, teléfono E.164), conflictos `strict` que impiden fusionar, propiedades `loose` con historial, notas concatenadas con autor, bookmark más reciente, peso máximo, procedencia acumulada, enlaces reasignados y duplicados con `count` sumado. La función es determinista: mismo orden de entrada, mismo resultado |
 | F1-09 | Registro de operaciones append-only | Cada cambio es una operación con id, autor, timestamp y versión del grafo; las tablas `entities` y `links` se reconstruyen a partir de las operaciones y salen idénticas (test) |
-| F1-10 | Aplicación optimista y reconciliación | Con dos clientes editando el mismo grafo, el que envía con una versión antigua recibe las operaciones pendientes y converge al mismo estado (test de concurrencia); reenviar una operación con el mismo id no la duplica |
+| F1-10 | Aplicación optimista (solo de las operaciones que no fusionan) y reconciliación | Crear o pegar entidades solo se pinta tras la respuesta del servidor, ya fusionado, y nunca aparece un duplicado momentáneo (test E2E); con dos clientes editando el mismo grafo, el que envía con una versión antigua recibe las operaciones pendientes y converge al mismo estado (test de concurrencia); reenviar una operación con el mismo id no la duplica |
 | F1-11 | Deshacer y rehacer ilimitado en la sesión | Deshacer N operaciones y rehacerlas deja el grafo igual que antes (test de propiedad) |
 | F1-12 | Movimientos agrupados | Arrastrar un nodo durante 2 s genera como mucho una operación `move` por cada ventana de debounce, no una por fotograma |
 | F1-13 | Persistencia | Recargar la página conserva entidades, enlaces, posiciones, notas y bookmarks |
@@ -101,5 +101,7 @@ Fuente: la especificación original (no publicada). Si algo de aquí contradice 
 
 ## 8. Abierto
 
-- **A1.** OIDC (Entra ID o Keycloak) es opcional en la especificación. Para uso personal se propone dejarlo fuera del MVP.
-- **A2.** El valor del TTL de caché por defecto y las cuotas por defecto no están fijados. Se proponen 24 h y sin cuota para las fuentes sin clave.
+Nada abierto. Decidido el 17/12/2026:
+
+- **A1.** OIDC queda fuera del MVP: solo usuarios locales con Argon2id y TOTP. Se podrá añadir como plugin de autenticación.
+- **A2.** Caché con TTL de 24 h por defecto, configurable por transform. Sin cuota para las fuentes sin clave, salvo su propio rate limit. Las cuotas por clave se fijan al dar de alta cada clave.

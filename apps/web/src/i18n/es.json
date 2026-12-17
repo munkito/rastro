@@ -39,6 +39,7 @@
     "network": "No se pudo conectar con el servidor. Comprueba tu conexión e inténtalo de nuevo.",
     "forbidden": "No tienes permiso para hacer esto.",
     "not_found": "No existe o no tienes acceso.",
+    "quota_exceeded": "Has alcanzado el límite permitido. Borra algún elemento antes de crear otro.",
     "unknown": "Ha ocurrido un error inesperado. Inténtalo de nuevo."
   },
   "login": {
@@ -174,6 +175,8 @@
     "mfa_title": "Verificación en dos pasos (MFA)",
     "mfa_on": "La verificación en dos pasos está activada.",
     "mfa_help": "Añade una segunda capa de seguridad con una aplicación de autenticación.",
+    "mfa_password": "Confirma tu contraseña",
+    "mfa_password_help": "Necesitamos tu contraseña para activar el MFA.",
     "mfa_start": "Activar MFA",
     "mfa_secret": "Secreto (añádelo a tu aplicación)",
     "mfa_uri": "URI otpauth",
@@ -185,6 +188,8 @@
     "password_hint": "Mínimo 12 caracteres.",
     "password_short": "La contraseña nueva debe tener al menos 12 caracteres.",
     "password_change": "Cambiar contraseña",
-    "password_changed": "Contraseña cambiada. Las demás sesiones se han cerrado."
+    "password_changed": "Contraseña cambiada. Las demás sesiones se han cerrado.",
+    "password_wrong": "La contraseña actual no es correcta. Inténtalo de nuevo.",
+    "password_required": "Escribe tu contraseña."
   }
 }

@@ -23,10 +23,25 @@ Navegador (React + sigma v4)
 ## 2. Flujos principales
 
 ### 2.1 Login
-1. El usuario envía usuario y contraseña. La API verifica Argon2id.
-2. Si tiene MFA, se pide el código TOTP y se marca como usado en su ventana.
-3. Se crea una sesión nueva: cookie `HttpOnly`, `Secure`, `SameSite=Strict` y id rotado. La sesión vive en Redis. Toda petición que cambia estado lleva la cabecera `X-Rastro-CSRF: 1`.
-4. Se registra en auditoría tanto si sale bien como si falla (sin la contraseña).
+1. El usuario envía usuario y contraseña. **Antes** de mirar la BD, la API cuenta el intento en Redis (INCR atómico) contra dos contadores: el del par (usuario, IP) y el de la IP (las IPv6 por su /64). Si el valor devuelto pasa de 10 en 5 min, responde 429. Así nadie puede bloquear una cuenta para todos, y una ráfaga simultánea no se cuela entre comprobar y contar.
+2. La API verifica Argon2id en un hilo aparte, como mucho 4 a la vez, sin bloquear el event loop.
+3. Si falla, se audita `auth.login_failed`. El actor es el usuario si existe y `unknown` si no: el texto recibido no se guarda.
+4. Si tiene MFA y falta el código, se devuelve `mfa_required` y se audita `auth.login_mfa_required` con la IP. El intento no cuenta como fallo.
+5. El código TOTP tiene su propio contador por usuario: 5 fallos bloquean ese paso 15 min y se audita `auth.mfa_failed`. Un código válido se marca como usado en su ventana.
+6. Se crea una sesión nueva: cookie `HttpOnly`, `Secure`, `SameSite=Strict` y id rotado. Un login correcto pone a cero el par y devuelve la plaza de la IP. Toda petición que cambia estado lleva la cabecera `X-Rastro-CSRF: 1`.
+7. Se audita `auth.login` (sin la contraseña).
+
+### 2.1.1 Sesiones
+- Viven en Redis: la cookie lleva un token aleatorio y Redis guarda su SHA-256 con `user_id` y `created`.
+- Caducan a las 12 h sin uso (deslizante) y, como mucho, a los 7 días de crearse (`RASTRO_SESSION_MAX_AGE`), aunque se usen sin parar.
+- Cada usuario tiene una marca `valid_after:<id>` en Redis, sin caducidad. Una sesión con `created` anterior a la marca no vale. Cambiar la contraseña, activar el MFA, cambiar el rol, desactivar al usuario y `reset-mfa` mueven la marca. Esto no depende de ningún índice que pueda caducar.
+- Al cambiar la contraseña se conserva la sesión actual: se renueva con un `created` posterior a la marca.
+- El índice `usidx:<id>` (ordenado por fecha) limita a 20 las sesiones de un usuario: al crear una se podan las que ya no existen y se cierran las más antiguas. También sirve para borrar las claves al cerrar todas, como limpieza.
+
+### 2.1.2 Re-autenticación
+- Cambiar la contraseña y empezar a activar el MFA (`mfa/setup`) piden la contraseña actual. Así, quien robe una sesión no puede atar su propio TOTP.
+- Los fallos se auditan (`auth.reauth_failed`) y comparten un límite por usuario: 5 en 5 min. El 5.º cierra la sesión que lo intenta y, hasta que pase la ventana, la respuesta es 429.
+- Si alguien pierde su TOTP o un tercero lo ató a su cuenta, un operador lo borra con `python -m rastro_api.cli reset-mfa <usuario>`, que además cierra sus sesiones.
 
 ### 2.2 Crear caso y grafo
 1. Formulario con finalidad, base jurídica (y texto de ponderación si es interés legítimo), retención y revisión.
@@ -109,9 +124,11 @@ Las condiciones de cada fuente se **verifican en su documentación oficial al im
 
 ## 6. Configuración (variables de entorno)
 
-En F0: `DATABASE_URL`, `REDIS_URL`, `RASTRO_MASTER_KEY` (32 bytes en base64), `RASTRO_PUBLIC_URL`, `RASTRO_TRUST_PROXY` (solo detrás de caddy; se toma el último salto de `X-Forwarded-For`), `RASTRO_SESSION_TTL` (12 h), `RASTRO_LOGIN_MAX_FAILURES` (10) y `RASTRO_LOGIN_WINDOW` (300 s), `RASTRO_BOOTSTRAP_ADMIN_USER` y `RASTRO_BOOTSTRAP_ADMIN_PASSWORD` (primer admin si no hay usuarios), `RASTRO_MAX_BODY_BYTES` (1 MiB) y `RASTRO_LOG_LEVEL`. En Compose: `POSTGRES_PASSWORD`, `RASTRO_SITE_ADDRESS`, `RASTRO_HTTP_PORT` y `RASTRO_HTTPS_PORT`. Previstas para F2: `RASTRO_EVIDENCE_DIR`, `RASTRO_ALLOW_PRIVATE_RANGES` y `RASTRO_HTTP_USER_AGENT`. Todas están en `.env.example`.
+En F0: `DATABASE_URL`, `REDIS_URL`, `RASTRO_MASTER_KEY` (32 bytes en base64), `RASTRO_PUBLIC_URL`, `RASTRO_TRUST_PROXY` (solo detrás de caddy; se toma el último salto de `X-Forwarded-For`), `RASTRO_SESSION_TTL` (12 h, deslizante), `RASTRO_SESSION_MAX_AGE` (7 días, vida absoluta de una sesión), `RASTRO_LOGIN_MAX_FAILURES` (10) y `RASTRO_LOGIN_WINDOW` (300 s), `RASTRO_BOOTSTRAP_ADMIN_USER` y `RASTRO_BOOTSTRAP_ADMIN_PASSWORD` (primer admin si no hay usuarios), `RASTRO_MAX_BODY_BYTES` (1 MiB) y `RASTRO_LOG_LEVEL`. En Compose: `POSTGRES_PASSWORD`, `REDIS_PASSWORD` (Redis arranca con `--requirepass`; va dentro de `REDIS_URL`, así que debe ser URL-safe), `RASTRO_SITE_ADDRESS`, `RASTRO_HTTP_PORT` y `RASTRO_HTTPS_PORT`. Previstas para F2: `RASTRO_EVIDENCE_DIR`, `RASTRO_ALLOW_PRIVATE_RANGES` y `RASTRO_HTTP_USER_AGENT`. Todas están en `.env.example`.
 
 Las sesiones no usan un secreto de firma: la cookie es un token aleatorio de 256 bits y Redis guarda su SHA-256.
+
+Cuotas fijas en el código (F0): 1.000 casos por usuario y 100 grafos por caso (409 `quota_exceeded`); los listados de casos y grafos se paginan con `limit` (100 por defecto, 500 como máximo) y `offset`. Los jobs de arq se serializan en JSON, no con pickle.
 
 ## 7. Calidad de la web pública
 

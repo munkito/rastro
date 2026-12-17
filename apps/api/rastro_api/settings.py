@@ -14,6 +14,7 @@ class Settings(BaseSettings):
     master_key: SecretStr = Field(alias="RASTRO_MASTER_KEY")
     public_url: str = Field(default="https://localhost", alias="RASTRO_PUBLIC_URL")
     session_ttl_seconds: int = Field(default=12 * 3600, alias="RASTRO_SESSION_TTL")
+    session_max_age_seconds: int = Field(default=7 * 24 * 3600, alias="RASTRO_SESSION_MAX_AGE")
     cookie_secure: bool = Field(default=True, alias="RASTRO_COOKIE_SECURE")
     login_max_failures: int = Field(default=10, alias="RASTRO_LOGIN_MAX_FAILURES")
     login_window_seconds: int = Field(default=300, alias="RASTRO_LOGIN_WINDOW")

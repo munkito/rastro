@@ -24,7 +24,8 @@ RedisDep = Annotated[Redis, Depends(get_redis)]
 
 async def current_user(request: Request, db: DB, redis: RedisDep) -> User:
     token = request.cookies.get(sessions.COOKIE_NAME)
-    user_id = await sessions.lookup(redis, token, get_settings().session_ttl_seconds)
+    s = get_settings()
+    user_id = await sessions.lookup(redis, token, s.session_ttl_seconds, s.session_max_age_seconds)
     if user_id is None:
         raise HTTPException(401, "not_authenticated")
     user = await db.get(User, user_id)

@@ -6,17 +6,32 @@ import { Alert } from '@/ui/Alert'
 import { Button } from '@/ui/Button'
 import { TextInput } from '@/ui/Field'
 import { Page, Panel } from '@/ui/Page'
+import type { TFunction } from 'i18next'
+import { ApiError } from '@/lib/api'
 import { errorText } from '@/lib/errors'
 import { useFocusFirstInvalid } from '@/lib/useFocusInvalid'
 import { changePassword, mfaEnable, mfaSetup } from './api'
 import { ME_KEY, useMe } from './useAuth'
+
+/** En esta pantalla no hay campo de usuario: el error habla solo de la contraseña actual. */
+function reauthError(t: TFunction, e: unknown): string {
+  if (e instanceof ApiError && e.code === 'invalid_credentials') return t('account.password_wrong')
+  return errorText(t, e)
+}
 
 function MfaPanel() {
   const { t } = useTranslation()
   const qc = useQueryClient()
   const me = useMe().data
   const [code, setCode] = useState('')
-  const setup = useMutation({ mutationFn: mfaSetup })
+  const [password, setPassword] = useState('')
+  const [missing, setMissing] = useState(false)
+  const { ref, request } = useFocusFirstInvalid()
+  const setup = useMutation({
+    mutationFn: () => mfaSetup(password),
+    onSuccess: () => setPassword(''),
+    onError: () => request(),
+  })
   const enable = useMutation({
     mutationFn: () => mfaEnable(code.trim()),
     onSuccess: () => {
@@ -25,6 +40,22 @@ function MfaPanel() {
       void qc.invalidateQueries({ queryKey: ME_KEY })
     },
   })
+  const startSetup = (e: FormEvent) => {
+    e.preventDefault()
+    setup.reset()
+    if (!password) {
+      setMissing(true)
+      request()
+      return
+    }
+    setMissing(false)
+    setup.mutate()
+  }
+  const passwordError = missing
+    ? t('account.password_required')
+    : setup.error instanceof ApiError && setup.error.code === 'invalid_credentials'
+      ? t('account.password_wrong')
+      : undefined
   const submit = (e: FormEvent) => {
     e.preventDefault()
     enable.mutate()
@@ -37,13 +68,16 @@ function MfaPanel() {
         <div className="flex flex-col gap-s3">
           <p className="text-ink-2">{t('account.mfa_help')}</p>
           {!setup.data && (
-            <div>
-              <Button variant="primary" loading={setup.isPending} onClick={() => setup.mutate()}>
-                {t('account.mfa_start')}
-              </Button>
-            </div>
+            <form ref={ref} onSubmit={startSetup} noValidate className="flex max-w-md flex-col gap-s3">
+              <TextInput label={t('account.mfa_password')} hint={t('account.mfa_password_help')} type="password" value={password} error={passwordError} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" required />
+              {setup.error && !passwordError ? <Alert>{errorText(t, setup.error)}</Alert> : null}
+              <div>
+                <Button type="submit" variant="primary" loading={setup.isPending}>
+                  {t('account.mfa_start')}
+                </Button>
+              </div>
+            </form>
           )}
-          {setup.error ? <Alert>{errorText(t, setup.error)}</Alert> : null}
           {setup.data && (
             <form onSubmit={submit} className="flex flex-col gap-s3">
               <div>
@@ -54,7 +88,8 @@ function MfaPanel() {
                 <p className="text-13 font-medium">{t('account.mfa_uri')}</p>
                 <code className="block break-all rounded-sm border border-line bg-panel-2 px-s2 py-s1 font-mono text-13">{setup.data.otpauth_uri}</code>
               </div>
-              <TextInput label={t('account.mfa_code')} value={code} onChange={(e) => setCode(e.target.value)} inputMode="numeric" autoComplete="one-time-code" required className="font-mono" />
+              {/* El formulario de la contraseña desaparece: el foco pasa al campo del código. */}
+              <TextInput label={t('account.mfa_code')} value={code} onChange={(e) => setCode(e.target.value)} inputMode="numeric" autoComplete="one-time-code" required autoFocus className="font-mono" />
               {enable.error ? <Alert>{errorText(t, enable.error)}</Alert> : null}
               <div>
                 <Button type="submit" variant="primary" loading={enable.isPending}>
@@ -98,7 +133,7 @@ function PasswordPanel() {
       <form ref={ref} onSubmit={submit} noValidate className="flex max-w-md flex-col gap-s3">
         <TextInput label={t('account.current_password')} type="password" value={current} onChange={(e) => setCurrent(e.target.value)} autoComplete="current-password" required />
         <TextInput label={t('account.new_password')} hint={t('account.password_hint')} type="password" value={next} error={err} onChange={(e) => setNext(e.target.value)} autoComplete="new-password" required />
-        {change.error ? <Alert>{errorText(t, change.error)}</Alert> : null}
+        {change.error ? <Alert>{reauthError(t, change.error)}</Alert> : null}
         {change.isSuccess ? <Alert kind="ok">{t('account.password_changed')}</Alert> : null}
         <div>
           <Button type="submit" variant="primary" loading={change.isPending}>

@@ -1,3 +1,4 @@
+import { QueryClient } from '@tanstack/react-query'
 import { screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { Route, Routes } from 'react-router-dom'
@@ -73,5 +74,23 @@ describe('login', () => {
     await u.click(screen.getByRole('button', { name: 'Verificar' }))
     await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent(/código no es válido/))
     expect(screen.getByLabelText(/Código de verificación/)).toBeInTheDocument()
+  })
+
+  it('al entrar vacía la caché del usuario anterior antes de guardar el nuevo', async () => {
+    mockFetch((url) =>
+      url === '/api/auth/me' ? { status: 401, body: { detail: 'not_authenticated' } } : { body: user('viewer', { username: 'bea' }) },
+    )
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    client.setQueryData(['cases'], [{ id: 'c1', name: 'Caso de otro usuario' }])
+    client.setQueryData(['audit', {}], [{ id: 1 }])
+    const u = userEvent.setup()
+    renderApp(ui, '/login', client)
+    await u.type(await screen.findByLabelText(/^Usuario/), 'bea')
+    await u.type(screen.getByLabelText(/^Contraseña/), 'una-contraseña-larga')
+    await u.click(screen.getByRole('button', { name: 'Entrar' }))
+    expect(await screen.findByText('lista de casos')).toBeInTheDocument()
+    expect(client.getQueryData(['cases'])).toBeUndefined()
+    expect(client.getQueryData(['audit', {}])).toBeUndefined()
+    expect(client.getQueryData<{ username: string }>(['me'])?.username).toBe('bea')
   })
 })

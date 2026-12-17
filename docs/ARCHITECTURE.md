@@ -113,25 +113,32 @@ El trabajo pesado (detección al pegar en lotes grandes y, en F3, los layouts) v
 
 ## 4. Despliegue
 
-Docker Compose con 6 servicios en una red interna:
+Docker Compose con 6 servicios en dos redes:
+
+- `edge`: caddy, web y api. Es la única con salida al exterior.
+- `backend` (`internal: true`, sin salida a Internet ni acceso desde el host): postgres, redis, api y worker. La api está en las dos; caddy y web no llegan a la BD ni a Redis.
+
+Caddy publica 443 y 80 **solo en IPv4** (`0.0.0.0:…`). Sin IPv6 en la red de Docker, `docker-proxy` haría que todos los clientes IPv6 llegasen con la IP de la pasarela y compartiesen el mismo contador de login. Si algún día se publica por IPv6, hay que activar IPv6 en la red para que la IP real llegue a la API.
 
 | Servicio | Imagen | Expone | Notas |
 |---|---|---|---|
 | caddy | caddy:2 | 443 (y 80 → 443) | TLS interno en localhost, HSTS, CSP y cabeceras |
 | web | build multi-etapa → estáticos servidos por caddy | — | |
 | api | python:3.12-slim + uv | 8000 (solo red interna) | Usuario no root, FS de solo lectura salvo `/tmp` |
-| worker | misma imagen que api | — | Límite de memoria de 1 GiB |
+| worker | misma imagen que api | — | Límite de memoria de 1 GiB. Solo en `backend`: los transforms de F2 necesitarán una red de salida propia, con el cliente anti-SSRF. Jobs de arq en JSON, no pickle |
 | postgres | postgres:16 | — | Volumen `pgdata`, `pg_trgm` |
-| redis | redis:7 | — | Sin persistencia obligatoria (las sesiones se pierden al reiniciar, que es aceptable) |
+| redis | redis:7 | — | Con contraseña (`REDIS_PASSWORD`, `--requirepass`), `--maxmemory 200mb` y `noeviction` (si se llena, las escrituras fallan en vez de perder sesiones o jobs en silencio). Sin persistencia (las sesiones se pierden al reiniciar, que es aceptable) |
 
-Volúmenes: `pgdata` y `evidence`. Límites de memoria pensados para el PC de referencia (15 GiB): postgres 1 GiB, redis 256 MiB, api 512 MiB y worker 1 GiB.
+Volúmenes: `pgdata` y `evidence`. Límites de memoria pensados para el PC de referencia (15 GiB): postgres 1 GiB, redis 256 MiB (con `maxmemory` de 200 MiB), api 512 MiB y worker 1 GiB.
 
 ## 5. Límites de seguridad
 
 | Frontera | Amenaza | Control |
 |---|---|---|
 | Navegador → caddy | XSS, clickjacking, robo de sesión | CSP estricta sin `unsafe-inline` en scripts, `frame-ancestors 'none'`, cookie HttpOnly + Secure + SameSite=Strict, todo el contenido de usuario renderizado como texto |
-| caddy → api | Peticiones abusivas | Límite de tamaño del cuerpo, rate limit por IP y por usuario en login y ejecuciones |
+| caddy → api | Peticiones abusivas | Límite de tamaño del cuerpo. Login: límite atómico por (usuario, IP) y por IP (IPv6 por /64), y límite propio del paso TOTP por usuario. Re-autenticación limitada por usuario. Argon2id en hilos con concurrencia 4. Paginación de listados y cuotas de casos y grafos. Rate limit de ejecuciones en F8 |
+| Sesiones | Robo de sesión, sesiones que sobreviven | Vida deslizante (12 h) y absoluta (7 días); marca `valid_after` por usuario que invalida todas las anteriores al cambiar la contraseña, activar MFA, cambiar el rol o desactivar; 20 sesiones por usuario como mucho; activar el MFA pide la contraseña; `reset-mfa` por CLI |
+| api/worker → postgres y redis | Acceso desde otros contenedores o el host, ejecución de código vía la cola | Red `backend` interna; Redis con contraseña; jobs de arq en JSON, nunca pickle |
 | api → BD | Inyección y elevación | SQLAlchemy con parámetros; rol de BD de la app sin permisos de DDL; auditoría sin UPDATE/DELETE |
 | api/worker → Internet | SSRF y DNS rebinding | Cliente HTTP único: resuelve, comprueba la IP contra la lista de bloqueo, conecta a esa IP y vuelve a comprobar en cada redirección |
 | Paquetes → núcleo | Código de terceros | En el MVP solo hay paquetes propios (`core`). Los paquetes de terceros llegan en F6 con firma opcional; hasta entonces no se instala código externo |

@@ -77,13 +77,17 @@ def test_login_and_failed_login_are_audited_with_actor(admin, make_user):
 
 def test_failed_login_for_unknown_user_is_audited_without_secret(admin):
     """F0-10: un intento con usuario inexistente queda registrado y la contraseña no aparece."""
+    # Ajuste explicado (auditoría de seguridad, 17/12/2026): el nombre inexistente ya no se
+    # guarda (F8: suele ser una contraseña tecleada en el campo equivocado). Se exige que el
+    # intento quede registrado con actor «unknown» y que ni el nombre ni la contraseña aparezcan.
     name, pw = rand_name("fantasma"), "Secreta-Fantasma-" + rand_name("p")
+    before = {e["id"] for e in audit_entries(admin, action="auth.login_failed", actor="unknown")}
     assert bad_login(name, pw).status_code == 401
     es = audit_entries(admin)
-    assert any(e["action"] == "auth.login_failed" and name in json.dumps(e) for e in es), (
-        "intento fallido sin registrar"
-    )
+    new = [e for e in audit_entries(admin, action="auth.login_failed", actor="unknown")]
+    assert any(e["id"] not in before for e in new), "intento fallido sin registrar"
     assert pw not in json.dumps(es)
+    assert name not in json.dumps(es), "el nombre inexistente quedó guardado en la auditoría"
 
 
 def test_totp_values_never_in_audit(admin, mfa_user):

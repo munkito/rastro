@@ -72,7 +72,8 @@ def test_no_sensitive_keys_anywhere_in_main_endpoints(
 def test_mfa_setup_only_returns_secret_to_the_owner_and_not_after(make_user):
     """RNF-01: el secreto solo sale en mfa/setup; /me y login no lo repiten."""
     u = make_user()
-    s = u.api.post("/api/auth/mfa/setup").json()["secret"]
+    # Ajuste explicado (auditoría de seguridad, 17/12/2026): mfa/setup pide la contraseña (F2).
+    s = u.api.post("/api/auth/mfa/setup", json={"password": u.password}).json()["secret"]
     r, _ = __import__("helpers").login(u.username, u.password)
     assert s not in r.text and s not in u.api.get("/api/auth/me").text
     assert s not in Api().get("/api/health").text

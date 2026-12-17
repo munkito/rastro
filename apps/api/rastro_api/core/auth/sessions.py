@@ -1,4 +1,11 @@
-"""Sesiones de servidor en Redis. La cookie lleva un token opaco; Redis guarda su hash."""
+"""Sesiones de servidor en Redis. La cookie lleva un token opaco; Redis guarda su hash.
+
+- Caducidad deslizante (`ttl`) y vida absoluta máxima (`max_age`) desde `created`.
+- `valid_after:<uid>` (sin TTL) invalida de golpe todas las sesiones anteriores a la marca,
+  aunque el índice haya caducado: es lo que garantiza `destroy_all`.
+- El índice `usidx:<uid>` (sorted set por fecha de alta) sirve para limitar las sesiones
+  por usuario y para borrar las claves al cerrar todas; no es la garantía de seguridad.
+"""
 
 import hashlib
 import json
@@ -8,36 +15,78 @@ import uuid
 
 from redis.asyncio import Redis
 
+from rastro_api.settings import get_settings
+
 COOKIE_NAME = "rastro_session"
+MAX_SESSIONS_PER_USER = 20
 
 
 def _key(token: str) -> str:
     return "sess:" + hashlib.sha256(token.encode()).hexdigest()
 
 
-def _user_index(user_id: uuid.UUID) -> str:
-    return f"usess:{user_id}"
+def _user_index(user_id: uuid.UUID | str) -> str:
+    return f"usidx:{user_id}"
 
 
-async def create(redis: Redis, user_id: uuid.UUID, ttl: int) -> str:
+def _valid_after(user_id: uuid.UUID | str) -> str:
+    return f"valid_after:{user_id}"
+
+
+def _decode(k: bytes | str) -> str:
+    return k.decode() if isinstance(k, bytes) else k
+
+
+async def _prune(redis: Redis, user_id: uuid.UUID) -> None:
+    """Quita del índice las sesiones que ya no existen y expulsa las más antiguas."""
+    index = _user_index(user_id)
+    members = [_decode(m) for m in await redis.zrange(index, 0, -1)]
+    if members:
+        pipe = redis.pipeline(transaction=False)
+        for m in members:
+            pipe.exists(m)
+        flags = await pipe.execute()
+        dead = [m for m, f in zip(members, flags, strict=True) if not f]
+        if dead:
+            await redis.zrem(index, *dead)
+    excess = await redis.zcard(index) - MAX_SESSIONS_PER_USER
+    if excess > 0:
+        oldest = [_decode(m) for m in await redis.zrange(index, 0, excess - 1)]
+        if oldest:
+            await redis.delete(*oldest)
+            await redis.zrem(index, *oldest)
+
+
+async def create(redis: Redis, user_id: uuid.UUID, ttl: int, max_age: int) -> str:
     token = secrets.token_urlsafe(32)
-    data = json.dumps({"user_id": str(user_id), "created": int(time.time())})
+    now = time.time()
+    data = json.dumps({"user_id": str(user_id), "created": now})
     pipe = redis.pipeline()
-    pipe.set(_key(token), data, ex=ttl)
-    pipe.sadd(_user_index(user_id), _key(token))
-    pipe.expire(_user_index(user_id), ttl)
+    pipe.set(_key(token), data, ex=min(ttl, max_age))
+    pipe.zadd(_user_index(user_id), {_key(token): now})
+    pipe.expire(_user_index(user_id), max_age)
     await pipe.execute()
+    await _prune(redis, user_id)
     return token
 
 
-async def lookup(redis: Redis, token: str | None, ttl: int) -> uuid.UUID | None:
+async def lookup(redis: Redis, token: str | None, ttl: int, max_age: int) -> uuid.UUID | None:
     if not token or len(token) > 128:
         return None
-    raw = await redis.get(_key(token))
+    key = _key(token)
+    raw = await redis.get(key)
     if raw is None:
         return None
-    await redis.expire(_key(token), ttl)  # caducidad deslizante
-    return uuid.UUID(json.loads(raw)["user_id"])
+    data = json.loads(raw)
+    created = float(data.get("created", 0))
+    mark = await redis.get(_valid_after(data["user_id"]))
+    now = time.time()
+    if now - created > max_age or (mark is not None and created < float(mark)):
+        await redis.delete(key)
+        return None
+    # Caducidad deslizante, sin pasar nunca de la vida absoluta.
+    await redis.expire(key, max(1, min(ttl, int(created + max_age - now) + 1)))
+    return uuid.UUID(data["user_id"])
 
 
 async def destroy(redis: Redis, token: str | None) -> None:
@@ -46,10 +95,28 @@ async def destroy(redis: Redis, token: str | None) -> None:
 
 
 async def destroy_all(redis: Redis, user_id: uuid.UUID, keep: str | None = None) -> None:
-    """Invalida todas las sesiones del usuario salvo, opcionalmente, la indicada."""
-    keys: set[bytes | str] = await redis.smembers(_user_index(user_id))  # type: ignore[misc]
+    """Invalida todas las sesiones del usuario salvo, opcionalmente, la indicada (`keep`).
+
+    Mueve la marca `valid_after` (la garantía) y borra las claves del índice (limpieza).
+    La sesión conservada se renueva con `created` posterior a la marca para que siga valiendo.
+    """
+    mark = time.time()
+    await redis.set(_valid_after(user_id), repr(mark))
     keep_key = _key(keep) if keep else None
-    doomed = [k for k in keys if (k.decode() if isinstance(k, bytes) else k) != keep_key]
+    if keep_key:
+        raw = await redis.get(keep_key)
+        if raw is not None and json.loads(raw).get("user_id") == str(user_id):
+            renewed = max(time.time(), mark)
+            data = json.dumps({"user_id": str(user_id), "created": renewed})
+            s = get_settings()
+            await redis.set(
+                keep_key, data, ex=min(s.session_ttl_seconds, s.session_max_age_seconds)
+            )
+            await redis.zadd(_user_index(user_id), {keep_key: renewed})
+        else:
+            keep_key = None
+    members = [_decode(m) for m in await redis.zrange(_user_index(user_id), 0, -1)]
+    doomed = [k for k in members if k != keep_key]
     if doomed:
         await redis.delete(*doomed)
-        await redis.srem(_user_index(user_id), *doomed)  # type: ignore[misc]
+        await redis.zrem(_user_index(user_id), *doomed)

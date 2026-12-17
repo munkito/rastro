@@ -15,7 +15,9 @@ const theCase = (my_role: CaseRole | null): Case => ({
 })
 
 function backend(role: GlobalRole, myRole: CaseRole | null = 'owner') {
-  mockFetch((url) => {
+  mockFetch((fullUrl) => {
+    // Los listados piden ?limit=100 (paginación de la API): se compara solo la ruta.
+    const url = fullUrl.split('?')[0] ?? fullUrl
     if (url === '/api/auth/me') return { body: user(role) }
     if (url === '/api/cases') return { body: [theCase(myRole)] }
     if (url === '/api/cases/c1') return { body: theCase(myRole) }

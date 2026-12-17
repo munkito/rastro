@@ -16,6 +16,7 @@ const KNOWN = new Set([
   'validation',
   'user_not_found',
   'network',
+  'quota_exceeded',
 ])
 
 /** Texto claro para un error de la API; los códigos desconocidos caen en uno genérico. */

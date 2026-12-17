@@ -26,7 +26,7 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       - name: docker compose config
         run: |
-          POSTGRES_PASSWORD=x RASTRO_MASTER_KEY=x docker compose config -q
+          POSTGRES_PASSWORD=x RASTRO_MASTER_KEY=x REDIS_PASSWORD=x docker compose config -q
 
   python:
     runs-on: ubuntu-latest

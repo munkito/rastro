@@ -2,6 +2,38 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 
+## [Sin publicar]
+
+### Seguridad (auditoría de F0)
+
+Auditoría de seguridad del 17/12/2026 sobre el commit `2ab32cf`: 14 hallazgos (6 medios y 8 bajos), todos corregidos con su prueba en `apps/api/tests/test_security_*.py` y, en la web, con Vitest.
+
+- **F1 (medio). Cualquiera podía bloquear el login de cualquier cuenta, admin incluido**, con 10 fallos cada 5 min; además, comprobar y contar no era atómico. Ahora el límite es por par (usuario, IP) y por IP (las IPv6 por su /64). El intento se cuenta con un INCR atómico antes de la BD y del hash, y un login correcto pone el par a cero.
+- **F2 (medio). Con una sesión robada se podía activar un MFA propio** y dejar fuera al dueño. `POST /api/auth/mfa/setup` pide `{password}` (401 `invalid_credentials` si no es correcta). Nuevo comando `python -m rastro_api.cli reset-mfa <usuario>`, que borra el MFA, cierra las sesiones y audita con actor `cli`. Las sesiones tienen una vida absoluta de 7 días (`RASTRO_SESSION_MAX_AGE`), además de la deslizante.
+- **F3 (medio). La contraseña actual se podía adivinar sin límite** en `POST /api/auth/password`. Los fallos de `current_password` y de `password` en `mfa/setup` se auditan (`auth.reauth_failed`) y comparten un límite por usuario: 5 en 5 min. El 5.º cierra la sesión y después la respuesta es 429.
+- **F4 (medio). Cambiar la contraseña, activar el MFA o desactivar al usuario podía dejar viva una sesión robada**, porque el índice de sesiones caducaba. Ahora hay una marca `valid_after` por usuario en Redis, sin caducidad, y `lookup()` rechaza las sesiones anteriores. La sesión que se conserva al cambiar la contraseña se renueva. El borrado por índice queda como limpieza.
+- **F5 (medio). Argon2id bloqueaba el event loop.** El hash y la verificación se ejecutan en hilos (`anyio.to_thread.run_sync`) con un `CapacityLimiter` de 4.
+- **F6 (medio). Casos sin límite y `GET /api/cases` sin paginar** (podía agotar la memoria de la API). `limit` (100 por defecto, 500 como máximo) y `offset`, y 1.000 casos por usuario como mucho (409 `quota_exceeded`, con la fila del usuario bloqueada).
+- **F7 (bajo). `mfa_required` confirmaba la contraseña sin dejar rastro.** Se audita `auth.login_mfa_required` con la IP. La respuesta no cambia.
+- **F8 (bajo). El nombre de usuario de un login fallido se guardaba tal cual** (a menudo, una contraseña tecleada en el campo equivocado). Si el usuario no existe, el actor es `unknown`.
+- **F9 (bajo). Sesiones sin límite por usuario** que podían llenar Redis. Como mucho 20: al crear una se podan las que ya no existen y se cierran las más antiguas. Redis arranca con `--maxmemory 200mb --maxmemory-policy noeviction`.
+- **F10 (bajo). El TOTP se podía adivinar a lo largo de semanas.** Contador propio por usuario: 5 fallos bloquean el paso TOTP 15 min (429) y se audita `auth.mfa_failed`.
+- **F11 (bajo). Tras un 401, la web conservaba en caché los datos del usuario anterior.** El manejador del 401 vacía la caché (mutaciones y todas las consultas salvo la de sesión, que pasa a `null`) y el login la vacía antes de guardar el usuario nuevo.
+- **F12 (bajo). Todos los clientes IPv6 compartían el contador de login** (llegaban con la IP de la pasarela de Docker). Caddy publica sus puertos solo en IPv4.
+- **F13 (bajo). Redis sin contraseña** permitía falsificar sesiones y, con los jobs en pickle, ejecutar código en el worker. Redis lleva `--requirepass ${REDIS_PASSWORD}` y la contraseña va en `REDIS_URL`. Postgres y Redis están en una red `internal: true` a la que solo se unen api y worker; caddy y web van en otra. El worker de arq serializa los jobs en JSON.
+- **F14 (bajo). Grafos por caso sin límite y `GET .../graphs` sin paginar.** Como mucho 100 por caso (409 `quota_exceeded`, con el caso bloqueado `FOR UPDATE`) y la misma paginación que los casos.
+
+Otros cambios que traen estas correcciones:
+- La web pide la contraseña («Confirma tu contraseña») para empezar a activar el MFA, con el error en el propio campo y el foco en el código al continuar. Un 401 `invalid_credentials` ya no cierra la sesión en la interfaz, y en Mi cuenta ese error habla solo de la contraseña actual. Nuevo texto genérico para `quota_exceeded`. Revisado por un agente separado contra `DESIGN_SYSTEM.md`.
+- Limitación conocida: la lista de casos de la web pide los 100 primeros y aún no tiene «cargar más». Un usuario con más de 100 casos visibles no ve los más antiguos en la lista hasta que se añada la paginación en la interfaz.
+- Pruebas adversariales adaptadas al nuevo comportamiento, cada una con su «Ajuste explicado»: el bloqueo por usuario se comprueba desde una IP fija, `mfa/setup` lleva contraseña y la auditoría de un usuario inexistente usa `unknown`. Nueva prueba: `mfa/setup` sin contraseña no da secreto.
+- `.env.example` y la CI incluyen `REDIS_PASSWORD`. La CI usa Redis sin contraseña, que es lo esperado.
+
+## [Sin publicar] — F1
+
+### Añadido
+- Spike de render (F1-01) en `spikes/render-f1/`: sigma 4.1.2 da 60 fps con 50.000 nodos, 100.000 enlaces e iconos en la Iris Xe de referencia. Decisión y cifras en el ADR 0003.
+
 ## [F0] — 17/12/2026
 
 ### Añadido

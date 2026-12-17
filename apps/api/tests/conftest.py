@@ -3,6 +3,7 @@
 import base64
 import os
 from collections.abc import AsyncIterator, Awaitable, Callable
+from typing import Any
 
 os.environ.setdefault(
     "DATABASE_URL",
@@ -83,6 +84,23 @@ def make_user(admin: httpx.AsyncClient) -> MakeClient:
         return await login(username)
 
     return factory
+
+
+AuditReader = Callable[..., Awaitable[list[dict[str, Any]]]]
+
+
+@pytest.fixture
+async def audit_log(admin: httpx.AsyncClient) -> AuditReader:
+    """Lee la auditoría escrita durante la prueba (es append-only: no se vacía entre pruebas)."""
+    first = (await admin.get("/api/audit", params={"limit": 1})).json()
+    start = int(first[0]["id"]) if first else 0
+
+    async def read(**params: str) -> list[dict[str, Any]]:
+        r = await admin.get("/api/audit", params={"limit": 500, **params})
+        assert r.status_code == 200, r.text
+        return [e for e in r.json() if int(e["id"]) > start]
+
+    return read
 
 
 def case_body(**over: object) -> dict[str, object]:

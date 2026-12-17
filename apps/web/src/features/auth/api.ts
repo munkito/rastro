@@ -15,7 +15,8 @@ export async function fetchMe(): Promise<User | null> {
   }
 }
 
-export const mfaSetup = () => api<{ secret: string; otpauth_uri: string }>('/auth/mfa/setup', { method: 'POST' })
+export const mfaSetup = (password: string) =>
+  api<{ secret: string; otpauth_uri: string }>('/auth/mfa/setup', { method: 'POST', body: { password } })
 export const mfaEnable = (totp: string) => api('/auth/mfa/enable', { method: 'POST', body: { totp } })
 export const changePassword = (body: { current_password: string; new_password: string }) =>
   api('/auth/password', { method: 'POST', body })

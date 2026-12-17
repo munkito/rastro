@@ -1,14 +1,16 @@
 import { api } from '@/lib/api'
 import type { Case, CaseInput, CaseRole, Graph, Member } from '@/lib/types'
 
-export const listCases = () => api<Case[]>('/cases')
+// La API pagina (100 por defecto, 500 como máximo); de momento basta con los 100 primeros.
+export const PAGE_SIZE = 100
+export const listCases = () => api<Case[]>('/cases', { query: { limit: PAGE_SIZE } })
 export const getCase = (id: string) => api<Case>(`/cases/${id}`)
 export const createCase = (body: CaseInput) => api<Case>('/cases', { method: 'POST', body })
 export const updateCase = (id: string, body: CaseInput) => api<Case>(`/cases/${id}`, { method: 'PATCH', body })
 export const deleteCase = (id: string, confirm: string) =>
   api(`/cases/${id}`, { method: 'DELETE', query: { confirm } })
 
-export const listGraphs = (caseId: string) => api<Graph[]>(`/cases/${caseId}/graphs`)
+export const listGraphs = (caseId: string) => api<Graph[]>(`/cases/${caseId}/graphs`, { query: { limit: PAGE_SIZE } })
 export const createGraph = (caseId: string, name: string) =>
   api<Graph>(`/cases/${caseId}/graphs`, { method: 'POST', body: { name } })
 export const renameGraph = (id: string, name: string) => api<Graph>(`/graphs/${id}`, { method: 'PATCH', body: { name } })

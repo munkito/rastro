@@ -63,6 +63,10 @@ class LoginIn(Strict):
     totp: str | None = Field(default=None, max_length=16)
 
 
+class PasswordIn(Strict):
+    password: str = Field(max_length=4096)
+
+
 class TotpIn(Strict):
     totp: str = Field(max_length=16)
 

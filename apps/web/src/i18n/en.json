@@ -39,6 +39,7 @@
     "network": "Could not reach the server. Check your connection and try again.",
     "forbidden": "You do not have permission to do this.",
     "not_found": "It does not exist or you have no access.",
+    "quota_exceeded": "You have reached the limit. Delete an item before creating another.",
     "unknown": "Something unexpected happened. Try again."
   },
   "login": {
@@ -174,6 +175,8 @@
     "mfa_title": "Two-step verification (MFA)",
     "mfa_on": "Two-step verification is enabled.",
     "mfa_help": "Add a second layer of security with an authenticator app.",
+    "mfa_password": "Confirm your password",
+    "mfa_password_help": "We need your password to enable MFA.",
     "mfa_start": "Enable MFA",
     "mfa_secret": "Secret (add it to your app)",
     "mfa_uri": "otpauth URI",
@@ -185,6 +188,8 @@
     "password_hint": "At least 12 characters.",
     "password_short": "The new password must be at least 12 characters.",
     "password_change": "Change password",
-    "password_changed": "Password changed. Your other sessions were signed out."
+    "password_changed": "Password changed. Your other sessions were signed out.",
+    "password_wrong": "The current password is not correct. Try again.",
+    "password_required": "Enter your password."
   }
 }

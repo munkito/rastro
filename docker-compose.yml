@@ -2,7 +2,8 @@ name: rastro
 
 x-python-env: &python-env
   DATABASE_URL: postgresql+asyncpg://rastro:${POSTGRES_PASSWORD:?define POSTGRES_PASSWORD en .env}@postgres:5432/rastro
-  REDIS_URL: redis://redis:6379/0
+  # La contraseña de Redis va en la URL: genérala con caracteres URL-safe (ver .env.example).
+  REDIS_URL: redis://:${REDIS_PASSWORD:?define REDIS_PASSWORD en .env}@redis:6379/0
   RASTRO_MASTER_KEY: ${RASTRO_MASTER_KEY:?define RASTRO_MASTER_KEY en .env}
   RASTRO_PUBLIC_URL: ${RASTRO_PUBLIC_URL:-https://localhost}
   RASTRO_TRUST_PROXY: "true"
@@ -11,9 +12,12 @@ x-python-env: &python-env
 services:
   caddy:
     image: caddy:2-alpine
+    # Solo IPv4: sin IPv6 en la red de Docker, docker-proxy haría que todos los clientes IPv6
+    # llegasen con la IP de la pasarela y compartiesen el mismo límite de login.
     ports:
-      - "${RASTRO_HTTPS_PORT:-443}:443"
-      - "${RASTRO_HTTP_PORT:-80}:80"
+      - "0.0.0.0:${RASTRO_HTTPS_PORT:-443}:443"
+      - "0.0.0.0:${RASTRO_HTTP_PORT:-80}:80"
+    networks: [edge]
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy_data:/data
@@ -30,6 +34,7 @@ services:
 
   web:
     build: { context: apps/web }
+    networks: [edge]
     healthcheck:
       test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:8080/"]
       interval: 10s
@@ -38,6 +43,7 @@ services:
 
   api:
     build: { context: ., dockerfile: Dockerfile.python }
+    networks: [edge, backend]
     environment:
       <<: *python-env
       RASTRO_BOOTSTRAP_ADMIN_USER: ${RASTRO_BOOTSTRAP_ADMIN_USER:-}
@@ -58,6 +64,9 @@ services:
   worker:
     build: { context: ., dockerfile: Dockerfile.python }
     command: ["arq", "rastro_worker.main.WorkerSettings"]
+    # Solo la red interna (sin salida a Internet). Los transforms de F2 necesitarán una red
+    # de salida propia, con el cliente anti-SSRF.
+    networks: [backend]
     environment: *python-env
     depends_on:
       api: { condition: service_healthy }
@@ -73,6 +82,7 @@ services:
 
   postgres:
     image: postgres:16-alpine
+    networks: [backend]
     environment:
       POSTGRES_USER: rastro
       POSTGRES_DB: rastro
@@ -88,13 +98,36 @@ services:
 
   redis:
     image: redis:7-alpine
-    command: ["redis-server", "--save", "", "--appendonly", "no"]
+    networks: [backend]
+    # Con contraseña, por debajo del límite del contenedor y sin desalojar claves: si se
+    # llena, las escrituras fallan en vez de perder sesiones o jobs en silencio.
+    command:
+      - redis-server
+      - --save
+      - ""
+      - --appendonly
+      - "no"
+      - --maxmemory
+      - 200mb
+      - --maxmemory-policy
+      - noeviction
+      - --requirepass
+      - ${REDIS_PASSWORD:?define REDIS_PASSWORD en .env}
+    environment:
+      REDISCLI_AUTH: ${REDIS_PASSWORD}
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
       interval: 5s
       retries: 20
     mem_limit: 256m
     restart: unless-stopped
+
+networks:
+  # caddy, web y api. Es la única con salida al exterior.
+  edge: {}
+  # postgres, redis, api y worker. internal: sin salida a Internet ni acceso desde el host.
+  backend:
+    internal: true
 
 volumes:
   pgdata:

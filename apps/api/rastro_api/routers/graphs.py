@@ -1,7 +1,9 @@
 """Grafos de un caso (vacíos en F0)."""
 
-from fastapi import APIRouter, HTTPException
-from sqlalchemy import select
+from typing import Annotated
+
+from fastapi import APIRouter, HTTPException, Query
+from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 
 from rastro_api.core.audit.log import record
@@ -11,18 +13,24 @@ from rastro_api.db.models import Graph
 from rastro_api.schemas import GraphIn, GraphOut
 
 router = APIRouter(tags=["graphs"])
+Limit = Annotated[int, Query(ge=1, le=500)]
+Offset = Annotated[int, Query(ge=0)]
+MAX_GRAPHS_PER_CASE = 100
 
 
 @router.get("/api/cases/{case_id}/graphs", response_model=list[GraphOut])
-async def list_graphs(case_id: str, user: CurrentUser, db: DB) -> list[Graph]:
+async def list_graphs(
+    case_id: str, user: CurrentUser, db: DB, limit: Limit = 100, offset: Offset = 0
+) -> list[Graph]:
     case, _ = await load_case(db, user, case_id)
-    return list(
-        (
-            await db.scalars(
-                select(Graph).where(Graph.case_id == case.id).order_by(Graph.created_at)
-            )
-        ).all()
+    stmt = (
+        select(Graph)
+        .where(Graph.case_id == case.id)
+        .order_by(Graph.created_at, Graph.id)
+        .limit(limit)
+        .offset(offset)
     )
+    return list((await db.scalars(stmt)).all())
 
 
 async def _commit_unique(db: DB) -> None:
@@ -35,8 +43,12 @@ async def _commit_unique(db: DB) -> None:
 
 @router.post("/api/cases/{case_id}/graphs", response_model=GraphOut, status_code=201)
 async def create_graph(case_id: str, body: GraphIn, user: CurrentUser, db: DB) -> Graph:
-    case, role = await load_case(db, user, case_id)
+    # El caso queda bloqueado: dos altas simultáneas no pueden pasar ambas de la cuota.
+    case, role = await load_case(db, user, case_id, for_update=True)
     ensure_can_write(user, role)
+    count = await db.scalar(select(func.count()).select_from(Graph).where(Graph.case_id == case.id))
+    if (count or 0) >= MAX_GRAPHS_PER_CASE:
+        raise HTTPException(409, "quota_exceeded")
     graph = Graph(case_id=case.id, name=body.name)
     db.add(graph)
     record(db, actor=user.username, action="graph.created", case_id=case.id, target=body.name)

@@ -20,8 +20,11 @@ export function mockFetch(handler: Handler) {
   return fn
 }
 
-export function renderApp(ui: ReactElement, route = '/') {
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+export function renderApp(
+  ui: ReactElement,
+  route = '/',
+  client = new QueryClient({ defaultOptions: { queries: { retry: false } } }),
+) {
   return render(
     <QueryClientProvider client={client}>
       <MemoryRouter initialEntries={[route]}>{ui}</MemoryRouter>

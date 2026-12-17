@@ -28,6 +28,8 @@ export function LoginPage() {
     mutationFn: () => login({ username, password, ...(needTotp ? { totp: totp.trim() } : {}) }),
     onSuccess: (user) => {
       setPassword('')
+      // Nada de la sesión anterior (casos, usuarios, auditoría) sobrevive al cambio de usuario.
+      qc.clear()
       qc.setQueryData(ME_KEY, user)
       nav('/cases', { replace: true })
     },

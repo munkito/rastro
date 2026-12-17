@@ -9,7 +9,7 @@ Estado: **F0 terminada** (base: usuarios, roles, casos, grafos vacíos y auditor
 Requisitos: Docker con Compose v2.
 
 ```bash
-cp .env.example .env    # rellena POSTGRES_PASSWORD, RASTRO_MASTER_KEY y RASTRO_BOOTSTRAP_ADMIN_PASSWORD
+cp .env.example .env    # rellena POSTGRES_PASSWORD, REDIS_PASSWORD, RASTRO_MASTER_KEY y RASTRO_BOOTSTRAP_ADMIN_PASSWORD
 docker compose up -d --build
 ```
 

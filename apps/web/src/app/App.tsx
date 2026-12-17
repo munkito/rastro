@@ -15,11 +15,20 @@ import { setUnauthorizedHandler } from '@/lib/api'
 import type { GlobalRole } from '@/lib/types'
 import { TopBar } from './TopBar'
 
-/** Un 401 en cualquier llamada deja la sesión en null y RequireAuth lleva al login. */
+/**
+ * Un 401 en cualquier llamada deja la sesión en null y RequireAuth lleva al login.
+ * Antes se vacía la caché: el siguiente usuario de la pestaña no debe ver datos del anterior.
+ */
 function useUnauthorizedRedirect() {
   const qc = useQueryClient()
   useEffect(() => {
-    setUnauthorizedHandler(() => qc.setQueryData(ME_KEY, null))
+    setUnauthorizedHandler(() => {
+      // Equivale a qc.clear() salvo por la sesión: si se borrase también ['me'], el Shell
+      // seguiría observando la consulta eliminada y no llevaría al login.
+      qc.getMutationCache().clear()
+      qc.removeQueries({ predicate: (q) => q.queryKey[0] !== ME_KEY[0] })
+      qc.setQueryData(ME_KEY, null)
+    })
     return () => setUnauthorizedHandler(null)
   }, [qc])
 }

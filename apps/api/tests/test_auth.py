@@ -55,7 +55,7 @@ async def test_rate_limit(anon: Client) -> None:
 async def test_mfa_flow_and_no_reuse(make_user: MakeClient) -> None:
     """F0-05."""
     c = await make_user("ana")
-    secret = (await c.post("/api/auth/mfa/setup")).json()["secret"]
+    secret = (await c.post("/api/auth/mfa/setup", json={"password": PASSWORD})).json()["secret"]
     assert (await c.post("/api/auth/mfa/enable", json={"totp": "000000"})).status_code == 400
     code = pyotp.TOTP(secret).now()
     assert (await c.post("/api/auth/mfa/enable", json={"totp": code})).status_code == 204

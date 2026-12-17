@@ -89,7 +89,9 @@ def test_wrong_password_with_valid_totp_fails_and_does_not_burn_code(mfa_user):
 def test_mfa_setup_is_pending_until_enabled(make_user):
     """F0-05: tras setup (sin enable) el login sigue sin pedir TOTP y /me dice mfa_enabled=false."""
     u = make_user()
-    r = u.api.post("/api/auth/mfa/setup")
+    # Ajuste explicado (auditoría de seguridad, 17/12/2026): mfa/setup pide la contraseña (F2);
+    # sin ella ya no hay secreto (se comprueba en test_mfa_setup_without_password_is_rejected).
+    r = u.api.post("/api/auth/mfa/setup", json={"password": u.password})
     assert (
         r.status_code == 200
         and r.json()["secret"]
@@ -104,7 +106,8 @@ def test_mfa_enable_with_wrong_code_or_without_setup(make_user):
     u = make_user()
     r = u.api.post("/api/auth/mfa/enable", json={"totp": "000000"})
     assert r.status_code in (400, 409, 422) and r.status_code != 204
-    u.api.post("/api/auth/mfa/setup")
+    # Ajuste explicado (auditoría de seguridad, 17/12/2026): mfa/setup pide la contraseña (F2).
+    u.api.post("/api/auth/mfa/setup", json={"password": u.password})
     r = u.api.post("/api/auth/mfa/enable", json={"totp": "000000"})
     assert r.status_code == 400 and r.json()["detail"] == "invalid_totp"
     assert u.api.get("/api/auth/me").json()["mfa_enabled"] is False
@@ -125,8 +128,11 @@ def test_mfa_enable_rotates_session(make_user):
 
 def test_mfa_setup_again_does_not_replace_active_secret(mfa_user):
     """F0-05: llamar a setup con MFA ya activo no puede sustituir el secreto vigente (secuestro de MFA)."""
-    r = mfa_user.api.post("/api/auth/mfa/setup")
-    assert r.status_code in (200, 400, 403, 409)
+    # Ajuste explicado (auditoría de seguridad, 17/12/2026): sin cuerpo daría 422 por falta de
+    # contraseña (F2); se envía la contraseña correcta para atacar justo lo que se prueba:
+    # ni con ella se puede sustituir el secreto activo.
+    r = mfa_user.api.post("/api/auth/mfa/setup", json={"password": mfa_user.password})
+    assert r.status_code in (400, 403, 409)
     r, api, code = login_totp(mfa_user)
     assert r.status_code == 200, "el secreto original dejó de valer tras un setup sin re-autenticar"
 
@@ -189,3 +195,13 @@ def test_disabled_user_cannot_login_and_session_dies(admin, make_user):
     assert u.api.get("/api/auth/me").status_code == 401
     admin.patch(f"/api/users/{u.id}", json={"disabled": False})
     assert login(u.username, u.password)[0].status_code == 200
+
+
+def test_mfa_setup_without_password_is_rejected(make_user):
+    """F0-05 (auditoría de seguridad, F2): con solo la sesión no se obtiene un secreto MFA."""
+    u = make_user()
+    for body in (None, {}, {"password": ""}, {"password": "no-es-la-buena-xx"}):
+        r = u.api.post("/api/auth/mfa/setup", json=body)
+        assert r.status_code in (401, 422), (body, r.status_code)
+        assert "secret" not in r.text
+    assert u.api.get("/api/auth/me").status_code == 200, "dos fallos no deben cerrar la sesión"

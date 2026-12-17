@@ -9,7 +9,7 @@ from sqlalchemy.exc import IntegrityError
 from rastro_api.core.audit.log import record
 from rastro_api.core.auth import sessions
 from rastro_api.core.auth.deps import DB, RedisDep, require_roles
-from rastro_api.core.auth.passwords import hash_password
+from rastro_api.core.auth.passwords import hash_password_async
 from rastro_api.core.cases.access import parse_id
 from rastro_api.db.models import User
 from rastro_api.routers.common import user_out
@@ -42,7 +42,7 @@ async def lookup_user(
 async def create_user(body: UserCreateIn, admin: Admin, db: DB) -> UserOut:
     user = User(
         username=body.username,
-        password_hash=hash_password(body.password),
+        password_hash=await hash_password_async(body.password),
         role=body.role,
         locale=body.locale,
     )

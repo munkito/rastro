@@ -95,7 +95,12 @@ def login(username, password, totp=None, cookie=None, xff=True, skip_429=False):
     if totp is not None:
         body["totp"] = totp
     h = dict(CSRF)
-    if xff:  # intenta que cada intento cuente contra una IP distinta si el proxy se fía
+    # Ajuste explicado (auditoría de seguridad, 17/12/2026): xff puede ser una IP fija (str).
+    # El límite es ahora por par (usuario, IP) y por IP (F1): para comprobarlo, todos los
+    # intentos de una prueba tienen que llegar desde la misma IP.
+    if isinstance(xff, str):
+        h["X-Forwarded-For"] = xff
+    elif xff:  # intenta que cada intento cuente contra una IP distinta si el proxy se fía
         h["X-Forwarded-For"] = (
             f"10.{secrets.randbelow(256)}.{secrets.randbelow(256)}.{secrets.randbelow(254) + 1}"
         )
@@ -105,6 +110,11 @@ def login(username, password, totp=None, cookie=None, xff=True, skip_429=False):
     if r.status_code == 429 and skip_429:
         pytest.skip("429 inesperado por límite por IP: espera 5 min o confía en X-Forwarded-For")
     return r, Api(session_cookie(r) if r.status_code == 200 else None)
+
+
+def rand_ip():
+    """IP de documentación (TEST-NET-3) aleatoria, para aislar los contadores de una prueba."""
+    return f"203.0.113.{secrets.randbelow(254) + 1}"
 
 
 def bad_login(username, password, totp=None, **kw):
@@ -140,7 +150,9 @@ def create_user(admin, role="analyst", username=None, password=None, do_login=Tr
 
 def enable_mfa(ctx):
     """setup + enable. Deja ctx.secret y rota la cookie de ctx.api."""
-    r = ctx.api.post("/api/auth/mfa/setup")
+    # Ajuste explicado (auditoría de seguridad, 17/12/2026): mfa/setup exige ahora la
+    # contraseña actual (F2: con solo la sesión, un ladrón ataba su propio TOTP).
+    r = ctx.api.post("/api/auth/mfa/setup", json={"password": ctx.password})
     assert r.status_code == 200, r.text
     ctx.secret = r.json()["secret"]
     code = pyotp.TOTP(ctx.secret).now()

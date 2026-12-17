@@ -6,11 +6,11 @@ from sqlalchemy import select
 from rastro_api.core.audit.log import record
 from rastro_api.core.auth import ratelimit, sessions, totp
 from rastro_api.core.auth.deps import DB, CurrentUser, RedisDep, client_ip
-from rastro_api.core.auth.passwords import hash_password, verify_password
+from rastro_api.core.auth.passwords import hash_password_async, verify_password_async
 from rastro_api.core.secrets.crypto import decrypt, encrypt
 from rastro_api.db.models import User
 from rastro_api.routers.common import master_key, user_out
-from rastro_api.schemas import LoginIn, PasswordChangeIn, TotpIn, UserOut
+from rastro_api.schemas import LoginIn, PasswordChangeIn, PasswordIn, TotpIn, UserOut
 from rastro_api.settings import get_settings
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
@@ -21,12 +21,40 @@ def _set_cookie(response: Response, token: str) -> None:
     response.set_cookie(
         sessions.COOKIE_NAME,
         token,
-        max_age=s.session_ttl_seconds,
+        max_age=min(s.session_ttl_seconds, s.session_max_age_seconds),
         httponly=True,
         secure=s.cookie_secure,
         samesite="strict",
         path="/",
     )
+
+
+async def _new_session(redis: RedisDep, user: User) -> str:
+    s = get_settings()
+    return await sessions.create(redis, user.id, s.session_ttl_seconds, s.session_max_age_seconds)
+
+
+async def _check_totp(db: DB, redis: RedisDep, user: User, code: str, ip: str) -> None:
+    """Paso TOTP del login con su propio límite: 5 fallos bloquean este paso 15 min."""
+    uid = str(user.id)
+    attempt = await ratelimit.totp_attempt(redis, uid)
+    if attempt > ratelimit.TOTP_MAX_FAILURES:
+        raise HTTPException(429, "rate_limited")
+    secret = decrypt(master_key(), user.mfa_secret or "", aad=uid.encode())
+    if await totp.verify_once(redis, uid, secret, code):
+        await ratelimit.totp_success(redis, uid)
+        return
+    record(db, actor=user.username, action="auth.login_failed", details={"ip": ip, "mfa": True})
+    if attempt == ratelimit.TOTP_MAX_FAILURES:
+        await ratelimit.totp_failed_lock(redis, uid)
+        record(
+            db,
+            actor=user.username,
+            action="auth.mfa_failed",
+            details={"ip": ip, "failures": attempt, "locked_seconds": ratelimit.TOTP_LOCK_SECONDS},
+        )
+    await db.commit()
+    raise HTTPException(401, "invalid_totp")
 
 
 @router.post("/login", response_model=UserOut)
@@ -35,34 +63,53 @@ async def login(
 ) -> UserOut:
     s = get_settings()
     ip = client_ip(request)
-    if await ratelimit.is_blocked(redis, body.username, ip, s.login_max_failures):
+    # El intento se cuenta antes de la BD y del hash: una ráfaga no se cuela por una carrera.
+    if await ratelimit.login_attempt(
+        redis, body.username, ip, s.login_max_failures, s.login_window_seconds
+    ):
         raise HTTPException(429, "rate_limited")
     user = await db.scalar(select(User).where(User.username == body.username[:64]))
-    ok = verify_password(user.password_hash if user else None, body.password)
+    ok = await verify_password_async(user.password_hash if user else None, body.password)
     if not ok or user is None or user.disabled:
-        await ratelimit.record_failure(redis, body.username, ip, s.login_window_seconds)
-        record(db, actor=body.username, action="auth.login_failed", details={"ip": ip})
+        # Un nombre inexistente no se guarda: puede ser una contraseña tecleada por error.
+        actor = user.username if user else "unknown"
+        record(db, actor=actor, action="auth.login_failed", details={"ip": ip})
         await db.commit()
         raise HTTPException(401, "invalid_credentials")
     if user.mfa_secret:
         if not body.totp:
-            raise HTTPException(401, "mfa_required")
-        secret = decrypt(master_key(), user.mfa_secret, aad=str(user.id).encode())
-        if not await totp.verify_once(redis, str(user.id), secret, body.totp):
-            await ratelimit.record_failure(redis, body.username, ip, s.login_window_seconds)
-            record(
-                db, actor=user.username, action="auth.login_failed", details={"ip": ip, "mfa": True}
-            )
+            await ratelimit.login_release(redis, body.username, ip)
+            record(db, actor=user.username, action="auth.login_mfa_required", details={"ip": ip})
             await db.commit()
-            raise HTTPException(401, "invalid_totp")
+            raise HTTPException(401, "mfa_required")
+        await _check_totp(db, redis, user, body.totp, ip)
     # Rotación: cualquier cookie previa deja de valer y se emite un id nuevo.
     await sessions.destroy(redis, request.cookies.get(sessions.COOKIE_NAME))
-    token = await sessions.create(redis, user.id, s.session_ttl_seconds)
-    _set_cookie(response, token)
-    await ratelimit.reset_user(redis, body.username)
+    _set_cookie(response, await _new_session(redis, user))
+    await ratelimit.login_success(redis, body.username, ip)
     record(db, actor=user.username, action="auth.login", details={"ip": ip})
     await db.commit()
     return user_out(user)
+
+
+async def _reauth(
+    request: Request, user: User, db: DB, redis: RedisDep, password: str, status: int
+) -> None:
+    """Comprueba la contraseña actual. 5 fallos en 5 min: se cierra esta sesión y luego 429."""
+    uid = str(user.id)
+    attempt = await ratelimit.reauth_attempt(redis, uid)
+    if attempt > ratelimit.REAUTH_MAX_FAILURES:
+        raise HTTPException(429, "rate_limited")
+    if await verify_password_async(user.password_hash, password):
+        await ratelimit.reauth_release(redis, uid)
+        return
+    details: dict[str, object] = {"ip": client_ip(request), "failures": attempt}
+    if attempt >= ratelimit.REAUTH_MAX_FAILURES:
+        await sessions.destroy(redis, request.cookies.get(sessions.COOKIE_NAME))
+        details["session_closed"] = True
+    record(db, actor=user.username, action="auth.reauth_failed", details=details)
+    await db.commit()
+    raise HTTPException(status, "invalid_credentials")
 
 
 @router.post("/logout", status_code=204)
@@ -81,10 +128,14 @@ async def me(user: CurrentUser) -> UserOut:
 
 
 @router.post("/mfa/setup")
-async def mfa_setup(user: CurrentUser, db: DB) -> dict[str, str]:
+async def mfa_setup(
+    body: PasswordIn, request: Request, user: CurrentUser, db: DB, redis: RedisDep
+) -> dict[str, str]:
     if user.mfa_secret:
         # Una sesión robada no puede sustituir el MFA activo.
         raise HTTPException(409, "mfa_already_enabled")
+    # Ni activarlo: sin la contraseña, quien robe la sesión no puede atar su propio TOTP.
+    await _reauth(request, user, db, redis, body.password, status=401)
     secret = totp.new_secret()
     user.mfa_pending_secret = encrypt(master_key(), secret, aad=str(user.id).encode())
     await db.commit()
@@ -107,16 +158,15 @@ async def mfa_enable(
     old = request.cookies.get(sessions.COOKIE_NAME)
     await sessions.destroy_all(redis, user.id)
     await sessions.destroy(redis, old)
-    _set_cookie(response, await sessions.create(redis, user.id, get_settings().session_ttl_seconds))
+    _set_cookie(response, await _new_session(redis, user))
 
 
 @router.post("/password", status_code=204)
 async def change_password(
     body: PasswordChangeIn, request: Request, user: CurrentUser, db: DB, redis: RedisDep
 ) -> None:
-    if not verify_password(user.password_hash, body.current_password):
-        raise HTTPException(400, "invalid_credentials")
-    user.password_hash = hash_password(body.new_password)
+    await _reauth(request, user, db, redis, body.current_password, status=400)
+    user.password_hash = await hash_password_async(body.new_password)
     record(db, actor=user.username, action="auth.password_changed")
     await db.commit()
     await sessions.destroy_all(redis, user.id, keep=request.cookies.get(sessions.COOKIE_NAME))

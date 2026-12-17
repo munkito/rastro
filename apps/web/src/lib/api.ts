@@ -83,6 +83,7 @@ export async function api<T = void>(path: string, opts: RequestOptions = {}): Pr
   } catch {
     /* cuerpo vacío o no JSON */
   }
-  if (res.status === 401 && !opts.skipUnauthorized) unauthorizedHandler?.()
+  // invalid_credentials es una contraseña de re-autenticación mal escrita, no una sesión caída.
+  if (res.status === 401 && !opts.skipUnauthorized && code !== 'invalid_credentials') unauthorizedHandler?.()
   throw new ApiError(res.status, code, issues)
 }

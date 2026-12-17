@@ -2,9 +2,9 @@
 
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import ValidationError
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 
 from rastro_api.core.audit.log import record
@@ -15,6 +15,9 @@ from rastro_api.schemas import CaseFields, CaseOut, MemberIn, MemberOut
 
 router = APIRouter(prefix="/api/cases", tags=["cases"])
 Creator = Annotated[User, Depends(require_roles("admin", "analyst"))]
+Limit = Annotated[int, Query(ge=1, le=500)]
+Offset = Annotated[int, Query(ge=0)]
+MAX_CASES_PER_USER = 1000
 
 
 def _out(case: Case, role: str | None) -> CaseOut:
@@ -24,18 +27,28 @@ def _out(case: Case, role: str | None) -> CaseOut:
 
 
 @router.get("", response_model=list[CaseOut])
-async def list_cases(user: CurrentUser, db: DB) -> list[CaseOut]:
+async def list_cases(
+    user: CurrentUser, db: DB, limit: Limit = 100, offset: Offset = 0
+) -> list[CaseOut]:
     stmt = select(Case, CaseMember.role).outerjoin(
         CaseMember, (CaseMember.case_id == Case.id) & (CaseMember.user_id == user.id)
     )
     if user.role != "admin":
         stmt = stmt.where(CaseMember.user_id == user.id)
-    rows = (await db.execute(stmt.order_by(Case.created_at.desc()))).all()
+    stmt = stmt.order_by(Case.created_at.desc(), Case.id).limit(limit).offset(offset)
+    rows = (await db.execute(stmt)).all()
     return [_out(case, role) for case, role in rows]
 
 
 @router.post("", response_model=CaseOut, status_code=201)
 async def create_case(body: CaseFields, user: Creator, db: DB) -> CaseOut:
+    # Cuota por usuario: se bloquea su fila para que altas simultáneas no la superen.
+    await db.execute(select(User.id).where(User.id == user.id).with_for_update())
+    owned = await db.scalar(
+        select(func.count()).select_from(Case).where(Case.created_by == user.id)
+    )
+    if (owned or 0) >= MAX_CASES_PER_USER:
+        raise HTTPException(409, "quota_exceeded")
     case = Case(**body.model_dump(), created_by=user.id)
     db.add(case)
     await db.flush()

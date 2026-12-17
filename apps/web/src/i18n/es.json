@@ -1,0 +1,190 @@
+{
+  "app": {
+    "name": "Rastro"
+  },
+  "common": {
+    "loading": "Cargando…",
+    "cancel": "Cancelar",
+    "save": "Guardar cambios",
+    "edit": "Editar",
+    "none": "—",
+    "back": "Volver"
+  },
+  "nav": {
+    "main": "Navegación principal",
+    "cases": "Casos",
+    "users": "Usuarios",
+    "audit": "Auditoría",
+    "account": "Mi cuenta",
+    "language": "Idioma",
+    "theme_light": "Cambiar a tema claro",
+    "theme_dark": "Cambiar a tema oscuro",
+    "logout": "Cerrar sesión",
+    "skip": "Saltar al contenido"
+  },
+  "errors": {
+    "invalid_credentials": "Usuario o contraseña incorrectos. Revísalos e inténtalo de nuevo.",
+    "invalid_totp": "El código no es válido o ya se usó. Espera al siguiente código de tu aplicación e inténtalo otra vez.",
+    "rate_limited": "Demasiados intentos fallidos. Espera unos 5 minutos antes de volver a probar.",
+    "mfa_required": "Esta cuenta necesita el código de verificación.",
+    "not_authenticated": "Tu sesión ha caducado. Inicia sesión de nuevo.",
+    "csrf": "La petición fue rechazada por seguridad. Recarga la página e inténtalo de nuevo.",
+    "username_taken": "Ese nombre de usuario ya existe. Elige otro.",
+    "last_admin": "No se puede quitar al último administrador.",
+    "self_change": "No puedes cambiar tu propio rol ni desactivarte.",
+    "last_owner": "El caso debe tener al menos un propietario.",
+    "confirm_mismatch": "El nombre escrito no coincide con el del caso.",
+    "validation": "Hay datos que el servidor no ha aceptado. Revisa los campos marcados.",
+    "network": "No se pudo conectar con el servidor. Comprueba tu conexión e inténtalo de nuevo.",
+    "forbidden": "No tienes permiso para hacer esto.",
+    "not_found": "No existe o no tienes acceso.",
+    "unknown": "Ha ocurrido un error inesperado. Inténtalo de nuevo."
+  },
+  "login": {
+    "title": "Iniciar sesión",
+    "totp_title": "Verificación en dos pasos",
+    "totp_help": "Introduce el código de 6 dígitos de tu aplicación de autenticación.",
+    "totp": "Código de verificación",
+    "username": "Usuario",
+    "password": "Contraseña",
+    "submit": "Entrar",
+    "verify": "Verificar"
+  },
+  "legal_basis": {
+    "consent": "Consentimiento",
+    "legal_obligation": "Obligación legal",
+    "public_interest": "Interés público",
+    "legitimate_interest": "Interés legítimo",
+    "internal_security": "Seguridad interna"
+  },
+  "status": {
+    "open": "Abierto",
+    "closed": "Cerrado",
+    "archived": "Archivado"
+  },
+  "case_role": {
+    "owner": "Propietario",
+    "editor": "Editor",
+    "viewer": "Lector"
+  },
+  "global_role": {
+    "admin": "Administrador",
+    "analyst": "Analista",
+    "viewer": "Lector",
+    "auditor": "Auditor"
+  },
+  "cases": {
+    "title": "Casos",
+    "new": "Nuevo caso",
+    "new_title": "Nuevo caso",
+    "edit_title": "Editar caso",
+    "create": "Crear caso",
+    "empty": "Todavía no tienes casos.",
+    "data": "Datos del caso",
+    "delete": "Borrar caso",
+    "delete_title": "Borrar caso",
+    "delete_body": "Vas a borrar el caso «{{name}}» con sus grafos y miembros. No se puede deshacer.",
+    "delete_type": "Escribe el nombre exacto del caso para confirmar",
+    "delete_confirm": "Borrar caso",
+    "form": {
+      "aria": "Formulario de caso"
+    },
+    "fields": {
+      "name": "Nombre",
+      "description": "Descripción",
+      "purpose": "Finalidad",
+      "legal_basis": "Base jurídica",
+      "choose": "Elige una opción",
+      "balancing": "Ponderación del interés legítimo",
+      "review_date": "Fecha de revisión",
+      "retention_until": "Conservar hasta",
+      "tags": "Etiquetas",
+      "status": "Estado",
+      "my_role": "Mi rol"
+    },
+    "hints": {
+      "purpose": "Para qué se investiga. Entre 10 y 2000 caracteres.",
+      "balancing": "Explica por qué tu interés prevalece sobre los derechos de las personas afectadas. Mínimo 50 caracteres.",
+      "tags": "Separadas por comas. Hasta 20, de 50 caracteres como máximo."
+    },
+    "validation": {
+      "name": "El nombre es obligatorio y tiene como máximo 200 caracteres.",
+      "purpose": "La finalidad es obligatoria y tiene entre 10 y 2000 caracteres.",
+      "legal_basis": "Elige una base jurídica.",
+      "balancing": "Con interés legítimo, la ponderación es obligatoria y tiene al menos 50 caracteres.",
+      "retention_required": "Indica hasta cuándo se conservará el caso.",
+      "retention_future": "La fecha de retención debe ser posterior a hoy.",
+      "tags": "Hasta 20 etiquetas de 50 caracteres como máximo."
+    }
+  },
+  "graphs": {
+    "title": "Grafos",
+    "empty": "Este caso no tiene grafos.",
+    "new_name": "Nombre del grafo",
+    "create": "Crear grafo",
+    "rename_named": "Renombrar el grafo {{name}}",
+    "delete_named": "Borrar el grafo {{name}}",
+    "rename_title": "Renombrar grafo",
+    "delete_title": "Borrar grafo",
+    "delete_body": "Vas a borrar el grafo «{{name}}». No se puede deshacer.",
+    "delete_confirm": "Borrar grafo"
+  },
+  "members": {
+    "title": "Miembros",
+    "role_of": "Rol de {{name}}",
+    "remove_named": "Quitar a {{name}}",
+    "user": "Usuario",
+    "user_id": "ID del usuario",
+    "role": "Rol",
+    "add": "Añadir miembro"
+  },
+  "users": {
+    "title": "Usuarios",
+    "new": "Nuevo usuario",
+    "username": "Usuario",
+    "password": "Contraseña inicial",
+    "role": "Rol",
+    "create": "Crear usuario",
+    "mfa": "MFA",
+    "mfa_on": "Activado",
+    "mfa_off": "Sin activar",
+    "created": "Alta",
+    "validation": {
+      "username": "De 3 a 32 caracteres: minúsculas, números, punto, guion y guion bajo.",
+      "password": "La contraseña debe tener al menos 12 caracteres."
+    }
+  },
+  "audit": {
+    "title": "Auditoría",
+    "action": "Acción",
+    "case": "Caso",
+    "all": "Todos",
+    "empty": "No hay entradas para estos filtros.",
+    "when": "Fecha",
+    "actor": "Actor",
+    "target": "Objetivo",
+    "details": "Detalles",
+    "pagination": "Paginación de la auditoría",
+    "newer": "Más recientes",
+    "older": "Más antiguas"
+  },
+  "account": {
+    "title": "Mi cuenta",
+    "signed_as": "Sesión iniciada como",
+    "mfa_title": "Verificación en dos pasos (MFA)",
+    "mfa_on": "La verificación en dos pasos está activada.",
+    "mfa_help": "Añade una segunda capa de seguridad con una aplicación de autenticación.",
+    "mfa_start": "Activar MFA",
+    "mfa_secret": "Secreto (añádelo a tu aplicación)",
+    "mfa_uri": "URI otpauth",
+    "mfa_code": "Código actual de tu aplicación",
+    "mfa_enable": "Confirmar y activar",
+    "password_title": "Cambiar contraseña",
+    "current_password": "Contraseña actual",
+    "new_password": "Contraseña nueva",
+    "password_hint": "Mínimo 12 caracteres.",
+    "password_short": "La contraseña nueva debe tener al menos 12 caracteres.",
+    "password_change": "Cambiar contraseña",
+    "password_changed": "Contraseña cambiada. Las demás sesiones se han cerrado."
+  }
+}

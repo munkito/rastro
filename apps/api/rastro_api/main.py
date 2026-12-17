@@ -1,0 +1,78 @@
+"""Aplicación FastAPI de Rastro."""
+
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+
+from fastapi import FastAPI, Request, Response
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
+from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
+from redis.asyncio import Redis
+from sqlalchemy import text
+
+from rastro_api.bootstrap import ensure_bootstrap_admin
+from rastro_api.core.secrets.crypto import load_master_key
+from rastro_api.db.base import get_engine, init_engine
+from rastro_api.logging_setup import configure_logging, log
+from rastro_api.middleware import make_middleware
+from rastro_api.routers import audit, auth, cases, graphs, users
+from rastro_api.settings import get_settings
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+    settings = get_settings()
+    configure_logging(settings.log_level)
+    load_master_key(settings.master_key.get_secret_value())  # falla pronto si es inválida
+    init_engine(settings.database_url)
+    app.state.redis = Redis.from_url(settings.redis_url)
+    await ensure_bootstrap_admin()
+    log.info("api.started")
+    yield
+    await app.state.redis.aclose()
+    await get_engine().dispose()
+
+
+def create_app() -> FastAPI:
+    settings = get_settings()
+    app = FastAPI(
+        title="Rastro API",
+        version="0.1.0",
+        lifespan=lifespan,
+        docs_url=None,
+        redoc_url=None,
+        openapi_url="/api/openapi.json",
+    )
+    app.middleware("http")(make_middleware(settings.max_body_bytes))
+
+    @app.exception_handler(RequestValidationError)
+    async def validation_error(_: Request, exc: RequestValidationError) -> JSONResponse:
+        # Sin "input" ni "ctx": un 422 nunca devuelve lo enviado (p. ej. una contraseña).
+        errors = [{"loc": e["loc"], "msg": e["msg"], "type": e["type"]} for e in exc.errors()]
+        return JSONResponse({"detail": errors}, status_code=422)
+
+    for module in (auth, users, cases, graphs, audit):
+        app.include_router(module.router)
+
+    @app.get("/api/health")
+    async def health() -> dict[str, str]:
+        status = {"status": "ok", "db": "ok", "redis": "ok"}
+        try:
+            async with get_engine().connect() as conn:
+                await conn.execute(text("SELECT 1"))
+        except Exception:
+            status["db"] = status["status"] = "error"
+        try:
+            await app.state.redis.ping()
+        except Exception:
+            status["redis"] = status["status"] = "error"
+        return status
+
+    @app.get("/metrics", include_in_schema=False)
+    async def metrics() -> Response:
+        return Response(generate_latest(), media_type=CONTENT_TYPE_LATEST)
+
+    return app
+
+
+app = create_app()

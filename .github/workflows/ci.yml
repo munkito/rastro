@@ -1,0 +1,91 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+env:
+  TEST_DATABASE_URL: postgresql+asyncpg://rastro:test@localhost:55432/rastro
+  TEST_REDIS_URL: redis://localhost:56379/1
+
+jobs:
+  repo:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - name: Tamaño de ficheros (≤ 550 líneas)
+        run: python3 scripts/check_file_size.py
+      - name: Secretos
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: docker compose config
+        run: |
+          POSTGRES_PASSWORD=x RASTRO_MASTER_KEY=x docker compose config -q
+
+  python:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env: { POSTGRES_USER: rastro, POSTGRES_PASSWORD: test, POSTGRES_DB: rastro }
+        ports: ["55432:5432"]
+        options: --health-cmd "pg_isready -U rastro" --health-interval 5s --health-retries 20
+      redis:
+        image: redis:7-alpine
+        ports: ["56379:6379"]
+        options: --health-cmd "redis-cli ping" --health-interval 5s --health-retries 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with: { python-version: "3.12" }
+      - run: uv sync --all-packages --frozen
+      - name: Lint
+        run: uv run ruff check . && uv run ruff format --check .
+      - name: Tipos
+        run: uv run mypy apps/api/rastro_api apps/worker/rastro_worker packages/sdk-python/rastro_sdk scripts
+      - name: Contratos de dependencias
+        run: uv run lint-imports
+      - name: Migraciones
+        working-directory: apps/api
+        env: { DATABASE_URL: "${{ env.TEST_DATABASE_URL }}" }
+        run: uv run alembic upgrade head && uv run alembic downgrade base && uv run alembic upgrade head
+      - name: Tests
+        run: uv run pytest -q
+      - name: Pruebas adversariales (API en marcha)
+        env:
+          DATABASE_URL: ${{ env.TEST_DATABASE_URL }}
+          REDIS_URL: redis://localhost:56379/2
+          RASTRO_MASTER_KEY: a2tra2tra2tra2tra2tra2tra2tra2tra2tra2tra2s=
+          RASTRO_BOOTSTRAP_ADMIN_USER: root
+          RASTRO_BOOTSTRAP_ADMIN_PASSWORD: root-password-123
+          RASTRO_TEST_ADMIN_USER: root
+          RASTRO_TEST_ADMIN_PASSWORD: root-password-123
+        run: |
+          docker exec $(docker ps -qf ancestor=postgres:16-alpine) \
+            psql -U rastro -qc "TRUNCATE users, cases, case_members, graphs CASCADE"
+          (cd apps/api && uv run uvicorn rastro_api.main:app --port 8000 &)
+          for i in $(seq 1 30); do curl -sf localhost:8000/api/health && break; sleep 1; done
+          uv run pytest -q -p no:cacheprovider -c apps/api/tests_adversarial/pytest.ini apps/api/tests_adversarial
+
+  web:
+    runs-on: ubuntu-latest
+    defaults:
+      run: { working-directory: apps/web }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: apps/web/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm run test
+      - run: npm run build

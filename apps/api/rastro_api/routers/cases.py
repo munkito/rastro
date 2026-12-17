@@ -1,0 +1,178 @@
+"""Casos y sus miembros."""
+
+from typing import Annotated
+
+from fastapi import APIRouter, Depends, HTTPException
+from pydantic import ValidationError
+from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
+
+from rastro_api.core.audit.log import record
+from rastro_api.core.auth.deps import DB, CurrentUser, require_roles
+from rastro_api.core.cases.access import ensure_can_write, ensure_owner, load_case, parse_id
+from rastro_api.db.models import Case, CaseMember, Graph, User
+from rastro_api.schemas import CaseFields, CaseOut, MemberIn, MemberOut
+
+router = APIRouter(prefix="/api/cases", tags=["cases"])
+Creator = Annotated[User, Depends(require_roles("admin", "analyst"))]
+
+
+def _out(case: Case, role: str | None) -> CaseOut:
+    out = CaseOut.model_validate(case)
+    out.my_role = role  # type: ignore[assignment]
+    return out
+
+
+@router.get("", response_model=list[CaseOut])
+async def list_cases(user: CurrentUser, db: DB) -> list[CaseOut]:
+    stmt = select(Case, CaseMember.role).outerjoin(
+        CaseMember, (CaseMember.case_id == Case.id) & (CaseMember.user_id == user.id)
+    )
+    if user.role != "admin":
+        stmt = stmt.where(CaseMember.user_id == user.id)
+    rows = (await db.execute(stmt.order_by(Case.created_at.desc()))).all()
+    return [_out(case, role) for case, role in rows]
+
+
+@router.post("", response_model=CaseOut, status_code=201)
+async def create_case(body: CaseFields, user: Creator, db: DB) -> CaseOut:
+    case = Case(**body.model_dump(), created_by=user.id)
+    db.add(case)
+    await db.flush()
+    db.add(CaseMember(case_id=case.id, user_id=user.id, role="owner"))
+    graph = Graph(case_id=case.id, name="Grafo 1")
+    db.add(graph)
+    record(
+        db,
+        actor=user.username,
+        action="case.created",
+        case_id=case.id,
+        target=case.name,
+        details={"legal_basis": case.legal_basis},
+    )
+    record(db, actor=user.username, action="graph.created", case_id=case.id, target=graph.name)
+    await db.commit()
+    await db.refresh(case)
+    return _out(case, "owner")
+
+
+@router.get("/{case_id}", response_model=CaseOut)
+async def get_case(case_id: str, user: CurrentUser, db: DB) -> CaseOut:
+    case, role = await load_case(db, user, case_id)
+    return _out(case, role)
+
+
+@router.patch("/{case_id}", response_model=CaseOut)
+async def update_case(case_id: str, patch: dict[str, object], user: CurrentUser, db: DB) -> CaseOut:
+    case, role = await load_case(db, user, case_id, for_update=True)
+    ensure_can_write(user, role)
+    current = CaseFields.model_construct(**{f: getattr(case, f) for f in CaseFields.model_fields})
+    try:
+        merged = CaseFields.model_validate({**current.model_dump(), **patch})
+    except ValidationError as exc:
+        raise HTTPException(
+            422, exc.errors(include_url=False, include_context=False, include_input=False)
+        ) from exc
+    changed = sorted(k for k in patch if k in CaseFields.model_fields)
+    for field in changed:
+        setattr(case, field, getattr(merged, field))
+    record(
+        db,
+        actor=user.username,
+        action="case.updated",
+        case_id=case.id,
+        target=case.name,
+        details={"fields": changed},
+    )
+    await db.commit()
+    return _out(case, role)
+
+
+@router.delete("/{case_id}", status_code=204)
+async def delete_case(case_id: str, confirm: str, user: CurrentUser, db: DB) -> None:
+    case, role = await load_case(db, user, case_id, for_update=True)
+    ensure_owner(user, role)
+    if confirm != case.name:
+        raise HTTPException(400, "confirm_mismatch")
+    record(db, actor=user.username, action="case.deleted", case_id=case.id, target=case.name)
+    await db.delete(case)
+    await db.commit()
+
+
+@router.get("/{case_id}/members", response_model=list[MemberOut])
+async def list_members(case_id: str, user: CurrentUser, db: DB) -> list[MemberOut]:
+    case, _ = await load_case(db, user, case_id)
+    rows = (
+        await db.execute(
+            select(CaseMember.user_id, User.username, CaseMember.role)
+            .join(User, User.id == CaseMember.user_id)
+            .where(CaseMember.case_id == case.id)
+            .order_by(User.username)
+        )
+    ).all()
+    return [MemberOut(user_id=u, username=n, role=r) for u, n, r in rows]
+
+
+async def _owners(db: DB, case: Case) -> list[object]:
+    return list(
+        (
+            await db.scalars(
+                select(CaseMember.user_id).where(
+                    CaseMember.case_id == case.id, CaseMember.role == "owner"
+                )
+            )
+        ).all()
+    )
+
+
+@router.put("/{case_id}/members/{user_id}", response_model=MemberOut)
+async def set_member(
+    case_id: str, user_id: str, body: MemberIn, user: CurrentUser, db: DB
+) -> MemberOut:
+    case, role = await load_case(db, user, case_id, for_update=True)
+    ensure_owner(user, role)
+    target = await db.get(User, parse_id(user_id))
+    if target is None:
+        raise HTTPException(404, "not_found")
+    member = await db.get(CaseMember, (case.id, target.id))
+    demotes_owner = member is not None and member.role == "owner" and body.role != "owner"
+    if demotes_owner and len(await _owners(db, case)) <= 1:
+        raise HTTPException(409, "last_owner")
+    if member:
+        member.role = body.role
+    else:
+        db.add(CaseMember(case_id=case.id, user_id=target.id, role=body.role))
+    record(
+        db,
+        actor=user.username,
+        action="case.member_set",
+        case_id=case.id,
+        target=target.username,
+        details={"role": body.role},
+    )
+    try:
+        await db.commit()
+    except IntegrityError as exc:
+        await db.rollback()
+        raise HTTPException(409, "conflict") from exc
+    return MemberOut(user_id=target.id, username=target.username, role=body.role)
+
+
+@router.delete("/{case_id}/members/{user_id}", status_code=204)
+async def remove_member(case_id: str, user_id: str, user: CurrentUser, db: DB) -> None:
+    case, role = await load_case(db, user, case_id, for_update=True)
+    ensure_owner(user, role)
+    member = await db.get(CaseMember, (case.id, parse_id(user_id)))
+    if member is None:
+        raise HTTPException(404, "not_found")
+    if member.role == "owner" and len(await _owners(db, case)) <= 1:
+        raise HTTPException(409, "last_owner")
+    record(
+        db,
+        actor=user.username,
+        action="case.member_removed",
+        case_id=case.id,
+        target=str(member.user_id),
+    )
+    await db.delete(member)
+    await db.commit()

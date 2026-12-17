@@ -25,7 +25,7 @@ Navegador (React + sigma v4)
 ### 2.1 Login
 1. El usuario envía usuario y contraseña. La API verifica Argon2id.
 2. Si tiene MFA, se pide el código TOTP y se marca como usado en su ventana.
-3. Se crea una sesión nueva: cookie `HttpOnly`, `Secure`, `SameSite=Strict` y id rotado. La sesión vive en Redis.
+3. Se crea una sesión nueva: cookie `HttpOnly`, `Secure`, `SameSite=Strict` y id rotado. La sesión vive en Redis. Toda petición que cambia estado lleva la cabecera `X-Rastro-CSRF: 1`.
 4. Se registra en auditoría tanto si sale bien como si falla (sin la contraseña).
 
 ### 2.2 Crear caso y grafo
@@ -109,7 +109,9 @@ Las condiciones de cada fuente se **verifican en su documentación oficial al im
 
 ## 6. Configuración (variables de entorno)
 
-`DATABASE_URL`, `REDIS_URL`, `RASTRO_MASTER_KEY` (32 bytes en base64), `RASTRO_SESSION_SECRET`, `RASTRO_PUBLIC_URL`, `RASTRO_EVIDENCE_DIR`, `RASTRO_ALLOW_PRIVATE_RANGES` (vacío por defecto), `RASTRO_HTTP_USER_AGENT`. Se documentan en `.env.example` al crearlas en F0.
+En F0: `DATABASE_URL`, `REDIS_URL`, `RASTRO_MASTER_KEY` (32 bytes en base64), `RASTRO_PUBLIC_URL`, `RASTRO_TRUST_PROXY` (solo detrás de caddy; se toma el último salto de `X-Forwarded-For`), `RASTRO_SESSION_TTL` (12 h), `RASTRO_LOGIN_MAX_FAILURES` (10) y `RASTRO_LOGIN_WINDOW` (300 s), `RASTRO_BOOTSTRAP_ADMIN_USER` y `RASTRO_BOOTSTRAP_ADMIN_PASSWORD` (primer admin si no hay usuarios), `RASTRO_MAX_BODY_BYTES` (1 MiB) y `RASTRO_LOG_LEVEL`. En Compose: `POSTGRES_PASSWORD`, `RASTRO_SITE_ADDRESS`, `RASTRO_HTTP_PORT` y `RASTRO_HTTPS_PORT`. Previstas para F2: `RASTRO_EVIDENCE_DIR`, `RASTRO_ALLOW_PRIVATE_RANGES` y `RASTRO_HTTP_USER_AGENT`. Todas están en `.env.example`.
+
+Las sesiones no usan un secreto de firma: la cookie es un token aleatorio de 256 bits y Redis guarda su SHA-256.
 
 ## 7. Calidad de la web pública
 

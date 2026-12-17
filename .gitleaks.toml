@@ -1,0 +1,11 @@
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Credenciales de prueba ficticias de los tests y de la CI"
+paths = [
+  '''apps/api/tests/''',
+  '''apps/api/tests_adversarial/''',
+  '''apps/web/src/.*\.test\.tsx?''',
+  '''\.github/workflows/ci\.yml''',
+]

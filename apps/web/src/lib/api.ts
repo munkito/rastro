@@ -1,0 +1,88 @@
+export interface FieldIssue {
+  field: string
+  message: string
+}
+
+export class ApiError extends Error {
+  readonly status: number
+  readonly code: string
+  readonly issues: FieldIssue[]
+
+  constructor(status: number, code: string, issues: FieldIssue[] = []) {
+    super(code)
+    this.status = status
+    this.code = code
+    this.issues = issues
+  }
+}
+
+let unauthorizedHandler: (() => void) | null = null
+
+/** Se llama ante cualquier 401 (salvo en las llamadas marcadas con `skipUnauthorized`). */
+export function setUnauthorizedHandler(fn: (() => void) | null): void {
+  unauthorizedHandler = fn
+}
+
+interface RequestOptions {
+  method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
+  body?: unknown
+  query?: Record<string, string | number | undefined | null>
+  skipUnauthorized?: boolean
+}
+
+function parseIssues(detail: unknown): FieldIssue[] {
+  if (!Array.isArray(detail)) return []
+  return detail.flatMap((d: unknown) => {
+    if (typeof d !== 'object' || d === null) return []
+    const { loc, msg } = d as { loc?: unknown[]; msg?: unknown }
+    const parts = Array.isArray(loc) ? loc.filter((p) => p !== 'body' && p !== 'query') : []
+    const field = String(parts[parts.length - 1] ?? '')
+    return [{ field, message: typeof msg === 'string' ? msg : '' }]
+  })
+}
+
+export async function api<T = void>(path: string, opts: RequestOptions = {}): Promise<T> {
+  const method = opts.method ?? 'GET'
+  const headers: Record<string, string> = { Accept: 'application/json' }
+  if (method !== 'GET') headers['X-Rastro-CSRF'] = '1'
+  if (opts.body !== undefined) headers['Content-Type'] = 'application/json'
+
+  const params = new URLSearchParams()
+  for (const [k, v] of Object.entries(opts.query ?? {})) {
+    if (v !== undefined && v !== null && v !== '') params.set(k, String(v))
+  }
+  const qs = params.toString()
+  const url = `/api${path}${qs ? `?${qs}` : ''}`
+
+  let res: Response
+  try {
+    res = await fetch(url, {
+      method,
+      headers,
+      credentials: 'include',
+      body: opts.body !== undefined ? JSON.stringify(opts.body) : undefined,
+    })
+  } catch {
+    throw new ApiError(0, 'network')
+  }
+
+  if (res.ok) {
+    if (res.status === 204) return undefined as T
+    return (await res.json()) as T
+  }
+
+  let code = 'unknown'
+  let issues: FieldIssue[] = []
+  try {
+    const data = (await res.json()) as { detail?: unknown }
+    if (typeof data.detail === 'string') code = data.detail
+    else if (res.status === 422) {
+      code = 'validation'
+      issues = parseIssues(data.detail)
+    }
+  } catch {
+    /* cuerpo vacío o no JSON */
+  }
+  if (res.status === 401 && !opts.skipUnauthorized) unauthorizedHandler?.()
+  throw new ApiError(res.status, code, issues)
+}

@@ -99,7 +99,7 @@ apps/web/src/
       canvas/           # interacción: arrastre, lazo, menú contextual, pegar
       panels/           # detalle, lista virtualizada, salida de transforms
       sync/             # cliente WebSocket y rebase
-  ui/                   # componentes shadcn adaptados al DESIGN_SYSTEM
+  ui/                   # tokens.css y componentes propios (estilo shadcn) según DESIGN_SYSTEM
   i18n/es.json, en.json
 ```
 

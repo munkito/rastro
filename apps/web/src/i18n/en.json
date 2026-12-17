@@ -1,0 +1,190 @@
+{
+  "app": {
+    "name": "Rastro"
+  },
+  "common": {
+    "loading": "Loading…",
+    "cancel": "Cancel",
+    "save": "Save changes",
+    "edit": "Edit",
+    "none": "—",
+    "back": "Back"
+  },
+  "nav": {
+    "main": "Main navigation",
+    "cases": "Cases",
+    "users": "Users",
+    "audit": "Audit",
+    "account": "My account",
+    "language": "Language",
+    "theme_light": "Switch to light theme",
+    "theme_dark": "Switch to dark theme",
+    "logout": "Sign out",
+    "skip": "Skip to content"
+  },
+  "errors": {
+    "invalid_credentials": "Wrong username or password. Check them and try again.",
+    "invalid_totp": "The code is invalid or was already used. Wait for the next code in your app and try again.",
+    "rate_limited": "Too many failed attempts. Wait about 5 minutes before trying again.",
+    "mfa_required": "This account needs a verification code.",
+    "not_authenticated": "Your session has expired. Sign in again.",
+    "csrf": "The request was rejected for security reasons. Reload the page and try again.",
+    "username_taken": "That username already exists. Pick another one.",
+    "last_admin": "The last administrator cannot be removed.",
+    "self_change": "You cannot change your own role or disable yourself.",
+    "last_owner": "The case must keep at least one owner.",
+    "confirm_mismatch": "The name you typed does not match the case name.",
+    "validation": "The server rejected some data. Check the marked fields.",
+    "network": "Could not reach the server. Check your connection and try again.",
+    "forbidden": "You do not have permission to do this.",
+    "not_found": "It does not exist or you have no access.",
+    "unknown": "Something unexpected happened. Try again."
+  },
+  "login": {
+    "title": "Sign in",
+    "totp_title": "Two-step verification",
+    "totp_help": "Enter the 6-digit code from your authenticator app.",
+    "totp": "Verification code",
+    "username": "Username",
+    "password": "Password",
+    "submit": "Sign in",
+    "verify": "Verify"
+  },
+  "legal_basis": {
+    "consent": "Consent",
+    "legal_obligation": "Legal obligation",
+    "public_interest": "Public interest",
+    "legitimate_interest": "Legitimate interest",
+    "internal_security": "Internal security"
+  },
+  "status": {
+    "open": "Open",
+    "closed": "Closed",
+    "archived": "Archived"
+  },
+  "case_role": {
+    "owner": "Owner",
+    "editor": "Editor",
+    "viewer": "Viewer"
+  },
+  "global_role": {
+    "admin": "Administrator",
+    "analyst": "Analyst",
+    "viewer": "Viewer",
+    "auditor": "Auditor"
+  },
+  "cases": {
+    "title": "Cases",
+    "new": "New case",
+    "new_title": "New case",
+    "edit_title": "Edit case",
+    "create": "Create case",
+    "empty": "You have no cases yet.",
+    "data": "Case details",
+    "delete": "Delete case",
+    "delete_title": "Delete case",
+    "delete_body": "You are about to delete the case \"{{name}}\" with its graphs and members. This cannot be undone.",
+    "delete_type": "Type the exact case name to confirm",
+    "delete_confirm": "Delete case",
+    "form": {
+      "aria": "Case form"
+    },
+    "fields": {
+      "name": "Name",
+      "description": "Description",
+      "purpose": "Purpose",
+      "legal_basis": "Legal basis",
+      "choose": "Choose an option",
+      "balancing": "Legitimate interest balancing",
+      "review_date": "Review date",
+      "retention_until": "Keep until",
+      "tags": "Tags",
+      "status": "Status",
+      "my_role": "My role"
+    },
+    "hints": {
+      "purpose": "Why this is being investigated. 10 to 2000 characters.",
+      "balancing": "Explain why your interest outweighs the rights of the people affected. At least 50 characters.",
+      "tags": "Comma-separated. Up to 20, each at most 50 characters."
+    },
+    "validation": {
+      "name": "The name is required and at most 200 characters.",
+      "purpose": "The purpose is required and must be 10 to 2000 characters.",
+      "legal_basis": "Choose a legal basis.",
+      "balancing": "With legitimate interest, the balancing text is required and at least 50 characters.",
+      "retention_required": "Say how long the case will be kept.",
+      "retention_future": "The retention date must be after today.",
+      "tags": "Up to 20 tags, each at most 50 characters."
+    }
+  },
+  "graphs": {
+    "title": "Graphs",
+    "empty": "This case has no graphs.",
+    "new_name": "Graph name",
+    "create": "Create graph",
+    "rename_named": "Rename graph {{name}}",
+    "delete_named": "Delete graph {{name}}",
+    "rename_title": "Rename graph",
+    "delete_title": "Delete graph",
+    "delete_body": "You are about to delete the graph \"{{name}}\". This cannot be undone.",
+    "delete_confirm": "Delete graph"
+  },
+  "members": {
+    "title": "Members",
+    "role_of": "Role of {{name}}",
+    "remove_named": "Remove {{name}}",
+    "user": "User",
+    "user_id": "User ID",
+    "role": "Role",
+    "add": "Add member"
+  },
+  "users": {
+    "title": "Users",
+    "new": "New user",
+    "username": "Username",
+    "password": "Initial password",
+    "role": "Role",
+    "create": "Create user",
+    "mfa": "MFA",
+    "mfa_on": "Enabled",
+    "mfa_off": "Not enabled",
+    "created": "Created",
+    "validation": {
+      "username": "3 to 32 characters: lowercase letters, digits, dot, hyphen and underscore.",
+      "password": "The password must be at least 12 characters."
+    }
+  },
+  "audit": {
+    "title": "Audit",
+    "action": "Action",
+    "case": "Case",
+    "all": "All",
+    "empty": "No entries for these filters.",
+    "when": "Date",
+    "actor": "Actor",
+    "target": "Target",
+    "details": "Details",
+    "pagination": "Audit pagination",
+    "newer": "Newer",
+    "older": "Older"
+  },
+  "account": {
+    "title": "My account",
+    "signed_as": "Signed in as",
+    "mfa_title": "Two-step verification (MFA)",
+    "mfa_on": "Two-step verification is enabled.",
+    "mfa_help": "Add a second layer of security with an authenticator app.",
+    "mfa_start": "Enable MFA",
+    "mfa_secret": "Secret (add it to your app)",
+    "mfa_uri": "otpauth URI",
+    "mfa_code": "Current code from your app",
+    "mfa_enable": "Confirm and enable",
+    "password_title": "Change password",
+    "current_password": "Current password",
+    "new_password": "New password",
+    "password_hint": "At least 12 characters.",
+    "password_short": "The new password must be at least 12 characters.",
+    "password_change": "Change password",
+    "password_changed": "Password changed. Your other sessions were signed out."
+  }
+}

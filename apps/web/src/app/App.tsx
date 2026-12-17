@@ -1,0 +1,68 @@
+import type { ReactNode } from 'react'
+import { useEffect } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
+import { useTranslation } from 'react-i18next'
+import { Navigate, Outlet, Route, Routes, useLocation } from 'react-router-dom'
+import { AccountPage } from '@/features/auth/AccountPage'
+import { LoginPage } from '@/features/auth/LoginPage'
+import { canSeeAudit, canSeeUsers, ME_KEY, useMe } from '@/features/auth/useAuth'
+import { AuditPage } from '@/features/admin/AuditPage'
+import { UsersPage } from '@/features/admin/UsersPage'
+import { CaseDetailPage } from '@/features/cases/CaseDetailPage'
+import { CaseFormPage } from '@/features/cases/CaseFormPage'
+import { CasesListPage } from '@/features/cases/CasesListPage'
+import { setUnauthorizedHandler } from '@/lib/api'
+import type { GlobalRole } from '@/lib/types'
+import { TopBar } from './TopBar'
+
+/** Un 401 en cualquier llamada deja la sesión en null y RequireAuth lleva al login. */
+function useUnauthorizedRedirect() {
+  const qc = useQueryClient()
+  useEffect(() => {
+    setUnauthorizedHandler(() => qc.setQueryData(ME_KEY, null))
+    return () => setUnauthorizedHandler(null)
+  }, [qc])
+}
+
+function Shell() {
+  const { t } = useTranslation()
+  const me = useMe()
+  const loc = useLocation()
+  useUnauthorizedRedirect()
+  if (me.isPending) return <p className="p-s6">{t('common.loading')}</p>
+  if (!me.data) return <Navigate to="/login" replace state={{ from: loc.pathname }} />
+  return (
+    <>
+      <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:z-50 focus:bg-panel focus:p-s2">
+        {t('nav.skip')}
+      </a>
+      <TopBar />
+      <main id="main" tabIndex={-1}>
+        <Outlet />
+      </main>
+    </>
+  )
+}
+
+function Guard({ allow, children }: { allow: (r: GlobalRole | undefined) => boolean; children: ReactNode }) {
+  const role = useMe().data?.role
+  return allow(role) ? <>{children}</> : <Navigate to="/cases" replace />
+}
+
+export function App() {
+  return (
+    <Routes>
+      <Route path="/login" element={<LoginPage />} />
+      <Route element={<Shell />}>
+        <Route path="/cases" element={<CasesListPage />} />
+        <Route path="/cases/new" element={<CaseFormPage />} />
+        <Route path="/cases/:id" element={<CaseDetailPage />} />
+        <Route path="/cases/:id/edit" element={<CaseFormPage />} />
+        <Route path="/users" element={<Guard allow={canSeeUsers}><UsersPage /></Guard>} />
+        <Route path="/audit" element={<Guard allow={canSeeAudit}><AuditPage /></Guard>} />
+        <Route path="/account" element={<AccountPage />} />
+      </Route>
+      <Route path="*" element={<Navigate to="/cases" replace />} />
+    </Routes>
+  )
+}

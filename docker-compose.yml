@@ -1,0 +1,101 @@
+name: rastro
+
+x-python-env: &python-env
+  DATABASE_URL: postgresql+asyncpg://rastro:${POSTGRES_PASSWORD:?define POSTGRES_PASSWORD en .env}@postgres:5432/rastro
+  REDIS_URL: redis://redis:6379/0
+  RASTRO_MASTER_KEY: ${RASTRO_MASTER_KEY:?define RASTRO_MASTER_KEY en .env}
+  RASTRO_PUBLIC_URL: ${RASTRO_PUBLIC_URL:-https://localhost}
+  RASTRO_TRUST_PROXY: "true"
+  RASTRO_LOG_LEVEL: ${RASTRO_LOG_LEVEL:-INFO}
+
+services:
+  caddy:
+    image: caddy:2-alpine
+    ports:
+      - "${RASTRO_HTTPS_PORT:-443}:443"
+      - "${RASTRO_HTTP_PORT:-80}:80"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+    environment:
+      RASTRO_SITE_ADDRESS: ${RASTRO_SITE_ADDRESS:-localhost}
+    depends_on:
+      api: { condition: service_healthy }
+      web: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "--no-check-certificate", "https://localhost/api/health"]
+      interval: 10s
+      retries: 6
+    restart: unless-stopped
+
+  web:
+    build: { context: apps/web }
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:8080/"]
+      interval: 10s
+      retries: 6
+    restart: unless-stopped
+
+  api:
+    build: { context: ., dockerfile: Dockerfile.python }
+    environment:
+      <<: *python-env
+      RASTRO_BOOTSTRAP_ADMIN_USER: ${RASTRO_BOOTSTRAP_ADMIN_USER:-}
+      RASTRO_BOOTSTRAP_ADMIN_PASSWORD: ${RASTRO_BOOTSTRAP_ADMIN_PASSWORD:-}
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/api/health').status == 200 else 1)"]
+      interval: 10s
+      retries: 10
+      start_period: 20s
+    read_only: true
+    tmpfs: [/tmp]
+    mem_limit: 512m
+    restart: unless-stopped
+
+  worker:
+    build: { context: ., dockerfile: Dockerfile.python }
+    command: ["arq", "rastro_worker.main.WorkerSettings"]
+    environment: *python-env
+    depends_on:
+      api: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "arq", "--check", "rastro_worker.main.WorkerSettings"]
+      interval: 15s
+      retries: 6
+      start_period: 20s
+    read_only: true
+    tmpfs: [/tmp]
+    mem_limit: 1g
+    restart: unless-stopped
+
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: rastro
+      POSTGRES_DB: rastro
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U rastro -d rastro"]
+      interval: 5s
+      retries: 20
+    mem_limit: 1g
+    restart: unless-stopped
+
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--save", "", "--appendonly", "no"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      retries: 20
+    mem_limit: 256m
+    restart: unless-stopped
+
+volumes:
+  pgdata:
+  caddy_data:

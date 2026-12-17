@@ -1,0 +1,96 @@
+"""Fixtures: Postgres y Redis reales (TEST_DATABASE_URL, TEST_REDIS_URL)."""
+
+import base64
+import os
+from collections.abc import AsyncIterator, Awaitable, Callable
+
+os.environ.setdefault(
+    "DATABASE_URL",
+    os.environ.get("TEST_DATABASE_URL", "postgresql+asyncpg://rastro:test@localhost:55432/rastro"),
+)
+os.environ.setdefault("REDIS_URL", os.environ.get("TEST_REDIS_URL", "redis://localhost:56379/1"))
+os.environ.setdefault("RASTRO_MASTER_KEY", base64.b64encode(b"k" * 32).decode())
+os.environ.setdefault("RASTRO_BOOTSTRAP_ADMIN_USER", "root")
+os.environ.setdefault("RASTRO_BOOTSTRAP_ADMIN_PASSWORD", "root-password-123")
+
+import httpx
+import pytest
+from asgi_lifespan import LifespanManager
+from sqlalchemy import text
+
+from rastro_api.bootstrap import ensure_bootstrap_admin
+from rastro_api.db.base import get_engine
+from rastro_api.main import app
+
+ADMIN = ("root", "root-password-123")
+PASSWORD = "una-clave-larga-1"
+CSRF = {"X-Rastro-CSRF": "1"}
+
+Client = httpx.AsyncClient
+MakeClient = Callable[..., Awaitable[httpx.AsyncClient]]
+
+
+@pytest.fixture(scope="session")
+async def started_app() -> AsyncIterator[None]:
+    async with LifespanManager(app):
+        yield
+
+
+@pytest.fixture(autouse=True)
+async def clean(started_app: None) -> AsyncIterator[None]:
+    async with get_engine().begin() as conn:
+        await conn.execute(text("TRUNCATE users, cases, case_members, graphs CASCADE"))
+    await app.state.redis.flushdb()
+    await ensure_bootstrap_admin()
+    yield
+
+
+def new_client() -> httpx.AsyncClient:
+    return httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=app), base_url="https://test", headers=CSRF
+    )
+
+
+@pytest.fixture
+async def anon() -> AsyncIterator[httpx.AsyncClient]:
+    async with new_client() as c:
+        yield c
+
+
+async def login(username: str, password: str = PASSWORD, **extra: str) -> httpx.AsyncClient:
+    c = new_client()
+    r = await c.post("/api/auth/login", json={"username": username, "password": password, **extra})
+    assert r.status_code == 200, r.text
+    return c
+
+
+@pytest.fixture
+async def admin() -> AsyncIterator[httpx.AsyncClient]:
+    c = await login(*ADMIN)
+    yield c
+    await c.aclose()
+
+
+@pytest.fixture
+def make_user(admin: httpx.AsyncClient) -> MakeClient:
+    """Crea un usuario con el rol dado y devuelve un cliente con su sesión."""
+
+    async def factory(username: str, role: str = "analyst") -> httpx.AsyncClient:
+        r = await admin.post(
+            "/api/users", json={"username": username, "password": PASSWORD, "role": role}
+        )
+        assert r.status_code == 201, r.text
+        return await login(username)
+
+    return factory
+
+
+def case_body(**over: object) -> dict[str, object]:
+    body: dict[str, object] = {
+        "name": "Caso de prueba",
+        "purpose": "Investigar la infraestructura de ejemplo.com",
+        "legal_basis": "internal_security",
+        "retention_until": "2099-01-01",
+    }
+    body.update(over)
+    return body

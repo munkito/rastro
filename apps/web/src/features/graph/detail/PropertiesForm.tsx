@@ -4,6 +4,12 @@ import type { EntityProperty } from '@/lib/catalog.generated'
 import { CommitField } from './fields'
 import { parseProp, propText } from './validate'
 
+/** «whois_info» → «Whois info»: etiqueta legible cuando la propiedad no tiene traducción propia. */
+export function humanize(name: string): string {
+  const s = name.replace(/[_-]+/g, ' ').replace(/([a-z])([A-Z])/g, '$1 $2').trim().toLowerCase()
+  return s.charAt(0).toUpperCase() + s.slice(1)
+}
+
 /**
  * Propiedades del tipo (catálogo) con su validación. La propiedad que da el valor de la entidad no
  * está aquí: se edita en el campo «Valor». Vacío y no obligatorio quita la propiedad.
@@ -19,7 +25,9 @@ export function PropertiesForm({
   disabled: boolean
   onChange: (next: Record<string, unknown>) => void
 }) {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
+  // `graph.property.<nombre>` es opcional: sin él se muestra el nombre legible
+  const label = (name: string) => (i18n.exists(`graph.property.${name}`) ? t(`graph.property.${name}`) : humanize(name))
   const set = (name: string, v: unknown) => {
     const next = { ...values }
     if (v === undefined) delete next[name]
@@ -31,11 +39,11 @@ export function PropertiesForm({
     <div className="grid gap-s3">
       {props.map((p) =>
         p.type === 'bool' ? (
-          <BoolField key={p.name} p={p} value={values[p.name]} disabled={disabled} onChange={(v) => set(p.name, v)} />
+          <BoolField key={p.name} label={label(p.name)} value={values[p.name]} disabled={disabled} onChange={(v) => set(p.name, v)} />
         ) : (
           <CommitField
             key={p.name}
-            label={p.required ? `${p.name} *` : p.name}
+            label={p.required ? `${label(p.name)} *` : label(p.name)}
             value={propText(values[p.name])}
             parse={(raw) => parseProp(p, raw)}
             onCommit={(v) => set(p.name, v)}
@@ -49,7 +57,7 @@ export function PropertiesForm({
   )
 }
 
-function BoolField({ p, value, disabled, onChange }: { p: EntityProperty; value: unknown; disabled: boolean; onChange: (v: boolean) => void }) {
+function BoolField({ label, value, disabled, onChange }: { label: string; value: unknown; disabled: boolean; onChange: (v: boolean) => void }) {
   const id = useId()
   return (
     <div className="flex items-center gap-s2">
@@ -63,7 +71,7 @@ function BoolField({ p, value, disabled, onChange }: { p: EntityProperty; value:
         className="size-4 accent-[var(--accent)]"
       />
       <label htmlFor={id} className="text-13 font-medium">
-        {p.name}
+        {label}
       </label>
     </div>
   )

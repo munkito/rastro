@@ -198,7 +198,7 @@
     "loading": "Cargando el grafo…",
     "load_error": "No se pudo cargar el grafo.",
     "canvas": "Lienzo del grafo",
-    "canvas_hint": "Doble clic en una entidad: editar su valor. Supr: borrar la selección. Mayús y arrastrar en el fondo: rectángulo. Alt y arrastrar: lazo. Ctrl y clic: añadir a la selección. Mayús y arrastrar de una entidad a otra: enlazarlas.",
+    "canvas_hint": "Flechas: pasar a la entidad más cercana. Intro: abrir su detalle. F2 o doble clic: editar su valor. Corchetes: pasar de enlace en enlace. Supr: borrar la selección. Mayús y arrastrar en el fondo: rectángulo. Alt y arrastrar: lazo. Ctrl y clic: añadir a la selección. Mayús y arrastrar de una entidad a otra: enlazarlas.",
     "readonly": "Solo lectura: tu rol no permite editar este grafo.",
     "category": {
       "infrastructure": "Infraestructura",
@@ -214,8 +214,9 @@
       "title": "Paleta de entidades",
       "search": "Buscar tipo",
       "empty": "Ningún tipo coincide con la búsqueda.",
-      "hint": "Arrastra un tipo al lienzo. Con el teclado, pulsa Intro sobre un tipo para crearlo en el centro.",
-      "item": "{{name}}, ejemplo {{sample}}"
+      "hint": "Arrastra un tipo al lienzo. Con el teclado: flechas para moverte por la lista e Intro para crearlo en el centro.",
+      "item": "{{name}}, ejemplo {{sample}}",
+      "close": "Cerrar la paleta"
     },
     "toolbar": {
       "label": "Herramientas del grafo",
@@ -232,15 +233,18 @@
       "list": "Vista de lista",
       "help": "Atajos de teclado",
       "pin_one": "Fijar la entidad",
-      "unpin_one": "Soltar la entidad"
+      "unpin_one": "Soltar la entidad",
+      "select_mode": "Modo selección: arrastrar dibuja un rectángulo",
+      "more": "Más acciones"
     },
     "status": {
       "saved": "Guardado",
       "syncing": "Guardando…",
-      "pending": "{{count}} pendientes",
       "offline": "Sin conexión: se reintenta solo",
-      "selected": "Seleccionado: {{entities}} entidades, {{links}} enlaces",
-      "stats": "{{entities}} entidades, {{links}} enlaces"
+      "selected": "Seleccionado: {{summary}}",
+      "active": "Entidad activa: {{value}}",
+      "pending_one": "{{count}} pendiente",
+      "pending_other": "{{count}} pendientes"
     },
     "detail": {
       "title": "Detalle",
@@ -252,33 +256,34 @@
       "note": "Nota",
       "note_empty": "Sin nota.",
       "note_edit": "Editar nota",
-      "note_count": "{{count}} de {{max}} caracteres. Admite markdown; el HTML se muestra como texto.",
-      "bookmark": "Bookmark",
+      "note_count": "{{count, number}} de {{max, number}} caracteres. Admite markdown; el HTML se muestra como texto.",
+      "bookmark": "Marcador",
       "mixed": "(valores distintos)",
       "weight": "Peso (0 a 100)",
       "no_properties": "Este tipo no tiene más propiedades.",
       "properties": "Propiedades",
-      "marks": "Bookmark y peso",
-      "overlays": "Overlays",
-      "overlays_empty": "Sin overlays.",
-      "overlay_n": "Overlay {{n}}",
+      "marks": "Marcador y peso",
+      "overlays": "Superposiciones",
+      "overlays_empty": "Sin superposiciones.",
+      "overlay_n": "Superposición {{n}}",
       "overlay_kind": "Tipo",
       "overlay_position": "Posición",
       "overlay_value": "Valor",
-      "overlay_remove": "Quitar el overlay {{n}}",
-      "overlay_add": "Añadir overlay",
+      "overlay_remove": "Quitar la superposición {{n}}",
+      "overlay_add": "Añadir superposición",
       "link_between": "Enlace entre",
-      "link_count": "Aparece {{count}} veces",
       "link_label": "Etiqueta",
       "link_direction": "Dirección",
       "link_style": "Estilo",
       "link_thickness": "Grosor (1 a 10)",
       "link_color": "Color",
       "link_color_reset": "Quitar el color",
-      "summary": "{{entities}} entidades, {{links}} enlaces",
       "common": "Acciones comunes",
-      "delete": "Borrar {{entities}} entidades y {{links}} enlaces",
-      "created": "Creada por {{who}} el {{when}}"
+      "delete": "Borrar {{summary}}",
+      "created": "Creada por {{who}} el {{when}}",
+      "link_count_one": "Aparece {{count}} vez",
+      "link_count_other": "Aparece {{count}} veces",
+      "close": "Cerrar el detalle"
     },
     "edit": {
       "label": "Valor de la entidad"
@@ -289,7 +294,6 @@
       "undo_failed": "No se pudo deshacer o rehacer: el grafo ha cambiado.",
       "fatal": "No se pudieron guardar los cambios ({{detail}}). Se han revertido.",
       "close": "Cerrar aviso",
-      "pasted": "{{count}} entidades creadas ({{ignored}} descartadas, {{duplicates}} repetidas).",
       "pasted_none": "No se encontró nada que pegar.",
       "pinned": "La entidad está fijada: suéltala para moverla.",
       "reason": {
@@ -297,10 +301,18 @@
         "duplicate_link": "Ese enlace ya existe.",
         "duplicate_tmp_id": "Identificador provisional repetido en el cambio.",
         "duplicate_op_id": "Ese cambio ya se había enviado."
-      }
+      },
+      "pasted_one": "Pegado: {{count, number}} entidad nueva.",
+      "pasted_other": "Pegado: {{count, number}} entidades nuevas.",
+      "pasted_merged_one": "{{count, number}} se fundió con una entidad existente.",
+      "pasted_merged_other": "{{count, number}} se fundieron con entidades existentes.",
+      "pasted_ignored_one": "{{count, number}} descartada",
+      "pasted_ignored_other": "{{count, number}} descartadas",
+      "pasted_repeated_one": "{{count, number}} repetida",
+      "pasted_repeated_other": "{{count, number}} repetidas"
     },
     "bookmark": {
-      "none": "Sin bookmark",
+      "none": "Sin marcador",
       "red": "Rojo",
       "orange": "Naranja",
       "yellow": "Amarillo",
@@ -359,13 +371,14 @@
       "source": "Fuente",
       "date": "Fecha",
       "author": "Autor",
-      "copy": "Copiar el SHA-256"
+      "copy": "Copiar el SHA-256",
+      "empty_link": "Sin procedencia: este enlace se creó a mano. Los enlaces que añadan las transformaciones (F2) mostrarán aquí de dónde vienen."
     },
     "list": {
       "title": "Lista de entidades",
       "grid": "Entidades del grafo",
       "only_selected": "Solo la selección",
-      "count": "{{shown}} de {{total}}",
+      "count": "{{shown, number}} de {{total, number}}",
       "close": "Cerrar la lista",
       "filter": "Filtrar {{col}}",
       "any": "Todos",
@@ -373,7 +386,7 @@
       "col": {
         "type": "Tipo",
         "value": "Valor",
-        "bookmark": "Bookmark",
+        "bookmark": "Marcador",
         "weight": "Peso",
         "created": "Creado",
         "author": "Autor"
@@ -384,19 +397,21 @@
       "help": "Una entidad por línea, o varias separadas por espacios o comas. Cada una toma el tipo que detecta el catálogo; lo que no casa se guarda como frase.",
       "label": "Texto con las entidades",
       "placeholder": "192.0.2.1\nejemplo.com\nana@ejemplo.com",
-      "preview": "{{count}} entidades detectadas",
-      "skipped": "{{ignored}} descartadas y {{duplicates}} repetidas.",
-      "create": "Crear {{count}} entidades"
+      "preview_one": "{{count, number}} entidad detectada",
+      "preview_other": "{{count, number}} entidades detectadas",
+      "create_one": "Crear {{count, number}} entidad",
+      "create_other": "Crear {{count, number}} entidades"
     },
     "shortcuts": {
       "title": "Atajos de teclado",
       "close": "Cerrar",
-      "mouse": "Con el ratón: arrastra un tipo de la paleta al lienzo, doble clic en una entidad para editarla, Mayús y arrastrar para un rectángulo, Alt y arrastrar para un lazo, Ctrl y clic para sumar a la selección.",
+      "mouse": "Con el ratón: arrastra un tipo de la paleta al lienzo, doble clic en una entidad para editarla, Mayús y arrastrar para un rectángulo, Alt y arrastrar para un lazo, Ctrl y clic para añadir a la selección. En pantallas táctiles, el «Modo selección» de la barra hace que arrastrar dibuje el rectángulo.",
       "group": {
         "selection": "Selección",
         "edit": "Edición",
         "view": "Vista",
-        "help": "Ayuda"
+        "help": "Ayuda",
+        "navigate": "Teclado en el lienzo"
       },
       "help": "Mostrar esta ayuda",
       "selectAll": "Seleccionar todo",
@@ -411,7 +426,20 @@
       "fit": "Ver todo el grafo",
       "toggleList": "Abrir o cerrar la lista",
       "toggleDetail": "Abrir o cerrar el detalle",
-      "togglePalette": "Abrir o cerrar la paleta"
-    }
+      "togglePalette": "Abrir o cerrar la paleta",
+      "navigate": "Ir a la entidad más cercana en esa dirección",
+      "openDetail": "Abrir el detalle de la entidad activa",
+      "nextLink": "Seleccionar el enlace siguiente de la entidad activa",
+      "prevLink": "Seleccionar el enlace anterior de la entidad activa",
+      "single_label": "Atajos de una sola tecla (P, F, L, D, B, Mayús+F)",
+      "single_help": "Solo actúan con el foco en el lienzo o en la página del grafo, nunca al escribir. Desactívalos si usas dictado por voz o un teclado adaptado; los atajos con Ctrl siguen funcionando. El ajuste se guarda en este navegador."
+    },
+    "count": {
+      "entities_one": "{{count, number}} entidad",
+      "entities_other": "{{count, number}} entidades",
+      "links_one": "{{count, number}} enlace",
+      "links_other": "{{count, number}} enlaces"
+    },
+    "skip": "Saltar al lienzo"
   }
 }

@@ -1,6 +1,6 @@
 import type { EntityType } from '@/lib/catalog.generated'
 import { describe, expect, it } from 'vitest'
-import { buildDetectors, detectType, gridPositions, MAX_PASTE, parsePaste } from './detect'
+import { buildDetectors, detectType, gridPositions, MAX_PASTE, MIN_SPACING, parsePaste, spacingFor } from './detect'
 import { DETECT_TYPES } from './detectFixtures'
 
 const det = buildDetectors(DETECT_TYPES)
@@ -98,5 +98,21 @@ describe('gridPositions', () => {
     expect(Math.max(...xs)).toBe(110)
     expect(new Set(p.map((q) => `${q.x},${q.y}`)).size).toBe(9)
     expect(gridPositions(0, 0, 0)).toEqual([])
+  })
+})
+
+describe('separación de la rejilla de pegado', () => {
+  it('por defecto deja al menos 120 px entre nodos', () => {
+    expect(MIN_SPACING).toBe(120)
+    const p = gridPositions(4, 0, 0)
+    expect(Math.abs(p[1]!.x - p[0]!.x)).toBeGreaterThanOrEqual(120)
+  })
+
+  it('crece con las etiquetas largas, con tope, y nunca baja de 120', () => {
+    expect(spacingFor([])).toBe(120)
+    expect(spacingFor(['a.com', '10.0.0.1'])).toBe(120)
+    expect(spacingFor(['x'.repeat(30)])).toBeGreaterThan(120)
+    expect(spacingFor(['x'.repeat(30)])).toBeLessThan(spacingFor(['x'.repeat(40)]))
+    expect(spacingFor(['x'.repeat(2000)])).toBe(280)
   })
 })

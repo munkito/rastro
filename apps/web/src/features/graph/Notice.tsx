@@ -1,12 +1,29 @@
 import { useEffect } from 'react'
+import type { TFunction } from 'i18next'
 import { X } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Alert } from '@/ui/Alert'
+import { skippedSummary } from './counts'
 import { useGraphStore } from './store'
+import type { StoreNotice } from './store'
 
 const AUTO_CLOSE_MS = 6000
 /** Errores de la API con texto propio (F1.md §3). */
 const KNOWN_REASONS = ['self_link', 'duplicate_link', 'duplicate_tmp_id', 'duplicate_op_id']
+
+type Pasted = Extract<StoreNotice, { code: 'pasted' }>
+
+/** «Pegado: 3 entidades nuevas. 1 se fundió con una existente. 2 descartadas, 1 repetida.» */
+function pastedText(t: TFunction, n: Pasted): string {
+  const skipped = skippedSummary(t, n.ignored, n.duplicates)
+  return [
+    t('graph.notice.pasted', { count: n.created }),
+    n.merged > 0 && t('graph.notice.pasted_merged', { count: n.merged }),
+    skipped && `${skipped.charAt(0).toUpperCase()}${skipped.slice(1)}.`,
+  ]
+    .filter(Boolean)
+    .join(' ')
+}
 
 /**
  * Aviso de lo que se descartó, rechazó o hizo (pegar, fijar). Los errores no se cierran solos
@@ -33,22 +50,22 @@ export function NoticeToast() {
         : n.code === 'undo_failed'
           ? t('graph.notice.undo_failed')
           : n.code === 'pasted'
-            ? n.created
-              ? t('graph.notice.pasted', { count: n.created, ignored: n.ignored, duplicates: n.duplicates })
+            ? n.created || n.merged
+              ? pastedText(t, n)
               : t('graph.notice.pasted_none')
             : n.code === 'pinned'
               ? t('graph.notice.pinned')
               : t('graph.notice.dropped')
   return (
     <div className="absolute bottom-s4 right-s4 z-30 flex max-w-sm items-start gap-s1 shadow-float">
-      <Alert kind={n.code === 'pasted' && n.created ? 'ok' : info ? 'info' : 'error'} className="min-w-0">
+      <Alert kind={n.code === 'pasted' && n.created + n.merged > 0 ? 'ok' : info ? 'info' : 'error'} className="min-w-0">
         {text}
       </Alert>
       <button
         type="button"
         aria-label={t('graph.notice.close')}
         onClick={dismiss}
-        className="inline-flex size-8 shrink-0 items-center justify-center rounded-md bg-panel hover:bg-panel-2"
+        className="inline-flex size-11 shrink-0 items-center justify-center rounded-md bg-panel hover:bg-panel-2 pointer-fine:size-8"
       >
         <X size={16} strokeWidth={1.75} aria-hidden />
       </button>

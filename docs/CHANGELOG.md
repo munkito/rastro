@@ -29,6 +29,16 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 - Deshacer y rehacer ilimitados con operaciones inversas, con test de propiedades (fast-check). `move` con debounce de 500 ms.
 - Edición del valor (doble clic, Intro o F2), borrado, enlaces (Mayús y arrastrar), pin, y multiselección con rectángulo, lazo y Ctrl+clic.
 
+### F1: revisión de interfaz y E2E
+
+- Revisión independiente del grafo contra la API real: 20.000 entidades y 30.000 enlaces a 56–60 fps, sin errores de consola, y contraste AA en los dos temas. Corregidos sus 16 hallazgos, entre ellos:
+  - **Gestos rotos.** Rectángulo, lazo y Mayús+arrastrar para enlazar no se dibujaban ni funcionaban: sigma detiene `pointermove`, así que ahora se escucha en fase de captura.
+  - **Lienzo en blanco** al abrir la lista o redimensionar.
+  - **Primera entidad fuera de pantalla** en un grafo vacío.
+  - Teclado: tabindex itinerante en la paleta, «Saltar al lienzo», flechas entre vecinos, Intro abre el detalle y `[` `]` recorren los enlaces. Los atajos de una tecla solo actúan en el lienzo y se pueden desactivar (WCAG 2.1.4).
+  - Móvil: «Modo selección», barra en una fila, cierre en las hojas y objetivos de 44 px. Etiquetas sin solapes, plurales y textos en inglés.
+- **E2E con Playwright** (`apps/web/e2e`, `npm run e2e`, contra la pila en marcha): 13 escenarios, entre ellos pegar 1.000 líneas en menos de 3 s (medido: 0,4–0,9 s), persistencia tras recargar, fusión y gestos con ratón real.
+
 ### F1: pruebas adversariales de la API del grafo
 
 - 751 casos de caja negra (permisos, fusión, límites, aislamiento, concurrencia y autoría). Corregido lo que encontraron:

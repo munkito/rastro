@@ -41,7 +41,8 @@ describe('paridad de i18n', () => {
     for (const f of sources(SRC)) {
       const text = readFileSync(f, 'utf8')
       for (const m of text.matchAll(/\bt\(\s*'([a-z_.]+)'/g)) {
-        if (!known.has(m[1]!)) missing.push(`${f}: ${m[1]}`)
+        // las claves con plural (`x_one`, `x_other`) se piden sin sufijo
+        if (!known.has(m[1]!) && !known.has(`${m[1]}_one`) && !known.has(`${m[1]}_other`)) missing.push(`${f}: ${m[1]}`)
       }
     }
     expect(missing).toEqual([])

@@ -18,10 +18,10 @@ const asItem = (x: unknown): ProvenanceItem => (x && typeof x === 'object' ? (x 
 const isHttp = (u: string | undefined) => Boolean(u && /^https?:\/\//i.test(u))
 
 /** Tarjetas de procedencia de DESIGN_SYSTEM §7: transform y versión, fuente, fecha, usuario y SHA-256. */
-export function Provenance({ items }: { items: unknown[] | undefined }) {
+export function Provenance({ items, kind = 'entity' }: { items: unknown[] | undefined; kind?: 'entity' | 'link' }) {
   const { t, i18n } = useTranslation()
   const list = (items ?? []).map(asItem)
-  if (!list.length) return <p className="text-ink-2">{t('graph.provenance.empty')}</p>
+  if (!list.length) return <p className="text-ink-2">{t(kind === 'link' ? 'graph.provenance.empty_link' : 'graph.provenance.empty')}</p>
   const fmt = (d: string) => {
     const x = new Date(d)
     return Number.isNaN(x.getTime()) ? d : x.toLocaleString(i18n.language)
@@ -69,7 +69,7 @@ export function Provenance({ items }: { items: unknown[] | undefined }) {
                 aria-label={t('graph.provenance.copy')}
                 title={t('graph.provenance.copy')}
                 onClick={() => void navigator.clipboard?.writeText(p.raw_response_sha256!)}
-                className="inline-flex size-8 items-center justify-center rounded-md hover:bg-panel-2"
+                className="inline-flex size-11 items-center justify-center rounded-md hover:bg-panel-2 pointer-fine:size-8"
               >
                 <Copy size={16} strokeWidth={1.75} aria-hidden />
               </button>

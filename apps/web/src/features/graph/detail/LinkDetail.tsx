@@ -60,7 +60,7 @@ export function LinkDetail({ link }: { link: Link }) {
         <ColorField value={colored ? link.color! : null} disabled={readOnly} onCommit={(c) => set({ color: c })} />
       </div>
       <Section title={t('graph.provenance.title')}>
-        <Provenance items={link.provenance} />
+        <Provenance items={link.provenance} kind="link" />
       </Section>
     </div>
   )

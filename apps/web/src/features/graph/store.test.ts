@@ -108,4 +108,27 @@ describe('store del grafo', () => {
     st().select(['a'], 'toggle')
     expect(st().selection).toEqual(['b'])
   })
+
+  it('el aviso de pegado separa las entidades nuevas de las fundidas con existentes', async () => {
+    const server = new FakeServer()
+    server.seed([entity('x', { value: 'ejemplo.com', value_norm: 'ejemplo.com' })])
+    await st().open({ transport: server, types: TYPES, icons: {}, readOnly: false })
+    st().pasteText('ejemplo.com\n192.0.2.9\nejemplo.org', { x: 0, y: 0 })
+    expect(st().notice).toMatchObject({ code: 'pasted', created: 3, merged: 0 })
+    await st().engine!.drain()
+    expect(st().notice).toMatchObject({ code: 'pasted', created: 2, merged: 1, duplicates: 0, ignored: 0 })
+  })
+
+  it('el modo selección es un ajuste del almacén y la entidad activa es la última marcada', async () => {
+    await openStore()
+    expect(st().selectMode).toBe(false)
+    st().setSelectMode(true)
+    expect(st().selectMode).toBe(true)
+    st().select(['a', 'b'])
+    expect(st().anchor).toBe('b')
+    st().select(['b'], 'toggle')
+    expect(st().anchor).toBe('a')
+    st().select([])
+    expect(st().anchor).toBeNull()
+  })
 })

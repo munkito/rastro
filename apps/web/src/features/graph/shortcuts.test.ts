@@ -53,4 +53,23 @@ describe('registro de atajos', () => {
     expect(inCanvas(c)).toBe(true)
     expect(inCanvas(document.createElement('div'))).toBe(false)
   })
+
+  it('los atajos de una tecla con alcance global se marcan para poder desactivarlos (WCAG 2.1.4)', () => {
+    const single = SHORTCUTS.filter((s) => s.single).map((s) => s.combos.join())
+    expect(single.sort()).toEqual(['b', 'd', 'f', 'l', 'p', 'shift+f'])
+    // los del lienzo solo actúan con el foco en él: exentos; los que llevan Ctrl, también
+    for (const s of SHORTCUTS.filter((x) => x.scope === 'canvas' || x.combos.every((c) => c.startsWith('mod')))) expect(s.single, s.id).toBeFalsy()
+    expect(SHORTCUTS.find((s) => s.id === 'help')?.single).toBeFalsy()
+  })
+
+  it('teclado en el lienzo: flechas, Intro al detalle, F2 edita y [ ] recorren los enlaces', () => {
+    expect(shortcutFor(key('ArrowLeft'))?.id).toBe('navigate')
+    expect(shortcutFor(key('ArrowDown'))?.id).toBe('navigate')
+    expect(shortcutFor(key('Enter'))?.id).toBe('openDetail')
+    expect(shortcutFor(key('F2'))?.id).toBe('edit')
+    expect(shortcutFor(key(']'))?.id).toBe('nextLink')
+    expect(shortcutFor(key('['))?.id).toBe('prevLink')
+    for (const id of ['navigate', 'openDetail', 'nextLink', 'prevLink']) expect(SHORTCUTS.find((s) => s.id === id)?.scope).toBe('canvas')
+    expect(formatCombo('arrowup', 'es')).toBe('↑')
+  })
 })

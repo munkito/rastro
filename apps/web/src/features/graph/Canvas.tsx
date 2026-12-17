@@ -3,8 +3,12 @@ import type { MutableRefObject } from 'react'
 import { useTranslation } from 'react-i18next'
 import type Sigma from 'sigma'
 import { useTheme } from '@/app/theme'
+import { cn } from '@/ui/cn'
+import { installE2eHook } from './e2eHook'
 import { bindInteractions } from './interactions'
 import type { Overlay } from './interactions'
+import { nearestInDirection } from './navigate'
+import type { Dir } from './navigate'
 import { NodeEditor } from './NodeEditor'
 import { OverlayView } from './OverlayView'
 import { createSigma, stylesFor } from './sigmaConfig'
@@ -20,7 +24,14 @@ export interface CanvasApi {
   /** Centro de la vista en coordenadas del grafo. */
   center(): Pt
   fromClient(clientX: number, clientY: number): Pt
+  /** Entidad vecina más cercana en esa dirección (o la más cercana al centro si no hay origen). */
+  neighbor(from: string | null, dir: Dir): string | null
+  /** Mueve la vista solo si la entidad queda fuera de ella. */
+  reveal(id: string): void
 }
+
+/** Cámara por defecto: con 1 unidad = 1 px, el origen del grafo cae en el centro de la vista. */
+const HOME = { x: 0.5, y: 0.5, ratio: 1 } as const
 
 /** Isla de sigma: el grafo de graphology vive en el store y sigma solo lo dibuja. */
 export function Canvas({ apiRef }: { apiRef: MutableRefObject<CanvasApi | null> }) {
@@ -31,6 +42,8 @@ export function Canvas({ apiRef }: { apiRef: MutableRefObject<CanvasApi | null> 
   const selection = useGraphStore((s) => s.selection)
   const linkSel = useGraphStore((s) => s.linkSel)
   const editing = useGraphStore((s) => s.editing)
+  const selectMode = useGraphStore((s) => s.selectMode)
+  const anchor = useGraphStore((s) => s.anchor)
   const wrap = useRef<HTMLDivElement>(null)
   const box = useRef<HTMLDivElement>(null)
   const sigmaRef = useRef<Sigma | null>(null)
@@ -55,13 +68,51 @@ export function Canvas({ apiRef }: { apiRef: MutableRefObject<CanvasApi | null> 
     const frame = (b: Box, duration: number) => {
       const { width, height } = sigma.getDimensions()
       const mid = sigma.graphToFramedGraph({ x: (b.x0 + b.x1) / 2, y: (b.y0 + b.y1) / 2 })
-      const ratio = Math.min(20, Math.max(0.05, Math.max((b.x1 - b.x0) / width, (b.y1 - b.y0) / height) * 2.2, 0.25))
+      const spread = Math.max((b.x1 - b.x0) / width, (b.y1 - b.y0) / height)
+      // un solo punto (extensión 0) no se acerca al máximo: se queda a escala 1
+      const ratio = spread === 0 ? 1 : Math.min(20, Math.max(0.05, spread * FIT_MARGIN, 0.25))
       void sigma.getCamera().animate({ x: mid.x, y: mid.y, ratio }, { duration })
     }
     const fit = () => {
       const b = bounds(sigma)
-      if (!b) return void sigma.getCamera().setState({ x: 0.5, y: 0.5, ratio: 1 })
+      if (!b) return void sigma.getCamera().setState(HOME)
       frame(b, 0)
+    }
+    // Con el grafo vacío sigma no tiene con qué normalizar y `viewportToGraph` es degenerado:
+    // se resuelve a mano (1 px = 1 unidad, origen en el centro, y hacia arriba, cámara a escala 1).
+    const empty = () => graph.order === 0
+    const center = (): Pt => {
+      const { width, height } = sigma.getDimensions()
+      return empty() ? { x: 0, y: 0 } : sigma.viewportToGraph({ x: width / 2, y: height / 2 })
+    }
+    const fromClient = (cx: number, cy: number): Pt => {
+      const r = el.getBoundingClientRect()
+      const px = cx - r.left
+      const py = cy - r.top
+      if (!empty()) return sigma.viewportToGraph({ x: px, y: py })
+      sigma.getCamera().setState(HOME)
+      const { width, height } = sigma.getDimensions()
+      // el eje y de sigma sube: la pantalla baja (medido con los E2E sobre el navegador real)
+      return { x: px - width / 2, y: height / 2 - py }
+    }
+    const screenPoints = function* () {
+      for (const id of graph.nodes()) {
+        const a = graph.getNodeAttributes(id)
+        const p = sigma.graphToViewport({ x: a.x as number, y: a.y as number })
+        yield { id, x: p.x, y: p.y }
+      }
+    }
+    const neighbor = (from: string | null, dir: Dir): string | null => {
+      const { width, height } = sigma.getDimensions()
+      const origin = from && graph.hasNode(from) ? sigma.graphToViewport({ x: graph.getNodeAttribute(from, 'x') as number, y: graph.getNodeAttribute(from, 'y') as number }) : null
+      return nearestInDirection(screenPoints(), origin && from ? { id: from, ...origin } : null, dir, { x: width / 2, y: height / 2 })
+    }
+    const reveal = (id: string) => {
+      if (!graph.hasNode(id)) return
+      const { width, height } = sigma.getDimensions()
+      const p = sigma.graphToViewport({ x: graph.getNodeAttribute(id, 'x') as number, y: graph.getNodeAttribute(id, 'y') as number })
+      const m = 40
+      if (p.x < m || p.y < m || p.x > width - m || p.y > height - m) focus([id])
     }
     const focus = (ids: string[]) => {
       const b = bounds(sigma, ids)
@@ -79,18 +130,23 @@ export function Canvas({ apiRef }: { apiRef: MutableRefObject<CanvasApi | null> 
       zoomOut: () => void sigma.getCamera().zoomOut({ duration: 180 }),
       fit,
       focus,
-      center: () => sigma.viewportToGraph({ x: sigma.getDimensions().width / 2, y: sigma.getDimensions().height / 2 }),
-      fromClient: (cx, cy) => {
-        const r = el.getBoundingClientRect()
-        return sigma.viewportToGraph({ x: cx - r.left, y: cy - r.top })
-      },
+      center,
+      fromClient,
+      neighbor,
+      reveal,
     }
     const unbind = bindInteractions(sigma, setOverlay)
-    const ro = new ResizeObserver(() => sigma.resize())
+    const unprobe = installE2eHook(sigma)
+    // Tras `resize` hay que pedir un dibujo: sin él el lienzo se queda en blanco al abrir la lista.
+    const ro = new ResizeObserver(() => {
+      sigma.resize()
+      sigma.scheduleRender()
+    })
     ro.observe(el)
     force((n) => n + 1)
     return () => {
       unbind()
+      unprobe()
       ro.disconnect()
       sigma.kill()
       sigmaRef.current = null
@@ -148,7 +204,10 @@ export function Canvas({ apiRef }: { apiRef: MutableRefObject<CanvasApi | null> 
         const p = apiRef.current.fromClient(e.clientX, e.clientY)
         useGraphStore.getState().create(type, p.x, p.y)
       }}
-      className="relative h-full w-full overflow-hidden bg-canvas outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent"
+      className={cn(
+        'relative h-full w-full touch-none overflow-hidden bg-canvas outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent',
+        selectMode && 'cursor-crosshair',
+      )}
     >
       <div ref={box} className="absolute inset-0" />
       <OverlayView o={overlay} />
@@ -166,12 +225,18 @@ export function Canvas({ apiRef }: { apiRef: MutableRefObject<CanvasApi | null> 
           }}
         />
       )}
+      <p role="status" className="sr-only">
+        {anchor && graph.hasNode(anchor) ? t('graph.status.active', { value: graph.getNodeAttribute(anchor, 'label') as string }) : ''}
+      </p>
       <p id="graph-canvas-hint" className="sr-only">
         {t('graph.canvas_hint')}
       </p>
     </div>
   )
 }
+
+/** Margen del «ver todo»: el conjunto ocupa ≈ 87 % de la vista. */
+const FIT_MARGIN = 1.15
 
 interface Box {
   x0: number

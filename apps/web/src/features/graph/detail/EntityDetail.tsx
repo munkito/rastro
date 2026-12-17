@@ -22,7 +22,8 @@ export function EntityDetail({ entity: e }: { entity: Entity }) {
   const ty = types[e.type_id]
   const set = (p: Partial<Entity>) => patch([e.id], p)
   const valueProp = ty?.properties.find((p) => p.name === ty.value_property)
-  const others = (ty?.properties ?? []).filter((p) => p.name !== ty?.value_property)
+  // `value` viene heredado de rastro.Unknown y no es de los subtipos: solo es el campo «Valor» si lo declara `value_property`
+  const others = (ty?.properties ?? []).filter((p) => p.name !== ty?.value_property && (p.name !== 'value' || ty?.value_property === 'value'))
   const color = ty ? CATEGORY_COLORS[ty.category] : UNKNOWN_COLOR
   const when = (d?: string) => (d && !Number.isNaN(Date.parse(d)) ? new Date(d).toLocaleString(i18n.language) : null)
   return (

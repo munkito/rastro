@@ -14,7 +14,6 @@
   }
   body {
     @apply bg-bg font-sans text-14 text-ink antialiased;
-    overflow-x: hidden;
   }
   :focus-visible {
     outline: 2px solid var(--accent);

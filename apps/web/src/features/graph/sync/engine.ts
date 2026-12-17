@@ -22,8 +22,8 @@ export interface EngineOptions {
   moveDelay?: number
   moveTimers?: MoveTimers
   onNotice?: (n: Notice) => void
-  /** Id provisional → definitivo, para conservar la selección. */
-  onIdMap?: (map: ReadonlyMap<string, string>) => void
+  /** Id provisional → definitivo, para conservar la selección. `merged`: los provisionales que el servidor fundió con una entidad ya existente. */
+  onIdMap?: (map: ReadonlyMap<string, string>, merged: ReadonlySet<string>) => void
   onChange?: () => void
 }
 
@@ -61,6 +61,7 @@ export class GraphEngine {
   status: SyncStatus = 'idle'
 
   private pending: PendingOp[] = []
+  private readonly mergedTmp = new Set<string>()
   private readonly actions = new Map<number, ActionRec>()
   private nextAction = 1
   private undoStack: OpBody[][] = []
@@ -286,7 +287,8 @@ export class GraphEngine {
   private finishRebase(map: Map<string, string>): void {
     if (map.size) this.pending = this.pending.map((p) => ({ ...p, op: remapOp(p.op, map) as Op }))
     this.reapplyAll()
-    if (map.size) this.opts.onIdMap?.(map)
+    if (map.size) this.opts.onIdMap?.(map, new Set(this.mergedTmp))
+    this.mergedTmp.clear()
     this.emit()
   }
 
@@ -349,6 +351,7 @@ export class GraphEngine {
           break
         case 'id_map':
           map.set(f.tmp_id, f.id)
+          if (f.merged) this.mergedTmp.add(f.tmp_id)
           break
       }
     }

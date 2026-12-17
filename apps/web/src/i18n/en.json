@@ -198,7 +198,7 @@
     "loading": "Loading graph…",
     "load_error": "The graph could not be loaded.",
     "canvas": "Graph canvas",
-    "canvas_hint": "Double-click an entity: edit its value. Delete: remove the selection. Shift and drag on the background: rectangle. Alt and drag: lasso. Ctrl and click: add to the selection. Shift and drag from one entity to another: link them.",
+    "canvas_hint": "Arrows: go to the nearest entity. Enter: open its detail. F2 or double-click: edit its value. Square brackets: step through its links. Delete: remove the selection. Shift and drag on the background: rectangle. Alt and drag: lasso. Ctrl and click: add to the selection. Shift and drag from one entity to another: link them.",
     "readonly": "Read only: your role does not allow editing this graph.",
     "category": {
       "infrastructure": "Infrastructure",
@@ -214,8 +214,9 @@
       "title": "Entity palette",
       "search": "Search type",
       "empty": "No type matches the search.",
-      "hint": "Drag a type onto the canvas. With the keyboard, press Enter on a type to create it at the center.",
-      "item": "{{name}}, example {{sample}}"
+      "hint": "Drag a type onto the canvas. With the keyboard: arrow keys to move through the list and Enter to create it at the center.",
+      "item": "{{name}}, example {{sample}}",
+      "close": "Close the palette"
     },
     "toolbar": {
       "label": "Graph tools",
@@ -232,15 +233,18 @@
       "list": "List view",
       "help": "Keyboard shortcuts",
       "pin_one": "Pin the entity",
-      "unpin_one": "Unpin the entity"
+      "unpin_one": "Unpin the entity",
+      "select_mode": "Selection mode: dragging draws a rectangle",
+      "more": "More actions"
     },
     "status": {
       "saved": "Saved",
       "syncing": "Saving…",
-      "pending": "{{count}} pending",
       "offline": "Offline: retrying automatically",
-      "selected": "Selected: {{entities}} entities, {{links}} links",
-      "stats": "{{entities}} entities, {{links}} links"
+      "selected": "Selected: {{summary}}",
+      "active": "Active entity: {{value}}",
+      "pending_one": "{{count}} pending",
+      "pending_other": "{{count}} pending"
     },
     "detail": {
       "title": "Detail",
@@ -252,7 +256,7 @@
       "note": "Note",
       "note_empty": "No note.",
       "note_edit": "Edit note",
-      "note_count": "{{count}} of {{max}} characters. Markdown is supported; HTML is shown as text.",
+      "note_count": "{{count, number}} of {{max, number}} characters. Markdown is supported; HTML is shown as text.",
       "bookmark": "Bookmark",
       "mixed": "(different values)",
       "weight": "Weight (0 to 100)",
@@ -268,17 +272,18 @@
       "overlay_remove": "Remove overlay {{n}}",
       "overlay_add": "Add overlay",
       "link_between": "Link between",
-      "link_count": "Appears {{count}} times",
       "link_label": "Label",
       "link_direction": "Direction",
       "link_style": "Style",
       "link_thickness": "Thickness (1 to 10)",
       "link_color": "Color",
       "link_color_reset": "Remove the color",
-      "summary": "{{entities}} entities, {{links}} links",
       "common": "Common actions",
-      "delete": "Delete {{entities}} entities and {{links}} links",
-      "created": "Created by {{who}} on {{when}}"
+      "delete": "Delete {{summary}}",
+      "created": "Created by {{who}} on {{when}}",
+      "link_count_one": "Appears {{count}} time",
+      "link_count_other": "Appears {{count}} times",
+      "close": "Close the detail"
     },
     "edit": {
       "label": "Entity value"
@@ -289,7 +294,6 @@
       "undo_failed": "Could not undo or redo: the graph has changed.",
       "fatal": "Your changes could not be saved ({{detail}}). They were rolled back.",
       "close": "Dismiss notice",
-      "pasted": "{{count}} entities created ({{ignored}} discarded, {{duplicates}} repeated).",
       "pasted_none": "Nothing found to paste.",
       "pinned": "The entity is pinned: unpin it to move it.",
       "reason": {
@@ -297,7 +301,15 @@
         "duplicate_link": "That link already exists.",
         "duplicate_tmp_id": "Provisional id repeated in the change.",
         "duplicate_op_id": "That change was already sent."
-      }
+      },
+      "pasted_one": "Pasted: {{count, number}} new entity.",
+      "pasted_other": "Pasted: {{count, number}} new entities.",
+      "pasted_merged_one": "{{count, number}} was merged with an existing entity.",
+      "pasted_merged_other": "{{count, number}} were merged with existing entities.",
+      "pasted_ignored_one": "{{count, number}} discarded",
+      "pasted_ignored_other": "{{count, number}} discarded",
+      "pasted_repeated_one": "{{count, number}} repeated",
+      "pasted_repeated_other": "{{count, number}} repeated"
     },
     "bookmark": {
       "none": "No bookmark",
@@ -359,13 +371,14 @@
       "source": "Source",
       "date": "Date",
       "author": "Author",
-      "copy": "Copy the SHA-256"
+      "copy": "Copy the SHA-256",
+      "empty_link": "No provenance: this link was created by hand. Links added by transforms (F2) will show where they come from here."
     },
     "list": {
       "title": "Entity list",
       "grid": "Graph entities",
       "only_selected": "Selection only",
-      "count": "{{shown}} of {{total}}",
+      "count": "{{shown, number}} of {{total, number}}",
       "close": "Close the list",
       "filter": "Filter {{col}}",
       "any": "All",
@@ -384,19 +397,21 @@
       "help": "One entity per line, or several separated by spaces or commas. Each gets the type the catalog detects; anything that does not match is saved as a phrase.",
       "label": "Text with the entities",
       "placeholder": "192.0.2.1\nexample.com\nana@example.com",
-      "preview": "{{count}} entities detected",
-      "skipped": "{{ignored}} discarded and {{duplicates}} repeated.",
-      "create": "Create {{count}} entities"
+      "preview_one": "{{count, number}} entity detected",
+      "preview_other": "{{count, number}} entities detected",
+      "create_one": "Create {{count, number}} entity",
+      "create_other": "Create {{count, number}} entities"
     },
     "shortcuts": {
       "title": "Keyboard shortcuts",
       "close": "Close",
-      "mouse": "With the mouse: drag a type from the palette onto the canvas, double-click an entity to edit it, Shift and drag for a rectangle, Alt and drag for a lasso, Ctrl and click to add to the selection.",
+      "mouse": "With the mouse: drag a type from the palette onto the canvas, double-click an entity to edit it, Shift and drag for a rectangle, Alt and drag for a lasso, Ctrl and click to add to the selection. On touch screens, the «Selection mode» button in the toolbar makes dragging draw the rectangle.",
       "group": {
         "selection": "Selection",
         "edit": "Editing",
         "view": "View",
-        "help": "Help"
+        "help": "Help",
+        "navigate": "Keyboard on the canvas"
       },
       "help": "Show this help",
       "selectAll": "Select all",
@@ -411,7 +426,20 @@
       "fit": "Fit the whole graph",
       "toggleList": "Open or close the list",
       "toggleDetail": "Open or close the detail",
-      "togglePalette": "Open or close the palette"
-    }
+      "togglePalette": "Open or close the palette",
+      "navigate": "Go to the nearest entity in that direction",
+      "openDetail": "Open the detail of the active entity",
+      "nextLink": "Select the next link of the active entity",
+      "prevLink": "Select the previous link of the active entity",
+      "single_label": "Single-key shortcuts (P, F, L, D, B, Shift+F)",
+      "single_help": "They only act when the focus is on the canvas or the graph page, never while typing. Turn them off if you use voice dictation or an adapted keyboard; Ctrl shortcuts keep working. The setting is saved in this browser."
+    },
+    "count": {
+      "entities_one": "{{count, number}} entity",
+      "entities_other": "{{count, number}} entities",
+      "links_one": "{{count, number}} link",
+      "links_other": "{{count, number}} links"
+    },
+    "skip": "Skip to the canvas"
   }
 }

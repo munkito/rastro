@@ -42,7 +42,7 @@ describe('vista de lista (F1-15)', () => {
     const first = rows()
     expect(first.length).toBeGreaterThan(5)
     expect(first.length).toBeLessThan(60)
-    expect(screen.getByText('50000 de 50000')).toBeInTheDocument()
+    expect(screen.getByText('50.000 de 50.000')).toBeInTheDocument()
     grid.scrollTop = 28 * 30_000
     fireEvent.scroll(grid)
     await act(async () => undefined)
@@ -90,7 +90,7 @@ describe('vista de lista (F1-15)', () => {
     expect(screen.getByRole('columnheader', { name: 'Peso' })).toHaveAttribute('aria-sort', 'descending')
     await u.type(screen.getByLabelText('Filtrar Valor'), 'host-7')
     expect(screen.getByText('11 de 100')).toBeInTheDocument() // host-7 y host-70..79
-    await u.selectOptions(screen.getByLabelText('Filtrar Bookmark'), 'red')
+    await u.selectOptions(screen.getByLabelText('Filtrar Marcador'), 'red')
     expect(screen.getByText('2 de 100')).toBeInTheDocument() // 70 y 75
   })
 })

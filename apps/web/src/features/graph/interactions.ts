@@ -10,6 +10,7 @@ export type Overlay =
   | null
 
 const CLICK_SLOP = 3
+const CAPTURE = { capture: true } as const
 const LINK_HIT_PX = 18
 /** Distancia máxima del clic a la línea de un enlace, en píxeles. */
 const EDGE_HIT_PX = 6
@@ -43,17 +44,24 @@ export function bindInteractions(sigma: Sigma, setOverlay: (o: Overlay) => void)
       stop?.()
       up(p, e)
     }
-    window.addEventListener('pointermove', onMove)
-    window.addEventListener('pointerup', onUp)
-    window.addEventListener('pointercancel', onCancel)
+    // Sigma 4 llama a `stopPropagation` en el `pointermove` de `document` mientras arrastra: en
+    // `window` y en fase de burbuja solo llegaría 1 de cada 7. Con `capture` se ve todo.
+    window.addEventListener('pointermove', onMove, CAPTURE)
+    window.addEventListener('pointerup', onUp, CAPTURE)
+    window.addEventListener('pointercancel', onCancel, CAPTURE)
     function onCancel() {
       stop?.()
     }
     stop = () => {
-      window.removeEventListener('pointermove', onMove)
-      window.removeEventListener('pointerup', onUp)
-      window.removeEventListener('pointercancel', onCancel)
-      camera.enabledPanning = true
+      window.removeEventListener('pointermove', onMove, CAPTURE)
+      window.removeEventListener('pointerup', onUp, CAPTURE)
+      window.removeEventListener('pointercancel', onCancel, CAPTURE)
+      // Al soltar, sigma lanza una inercia calculada con el estado previo de la cámara, que aquí está
+      // obsoleto (no se movió): empujaría la vista. Se reactiva el pan tras su `mouseup` y se corta esa animación.
+      setTimeout(() => {
+        camera.cancelAnimation()
+        camera.enabledPanning = true
+      }, 0)
       setOverlay(null)
       stop = null
     }
@@ -125,6 +133,7 @@ export function bindInteractions(sigma: Sigma, setOverlay: (o: Overlay) => void)
   function startLink(source: string) {
     const a = graph.getNodeAttributes(source)
     const from = sigma.graphToViewport({ x: a.x as number, y: a.y as number })
+    camera.enabledPanning = false
     track(
       (p) => setOverlay({ kind: 'link', x0: from.x, y0: from.y, x1: p.x, y1: p.y }),
       (p) => {
@@ -135,9 +144,12 @@ export function bindInteractions(sigma: Sigma, setOverlay: (o: Overlay) => void)
     )
   }
 
+  /** Nodo del último clic: el doble clic solo cuenta si la segunda pulsación cae sobre el mismo nodo. */
+  let lastClicked: string | null = null
   const handlers = {
     clickNode: ({ node, event }: { node: string; event: { original: MouseEvent | TouchEvent } }) => {
       if (performance.now() < suppressUntil) return
+      lastClicked = node
       const o = event.original as MouseEvent
       store.getState().select([node], o.ctrlKey || o.metaKey ? 'toggle' : 'replace')
     },
@@ -152,11 +164,21 @@ export function bindInteractions(sigma: Sigma, setOverlay: (o: Overlay) => void)
     },
     doubleClickNode: ({ node, event }: { node: string; event: { preventSigmaDefault(): void } }) => {
       event.preventSigmaDefault()
-      store.getState().startEdit(node)
+      if (node === lastClicked) store.getState().startEdit(node)
+      else store.getState().select([node])
+      lastClicked = null
+    },
+    // Sigma cuenta el soltar de un arrastre como un clic más: un clic y un arrastre seguidos sumarían
+    // un «doble clic» y acercarían la vista. Tras un gesto nuestro no se acerca.
+    doubleClickStage: ({ event }: { event: { preventSigmaDefault(): void } }) => {
+      if (performance.now() < suppressUntil) event.preventSigmaDefault()
     },
     downStage: ({ event }: { event: { original: MouseEvent | TouchEvent } }) => {
       const o = event.original as MouseEvent
-      if (!o.shiftKey && !o.altKey) return
+      lastClicked = null
+      // En táctil no hay Mayús: el «Modo selección» de la barra convierte el arrastre en rectángulo.
+      const area = o.shiftKey || o.altKey || store.getState().selectMode
+      if (!area) return
       startArea(o.altKey ? 'lasso' : 'rect', rel(o), o.ctrlKey || o.metaKey)
     },
     nodeDragStart: (p: { node: string; allDraggedNodes: string[]; event: { original: MouseEvent | TouchEvent }; preventSigmaDefault(): void }) => {

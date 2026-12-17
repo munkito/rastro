@@ -18,6 +18,10 @@ export type ShortcutId =
   | 'toggleList'
   | 'toggleDetail'
   | 'togglePalette'
+  | 'navigate'
+  | 'openDetail'
+  | 'nextLink'
+  | 'prevLink'
 
 /** `canvas`: solo con el foco en el lienzo (Intro sobre un botón no debe editar). */
 export type Scope = 'global' | 'canvas'
@@ -27,25 +31,35 @@ export interface Shortcut {
   combos: readonly string[]
   scope: Scope
   /** Clave i18n: `graph.shortcuts.<id>`. */
-  group: 'selection' | 'edit' | 'view' | 'help'
+  group: 'selection' | 'edit' | 'view' | 'navigate' | 'help'
+  /**
+   * Atajo de una sola tecla con alcance global (WCAG 2.1.4): se puede desactivar en la ayuda `?`.
+   * Los de alcance `canvas` solo actúan con el foco en el lienzo y quedan exentos.
+   */
+  single?: boolean
 }
 
 export const SHORTCUTS: readonly Shortcut[] = [
   { id: 'help', combos: ['?'], scope: 'global', group: 'help' },
   { id: 'selectAll', combos: ['mod+a'], scope: 'global', group: 'selection' },
   { id: 'clear', combos: ['escape'], scope: 'canvas', group: 'selection' },
-  { id: 'edit', combos: ['enter', 'f2'], scope: 'canvas', group: 'edit' },
+  { id: 'edit', combos: ['f2'], scope: 'canvas', group: 'edit' },
   { id: 'delete', combos: ['delete'], scope: 'global', group: 'edit' },
   // Ctrl+V lo recoge el evento `paste` del navegador (es el único que puede leer el portapapeles).
   { id: 'paste', combos: ['mod+v'], scope: 'global', group: 'edit' },
-  { id: 'pasteDialog', combos: ['p'], scope: 'global', group: 'edit' },
+  { id: 'pasteDialog', single: true, combos: ['p'], scope: 'global', group: 'edit' },
   { id: 'undo', combos: ['mod+z'], scope: 'global', group: 'edit' },
   { id: 'redo', combos: ['mod+y', 'mod+shift+z'], scope: 'global', group: 'edit' },
-  { id: 'center', combos: ['f'], scope: 'global', group: 'view' },
-  { id: 'fit', combos: ['shift+f'], scope: 'global', group: 'view' },
-  { id: 'toggleList', combos: ['l'], scope: 'global', group: 'view' },
-  { id: 'toggleDetail', combos: ['d'], scope: 'global', group: 'view' },
-  { id: 'togglePalette', combos: ['b'], scope: 'global', group: 'view' },
+  { id: 'center', single: true, combos: ['f'], scope: 'global', group: 'view' },
+  { id: 'fit', single: true, combos: ['shift+f'], scope: 'global', group: 'view' },
+  { id: 'toggleList', single: true, combos: ['l'], scope: 'global', group: 'view' },
+  { id: 'toggleDetail', single: true, combos: ['d'], scope: 'global', group: 'view' },
+  { id: 'togglePalette', single: true, combos: ['b'], scope: 'global', group: 'view' },
+  // Teclado en el lienzo: flechas al vecino más cercano, Intro al detalle, [ y ] de enlace en enlace.
+  { id: 'navigate', combos: ['arrowup', 'arrowdown', 'arrowleft', 'arrowright'], scope: 'canvas', group: 'navigate' },
+  { id: 'openDetail', combos: ['enter'], scope: 'canvas', group: 'navigate' },
+  { id: 'nextLink', combos: [']'], scope: 'canvas', group: 'navigate' },
+  { id: 'prevLink', combos: ['['], scope: 'canvas', group: 'navigate' },
 ]
 
 const BY_COMBO = new Map<string, Shortcut>(SHORTCUTS.flatMap((s) => s.combos.map((c) => [c, s] as const)))
@@ -77,6 +91,10 @@ export function formatCombo(combo: string, lang: string): string {
     escape: ['Esc', 'Esc'],
     enter: ['Intro', 'Enter'],
     delete: ['Supr', 'Del'],
+    arrowup: ['↑', '↑'],
+    arrowdown: ['↓', '↓'],
+    arrowleft: ['←', '←'],
+    arrowright: ['→', '→'],
   }
   const i = lang === 'en' ? 1 : 0
   return combo

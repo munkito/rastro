@@ -1,6 +1,7 @@
 import { Pin, PinOff, Trash2 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/ui/Button'
+import { countSummary } from '../counts'
 import { useGraphStore } from '../store'
 import { BookmarkPicker, WeightField } from './BookmarkWeight'
 import { Section } from './fields'
@@ -20,7 +21,7 @@ export function MultiSummary() {
   const bookmark = same((e) => e.bookmark)
   return (
     <div className="grid gap-s3">
-      <p className="font-medium">{t('graph.detail.summary', { entities: sel.length, links: linkSel.length })}</p>
+      <p className="font-medium">{countSummary(t, sel.length, linkSel.length)}</p>
       {ents.length > 0 && (
         <Section title={t('graph.detail.common')}>
           <BookmarkPicker value={bookmark} disabled={readOnly} onChange={(b) => patchEntities(sel, { bookmark: b })} />
@@ -33,7 +34,7 @@ export function MultiSummary() {
       )}
       <Button variant="danger" className="self-start" disabled={readOnly} onClick={deleteSelection}>
         <Trash2 size={16} strokeWidth={1.75} aria-hidden />
-        {t('graph.detail.delete', { entities: sel.length, links: linkSel.length })}
+        {t('graph.detail.delete', { summary: countSummary(t, sel.length, linkSel.length) })}
       </Button>
     </div>
   )

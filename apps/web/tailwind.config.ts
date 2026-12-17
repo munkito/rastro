@@ -44,6 +44,7 @@ export default {
     },
   },
   plugins: [
-    ({ addVariant }: PluginAPI) => addVariant('pointer-fine', '@media (pointer: fine)'),
+    ({ addVariant }: PluginAPI) => // Compacto solo con puntero fino y pantalla ancha: a 375 px los objetivos miden 44 px aunque haya ratón.
+    addVariant('pointer-fine', '@media (pointer: fine) and (min-width: 1024px)'),
   ],
 } satisfies Config

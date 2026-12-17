@@ -105,7 +105,7 @@ export function WeightField({
           onKeyUp={commit}
           onBlur={commit}
           onKeyDown={(e) => e.stopPropagation()}
-          className="min-w-0 flex-1 accent-[var(--accent)]"
+          className="h-11 min-w-0 flex-1 accent-[var(--accent)] pointer-fine:h-5"
         />
         <input
           id={id}
@@ -120,7 +120,7 @@ export function WeightField({
             e.stopPropagation()
             if (e.key === 'Enter') commit()
           }}
-          className="h-8 w-16 rounded-sm border border-line-strong bg-panel px-s2 text-14 font-mono"
+          className="h-11 w-16 rounded-sm border border-line-strong bg-panel px-s2 text-14 font-mono pointer-fine:h-8"
         />
       </div>
     </div>

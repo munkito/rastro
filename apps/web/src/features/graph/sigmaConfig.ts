@@ -73,8 +73,9 @@ export function createSigma(
       // 1 unidad del grafo = 1 px a zoom 1: el mapa no depende del contenido y los nodos nuevos no reencuadran.
       autoRescale: false,
       renderLabels: true,
-      labelDensity: 0.6,
-      labelGridCellSize: 120,
+      // etiquetas: celdas grandes y poca densidad para que no se solapen (F1, revisión de frontend)
+      labelDensity: 0.35,
+      labelGridCellSize: 190,
       labelRenderedSizeThreshold: 6,
       enableEdgeEvents: false,
       minNodeSize: 1.2,

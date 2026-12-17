@@ -1,7 +1,9 @@
 import { useEffect, useRef } from 'react'
 import type { RefObject } from 'react'
 import type { CanvasApi } from './Canvas'
-import { inCanvas, isTypingTarget, shortcutFor } from './shortcuts'
+import { cycleLink, DIR_OF_KEY } from './navigate'
+import { singleKeyEnabled } from './shortcutSettings'
+import { eventCombo, inCanvas, isTypingTarget, shortcutFor } from './shortcuts'
 import type { ShortcutId } from './shortcuts'
 import { useGraphStore } from './store'
 
@@ -12,6 +14,8 @@ export interface PageActions {
   togglePalette(): void
   openHelp(): void
   openPaste(): void
+  /** Abre el panel de detalle y le da el foco. */
+  openDetail?(): void
 }
 
 /** Entidades a las que apunta la selección: las marcadas y los extremos de los enlaces marcados. */
@@ -29,7 +33,7 @@ export function selectedEntityIds(): string[] {
  * Manejadores de atajos de la página. `paste` no tiene acción de teclado: lo atiende el evento
  * `paste` del navegador. Un atajo no actúa si se escribe en un campo o hay un diálogo abierto.
  */
-export function buildActions(a: PageActions): Partial<Record<ShortcutId, () => void>> {
+export function buildActions(a: PageActions): Partial<Record<ShortcutId, (e: Pick<KeyboardEvent, 'key'>) => void>> {
   const st = () => useGraphStore.getState()
   return {
     help: a.openHelp,
@@ -48,6 +52,21 @@ export function buildActions(a: PageActions): Partial<Record<ShortcutId, () => v
     toggleList: a.toggleList,
     toggleDetail: a.toggleDetail,
     togglePalette: a.togglePalette,
+    navigate: (e) => {
+      const api = a.api()
+      const dir = DIR_OF_KEY[eventCombo({ key: e.key, ctrlKey: false, metaKey: false, shiftKey: false, altKey: false })]
+      if (!api?.neighbor || !dir) return
+      const { anchor, selection } = st()
+      const id = api.neighbor(anchor ?? selection[selection.length - 1] ?? null, dir)
+      if (!id) return
+      st().select([id])
+      api.reveal?.(id)
+    },
+    openDetail: () => {
+      if (st().anchor || st().selection.length || st().linkSel.length) a.openDetail?.()
+    },
+    nextLink: () => void cycleLink(1),
+    prevLink: () => void cycleLink(-1),
   }
 }
 
@@ -61,9 +80,11 @@ export function useGraphShortcuts(root: RefObject<HTMLElement | null>, actions: 
       if (e.defaultPrevented || !mine(e.target) || isTypingTarget(e.target)) return
       const sc = shortcutFor(e)
       if (!sc || (sc.scope === 'canvas' && !inCanvas(e.target))) return
+      // WCAG 2.1.4: los atajos de una sola tecla se pueden desactivar (ajuste en la ayuda `?`)
+      if (sc.single && !singleKeyEnabled()) return
       const run = buildActions(ref.current)[sc.id]
       if (!run) return
-      run()
+      run(e)
       e.preventDefault()
     }
     const onPaste = (e: ClipboardEvent) => {

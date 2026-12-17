@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { Button } from '@/ui/Button'
 import { Dialog } from '@/ui/Dialog'
 import { typeName } from '../catalog'
+import { skippedSummary } from '../counts'
 import { useGraphStore } from '../store'
 import { parsePaste } from './detect'
 
@@ -54,13 +55,11 @@ export function PasteDialog({ open, onClose, center }: { open: boolean; onClose:
               <ul className="mt-s1 flex flex-wrap gap-x-s3 text-ink-2">
                 {byType.slice(0, 8).map(([id, n]) => (
                   <li key={id}>
-                    {types[id] ? typeName(types[id]!, i18n.language) : id}: <span className="font-mono">{n}</span>
+                    {types[id] ? typeName(types[id]!, i18n.language) : id}: <span className="font-mono">{n.toLocaleString(i18n.language)}</span>
                   </li>
                 ))}
               </ul>
-              {(r.ignored > 0 || r.duplicates > 0) && (
-                <p className="text-ink-2">{t('graph.paste.skipped', { ignored: r.ignored, duplicates: r.duplicates })}</p>
-              )}
+              {(r.ignored > 0 || r.duplicates > 0) && <p className="text-ink-2">{skippedSummary(t, r.ignored, r.duplicates)}.</p>}
             </>
           )}
         </div>

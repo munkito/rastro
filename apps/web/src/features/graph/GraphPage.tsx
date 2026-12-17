@@ -25,7 +25,10 @@ import { Toolbar } from './Toolbar'
 import { useGraphShortcuts } from './useGraphShortcuts'
 
 const toggle =
-  'inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-md hover:bg-panel-2 pointer-fine:h-8 pointer-fine:min-h-0 pointer-fine:min-w-8 lg:hidden'
+  'inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-md hover:bg-panel-2 pointer-fine:h-8 pointer-fine:min-h-0 pointer-fine:min-w-8 min-[1200px]:hidden'
+
+/** Desde este ancho (px) las paletas y el detalle van fijos a los lados; por debajo son hojas sobre el lienzo. */
+const WIDE = 1200
 
 /** Espacio de trabajo del grafo: paleta, lienzo y hueco de paneles (DESIGN_SYSTEM §9). */
 export function GraphPage() {
@@ -45,12 +48,24 @@ export function GraphPage() {
   const phase = useGraphStore((s) => s.phase)
   const readOnly = useGraphStore((s) => s.readOnly)
   const api = useRef<CanvasApi | null>(null)
-  const [left, setLeft] = useState(() => window.innerWidth >= 1024)
-  const [right, setRight] = useState(() => window.innerWidth >= 1024)
+  const [left, setLeftOpen] = useState(() => window.innerWidth >= WIDE)
+  const [right, setRightOpen] = useState(() => window.innerWidth >= WIDE)
+  // por debajo de WIDE son hojas que se tapan entre sí: abrir una cierra la otra
+  const setLeft = (open: boolean | ((v: boolean) => boolean)) => {
+    const v = typeof open === 'function' ? open(left) : open
+    setLeftOpen(v)
+    if (v && window.innerWidth < WIDE) setRightOpen(false)
+  }
+  const setRight = (open: boolean | ((v: boolean) => boolean)) => {
+    const v = typeof open === 'function' ? open(right) : open
+    setRightOpen(v)
+    if (v && window.innerWidth < WIDE) setLeftOpen(false)
+  }
   const [list, setList] = useState(false)
   const [help, setHelp] = useState(false)
   const [paste, setPaste] = useState(false)
   const root = useRef<HTMLDivElement>(null)
+  const detail = useRef<HTMLElement>(null)
   const name = graphs.data?.find((g) => g.id === graphId)?.name ?? t('graph.canvas')
   useDocumentTitle(name)
 
@@ -74,6 +89,11 @@ export function GraphPage() {
     togglePalette: () => setLeft((v) => !v),
     openHelp: () => setHelp(true),
     openPaste: () => !useGraphStore.getState().readOnly && setPaste(true),
+    // Intro con una entidad activa: el detalle se abre (si estaba cerrado) y recibe el foco
+    openDetail: () => {
+      setRight(true)
+      requestAnimationFrame(() => detail.current?.focus({ preventScroll: true }))
+    },
   })
 
   const failed = c.error ?? cat.error ?? (phase === 'error' ? new Error('load') : null)
@@ -84,7 +104,17 @@ export function GraphPage() {
   }
 
   return (
-    <div ref={root} className="flex h-[calc(100dvh-2.75rem)] min-h-96 flex-col">
+    <div ref={root} className="flex h-[calc(100dvh-5.5rem)] min-h-96 flex-col sm:h-[calc(100dvh-2.75rem)]">
+      <a
+        href="#graph-canvas"
+        onClick={(e) => {
+          e.preventDefault()
+          document.querySelector<HTMLElement>('[data-graph-canvas]')?.focus()
+        }}
+        className="sr-only focus:not-sr-only focus:absolute focus:left-s2 focus:top-s2 focus:z-50 focus:rounded-md focus:bg-panel focus:px-s3 focus:py-s2 focus:text-ink focus:shadow-float"
+      >
+        {t('graph.skip')}
+      </a>
       <div className="flex items-center gap-s2 border-b border-line bg-panel px-s2">
         <button type="button" aria-label={t('graph.palette.title')} aria-pressed={left} onClick={() => setLeft(!left)} className={toggle}>
           <PanelLeft size={16} strokeWidth={1.75} aria-hidden />
@@ -111,26 +141,30 @@ export function GraphPage() {
           <Toolbar api={() => api.current} list={list} onList={() => setList(!list)} onHelp={() => setHelp(true)} onPaste={() => setPaste(true)} />
           <div className="relative flex min-h-0 flex-1">
             <aside
+              aria-label={t('graph.palette.title')}
               className={cn(
-                'z-20 w-60 shrink-0 border-r border-line bg-panel lg:static lg:block',
-                left ? 'absolute inset-y-0 left-0 block' : 'hidden lg:block',
-                !left && 'lg:hidden',
+                'z-20 w-60 max-w-full shrink-0 border-r border-line bg-panel min-[1200px]:static min-[1200px]:block',
+                left ? 'absolute inset-y-0 left-0 block' : 'hidden min-[1200px]:block',
+                !left && 'min-[1200px]:hidden',
               )}
             >
-              <Palette types={types!} disabled={readOnly} onCreate={create} />
+              <Palette types={types!} disabled={readOnly} onCreate={create} onClose={() => setLeft(false)} />
             </aside>
             <div className="relative min-w-0 flex-1">
               <Canvas apiRef={api} />
               <NoticeToast />
             </div>
             <aside
+              ref={detail}
+              tabIndex={-1}
+              aria-label={t('graph.detail.title')}
               className={cn(
-                'z-20 w-[22.5rem] max-w-full shrink-0 border-l border-line bg-panel lg:static lg:block',
-                right ? 'absolute inset-y-0 right-0 block' : 'hidden lg:block',
-                !right && 'lg:hidden',
+                'z-20 w-[22.5rem] max-w-full shrink-0 border-l border-line bg-panel outline-none min-[1200px]:static min-[1200px]:block',
+                right ? 'absolute inset-y-0 right-0 block' : 'hidden min-[1200px]:block',
+                !right && 'min-[1200px]:hidden',
               )}
             >
-              <DetailPanel />
+              <DetailPanel onClose={() => setRight(false)} />
             </aside>
           </div>
           {list && (

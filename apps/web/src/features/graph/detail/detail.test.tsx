@@ -8,6 +8,7 @@ import { entity } from '../sync/testkit'
 import type { Link } from '../sync/types'
 import { DetailPanel } from './DetailPanel'
 import { Markdown } from './Markdown'
+import { humanize } from './PropertiesForm'
 import { parseProp } from './validate'
 
 const Person = {
@@ -48,14 +49,14 @@ describe('panel de detalle', () => {
     st().select(['p'])
     render(<DetailPanel />)
     const u = userEvent.setup()
-    const age = screen.getByLabelText('age')
+    const age = screen.getByLabelText('Age')
     await u.type(age, 'abc{Enter}')
     expect(screen.getByText('Escribe un número entero.')).toBeInTheDocument()
     await u.clear(age)
     await u.type(age, '42{Enter}')
     await act(() => st().engine!.drain())
     expect(server.entities.get('p')!.properties).toMatchObject({ age: 42, email: 'a@b.co' })
-    const mail = screen.getByLabelText('email *')
+    const mail = screen.getByLabelText('Email *')
     await u.clear(mail)
     await u.tab()
     expect(screen.getByText('Este campo es obligatorio.')).toBeInTheDocument()
@@ -78,7 +79,7 @@ describe('panel de detalle', () => {
     fireEvent.change(w, { target: { value: '70' } })
     fireEvent.blur(w)
     await u.click(screen.getByRole('button', { name: 'Fijar la entidad' }))
-    await u.click(screen.getByRole('button', { name: 'Añadir overlay' }))
+    await u.click(screen.getByRole('button', { name: 'Añadir superposición' }))
     await act(() => st().engine!.drain())
     expect(server.entities.get('p')).toMatchObject({ bookmark: 'red', weight: 70, pinned: true })
     expect(server.entities.get('p')!.overlays).toHaveLength(1)
@@ -89,7 +90,7 @@ describe('panel de detalle', () => {
     st().select(['p'])
     render(<DetailPanel />)
     const u = userEvent.setup()
-    screen.getByRole('radio', { name: 'Sin bookmark' }).focus()
+    screen.getByRole('radio', { name: 'Sin marcador' }).focus()
     await u.keyboard('{ArrowRight}')
     expect(st().engine!.model.entities.get('p')!.bookmark).toBe('red')
   })
@@ -141,13 +142,13 @@ describe('panel de detalle', () => {
     st().select(['p', 'q'])
     st().selectLinks(['l1'], 'add')
     render(<DetailPanel />)
-    expect(screen.getByText('2 entidades, 1 enlaces')).toBeInTheDocument()
+    expect(screen.getByText('2 entidades, 1 enlace')).toBeInTheDocument()
     const u = userEvent.setup()
     await u.click(screen.getByRole('radio', { name: 'Azul' }))
     await u.click(screen.getByRole('button', { name: 'Fijar la selección' }))
     await act(() => st().engine!.drain())
     expect([...server.entities.values()].map((e) => [e.bookmark, e.pinned])).toEqual([['blue', true], ['blue', true]])
-    await u.click(screen.getByRole('button', { name: 'Borrar 2 entidades y 1 enlaces' }))
+    await u.click(screen.getByRole('button', { name: 'Borrar 2 entidades, 1 enlace' }))
     await act(() => st().engine!.drain())
     expect(server.entities.size).toBe(0)
   })
@@ -198,5 +199,41 @@ describe('validación de propiedades', () => {
     expect(parseProp(p('string'), '')).toEqual({ ok: true, value: undefined })
     expect(parseProp(p('string', { validation: '^[A-Z]{2}$' }), 'ab')).toEqual({ ok: false, error: 'pattern' })
     expect(parseProp(p('string', { validation: '(' }), 'ab').ok).toBe(true)
+  })
+
+  it('no muestra la propiedad «value» heredada de rastro.Unknown cuando el valor sale de otra propiedad', async () => {
+    const server = new FakeServer()
+    const inherited = { name: 'value', type: 'string', required: true, matching: 'strict', validation: null }
+    const T = { ...Person, properties: [inherited, ...Person.properties, { name: 'whois_info', type: 'string', required: false, matching: 'loose', validation: null }] } as unknown as EntityType
+    server.seed([entity('p', { type_id: 'rastro.Person', value: 'Ana', properties: { email: 'a@b.co' } })])
+    await st().open({ transport: server, types: [T], icons: {}, readOnly: false })
+    st().select(['p'])
+    render(<DetailPanel />)
+    expect(screen.queryByLabelText(/^Value/)).toBeNull()
+    expect(screen.getByLabelText('Whois info')).toBeInTheDocument()
+    // y solo hay un campo «Valor»
+    expect(screen.getAllByLabelText(/^Valor/)).toHaveLength(1)
+  })
+
+  it('las etiquetas de propiedades sin traducción se muestran legibles', () => {
+    expect(humanize('whois_info')).toBe('Whois info')
+    expect(humanize('first-seen')).toBe('First seen')
+    expect(humanize('ipAddress')).toBe('Ip address')
+    expect(humanize('x')).toBe('X')
+  })
+
+  it('la procedencia de un enlace tiene su propio texto', async () => {
+    await open()
+    st().selectLinks(['l1'])
+    render(<DetailPanel />)
+    expect(screen.getByText(/este enlace se creó a mano/)).toBeInTheDocument()
+    expect(screen.queryByText(/esta entidad se creó a mano/)).toBeNull()
+  })
+
+  it('la cita del markdown lleva fondo y no borde lateral', () => {
+    const { container } = render(<Markdown>{'> cita'}</Markdown>)
+    const cls = container.firstElementChild!.className
+    expect(cls).toContain('[&_blockquote]:bg-panel-2')
+    expect(cls).not.toContain('border-l')
   })
 })

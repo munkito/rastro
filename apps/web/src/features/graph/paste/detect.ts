@@ -111,8 +111,22 @@ export function parsePaste(text: string, detectors: readonly Detector[], hasPhra
   return { items, ignored, duplicates }
 }
 
+/** Separación mínima entre nodos pegados, en píxeles de grafo: menos y las etiquetas se pisan. */
+export const MIN_SPACING = 120
+const MAX_SPACING = 280
+/** ≈ ancho de un carácter de la etiqueta (12 px) y holgura del nodo. */
+const CHAR_PX = 6.6
+const NODE_PAD = 44
+
+/** Separación de la rejilla: al menos `MIN_SPACING`, y más si hay etiquetas largas (con tope). */
+export function spacingFor(values: readonly string[]): number {
+  let longest = 0
+  for (const v of values) if (v.length > longest) longest = v.length
+  return Math.min(MAX_SPACING, Math.max(MIN_SPACING, Math.ceil(longest * CHAR_PX + NODE_PAD)))
+}
+
 /** Posiciones en rejilla, de lado ≈ √n, centrada en (cx, cy). */
-export function gridPositions(n: number, cx: number, cy: number, spacing = 70): { x: number; y: number }[] {
+export function gridPositions(n: number, cx: number, cy: number, spacing = MIN_SPACING): { x: number; y: number }[] {
   const cols = Math.max(1, Math.ceil(Math.sqrt(n)))
   const rows = Math.ceil(n / cols)
   const x0 = cx - ((cols - 1) * spacing) / 2

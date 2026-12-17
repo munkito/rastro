@@ -2,6 +2,7 @@ import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Pencil, Trash2 } from 'lucide-react'
+import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { Alert } from '@/ui/Alert'
 import { Button } from '@/ui/Button'
@@ -61,7 +62,13 @@ export function GraphsSection({ caseId, canEdit }: { caseId: string; canEdit: bo
       <ul className="divide-y divide-line">
         {graphs.data?.map((g) => (
           <li key={g.id} className="flex flex-wrap items-center justify-between gap-s2 py-s2">
-            <span className="min-w-0 break-words font-medium">{g.name}</span>
+            <Link
+              to={`/cases/${caseId}/graphs/${g.id}`}
+              aria-label={t('graph.open_named', { name: g.name })}
+              className="min-w-0 break-words font-medium text-accent underline-offset-2 hover:underline"
+            >
+              {g.name}
+            </Link>
             {canEdit && (
               <span className="flex gap-s1">
                 <Button

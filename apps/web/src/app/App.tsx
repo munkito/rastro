@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { useEffect, useRef } from 'react'
+import { lazy, Suspense, useEffect, useRef } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { Navigate, Outlet, Route, Routes, useLocation } from 'react-router-dom'
@@ -14,6 +14,9 @@ import { CasesListPage } from '@/features/cases/CasesListPage'
 import { setUnauthorizedHandler } from '@/lib/api'
 import type { GlobalRole } from '@/lib/types'
 import { TopBar } from './TopBar'
+
+// sigma pesa y necesita WebGL: se carga solo al abrir un grafo.
+const GraphPage = lazy(() => import('@/features/graph/GraphPage').then((m) => ({ default: m.GraphPage })))
 
 /**
  * Un 401 en cualquier llamada deja la sesión en null y RequireAuth lleva al login.
@@ -61,6 +64,11 @@ function Shell() {
   )
 }
 
+function Loading() {
+  const { t } = useTranslation()
+  return <p className="p-s6">{t('common.loading')}</p>
+}
+
 function Guard({ allow, children }: { allow: (r: GlobalRole | undefined) => boolean; children: ReactNode }) {
   const role = useMe().data?.role
   return allow(role) ? <>{children}</> : <Navigate to="/cases" replace />
@@ -75,6 +83,14 @@ export function App() {
         <Route path="/cases/new" element={<CaseFormPage />} />
         <Route path="/cases/:id" element={<CaseDetailPage />} />
         <Route path="/cases/:id/edit" element={<CaseFormPage />} />
+        <Route
+          path="/cases/:caseId/graphs/:graphId"
+          element={
+            <Suspense fallback={<Loading />}>
+              <GraphPage />
+            </Suspense>
+          }
+        />
         <Route path="/users" element={<Guard allow={canSeeUsers}><UsersPage /></Guard>} />
         <Route path="/audit" element={<Guard allow={canSeeAudit}><AuditPage /></Guard>} />
         <Route path="/account" element={<AccountPage />} />

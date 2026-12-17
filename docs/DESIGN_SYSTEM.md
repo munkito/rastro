@@ -134,3 +134,16 @@ Barra superior de 44 px (casos, pestañas de grafos, búsqueda y usuario). Palet
 - Los errores dicen qué pasó y qué hacer: «crt.sh no respondió en 60 s. Vuelve a intentarlo o reduce el límite».
 - Botones con verbo: «Ejecutar», «Cancelar ejecución» o «Borrar 12 entidades».
 - Aviso legal y de privacidad claros cuando un transform maneja datos personales o una fuente tiene licencia restringida.
+
+## 12. Lienzo: estados y gestos (B3 de F1)
+
+- **Provisional (ADR 0002).** Una entidad recién creada, o con valor o tipo cambiados, aún sin confirmar por el servidor se dibuja con **opacidad 0.45** (atributo `opacity` del nodo, sin funciones en `styles`). Al llegar la respuesta vuelve a opacidad 1 y conserva la selección. El panel de detalle lo dice con texto (`--warn`), no solo con la opacidad.
+- **Selección.** Aro de 3 px `--accent` (backdrop de sigma con `whenState: isHighlighted`; `#4c8dff` en oscuro y `#1f6feb` en claro).
+- **Enlaces.** Color `--ink-2` al 45 %; grosor de 1 a 5 px: `thickness` por `1 + 0,5·log2(count)`.
+- **Etiquetas.** Inter 12 px, con halo del color de `--canvas`; siempre visibles al pasar el ratón y, si no, según el LOD nativo.
+- **Valores técnicos** (valor de la entidad en el editor, el detalle y la paleta): JetBrains Mono.
+- **Gestos.** Arrastrar un tipo de la paleta (o Intro / doble clic sobre él) crea la entidad. Doble clic en un nodo, o Intro / F2: editar el valor (Intro guarda, Escape cancela, perder el foco guarda). Supr: borrar la selección. Clic: seleccionar; Ctrl o Cmd + clic: alternar. Mayús + arrastrar en el fondo: rectángulo. Alt + arrastrar: lazo. Mayús + arrastrar de un nodo a otro: enlazar; alternativa por botón: seleccionar dos entidades y pulsar «Enlazar». Ctrl+Z deshace; Ctrl+Y o Ctrl+Mayús+Z rehace.
+- **Rectángulo, lazo y enlace** se dibujan con `--accent` (relleno al 12 %; lazo y enlace con trazo discontinuo) en una capa SVG sin eventos de puntero. La selección se calcula al soltar.
+- **Barra del grafo.** Deshacer, rehacer, zoom (acercar, alejar, ver todo), enlazar, fijar y borrar; a la derecha, el estado de guardado («Guardado», «Guardando…» o «Sin conexión», este en `--warn`). Botones de 32 px (44 px en táctil).
+- **Disposición.** Paleta de 240 px y detalle de 360 px. Por debajo de 1024 px ambos son hojas superpuestas que se abren con los botones de la cabecera.
+

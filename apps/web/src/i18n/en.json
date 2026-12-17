@@ -191,5 +191,70 @@
     "password_changed": "Password changed. Your other sessions were signed out.",
     "password_wrong": "The current password is not correct. Try again.",
     "password_required": "Enter your password."
+  },
+  "graph": {
+    "open_named": "Open graph {{name}}",
+    "back": "Back to case",
+    "loading": "Loading graph…",
+    "load_error": "The graph could not be loaded.",
+    "canvas": "Graph canvas",
+    "canvas_hint": "Double-click an entity: edit its value. Delete: remove the selection. Shift and drag on the background: rectangle. Alt and drag: lasso. Ctrl and click: add to the selection. Shift and drag from one entity to another: link them.",
+    "readonly": "Read only: your role does not allow editing this graph.",
+    "category": {
+      "infrastructure": "Infrastructure",
+      "security": "Security",
+      "personal": "Personal",
+      "organization": "Organization",
+      "location": "Location",
+      "social": "Social",
+      "finance": "Finance",
+      "device": "Devices"
+    },
+    "palette": {
+      "title": "Entity palette",
+      "search": "Search type",
+      "empty": "No type matches the search.",
+      "hint": "Drag a type onto the canvas. With the keyboard, press Enter on a type to create it at the center.",
+      "item": "{{name}}, example {{sample}}"
+    },
+    "toolbar": {
+      "label": "Graph tools",
+      "undo": "Undo",
+      "redo": "Redo",
+      "zoom_in": "Zoom in",
+      "zoom_out": "Zoom out",
+      "zoom_fit": "Fit to view",
+      "link": "Link the two selected entities",
+      "delete": "Delete the selection",
+      "pin": "Pin the selection",
+      "unpin": "Unpin the selection"
+    },
+    "status": {
+      "saved": "Saved",
+      "syncing": "Saving…",
+      "pending": "{{count}} pending",
+      "offline": "Offline: retrying automatically",
+      "selected": "{{count}} selected",
+      "stats": "{{entities}} entities, {{links}} links"
+    },
+    "detail": {
+      "title": "Detail",
+      "empty": "Select an entity to see its detail.",
+      "many": "{{count}} entities selected.",
+      "type": "Type",
+      "value": "Value",
+      "provisional": "Provisional: waiting for the server to confirm",
+      "pinned": "Pinned"
+    },
+    "edit": {
+      "label": "Entity value"
+    },
+    "notice": {
+      "dropped": "One of your changes was no longer valid after someone else's changes and was discarded.",
+      "rejected": "The server rejected a change: {{message}}",
+      "undo_failed": "Could not undo or redo: the graph has changed.",
+      "fatal": "Your changes could not be saved ({{detail}}). They were rolled back.",
+      "close": "Dismiss notice"
+    }
   }
 }

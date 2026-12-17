@@ -7,12 +7,15 @@ export class ApiError extends Error {
   readonly status: number
   readonly code: string
   readonly issues: FieldIssue[]
+  /** Cuerpo JSON de la respuesta de error, por si lleva más que `detail` (p. ej. el 409 de /ops). */
+  readonly data: unknown
 
-  constructor(status: number, code: string, issues: FieldIssue[] = []) {
+  constructor(status: number, code: string, issues: FieldIssue[] = [], data?: unknown) {
     super(code)
     this.status = status
     this.code = code
     this.issues = issues
+    this.data = data
   }
 }
 
@@ -73,8 +76,10 @@ export async function api<T = void>(path: string, opts: RequestOptions = {}): Pr
 
   let code = 'unknown'
   let issues: FieldIssue[] = []
+  let body: unknown
   try {
     const data = (await res.json()) as { detail?: unknown }
+    body = data
     if (typeof data.detail === 'string') code = data.detail
     else if (res.status === 422) {
       code = 'validation'
@@ -85,5 +90,5 @@ export async function api<T = void>(path: string, opts: RequestOptions = {}): Pr
   }
   // invalid_credentials es una contraseña de re-autenticación mal escrita, no una sesión caída.
   if (res.status === 401 && !opts.skipUnauthorized && code !== 'invalid_credentials') unauthorizedHandler?.()
-  throw new ApiError(res.status, code, issues)
+  throw new ApiError(res.status, code, issues, body)
 }

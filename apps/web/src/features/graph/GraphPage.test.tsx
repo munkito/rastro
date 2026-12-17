@@ -1,0 +1,99 @@
+import { screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { Route, Routes } from 'react-router-dom'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { renderApp, user } from '@/test/utils'
+import type { Case, CaseRole, GlobalRole } from '@/lib/types'
+import { GraphPage } from './GraphPage'
+import { useGraphStore } from './store'
+import { FakeServer } from './sync/fakeServer'
+import { entity } from './sync/testkit'
+import { TYPES } from './testTypes'
+
+// sigma necesita WebGL: aquí el lienzo es un doble que solo ofrece la API que usa la página.
+vi.mock('./Canvas', () => ({
+  Canvas: ({ apiRef }: { apiRef: { current: unknown } }) => {
+    apiRef.current = { center: () => ({ x: 7, y: 8 }), zoomIn() {}, zoomOut() {}, fit() {}, fromClient: () => ({ x: 0, y: 0 }) }
+    return <div data-testid="canvas" />
+  },
+}))
+
+const theCase = (my_role: CaseRole): Case => ({
+  id: 'c1', name: 'Caso', description: null, purpose: 'x', legal_basis: 'consent', balancing_text: null,
+  review_date: null, retention_until: '2999-01-01', status: 'open', tags: [], created_by: 'u1', created_at: '', my_role,
+})
+
+function backend(role: GlobalRole, myRole: CaseRole) {
+  const server = new FakeServer()
+  server.seed([entity('a', { x: 3, y: 4 })])
+  const json = (body: unknown, status = 200) =>
+    new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
+  const f = vi.fn(async (input: string | URL | Request, init: RequestInit = {}) => {
+    const [url = ''] = String(input).split('?')
+    if (url === '/api/auth/me') return json(user(role))
+    if (url === '/api/cases/c1') return json(theCase(myRole))
+    if (url === '/api/cases/c1/graphs') return json([{ id: 'g1', case_id: 'c1', name: 'Mi grafo', version: 0, created_at: '' }])
+    if (url === '/api/catalog/entity-types') return json({ version: 'v1', types: TYPES })
+    if (url.startsWith('/api/catalog/icons/')) return new Response('<svg stroke="currentColor"></svg>')
+    if (url === '/api/graphs/g1/state') return json(await server.getState())
+    if (url === '/api/graphs/g1/ops' && init.method === 'POST') {
+      const body = JSON.parse(String(init.body)) as { base_version: number; ops: never[] }
+      const r = await server.postOps(body.base_version, body.ops)
+      return r.kind === 'ok' ? json({ version: r.version, results: r.results }) : json({ detail: 'x' }, 500)
+    }
+    return json([])
+  })
+  vi.stubGlobal('fetch', f)
+  return { f, server }
+}
+
+const page = () =>
+  renderApp(
+    <Routes>
+      <Route path="/cases/:caseId/graphs/:graphId" element={<GraphPage />} />
+    </Routes>,
+    '/cases/c1/graphs/g1',
+  )
+
+describe('GraphPage', () => {
+  afterEach(() => useGraphStore.getState().close())
+
+  it('muestra paleta, lienzo, barra y panel de detalle', async () => {
+    backend('analyst', 'editor')
+    page()
+    expect(await screen.findByTestId('canvas')).toBeInTheDocument()
+    expect(screen.getByRole('region', { name: 'Paleta de entidades' })).toBeInTheDocument()
+    expect(screen.getByRole('toolbar', { name: 'Herramientas del grafo' })).toBeInTheDocument()
+    expect(screen.getByRole('region', { name: 'Detalle' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Mi grafo' })).toBeInTheDocument()
+    expect(screen.getByText('1 entidades, 0 enlaces')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Deshacer' })).toBeDisabled()
+  })
+
+  it('Intro sobre un tipo crea la entidad en el centro, la selecciona y la muestra en el detalle', async () => {
+    const { server } = backend('analyst', 'editor')
+    page()
+    await screen.findByTestId('canvas')
+    const u = userEvent.setup()
+    screen.getByRole('button', { name: /Dominio/ }).focus()
+    await u.keyboard('{Enter}')
+    const s = useGraphStore.getState()
+    const [id] = s.selection
+    expect(id).toBeTruthy()
+    const e = s.engine!.model.entities.get(id!)!
+    expect(e.value).toBe('ejemplo.com')
+    expect(Math.abs(e.x - 7)).toBeLessThanOrEqual(30)
+    await waitFor(() => expect(screen.getByText('ejemplo.com', { selector: 'dd' })).toHaveClass('font-mono'))
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Deshacer' })).toBeEnabled())
+    expect(server.entities.size).toBe(2)
+    expect(useGraphStore.getState().selection).toEqual([[...server.entities.keys()][1]])
+  })
+
+  it('con rol de lector todo queda en solo lectura', async () => {
+    backend('analyst', 'viewer')
+    page()
+    await screen.findByTestId('canvas')
+    expect(screen.getByRole('button', { name: /Dominio/ })).toBeDisabled()
+    expect(screen.getAllByText(/Solo lectura/).length).toBeGreaterThan(0)
+  })
+})

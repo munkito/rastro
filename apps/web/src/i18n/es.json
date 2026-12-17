@@ -191,5 +191,70 @@
     "password_changed": "Contraseña cambiada. Las demás sesiones se han cerrado.",
     "password_wrong": "La contraseña actual no es correcta. Inténtalo de nuevo.",
     "password_required": "Escribe tu contraseña."
+  },
+  "graph": {
+    "open_named": "Abrir el grafo {{name}}",
+    "back": "Volver al caso",
+    "loading": "Cargando el grafo…",
+    "load_error": "No se pudo cargar el grafo.",
+    "canvas": "Lienzo del grafo",
+    "canvas_hint": "Doble clic en una entidad: editar su valor. Supr: borrar la selección. Mayús y arrastrar en el fondo: rectángulo. Alt y arrastrar: lazo. Ctrl y clic: añadir a la selección. Mayús y arrastrar de una entidad a otra: enlazarlas.",
+    "readonly": "Solo lectura: tu rol no permite editar este grafo.",
+    "category": {
+      "infrastructure": "Infraestructura",
+      "security": "Seguridad",
+      "personal": "Personal",
+      "organization": "Organización",
+      "location": "Ubicación",
+      "social": "Social",
+      "finance": "Finanzas",
+      "device": "Dispositivos"
+    },
+    "palette": {
+      "title": "Paleta de entidades",
+      "search": "Buscar tipo",
+      "empty": "Ningún tipo coincide con la búsqueda.",
+      "hint": "Arrastra un tipo al lienzo. Con el teclado, pulsa Intro sobre un tipo para crearlo en el centro.",
+      "item": "{{name}}, ejemplo {{sample}}"
+    },
+    "toolbar": {
+      "label": "Herramientas del grafo",
+      "undo": "Deshacer",
+      "redo": "Rehacer",
+      "zoom_in": "Acercar",
+      "zoom_out": "Alejar",
+      "zoom_fit": "Ver todo",
+      "link": "Enlazar las dos entidades seleccionadas",
+      "delete": "Borrar la selección",
+      "pin": "Fijar la selección",
+      "unpin": "Soltar la selección"
+    },
+    "status": {
+      "saved": "Guardado",
+      "syncing": "Guardando…",
+      "pending": "{{count}} pendientes",
+      "offline": "Sin conexión: se reintenta solo",
+      "selected": "{{count}} seleccionadas",
+      "stats": "{{entities}} entidades, {{links}} enlaces"
+    },
+    "detail": {
+      "title": "Detalle",
+      "empty": "Selecciona una entidad para ver su detalle.",
+      "many": "{{count}} entidades seleccionadas.",
+      "type": "Tipo",
+      "value": "Valor",
+      "provisional": "Provisional: pendiente de confirmar por el servidor",
+      "pinned": "Fijada"
+    },
+    "edit": {
+      "label": "Valor de la entidad"
+    },
+    "notice": {
+      "dropped": "Un cambio tuyo ya no era válido tras los cambios de otra persona y se descartó.",
+      "rejected": "El servidor rechazó un cambio: {{message}}",
+      "undo_failed": "No se pudo deshacer o rehacer: el grafo ha cambiado.",
+      "fatal": "No se pudieron guardar los cambios ({{detail}}). Se han revertido.",
+      "close": "Cerrar aviso"
+    }
   }
 }

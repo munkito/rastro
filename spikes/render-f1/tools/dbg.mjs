@@ -1,0 +1,10 @@
+import { chromium } from 'playwright-core'; import { globSync } from 'node:fs'; import os from 'node:os';
+const exe = globSync(os.homedir()+'/.cache/ms-playwright/chromium-*/chrome-linux64/chrome')[0];
+const b = await chromium.launch({executablePath:exe,headless:true,args:['--enable-gpu','--ignore-gpu-blocklist','--use-angle=gl'],ignoreDefaultArgs:['--disable-gpu']});
+const p = await b.newPage({viewport:{width:1920,height:1080}});
+p.on('console',m=>console.log('[c]',m.type(),m.text().slice(0,300))); p.on('pageerror',e=>console.log('[pe]',e.message));
+p.on('response',r=>{ if(r.status()>=400) console.log('[http]',r.status(),r.url().slice(0,150)); });
+await p.goto('http://localhost:5199/?engine=sigma4');
+console.log(JSON.stringify(await p.evaluate(()=>window.bench.load())));
+console.log(await p.evaluate(()=>{const tm=globalThis.__tm;return JSON.stringify({atlas:Object.keys(tm.getAtlas()).length,tex:tm.getTextures().length,states:Object.values(tm.imageStates).map(s=>s.status)})}));
+await b.close();

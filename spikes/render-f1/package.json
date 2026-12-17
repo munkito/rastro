@@ -1,0 +1,25 @@
+{
+  "name": "rastro-spike-render",
+  "version": "1.0.0",
+  "description": "Spike de render del grafo (F1-01)",
+  "main": "index.js",
+  "scripts": {
+    "dev": "vite --config vite.config.js",
+    "bench": "./run-all.sh"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "dependencies": {
+    "@sigma/node-image": "4.0.3",
+    "graphology": "0.26.0",
+    "graphology-layout-forceatlas2": "^0.10.1",
+    "sigma": "4.1.2"
+  },
+  "private": true,
+  "devDependencies": {
+    "playwright-core": "1.66.0",
+    "vite": "7.3.8"
+  }
+}

@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react'
+import { fireEvent, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { Route, Routes } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -10,10 +10,12 @@ import { FakeServer } from './sync/fakeServer'
 import { entity } from './sync/testkit'
 import { TYPES } from './testTypes'
 
+const focused: string[][] = []
+
 // sigma necesita WebGL: aquí el lienzo es un doble que solo ofrece la API que usa la página.
 vi.mock('./Canvas', () => ({
   Canvas: ({ apiRef }: { apiRef: { current: unknown } }) => {
-    apiRef.current = { center: () => ({ x: 7, y: 8 }), zoomIn() {}, zoomOut() {}, fit() {}, fromClient: () => ({ x: 0, y: 0 }) }
+    apiRef.current = { center: () => ({ x: 7, y: 8 }), focus: (ids: string[]) => focused.push(ids), zoomIn() {}, zoomOut() {}, fit() {}, fromClient: () => ({ x: 0, y: 0 }) }
     return <div data-testid="canvas" />
   },
 }))
@@ -83,7 +85,8 @@ describe('GraphPage', () => {
     const e = s.engine!.model.entities.get(id!)!
     expect(e.value).toBe('ejemplo.com')
     expect(Math.abs(e.x - 7)).toBeLessThanOrEqual(30)
-    await waitFor(() => expect(screen.getByText('ejemplo.com', { selector: 'dd' })).toHaveClass('font-mono'))
+    await waitFor(() => expect(screen.getByLabelText('Valor')).toHaveValue('ejemplo.com'))
+    expect(screen.getByLabelText('Valor')).toHaveClass('font-mono')
     await waitFor(() => expect(screen.getByRole('button', { name: 'Deshacer' })).toBeEnabled())
     expect(server.entities.size).toBe(2)
     expect(useGraphStore.getState().selection).toEqual([[...server.entities.keys()][1]])
@@ -95,5 +98,55 @@ describe('GraphPage', () => {
     await screen.findByTestId('canvas')
     expect(screen.getByRole('button', { name: /Dominio/ })).toBeDisabled()
     expect(screen.getAllByText(/Solo lectura/).length).toBeGreaterThan(0)
+  })
+
+  it('? abre la ayuda de atajos, con Escape se cierra', async () => {
+    backend('analyst', 'editor')
+    page()
+    await screen.findByTestId('canvas')
+    const u = userEvent.setup()
+    await u.keyboard('?')
+    expect(screen.getByRole('dialog', { name: 'Atajos de teclado' })).toBeInTheDocument()
+    expect(screen.getByText('Seleccionar todo')).toBeInTheDocument()
+    await u.keyboard('{Escape}')
+    expect(screen.queryByRole('dialog')).toBeNull()
+  })
+
+  it('Ctrl+A selecciona todo, F centra y L abre la lista; dentro de un campo no actúan', async () => {
+    backend('analyst', 'editor')
+    page()
+    await screen.findByTestId('canvas')
+    const u = userEvent.setup()
+    await u.keyboard('{Control>}a{/Control}')
+    expect(useGraphStore.getState().selection).toEqual(['a'])
+    await u.keyboard('f')
+    expect(focused.at(-1)).toEqual(['a'])
+    expect(screen.queryByRole('region', { name: 'Lista de entidades' })).toBeNull()
+    await u.keyboard('l')
+    expect(screen.getByRole('region', { name: 'Lista de entidades' })).toBeInTheDocument()
+    await u.type(screen.getByLabelText('Filtrar Valor'), 'l?d')
+    expect(screen.queryByRole('dialog')).toBeNull()
+    await u.keyboard('{Escape}')
+  })
+
+  it('Ctrl+V pega entidades con su tipo; el botón abre el diálogo con vista previa', async () => {
+    backend('analyst', 'editor')
+    page()
+    await screen.findByTestId('canvas')
+    fireEvent.paste(document.body, { clipboardData: { getData: () => 'ejemplo.org\n192.0.2.9' } })
+    const m = useGraphStore.getState().engine!.model
+    expect([...m.entities.values()].filter((e) => e.provisional || e.id !== 'a').map((e) => e.value).sort()).toEqual(['192.0.2.9', 'ejemplo.org'])
+    const u = userEvent.setup()
+    await u.click(screen.getByRole('button', { name: 'Pegar entidades' }))
+    await u.type(screen.getByRole('textbox', { name: 'Texto con las entidades' }), '192.0.2.7')
+    expect(await screen.findByText('1 entidades detectadas')).toBeInTheDocument()
+  })
+
+  it('Ctrl+V en solo lectura no crea nada', async () => {
+    backend('analyst', 'viewer')
+    page()
+    await screen.findByTestId('canvas')
+    fireEvent.paste(document.body, { clipboardData: { getData: () => 'ejemplo.org' } })
+    expect(useGraphStore.getState().entityCount).toBe(1)
   })
 })

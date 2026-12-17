@@ -4,18 +4,20 @@ import type { CommittedOp, GraphState, Op, OpResult, PostOutcome, Transport } fr
 interface Detail {
   loc?: unknown[]
   msg?: string
+  type?: string
 }
 
-function invalidIndex(data: unknown): { index: number; message: string } {
+function invalidIndex(data: unknown): { index: number; message: string; code?: string } {
   const detail = (data as { detail?: unknown } | undefined)?.detail
   if (Array.isArray(detail)) {
     for (const d of detail as Detail[]) {
       const loc = d.loc ?? []
       const at = loc.indexOf('ops')
       const i = at >= 0 ? loc[at + 1] : undefined
-      if (typeof i === 'number') return { index: i, message: d.msg ?? '' }
+      if (typeof i === 'number') return { index: i, message: d.msg ?? '', ...(d.type ? { code: d.type } : {}) }
     }
-    return { index: -1, message: (detail[0] as Detail | undefined)?.msg ?? '' }
+    const d0 = detail[0] as Detail | undefined
+    return { index: -1, message: d0?.msg ?? '', ...(d0?.type ? { code: d0.type } : {}) }
   }
   return { index: -1, message: '' }
 }
@@ -35,8 +37,19 @@ export function httpTransport(graphId: string): Transport {
         if (!(e instanceof ApiError)) return { kind: 'retry' }
         if (e.status === 0 || e.status === 429 || e.status >= 500) return { kind: 'retry' }
         if (e.status === 409 && e.code === 'version_conflict') {
-          const d = e.data as { version: number; ops: CommittedOp[] }
-          return { kind: 'conflict', version: d.version, ops: d.ops }
+          const d = e.data as { version: number; more?: boolean; ops: CommittedOp[] }
+          // `more`: el servidor cortó la lista; se pide el resto antes del rebase (F1.md §7)
+          const ops = [...d.ops]
+          let version = d.version
+          let more = d.more === true
+          while (more) {
+            const page = await api<{ version: number; ops: CommittedOp[] }>(`/graphs/${graphId}/ops?since=${version}&limit=5000`)
+            ops.push(...page.ops)
+            more = page.ops.length >= 5000 && page.version > version
+            version = page.version
+            if (!page.ops.length) break
+          }
+          return { kind: 'conflict', version, ops }
         }
         if (e.status === 422) return { kind: 'invalid', ...invalidIndex(e.data) }
         return { kind: 'fatal', code: e.code }

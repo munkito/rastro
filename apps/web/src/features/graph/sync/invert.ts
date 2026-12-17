@@ -28,8 +28,8 @@ export function clean<T extends Entity | Link>(x: T): T {
 /**
  * Operaciones que deshacen una lista de `effects` (docs/api/F1.md §3.2). Se agrupan por fases para
  * que no dependan del orden en que el servidor emitió los efectos:
- * 1. borrar lo que se creó, 2. restaurar lo borrado (entidades y enlaces juntos), 3. volver a los
- * valores anteriores y 4. a las posiciones anteriores.
+ * 1. borrar lo que se creó, 2. volver a los valores anteriores, 3. restaurar lo borrado (entidades y
+ * enlaces juntos) y 4. volver a las posiciones anteriores (F1.md §3.2).
  */
 export function invertEffects(effects: Effect[]): OpBody[] {
   const delE: string[] = []
@@ -76,8 +76,8 @@ export function invertEffects(effects: Effect[]): OpBody[] {
   }
   const ops: OpBody[] = []
   if (delE.length || delL.length) ops.push(opDelete(delE, delL))
-  if (resE.length || resL.length) ops.push(opRestore(resE, resL))
   ops.push(...updates)
+  if (resE.length || resL.length) ops.push(opRestore(resE, resL))
   if (moves.length) ops.push(opMove(moves))
   return ops
 }

@@ -126,7 +126,7 @@ export type PostOutcome =
   | { kind: 'ok'; version: number; results: OpResult[] }
   | { kind: 'conflict'; version: number; ops: CommittedOp[] }
   /** 422: ninguna se aplicó. `index` es la posición de la operación no válida (-1 si no se sabe). */
-  | { kind: 'invalid'; index: number; message: string }
+  | { kind: 'invalid'; index: number; message: string; code?: string }
   /** Red caída o 5xx: se reintenta con el mismo op_id. */
   | { kind: 'retry' }
   /** 401, 403, 404, cuota…: no se reintenta. */

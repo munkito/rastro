@@ -13,12 +13,16 @@ import { cn } from '@/ui/cn'
 import { Canvas } from './Canvas'
 import type { CanvasApi } from './Canvas'
 import { loadIcons, useCatalog } from './catalog'
-import { DetailPanel } from './DetailPanel'
+import { DetailPanel } from './detail/DetailPanel'
+import { EntityList } from './list/EntityList'
 import { NoticeToast } from './Notice'
+import { PasteDialog } from './paste/PasteDialog'
 import { Palette } from './Palette'
+import { ShortcutHelp } from './ShortcutHelp'
 import { useGraphStore } from './store'
 import { httpTransport } from './sync/transport'
 import { Toolbar } from './Toolbar'
+import { useGraphShortcuts } from './useGraphShortcuts'
 
 const toggle =
   'inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-md hover:bg-panel-2 pointer-fine:h-8 pointer-fine:min-h-0 pointer-fine:min-w-8 lg:hidden'
@@ -43,6 +47,10 @@ export function GraphPage() {
   const api = useRef<CanvasApi | null>(null)
   const [left, setLeft] = useState(() => window.innerWidth >= 1024)
   const [right, setRight] = useState(() => window.innerWidth >= 1024)
+  const [list, setList] = useState(false)
+  const [help, setHelp] = useState(false)
+  const [paste, setPaste] = useState(false)
+  const root = useRef<HTMLDivElement>(null)
   const name = graphs.data?.find((g) => g.id === graphId)?.name ?? t('graph.canvas')
   useDocumentTitle(name)
 
@@ -59,6 +67,15 @@ export function GraphPage() {
     return () => useGraphStore.getState().close()
   }, [ready, graphId, editable, types, icons.data])
 
+  useGraphShortcuts(root, {
+    api: () => api.current,
+    toggleList: () => setList((v) => !v),
+    toggleDetail: () => setRight((v) => !v),
+    togglePalette: () => setLeft((v) => !v),
+    openHelp: () => setHelp(true),
+    openPaste: () => !useGraphStore.getState().readOnly && setPaste(true),
+  })
+
   const failed = c.error ?? cat.error ?? (phase === 'error' ? new Error('load') : null)
   const create = (typeId: string) => {
     const p = api.current?.center() ?? { x: 0, y: 0 }
@@ -67,7 +84,7 @@ export function GraphPage() {
   }
 
   return (
-    <div className="flex h-[calc(100dvh-2.75rem)] min-h-96 flex-col">
+    <div ref={root} className="flex h-[calc(100dvh-2.75rem)] min-h-96 flex-col">
       <div className="flex items-center gap-s2 border-b border-line bg-panel px-s2">
         <button type="button" aria-label={t('graph.palette.title')} aria-pressed={left} onClick={() => setLeft(!left)} className={toggle}>
           <PanelLeft size={16} strokeWidth={1.75} aria-hidden />
@@ -91,7 +108,7 @@ export function GraphPage() {
         <p className="p-s6">{t('graph.loading')}</p>
       ) : (
         <>
-          <Toolbar api={() => api.current} />
+          <Toolbar api={() => api.current} list={list} onList={() => setList(!list)} onHelp={() => setHelp(true)} onPaste={() => setPaste(true)} />
           <div className="relative flex min-h-0 flex-1">
             <aside
               className={cn(
@@ -116,8 +133,15 @@ export function GraphPage() {
               <DetailPanel />
             </aside>
           </div>
+          {list && (
+            <div className="h-72 shrink-0 border-t border-line bg-panel">
+              <EntityList focusOn={(ids) => api.current?.focus(ids)} onClose={() => setList(false)} />
+            </div>
+          )}
+          <PasteDialog open={paste} onClose={() => setPaste(false)} center={() => api.current?.center() ?? { x: 0, y: 0 }} />
         </>
       )}
+      <ShortcutHelp open={help} onClose={() => setHelp(false)} />
     </div>
   )
 }

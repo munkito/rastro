@@ -1,6 +1,6 @@
 import { layerImage, TextureManager } from '@sigma/node-image'
 import Sigma from 'sigma'
-import { layerFill, sdfCircle } from 'sigma/rendering'
+import { extremityArrow, layerFill, sdfCircle } from 'sigma/rendering'
 import type Graph from 'graphology'
 
 /**
@@ -30,15 +30,19 @@ export function stylesFor(theme: ThemeName) {
       labelBackgroundColor: c.halo,
       labelBackgroundPadding: 1,
       labelVisibility: { whenState: 'isHovered', then: 'visible', else: 'auto' },
-      backdropVisibility: { whenState: 'isHighlighted', then: 'visible', else: 'hidden' },
+      // seleccionado: aro de acento; con bookmark: aro de su color; si no, sin aro (atributo `ring`)
+      backdropVisibility: { whenState: 'isHighlighted', then: 'visible', else: { whenData: 'ring', then: 'visible', else: 'hidden' } },
       backdropArea: 'node',
-      backdropColor: c.accent,
+      backdropColor: { whenState: 'isHighlighted', then: c.accent, else: { attribute: 'ring', defaultValue: c.accent } },
       backdropShadowBlur: 0,
       backdropPadding: 3,
     },
     edges: {
-      color: c.edge,
+      // enlace seleccionado: acento; con color propio: ese color; si no, el neutro del tema
+      color: { whenState: 'isHighlighted', then: c.accent, else: { attribute: 'color', defaultValue: c.edge } },
       size: { attribute: 'size', defaultValue: 1 },
+      head: { attribute: 'head', defaultValue: 'none' },
+      tail: { attribute: 'tail', defaultValue: 'none' },
     },
   } as const
 }
@@ -56,6 +60,7 @@ export function createSigma(
   const tm = new TextureManager({ size: { mode: 'force', value: 64 }, correctCentering: false })
   return new Sigma(graph, container, {
     primitives: {
+      edges: { extremities: [extremityArrow({ lengthRatio: 7, widthRatio: 5 })] },
       nodes: {
         shapes: [sdfCircle()],
         variables: { image: { type: 'string', default: '' } },

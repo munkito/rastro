@@ -227,24 +227,58 @@
       "link": "Link the two selected entities",
       "delete": "Delete the selection",
       "pin": "Pin the selection",
-      "unpin": "Unpin the selection"
+      "unpin": "Unpin the selection",
+      "paste": "Paste entities",
+      "list": "List view",
+      "help": "Keyboard shortcuts",
+      "pin_one": "Pin the entity",
+      "unpin_one": "Unpin the entity"
     },
     "status": {
       "saved": "Saved",
       "syncing": "Saving…",
       "pending": "{{count}} pending",
       "offline": "Offline: retrying automatically",
-      "selected": "{{count}} selected",
+      "selected": "Selected: {{entities}} entities, {{links}} links",
       "stats": "{{entities}} entities, {{links}} links"
     },
     "detail": {
       "title": "Detail",
       "empty": "Select an entity to see its detail.",
-      "many": "{{count}} entities selected.",
       "type": "Type",
       "value": "Value",
       "provisional": "Provisional: waiting for the server to confirm",
-      "pinned": "Pinned"
+      "pinned": "Pinned",
+      "note": "Note",
+      "note_empty": "No note.",
+      "note_edit": "Edit note",
+      "note_count": "{{count}} of {{max}} characters. Markdown is supported; HTML is shown as text.",
+      "bookmark": "Bookmark",
+      "mixed": "(different values)",
+      "weight": "Weight (0 to 100)",
+      "no_properties": "This type has no other properties.",
+      "properties": "Properties",
+      "marks": "Bookmark and weight",
+      "overlays": "Overlays",
+      "overlays_empty": "No overlays.",
+      "overlay_n": "Overlay {{n}}",
+      "overlay_kind": "Kind",
+      "overlay_position": "Position",
+      "overlay_value": "Value",
+      "overlay_remove": "Remove overlay {{n}}",
+      "overlay_add": "Add overlay",
+      "link_between": "Link between",
+      "link_count": "Appears {{count}} times",
+      "link_label": "Label",
+      "link_direction": "Direction",
+      "link_style": "Style",
+      "link_thickness": "Thickness (1 to 10)",
+      "link_color": "Color",
+      "link_color_reset": "Remove the color",
+      "summary": "{{entities}} entities, {{links}} links",
+      "common": "Common actions",
+      "delete": "Delete {{entities}} entities and {{links}} links",
+      "created": "Created by {{who}} on {{when}}"
     },
     "edit": {
       "label": "Entity value"
@@ -254,7 +288,130 @@
       "rejected": "The server rejected a change: {{message}}",
       "undo_failed": "Could not undo or redo: the graph has changed.",
       "fatal": "Your changes could not be saved ({{detail}}). They were rolled back.",
-      "close": "Dismiss notice"
+      "close": "Dismiss notice",
+      "pasted": "{{count}} entities created ({{ignored}} discarded, {{duplicates}} repeated).",
+      "pasted_none": "Nothing found to paste.",
+      "pinned": "The entity is pinned: unpin it to move it.",
+      "reason": {
+        "self_link": "An entity cannot be linked to itself.",
+        "duplicate_link": "That link already exists.",
+        "duplicate_tmp_id": "Provisional id repeated in the change.",
+        "duplicate_op_id": "That change was already sent."
+      }
+    },
+    "bookmark": {
+      "none": "No bookmark",
+      "red": "Red",
+      "orange": "Orange",
+      "yellow": "Yellow",
+      "green": "Green",
+      "blue": "Blue",
+      "purple": "Purple"
+    },
+    "overlay": {
+      "kind": {
+        "color": "Color",
+        "text": "Text",
+        "image": "Icon"
+      },
+      "position": {
+        "n": "Top",
+        "ne": "Top right",
+        "e": "Right",
+        "se": "Bottom right",
+        "s": "Bottom",
+        "sw": "Bottom left",
+        "w": "Left",
+        "nw": "Top left",
+        "center": "Center"
+      }
+    },
+    "link": {
+      "direction": {
+        "forward": "Source to target",
+        "reverse": "Target to source",
+        "both": "Both ways",
+        "none": "No direction"
+      },
+      "style": {
+        "solid": "Solid",
+        "dashed": "Dashed",
+        "dotted": "Dotted"
+      }
+    },
+    "validation": {
+      "required": "This field is required.",
+      "int": "Enter a whole number.",
+      "float": "Enter a number.",
+      "url": "Enter a full URL, like https://example.com.",
+      "email": "Enter a valid email.",
+      "ip": "Enter a valid IP address.",
+      "date": "Use the format YYYY-MM-DD.",
+      "datetime": "Use the format YYYY-MM-DD HH:MM.",
+      "json": "The JSON is not valid.",
+      "pattern": "The value does not match the format this type requires.",
+      "long": "The text is too long."
+    },
+    "provenance": {
+      "title": "Provenance",
+      "empty": "No provenance: this entity was created by hand. Entities added by transforms (F2) will show where they come from here.",
+      "manual": "Manual",
+      "source": "Source",
+      "date": "Date",
+      "author": "Author",
+      "copy": "Copy the SHA-256"
+    },
+    "list": {
+      "title": "Entity list",
+      "grid": "Graph entities",
+      "only_selected": "Selection only",
+      "count": "{{shown}} of {{total}}",
+      "close": "Close the list",
+      "filter": "Filter {{col}}",
+      "any": "All",
+      "min": "Min.",
+      "col": {
+        "type": "Type",
+        "value": "Value",
+        "bookmark": "Bookmark",
+        "weight": "Weight",
+        "created": "Created",
+        "author": "Author"
+      }
+    },
+    "paste": {
+      "title": "Paste entities",
+      "help": "One entity per line, or several separated by spaces or commas. Each gets the type the catalog detects; anything that does not match is saved as a phrase.",
+      "label": "Text with the entities",
+      "placeholder": "192.0.2.1\nexample.com\nana@example.com",
+      "preview": "{{count}} entities detected",
+      "skipped": "{{ignored}} discarded and {{duplicates}} repeated.",
+      "create": "Create {{count}} entities"
+    },
+    "shortcuts": {
+      "title": "Keyboard shortcuts",
+      "close": "Close",
+      "mouse": "With the mouse: drag a type from the palette onto the canvas, double-click an entity to edit it, Shift and drag for a rectangle, Alt and drag for a lasso, Ctrl and click to add to the selection.",
+      "group": {
+        "selection": "Selection",
+        "edit": "Editing",
+        "view": "View",
+        "help": "Help"
+      },
+      "help": "Show this help",
+      "selectAll": "Select all",
+      "clear": "Clear the selection",
+      "edit": "Edit the entity value",
+      "delete": "Delete the selection",
+      "paste": "Paste entities from the clipboard",
+      "pasteDialog": "Open “Paste entities”",
+      "undo": "Undo",
+      "redo": "Redo",
+      "center": "Center the view on the selection",
+      "fit": "Fit the whole graph",
+      "toggleList": "Open or close the list",
+      "toggleDetail": "Open or close the detail",
+      "togglePalette": "Open or close the palette"
     }
   }
 }

@@ -5,9 +5,11 @@ import { CATEGORY_COLORS, UNKNOWN_COLOR } from './catalog'
 import { attachMirror, newGraph } from './mirror'
 import { GraphEngine } from './sync/engine'
 import type { Notice, SyncStatus } from './sync/engine'
-import { opAddEntities, opAddLinks, opDelete, opUpdateEntity } from './sync/ops'
+import { opAddEntities, opAddLinks, opDelete, opUpdateEntity, opUpdateLink } from './sync/ops'
+import { buildDetectors, FALLBACK_TYPE, gridPositions, parsePaste } from './paste/detect'
+import type { Detector, ParseResult } from './paste/detect'
 import { uuidv7 } from './sync/uuid7'
-import type { Transport } from './sync/types'
+import type { Entity, Link, NewEntity, Transport } from './sync/types'
 
 export interface OpenOptions {
   transport: Transport
@@ -15,6 +17,15 @@ export interface OpenOptions {
   icons: Record<string, string>
   readOnly: boolean
 }
+
+/** Avisos del motor y los propios del cliente (pegar y fijar no son errores). */
+export type StoreNotice =
+  | Notice
+  | { code: 'pasted'; created: number; duplicates: number; ignored: number }
+  | { code: 'pinned' }
+
+/** Cuántas entidades caben en una operación `add_entities` (docs/api/F1.md §3.1). */
+export const PASTE_CHUNK = 5000
 
 export interface GraphStore {
   phase: 'idle' | 'loading' | 'ready' | 'error'
@@ -24,17 +35,33 @@ export interface GraphStore {
   types: Record<string, EntityType>
   /** En orden de selección: el primero es el origen al enlazar. */
   selection: string[]
+  /** Enlaces seleccionados (aparte de las entidades). */
+  linkSel: string[]
+  /** Sube en cada cambio del modelo: lo que depende del contenido (lista, detalle) se recalcula. */
+  rev: number
+  detectors: Detector[]
+  hasPhrase: boolean
   editing: string | null
   canUndo: boolean
   canRedo: boolean
   pending: number
   sync: SyncStatus
-  notice: (Notice & { n: number }) | null
+  notice: (StoreNotice & { n: number }) | null
   entityCount: number
   linkCount: number
   open(o: OpenOptions): Promise<void>
   close(): void
   select(ids: string[], mode?: 'replace' | 'toggle' | 'add'): void
+  selectLinks(ids: string[], mode?: 'replace' | 'toggle' | 'add'): void
+  selectAll(): void
+  /** Cambios de campos sobre varias entidades como una sola acción (un deshacer). */
+  patchEntities(ids: string[], set: Partial<Entity>): void
+  patchLinks(ids: string[], set: Partial<Link>): void
+  /** Pegar texto (F1-07): detecta tipos, coloca en rejilla y envía en lotes. */
+  pasteText(text: string, center: { x: number; y: number }): ParseResult | null
+  flash(n: StoreNotice): void
+  /** Arrastre de una entidad: una fijada no se mueve y se avisa (una vez cada 2,5 s). Devuelve si se movió. */
+  moveNode(id: string, x: number, y: number): boolean
   startEdit(id: string | null): void
   create(typeId: string, x: number, y: number): string | null
   setValue(id: string, value: string): void
@@ -48,6 +75,8 @@ export interface GraphStore {
 }
 
 let noticeN = 0
+let lastPinNotice = 0
+const PIN_NOTICE_MS = 2500
 
 export const useGraphStore = create<GraphStore>((set, get) => {
   const sync = () => {
@@ -60,8 +89,10 @@ export const useGraphStore = create<GraphStore>((set, get) => {
       sync: e.status,
       entityCount: e.model.entities.size,
       linkCount: e.model.links.size,
+      rev: get().rev + 1,
       // una selección no puede quedarse apuntando a lo que ya no existe
       selection: get().selection.filter((id) => e.model.entities.has(id)),
+      linkSel: get().linkSel.filter((id) => e.model.links.has(id)),
       editing: get().editing && e.model.entities.has(get().editing!) ? get().editing : null,
     })
   }
@@ -77,6 +108,10 @@ export const useGraphStore = create<GraphStore>((set, get) => {
     readOnly: false,
     types: {},
     selection: [],
+    linkSel: [],
+    rev: 0,
+    detectors: [],
+    hasPhrase: false,
     editing: null,
     canUndo: false,
     canRedo: false,
@@ -100,12 +135,16 @@ export const useGraphStore = create<GraphStore>((set, get) => {
         // la selección sobrevive al paso de id provisional a definitivo (F1-10)
         onIdMap: (map) => {
           const ids = get().selection.map((id) => map.get(id) ?? id)
+          const links = get().linkSel.map((id) => map.get(id) ?? id)
           const edit = get().editing
-          set({ selection: [...new Set(ids)], editing: edit ? (map.get(edit) ?? edit) : null })
+          set({ selection: [...new Set(ids)], linkSel: [...new Set(links)], editing: edit ? (map.get(edit) ?? edit) : null })
         },
       })
       engine.model.listener = attachMirror(engine.model, graph, () => look)
-      set({ phase: 'loading', graph, engine, readOnly, types: byId, selection: [], editing: null, notice: null })
+      set({
+        phase: 'loading', graph, engine, readOnly, types: byId, selection: [], linkSel: [], editing: null, notice: null,
+        detectors: buildDetectors(types), hasPhrase: FALLBACK_TYPE in byId,
+      })
       try {
         await engine.load()
         if (get().engine === engine) set({ phase: 'ready' })
@@ -118,18 +157,51 @@ export const useGraphStore = create<GraphStore>((set, get) => {
       const { engine } = get()
       engine?.moves.dispose()
       if (engine) engine.model.listener = null
-      set({ phase: 'idle', engine: null, selection: [], editing: null, canUndo: false, canRedo: false, pending: 0 })
+      set({ phase: 'idle', engine: null, selection: [], linkSel: [], editing: null, canUndo: false, canRedo: false, pending: 0 })
     },
 
     select(ids, mode = 'replace') {
       const cur = get().selection
-      if (mode === 'replace') return set({ selection: [...new Set(ids)] })
+      if (mode === 'replace') return set({ selection: [...new Set(ids)], linkSel: [] })
       if (mode === 'add') return set({ selection: [...new Set([...cur, ...ids])] })
       const s = new Set(cur)
       for (const id of ids) {
         if (!s.delete(id)) s.add(id)
       }
       set({ selection: [...s] })
+    },
+
+    selectLinks(ids, mode = 'replace') {
+      const cur = get().linkSel
+      if (mode === 'replace') return set({ linkSel: [...new Set(ids)], selection: [] })
+      if (mode === 'add') return set({ linkSel: [...new Set([...cur, ...ids])] })
+      const s = new Set(cur)
+      for (const id of ids) {
+        if (!s.delete(id)) s.add(id)
+      }
+      set({ linkSel: [...s] })
+    },
+
+    selectAll() {
+      const m = get().engine?.model
+      if (m) set({ selection: [...m.entities.keys()], linkSel: [...m.links.keys()] })
+    },
+
+    flash(n) {
+      set({ notice: { ...n, n: ++noticeN } })
+    },
+
+    moveNode(id, x, y) {
+      const e = get().engine
+      if (!e) return false
+      if (e.model.entities.get(id)?.pinned) {
+        const now = Date.now()
+        if (now - lastPinNotice > PIN_NOTICE_MS) get().flash({ code: 'pinned' })
+        lastPinNotice = now
+        return false
+      }
+      e.moveTo(id, x, y)
+      return true
     },
 
     startEdit(id) {
@@ -159,8 +231,14 @@ export const useGraphStore = create<GraphStore>((set, get) => {
     deleteSelection() {
       const e = mutating()
       const ids = get().selection
-      if (!e || !ids.length) return
-      if (e.submit([opDelete(ids)])) set({ selection: [] })
+      // un enlace cuyo extremo se borra cae con la entidad: no se pide aparte
+      const gone = new Set(ids)
+      const links = get().linkSel.filter((id) => {
+        const l = e?.model.links.get(id)
+        return l && !gone.has(l.source_id) && !gone.has(l.target_id)
+      })
+      if (!e || !(ids.length || links.length)) return
+      if (e.submit([opDelete(ids, links)])) set({ selection: [], linkSel: [] })
     },
 
     linkSelected() {
@@ -183,6 +261,40 @@ export const useGraphStore = create<GraphStore>((set, get) => {
       const pin = ents.some((x) => !x.pinned)
       const ops = ents.filter((x) => x.pinned !== pin).map((x) => opUpdateEntity(x.id, { pinned: pin }))
       if (ops.length) e.submit(ops)
+    },
+
+    patchEntities(ids, set) {
+      const e = mutating()
+      if (!e) return
+      const ops = ids
+        .map((id) => e.model.entities.get(id))
+        .filter((x): x is Entity => x !== undefined)
+        .filter((x) => (Object.keys(set) as (keyof Entity)[]).some((k) => JSON.stringify(x[k]) !== JSON.stringify(set[k])))
+        .map((x) => opUpdateEntity(x.id, set))
+      if (ops.length) e.submit(ops)
+    },
+
+    patchLinks(ids, set) {
+      const e = mutating()
+      if (!e) return
+      const ops = ids.filter((id) => e.model.links.has(id)).map((id) => opUpdateLink(id, set))
+      if (ops.length) e.submit(ops)
+    },
+
+    pasteText(text, center) {
+      const e = mutating()
+      if (!e) return null
+      const r = parsePaste(text, get().detectors, get().hasPhrase)
+      const pos = gridPositions(r.items.length, center.x, center.y)
+      const news: NewEntity[] = r.items.map((it, i) => ({
+        tmp_id: uuidv7(), type_id: it.typeId, value: it.value, x: pos[i]!.x, y: pos[i]!.y,
+      }))
+      const chunks = []
+      for (let i = 0; i < news.length; i += PASTE_CHUNK) chunks.push(opAddEntities(news.slice(i, i + PASTE_CHUNK)))
+      const ok = chunks.length === 0 || e.submit(chunks)
+      if (ok && news.length) set({ selection: news.map((n) => n.tmp_id), linkSel: [] })
+      get().flash({ code: 'pasted', created: ok ? news.length : 0, duplicates: r.duplicates, ignored: r.ignored })
+      return r
     },
 
     undo() {

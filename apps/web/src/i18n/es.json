@@ -227,24 +227,58 @@
       "link": "Enlazar las dos entidades seleccionadas",
       "delete": "Borrar la selección",
       "pin": "Fijar la selección",
-      "unpin": "Soltar la selección"
+      "unpin": "Soltar la selección",
+      "paste": "Pegar entidades",
+      "list": "Vista de lista",
+      "help": "Atajos de teclado",
+      "pin_one": "Fijar la entidad",
+      "unpin_one": "Soltar la entidad"
     },
     "status": {
       "saved": "Guardado",
       "syncing": "Guardando…",
       "pending": "{{count}} pendientes",
       "offline": "Sin conexión: se reintenta solo",
-      "selected": "{{count}} seleccionadas",
+      "selected": "Seleccionado: {{entities}} entidades, {{links}} enlaces",
       "stats": "{{entities}} entidades, {{links}} enlaces"
     },
     "detail": {
       "title": "Detalle",
       "empty": "Selecciona una entidad para ver su detalle.",
-      "many": "{{count}} entidades seleccionadas.",
       "type": "Tipo",
       "value": "Valor",
       "provisional": "Provisional: pendiente de confirmar por el servidor",
-      "pinned": "Fijada"
+      "pinned": "Fijada",
+      "note": "Nota",
+      "note_empty": "Sin nota.",
+      "note_edit": "Editar nota",
+      "note_count": "{{count}} de {{max}} caracteres. Admite markdown; el HTML se muestra como texto.",
+      "bookmark": "Bookmark",
+      "mixed": "(valores distintos)",
+      "weight": "Peso (0 a 100)",
+      "no_properties": "Este tipo no tiene más propiedades.",
+      "properties": "Propiedades",
+      "marks": "Bookmark y peso",
+      "overlays": "Overlays",
+      "overlays_empty": "Sin overlays.",
+      "overlay_n": "Overlay {{n}}",
+      "overlay_kind": "Tipo",
+      "overlay_position": "Posición",
+      "overlay_value": "Valor",
+      "overlay_remove": "Quitar el overlay {{n}}",
+      "overlay_add": "Añadir overlay",
+      "link_between": "Enlace entre",
+      "link_count": "Aparece {{count}} veces",
+      "link_label": "Etiqueta",
+      "link_direction": "Dirección",
+      "link_style": "Estilo",
+      "link_thickness": "Grosor (1 a 10)",
+      "link_color": "Color",
+      "link_color_reset": "Quitar el color",
+      "summary": "{{entities}} entidades, {{links}} enlaces",
+      "common": "Acciones comunes",
+      "delete": "Borrar {{entities}} entidades y {{links}} enlaces",
+      "created": "Creada por {{who}} el {{when}}"
     },
     "edit": {
       "label": "Valor de la entidad"
@@ -254,7 +288,130 @@
       "rejected": "El servidor rechazó un cambio: {{message}}",
       "undo_failed": "No se pudo deshacer o rehacer: el grafo ha cambiado.",
       "fatal": "No se pudieron guardar los cambios ({{detail}}). Se han revertido.",
-      "close": "Cerrar aviso"
+      "close": "Cerrar aviso",
+      "pasted": "{{count}} entidades creadas ({{ignored}} descartadas, {{duplicates}} repetidas).",
+      "pasted_none": "No se encontró nada que pegar.",
+      "pinned": "La entidad está fijada: suéltala para moverla.",
+      "reason": {
+        "self_link": "No se puede enlazar una entidad consigo misma.",
+        "duplicate_link": "Ese enlace ya existe.",
+        "duplicate_tmp_id": "Identificador provisional repetido en el cambio.",
+        "duplicate_op_id": "Ese cambio ya se había enviado."
+      }
+    },
+    "bookmark": {
+      "none": "Sin bookmark",
+      "red": "Rojo",
+      "orange": "Naranja",
+      "yellow": "Amarillo",
+      "green": "Verde",
+      "blue": "Azul",
+      "purple": "Morado"
+    },
+    "overlay": {
+      "kind": {
+        "color": "Color",
+        "text": "Texto",
+        "image": "Icono"
+      },
+      "position": {
+        "n": "Arriba",
+        "ne": "Arriba a la derecha",
+        "e": "Derecha",
+        "se": "Abajo a la derecha",
+        "s": "Abajo",
+        "sw": "Abajo a la izquierda",
+        "w": "Izquierda",
+        "nw": "Arriba a la izquierda",
+        "center": "Centro"
+      }
+    },
+    "link": {
+      "direction": {
+        "forward": "Del origen al destino",
+        "reverse": "Del destino al origen",
+        "both": "En los dos sentidos",
+        "none": "Sin dirección"
+      },
+      "style": {
+        "solid": "Continuo",
+        "dashed": "Discontinuo",
+        "dotted": "Punteado"
+      }
+    },
+    "validation": {
+      "required": "Este campo es obligatorio.",
+      "int": "Escribe un número entero.",
+      "float": "Escribe un número.",
+      "url": "Escribe una URL completa, como https://ejemplo.com.",
+      "email": "Escribe un correo válido.",
+      "ip": "Escribe una dirección IP válida.",
+      "date": "Usa el formato AAAA-MM-DD.",
+      "datetime": "Usa el formato AAAA-MM-DD HH:MM.",
+      "json": "El JSON no es válido.",
+      "pattern": "El valor no tiene el formato que pide este tipo.",
+      "long": "El texto es demasiado largo."
+    },
+    "provenance": {
+      "title": "Procedencia",
+      "empty": "Sin procedencia: esta entidad se creó a mano. Las que traen los transforms (F2) mostrarán aquí de dónde vienen.",
+      "manual": "Manual",
+      "source": "Fuente",
+      "date": "Fecha",
+      "author": "Autor",
+      "copy": "Copiar el SHA-256"
+    },
+    "list": {
+      "title": "Lista de entidades",
+      "grid": "Entidades del grafo",
+      "only_selected": "Solo la selección",
+      "count": "{{shown}} de {{total}}",
+      "close": "Cerrar la lista",
+      "filter": "Filtrar {{col}}",
+      "any": "Todos",
+      "min": "Mín.",
+      "col": {
+        "type": "Tipo",
+        "value": "Valor",
+        "bookmark": "Bookmark",
+        "weight": "Peso",
+        "created": "Creado",
+        "author": "Autor"
+      }
+    },
+    "paste": {
+      "title": "Pegar entidades",
+      "help": "Una entidad por línea, o varias separadas por espacios o comas. Cada una toma el tipo que detecta el catálogo; lo que no casa se guarda como frase.",
+      "label": "Texto con las entidades",
+      "placeholder": "192.0.2.1\nejemplo.com\nana@ejemplo.com",
+      "preview": "{{count}} entidades detectadas",
+      "skipped": "{{ignored}} descartadas y {{duplicates}} repetidas.",
+      "create": "Crear {{count}} entidades"
+    },
+    "shortcuts": {
+      "title": "Atajos de teclado",
+      "close": "Cerrar",
+      "mouse": "Con el ratón: arrastra un tipo de la paleta al lienzo, doble clic en una entidad para editarla, Mayús y arrastrar para un rectángulo, Alt y arrastrar para un lazo, Ctrl y clic para sumar a la selección.",
+      "group": {
+        "selection": "Selección",
+        "edit": "Edición",
+        "view": "Vista",
+        "help": "Ayuda"
+      },
+      "help": "Mostrar esta ayuda",
+      "selectAll": "Seleccionar todo",
+      "clear": "Quitar la selección",
+      "edit": "Editar el valor de la entidad",
+      "delete": "Borrar la selección",
+      "paste": "Pegar entidades desde el portapapeles",
+      "pasteDialog": "Abrir «Pegar entidades»",
+      "undo": "Deshacer",
+      "redo": "Rehacer",
+      "center": "Centrar la vista en la selección",
+      "fit": "Ver todo el grafo",
+      "toggleList": "Abrir o cerrar la lista",
+      "toggleDetail": "Abrir o cerrar el detalle",
+      "togglePalette": "Abrir o cerrar la paleta"
     }
   }
 }

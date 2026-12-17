@@ -11,6 +11,8 @@ export type Overlay =
 
 const CLICK_SLOP = 3
 const LINK_HIT_PX = 18
+/** Distancia máxima del clic a la línea de un enlace, en píxeles. */
+const EDGE_HIT_PX = 6
 
 /**
  * Gestos del lienzo que sigma no trae: rectángulo (Mayús + arrastrar en el fondo), lazo
@@ -101,6 +103,25 @@ export function bindInteractions(sigma: Sigma, setOverlay: (o: Overlay) => void)
     return best
   }
 
+  /** Enlace más cercano al clic (a menos de EDGE_HIT_PX); recorre los enlaces una vez, solo al hacer clic. */
+  function edgeAt(p: Pt): string | null {
+    const g = toGraph(p)
+    const r = Math.abs(toGraph({ x: p.x + EDGE_HIT_PX, y: p.y }).x - g.x)
+    let best: string | null = null
+    let bestD = r
+    graph.forEachEdge((id, _a, s, t, sa, ta) => {
+      if (s === t) return
+      const ax = sa.x as number
+      const ay = sa.y as number
+      const bx = ta.x as number
+      const by = ta.y as number
+      if (g.x < Math.min(ax, bx) - r || g.x > Math.max(ax, bx) + r || g.y < Math.min(ay, by) - r || g.y > Math.max(ay, by) + r) return
+      const d = distToSegment(g.x, g.y, ax, ay, bx, by)
+      if (d <= bestD) [best, bestD] = [id, d]
+    })
+    return best
+  }
+
   function startLink(source: string) {
     const a = graph.getNodeAttributes(source)
     const from = sigma.graphToViewport({ x: a.x as number, y: a.y as number })
@@ -123,7 +144,11 @@ export function bindInteractions(sigma: Sigma, setOverlay: (o: Overlay) => void)
     clickStage: ({ event }: { event: { original: MouseEvent | TouchEvent } }) => {
       if (performance.now() < suppressUntil) return
       const o = event.original as MouseEvent
-      if (!o.ctrlKey && !o.metaKey) store.getState().select([])
+      const additive = o.ctrlKey || o.metaKey
+      const p = rel(o)
+      const link = edgeAt(p)
+      if (link) store.getState().selectLinks([link], additive ? 'toggle' : 'replace')
+      else if (!additive) store.getState().select([])
     },
     doubleClickNode: ({ node, event }: { node: string; event: { preventSigmaDefault(): void } }) => {
       event.preventSigmaDefault()
@@ -141,7 +166,7 @@ export function bindInteractions(sigma: Sigma, setOverlay: (o: Overlay) => void)
         return
       }
       const eng = store.getState().engine
-      for (const id of p.allDraggedNodes) eng?.dragging.add(id)
+      for (const id of p.allDraggedNodes) if (!eng?.model.entities.get(id)?.pinned) eng?.dragging.add(id)
     },
     nodeDragEnd: (p: { allDraggedNodes: string[] }) => {
       swallowClick()
@@ -156,4 +181,13 @@ export function bindInteractions(sigma: Sigma, setOverlay: (o: Overlay) => void)
     stop?.()
     for (const [name, fn] of Object.entries(handlers)) sigma.off(name as 'clickNode', fn as Loose)
   }
+}
+
+/** Distancia de un punto a un segmento. */
+export function distToSegment(px: number, py: number, ax: number, ay: number, bx: number, by: number): number {
+  const dx = bx - ax
+  const dy = by - ay
+  const len2 = dx * dx + dy * dy
+  const t = len2 === 0 ? 0 : Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / len2))
+  return Math.hypot(px - (ax + t * dx), py - (ay + t * dy))
 }

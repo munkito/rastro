@@ -13,7 +13,7 @@ export type Notice =
   /** Una acción local ya no era válida sobre el estado actual (p. ej. otro usuario borró la entidad). */
   | { code: 'dropped' }
   /** El servidor rechazó una operación (422). Ninguna de su petición se aplicó. */
-  | { code: 'rejected'; message: string }
+  | { code: 'rejected'; message: string; reason?: string }
   | { code: 'undo_failed' }
   | { code: 'fatal'; detail: string }
 
@@ -41,6 +41,10 @@ interface ActionRec {
 }
 
 const MAX_BATCH = 5000
+/** Altas por petición: 10.000 entidades ocupan ≈ 1,5 MiB, bien por debajo del límite de 5 MiB. */
+const MAX_ITEMS = 10000
+const itemsOf = (op: OpBody): number =>
+  op.type === 'add_entities' ? op.payload.entities.length : op.type === 'add_links' ? op.payload.links.length : 1
 
 /**
  * Motor de sincronización (sin React). Mantiene el modelo local, la cola de operaciones pendientes
@@ -208,7 +212,7 @@ export class GraphEngine {
         this.onConflict(out.version, out.ops)
         stalled = this.version > before ? 0 : stalled + 1
         if (stalled > 2) await this.sleep(Math.min(250 * stalled, 5000))
-      } else if (out.kind === 'invalid') this.onInvalid(batch, out.index, out.message)
+      } else if (out.kind === 'invalid') this.onInvalid(batch, out.index, out.message, out.code)
       else this.onFatal(out.code)
     }
   }
@@ -217,9 +221,13 @@ export class GraphEngine {
   private pickBatch(): PendingOp[] {
     const unresolved = new Set(this.pending.flatMap((p) => createdTmpIds(p.op)))
     const batch: PendingOp[] = []
+    let items = 0
     for (const p of this.pending) {
-      if (batch.length >= MAX_BATCH || refsOf(p.op).some((r) => unresolved.has(r))) break
+      const w = itemsOf(p.op)
+      // el cuerpo de una petición admite 5 MiB: un pegado enorme sale en varias peticiones
+      if (batch.length >= MAX_BATCH || (batch.length && items + w > MAX_ITEMS) || refsOf(p.op).some((r) => unresolved.has(r))) break
       batch.push(p)
+      items += w
     }
     return batch.length ? batch : [this.pending[0]!]
   }
@@ -258,9 +266,9 @@ export class GraphEngine {
     this.finishRebase(map)
   }
 
-  private onInvalid(batch: PendingOp[], index: number, message: string): void {
+  private onInvalid(batch: PendingOp[], index: number, message: string, reason?: string): void {
     const bad = batch[index] ?? batch[0]!
-    this.notice({ code: 'rejected', message })
+    this.notice({ code: 'rejected', message, ...(reason ? { reason } : {}) })
     this.revertAll()
     this.dropAction(bad.action)
     this.reapplyAll()

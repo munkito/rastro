@@ -29,6 +29,14 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 - Deshacer y rehacer ilimitados con operaciones inversas, con test de propiedades (fast-check). `move` con debounce de 500 ms.
 - Edición del valor (doble clic, Intro o F2), borrado, enlaces (Mayús y arrastrar), pin, y multiselección con rectángulo, lazo y Ctrl+clic.
 
+### F1 — Bloque B4: paneles del grafo
+
+- Pegar texto (Ctrl+V o botón): detecta el tipo con `regex_detect` por `detect_priority`, coloca las entidades en rejilla y un deshacer quita el pegado entero. 1.000 valores mezclados en 11 ms en el cliente. Lo que no casa con ningún tipo se guarda como `rastro.Phrase`.
+- Panel de detalle de entidad, enlace y selección múltiple: propiedades validadas con el catálogo, nota en markdown sin HTML crudo, bookmark, peso, overlays y procedencia.
+- Selección de enlaces en el lienzo, flechas de dirección y aro de bookmark. Las entidades fijadas no se arrastran.
+- Lista virtualizada (50.000 filas), ordenable y filtrable por columna.
+- Un único registro de atajos y ayuda con `?`.
+
 ### Seguridad (auditoría de F0)
 
 Auditoría de seguridad del 17/12/2026 sobre el commit `2ab32cf`: 14 hallazgos (6 medios y 8 bajos), todos corregidos con su prueba en `apps/api/tests/test_security_*.py` y, en la web, con Vitest.

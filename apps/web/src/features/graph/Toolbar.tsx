@@ -1,4 +1,4 @@
-import { Link2, Maximize, Pin, PinOff, Redo2, Trash2, Undo2, ZoomIn, ZoomOut } from 'lucide-react'
+import { ClipboardPaste, Keyboard, Link2, List, Maximize, Pin, PinOff, Redo2, Trash2, Undo2, ZoomIn, ZoomOut } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { cn } from '@/ui/cn'
@@ -18,7 +18,19 @@ function Tool({ label, onClick, disabled, children }: { label: string; onClick: 
 
 const ic = { size: 16, strokeWidth: 1.75, 'aria-hidden': true } as const
 
-export function Toolbar({ api }: { api: () => CanvasApi | null }) {
+export function Toolbar({
+  api,
+  list,
+  onList,
+  onHelp,
+  onPaste,
+}: {
+  api: () => CanvasApi | null
+  list: boolean
+  onList: () => void
+  onHelp: () => void
+  onPaste: () => void
+}) {
   const { t } = useTranslation()
   const s = useGraphStore()
   const hasSel = s.selection.length > 0
@@ -55,14 +67,24 @@ export function Toolbar({ api }: { api: () => CanvasApi | null }) {
       <Tool label={pinned ? t('graph.toolbar.unpin') : t('graph.toolbar.pin')} onClick={s.togglePin} disabled={w || !hasSel}>
         {pinned ? <PinOff {...ic} /> : <Pin {...ic} />}
       </Tool>
-      <Tool label={t('graph.toolbar.delete')} onClick={s.deleteSelection} disabled={w || !hasSel}>
+      <Tool label={t('graph.toolbar.delete')} onClick={s.deleteSelection} disabled={w || !(hasSel || s.linkSel.length)}>
         <Trash2 {...ic} />
+      </Tool>
+      <span className="mx-s1 h-5 w-px bg-line" aria-hidden />
+      <Tool label={t('graph.toolbar.paste')} onClick={onPaste} disabled={w}>
+        <ClipboardPaste {...ic} />
+      </Tool>
+      <button type="button" aria-label={t('graph.toolbar.list')} title={t('graph.toolbar.list')} aria-pressed={list} onClick={onList} className={cn(btn, list && 'bg-panel-2')}>
+        <List {...ic} />
+      </button>
+      <Tool label={t('graph.toolbar.help')} onClick={onHelp}>
+        <Keyboard {...ic} />
       </Tool>
       <p
         role="status"
         className={cn('ml-auto flex items-center gap-s3 px-s2 text-13', s.sync === 'offline' ? 'text-warn' : 'text-ink-2')}
       >
-        {hasSel && <span>{t('graph.status.selected', { count: s.selection.length })}</span>}
+        {(hasSel || s.linkSel.length > 0) && <span>{t('graph.status.selected', { entities: s.selection.length, links: s.linkSel.length })}</span>}
         <span>{t('graph.status.stats', { entities: s.entityCount, links: s.linkCount })}</span>
         <span>{status}</span>
       </p>

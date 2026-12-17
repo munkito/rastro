@@ -34,7 +34,11 @@ export class FakeServer implements Transport {
     const s = this.scripted.shift()
     if (s) return s
     const fresh = ops.some((o) => !this.results.has(o.op_id))
-    if (base < this.version && fresh) {
+    // F1.md §7: si lo posterior a `base` son solo operaciones de esta misma petición (respuesta
+    // perdida), no hay conflicto.
+    const mine = new Set(ops.map((o) => o.op_id))
+    const foreign = this.log.some((c) => c.seq > base && !mine.has(c.op_id))
+    if (base < this.version && fresh && foreign) {
       return { kind: 'conflict', version: this.version, ops: this.log.filter((c) => c.seq > base) }
     }
     const saved = { e: new Map(this.entities), l: new Map(this.links), n: this.n }
@@ -122,6 +126,25 @@ export class FakeServer implements Transport {
         const e = need(op.payload.id)
         const set = op.payload.set
         const next = { ...e, ...set, ...(set.value !== undefined ? { value_norm: this.norm(set.value) } : {}) }
+        // fusión (F1.md §3.2): gana la otra entidad; efectos: enlaces, entity_delete de la editada,
+        // entity_upsert de la superviviente e id_map con tmp_id = id de la editada
+        const other = [...this.entities.values()].find(
+          (o) => o.id !== e.id && o.type_id === next.type_id && o.value_norm === next.value_norm,
+        )
+        if (other && (set.value !== undefined || set.type_id !== undefined)) {
+          for (const l of [...this.links.values()].filter((l) => l.source_id === e.id || l.target_id === e.id)) {
+            const moved = { ...l, source_id: l.source_id === e.id ? other.id : l.source_id, target_id: l.target_id === e.id ? other.id : l.target_id }
+            if (moved.source_id === moved.target_id) {
+              this.links.delete(l.id)
+              fx.push({ kind: 'link_delete', id: l.id, before: l })
+            } else upL(moved, l)
+          }
+          this.entities.delete(e.id)
+          fx.push({ kind: 'entity_delete', id: e.id, before: e })
+          up({ ...other, weight: Math.max(other.weight, next.weight) }, other)
+          fx.push({ kind: 'id_map', tmp_id: e.id, id: other.id, merged: true })
+          return fx
+        }
         up(next, e)
         return fx
       }

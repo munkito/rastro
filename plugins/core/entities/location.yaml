@@ -1,0 +1,44 @@
+- id: rastro.Location
+  display_name: Ubicación
+  display_name_en: Location
+  category: location
+  base: rastro.Unknown
+  icon: icons/map-pin.svg
+  value_property: name
+  display_property: name
+  normalizer: none
+  properties:
+    - {name: name, type: string, required: true, matching: strict}
+    - {name: latitude, type: float, matching: loose, validation: '^-?(?:[0-8]?[0-9](?:\.[0-9]+)?|90(?:\.0+)?)$'}
+    - {name: longitude, type: float, matching: loose, validation: '^-?(?:1[0-7][0-9]|[0-9]{1,2})(?:\.[0-9]+)?$|^-?180(?:\.0+)?$'}
+  sample_value: 40.4168, -3.7038
+  regex_detect: '^-?(?:[0-8]?[0-9](?:\.[0-9]+)?|90(?:\.0+)?),\s*-?(?:(?:1[0-7][0-9]|[0-9]{1,2})(?:\.[0-9]+)?|180(?:\.0+)?)$'
+  detect_priority: 55
+
+- id: rastro.Address
+  display_name: Dirección postal
+  display_name_en: Address
+  category: location
+  base: rastro.Location
+  icon: icons/house.svg
+  value_property: name
+  display_property: name
+  normalizer: none
+  properties:
+    - {name: street, type: string, matching: loose}
+    - {name: city, type: string, matching: loose}
+    - {name: postal_code, type: string, matching: loose}
+  sample_value: Calle Mayor 1, 28013 Madrid
+
+- id: rastro.Country
+  display_name: País
+  display_name_en: Country
+  category: location
+  base: rastro.Location
+  icon: icons/flag.svg
+  value_property: name
+  display_property: name
+  normalizer: lower
+  properties:
+    - {name: iso_code, type: string, matching: loose, validation: '^[A-Z]{2}$'}
+  sample_value: España

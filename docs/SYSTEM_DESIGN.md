@@ -60,7 +60,7 @@ Navegador (React + sigma v4)
 5. **Deshacer** genera la operación inversa (no borra del registro). Rehacer vuelve a aplicar la operación original.
 
 ### 2.4 Pegar texto
-El cliente recorre las expresiones `regex_detect` del catálogo, ordenadas de más específica a más general (el orden lo define el YAML con `detect_priority`). Crea las entidades en una sola operación por lotes `add_entities` y las pinta como provisionales. El servidor aplica la fusión y devuelve el resultado, que sustituye a las provisionales.
+El cliente recorre las expresiones `regex_detect` del catálogo, ordenadas de más específica a más general (el orden lo define el YAML con `detect_priority`: **se prueba primero el número más alto**, así que una URL (90) va antes que un email (88), un hash SHA-256 (75) y un dominio (30). Dos tipos detectables no pueden repetir prioridad). Crea las entidades en una sola operación por lotes `add_entities` y las pinta como provisionales. El servidor aplica la fusión y devuelve el resultado, que sustituye a las provisionales.
 
 ### 2.5 Ejecutar un transform (cadena Domain → IP → AS)
 1. Clic derecho, elegir transform y límite. El cliente llama a `POST /runs` con las entidades, el transform y los settings.
@@ -133,3 +133,15 @@ Cuotas fijas en el código (F0): 1.000 casos por usuario y 100 grafos por caso (
 ## 7. Calidad de la web pública
 
 Rastro es una **herramienta self-hosted para uso personal, sin acceso público**. De la lista de calidad web solo aplican accesibilidad, móvil (uso en pantallas pequeñas sin desplazamiento horizontal en paneles) y rendimiento. Lo legal (aviso legal, cookies), SEO, analítica, sitemap y conversión no aplican. Si algún día se expone en Internet, se revisa este punto.
+
+## Catálogo de tipos (decisiones de F1)
+
+| Decisión | Motivo |
+|---|---|
+| 48 tipos: los 45 de la especificación más `MD5Hash`, `SHA1Hash` y `SHA256Hash` (hijos de `Hash`) | Detectar cada algoritmo por longitud y que una búsqueda por hash cubra los tres |
+| `DNSName` es el padre de `Domain`, `Website`, `MXRecord` y `NSRecord` | Un transform sobre `DNSName` (resolver, WHOIS de nombre) se aplica a todos, que es lo que pide F1-03 |
+| Los hijos heredan propiedades; `File` es padre de `Document` e `Image`, `Organization` de `Company`, `Location` de `Address` y `Country`, `Device` de `Computer` y `MobilePhone` | Menos YAML y una sola definición de la propiedad de valor por familia |
+| `IBAN` solo admite formato enmascarado (`ES91****************1332`) y su `regex_detect` no reconoce un IBAN completo | La especificación pide guardar solo el IBAN enmascarado; un IBAN completo pegado no se convierte en entidad `IBAN` |
+| `regex_detect` y `validation` usan la sintaxis común de Python y JavaScript, sin banderas en línea | El cliente detecta al pegar (JS) y el servidor valida (Python) con el mismo texto; el verificador rechaza lo que no sea portable |
+| Iconos: SVG de Lucide (ISC), uno por tipo o reutilizado, con su aviso de licencia en `plugins/core/icons/LICENSE-lucide.txt` | Licencia libre y trazo coherente (DESIGN_SYSTEM §5) |
+| El id de icono de un tipo es el propio id del tipo: `GET /api/catalog/icons/rastro.Domain.svg` | El cliente no necesita saber en qué paquete ni carpeta está el fichero |

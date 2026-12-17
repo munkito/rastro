@@ -80,7 +80,7 @@ Color base `--ink-2` al 45 % de opacidad. Seleccionado o en camino resaltado: `-
 ## 5. Iconos
 
 - **UI:** Lucide (licencia ISC), 16 px en paneles y 20 px en la barra superior, con trazo de 1.75.
-- **Entidades:** SVG propios con licencia libre, en una rejilla de 24×24 y trazo de 1.75, rasterizados a un atlas de texturas para sigma. **Nunca iconos ni nombres de Maltego.**
+- **Entidades:** SVG de Lucide (ISC) copiados a `plugins/core/icons/` con su aviso de licencia (un tipo puede reutilizar el icono de otro), en una rejilla de 24×24 y trazo de 1.75, rasterizados a un atlas de texturas para sigma. **Nunca iconos ni nombres de Maltego.**
 - Cada icono de entidad funciona en monocromo sobre el disco de color de su categoría.
 
 ## 6. Movimiento

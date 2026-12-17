@@ -51,6 +51,12 @@ jobs:
         run: uv run mypy apps/api/rastro_api apps/worker/rastro_worker packages/sdk-python/rastro_sdk scripts
       - name: Contratos de dependencias
         run: uv run lint-imports
+      - name: Verificador de paquetes (manifiesto, tipos, iconos)
+        run: uv run rastro-sdk verify plugins/core
+      - name: Tipos TypeScript del catálogo al día
+        run: uv run python packages/schema/gen_ts.py --check
+      - name: Tests del SDK y de los paquetes (sin BD)
+        run: uv run pytest -q packages plugins
       - name: Migraciones
         working-directory: apps/api
         env: { DATABASE_URL: "${{ env.TEST_DATABASE_URL }}" }

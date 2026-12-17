@@ -1,0 +1,152 @@
+# Seguridad: hashes, ficheros, vulnerabilidades e inteligencia de amenazas.
+- id: rastro.Hash
+  display_name: Hash
+  display_name_en: Hash
+  category: security
+  base: rastro.Unknown
+  icon: icons/hash.svg
+  value_property: hash
+  display_property: hash
+  normalizer: hash
+  properties:
+    - {name: hash, type: string, required: true, matching: strict, validation: '^[A-Fa-f0-9]{32,128}$'}
+    - {name: algorithm, type: string, matching: loose}
+  sample_value: 9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08
+
+- id: rastro.MD5Hash
+  display_name: Hash MD5
+  display_name_en: MD5 hash
+  category: security
+  base: rastro.Hash
+  icon: icons/hash.svg
+  value_property: hash
+  display_property: hash
+  normalizer: hash
+  properties:
+    - {name: hash, type: string, required: true, matching: strict, validation: '^[A-Fa-f0-9]{32}$'}
+  sample_value: d41d8cd98f00b204e9800998ecf8427e
+  regex_detect: '^[A-Fa-f0-9]{32}$'
+  detect_priority: 73
+
+- id: rastro.SHA1Hash
+  display_name: Hash SHA-1
+  display_name_en: SHA-1 hash
+  category: security
+  base: rastro.Hash
+  icon: icons/hash.svg
+  value_property: hash
+  display_property: hash
+  normalizer: hash
+  properties:
+    - {name: hash, type: string, required: true, matching: strict, validation: '^[A-Fa-f0-9]{40}$'}
+  sample_value: da39a3ee5e6b4b0d3255bfef95601890afd80709
+  regex_detect: '^[A-Fa-f0-9]{40}$'
+  detect_priority: 74
+
+- id: rastro.SHA256Hash
+  display_name: Hash SHA-256
+  display_name_en: SHA-256 hash
+  category: security
+  base: rastro.Hash
+  icon: icons/hash.svg
+  value_property: hash
+  display_property: hash
+  normalizer: hash
+  properties:
+    - {name: hash, type: string, required: true, matching: strict, validation: '^[A-Fa-f0-9]{64}$'}
+  sample_value: e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+  regex_detect: '^[A-Fa-f0-9]{64}$'
+  detect_priority: 75
+
+- id: rastro.File
+  display_name: Fichero
+  display_name_en: File
+  category: security
+  base: rastro.Unknown
+  icon: icons/file.svg
+  value_property: name
+  display_property: name
+  normalizer: none
+  properties:
+    - {name: name, type: string, required: true, matching: strict}
+    - {name: sha256, type: string, matching: strict, validation: '^[A-Fa-f0-9]{64}$'}
+    - {name: size, type: int, matching: loose}
+    - {name: mime_type, type: string, matching: loose}
+  sample_value: factura.pdf
+
+- id: rastro.CVE
+  display_name: Vulnerabilidad (CVE)
+  display_name_en: Vulnerability (CVE)
+  category: security
+  base: rastro.Unknown
+  icon: icons/bug.svg
+  value_property: id
+  display_property: id
+  normalizer: none
+  properties:
+    - {name: id, type: string, required: true, matching: strict, validation: '^CVE-[0-9]{4}-[0-9]{4,}$'}
+    - {name: cvss, type: float, matching: loose}
+    - {name: summary, type: string, matching: loose}
+  sample_value: CVE-2024-3094
+  regex_detect: '^CVE-[0-9]{4}-[0-9]{4,}$'
+  detect_priority: 85
+
+- id: rastro.Malware
+  display_name: Malware
+  display_name_en: Malware
+  category: security
+  base: rastro.Unknown
+  icon: icons/biohazard.svg
+  value_property: name
+  display_property: name
+  normalizer: lower
+  properties:
+    - {name: name, type: string, required: true, matching: strict}
+    - {name: family, type: string, matching: loose}
+    - {name: aliases, type: 'string[]', matching: loose}
+  sample_value: emotet
+
+- id: rastro.ThreatActor
+  display_name: Actor de amenaza
+  display_name_en: Threat actor
+  category: security
+  base: rastro.Unknown
+  icon: icons/skull.svg
+  value_property: name
+  display_property: name
+  normalizer: lower
+  properties:
+    - {name: name, type: string, required: true, matching: strict}
+    - {name: aliases, type: 'string[]', matching: loose}
+    - {name: country, type: string, matching: loose}
+  sample_value: grupo ejemplo
+
+- id: rastro.Indicator
+  display_name: Indicador (IOC)
+  display_name_en: Indicator (IOC)
+  category: security
+  base: rastro.Unknown
+  icon: icons/crosshair.svg
+  value_property: value
+  display_property: value
+  normalizer: none
+  properties:
+    - {name: value, type: string, required: true, matching: strict}
+    - {name: kind, type: string, matching: loose}
+    - {name: confidence, type: int, matching: loose, validation: '^(?:100|[1-9]?[0-9])$'}
+  sample_value: 198.51.100.7
+
+- id: rastro.Campaign
+  display_name: Campaña
+  display_name_en: Campaign
+  category: security
+  base: rastro.Unknown
+  icon: icons/target.svg
+  value_property: name
+  display_property: name
+  normalizer: lower
+  properties:
+    - {name: name, type: string, required: true, matching: strict}
+    - {name: start_date, type: date, matching: loose}
+    - {name: end_date, type: date, matching: loose}
+  sample_value: campaña ejemplo 2026

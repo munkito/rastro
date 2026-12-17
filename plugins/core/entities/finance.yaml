@@ -1,0 +1,66 @@
+- id: rastro.CryptoWallet
+  display_name: Cartera cripto
+  display_name_en: Crypto wallet
+  category: finance
+  base: rastro.Unknown
+  icon: icons/wallet.svg
+  value_property: address
+  display_property: address
+  normalizer: none
+  properties:
+    - name: address
+      type: string
+      required: true
+      matching: strict
+      validation: '^(?:0x[A-Fa-f0-9]{40}|bc1[ac-hj-np-z02-9]{11,71}|[13][a-km-zA-HJ-NP-Z1-9]{25,34})$'
+    - {name: chain, type: string, matching: loose}
+  sample_value: '0x52908400098527886E0F7030069857D2E4169EE7'
+  regex_detect: '^(?:0x[A-Fa-f0-9]{40}|bc1[ac-hj-np-z02-9]{11,71}|[13][a-km-zA-HJ-NP-Z1-9]{25,34})$'
+  detect_priority: 60
+
+- id: rastro.CryptoTransaction
+  display_name: Transacción cripto
+  display_name_en: Crypto transaction
+  category: finance
+  base: rastro.Unknown
+  icon: icons/arrow-left-right.svg
+  value_property: txid
+  display_property: txid
+  normalizer: lower
+  properties:
+    - {name: txid, type: string, required: true, matching: strict}
+    - {name: chain, type: string, matching: loose}
+    - {name: amount, type: float, matching: loose}
+    - {name: timestamp, type: datetime, matching: loose}
+  sample_value: 4a5e1e4baab89f3a32518a88c31bc87f618f76673e2cc77ab2127b7afdeda33b
+
+- id: rastro.IBAN
+  display_name: IBAN (enmascarado)
+  display_name_en: IBAN (masked)
+  category: finance
+  base: rastro.Unknown
+  icon: icons/credit-card.svg
+  value_property: iban_masked
+  display_property: iban_masked
+  normalizer: none
+  properties:
+    - {name: iban_masked, type: string, required: true, matching: strict, validation: '^[A-Z]{2}[0-9]{2}\*{4,26}[A-Z0-9]{4}$'}
+    - {name: country_code, type: string, matching: loose}
+  sample_value: ES91****************1332
+  regex_detect: '^[A-Z]{2}[0-9]{2}\*{4,26}[A-Z0-9]{4}$'
+  detect_priority: 80
+
+- id: rastro.BankEntity
+  display_name: Entidad bancaria
+  display_name_en: Bank
+  category: finance
+  base: rastro.Unknown
+  icon: icons/landmark.svg
+  value_property: name
+  display_property: name
+  normalizer: lower
+  properties:
+    - {name: name, type: string, required: true, matching: strict}
+    - {name: bic, type: string, matching: loose, validation: '^[A-Z]{6}[A-Z0-9]{2}(?:[A-Z0-9]{3})?$'}
+    - {name: country, type: string, matching: loose}
+  sample_value: Banco Ejemplo

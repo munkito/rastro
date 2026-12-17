@@ -16,7 +16,11 @@ dependencies = [
   "cryptography>=43",
   "structlog>=24.4",
   "prometheus-client>=0.21",
+  "rastro-sdk",
 ]
+
+[tool.uv.sources]
+rastro-sdk = { workspace = true }
 
 [build-system]
 requires = ["hatchling"]

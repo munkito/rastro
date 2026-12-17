@@ -1,0 +1,105 @@
+# Personal: datos de personas. Pueden ser datos personales (RGPD): el caso lleva finalidad y base jurídica.
+- id: rastro.Person
+  display_name: Persona
+  display_name_en: Person
+  category: personal
+  base: rastro.Unknown
+  icon: icons/user.svg
+  value_property: full_name
+  display_property: full_name
+  normalizer: lower
+  properties:
+    - {name: full_name, type: string, required: true, matching: strict}
+    - {name: birth_date, type: date, matching: loose}
+    - {name: nationality, type: string, matching: loose}
+  sample_value: Ana García López
+
+- id: rastro.Alias
+  display_name: Alias
+  display_name_en: Alias
+  category: personal
+  base: rastro.Unknown
+  icon: icons/venetian-mask.svg
+  value_property: alias
+  display_property: alias
+  normalizer: lower
+  properties:
+    - {name: alias, type: string, required: true, matching: strict}
+  sample_value: sombra42
+
+- id: rastro.EmailAddress
+  display_name: Correo electrónico
+  display_name_en: Email address
+  category: personal
+  base: rastro.Unknown
+  icon: icons/mail.svg
+  value_property: email
+  display_property: email
+  normalizer: email
+  properties:
+    - name: email
+      type: email
+      required: true
+      matching: strict
+      validation: '^[A-Za-z0-9._%+\-]+@[A-Za-z0-9\-]+(?:\.[A-Za-z0-9\-]+)*\.[A-Za-z]{2,63}$'
+  sample_value: persona@ejemplo.com
+  regex_detect: '^[A-Za-z0-9._%+\-]+@[A-Za-z0-9\-]+(?:\.[A-Za-z0-9\-]+)*\.[A-Za-z]{2,63}$'
+  detect_priority: 88
+
+- id: rastro.PhoneNumber
+  display_name: Teléfono
+  display_name_en: Phone number
+  category: personal
+  base: rastro.Unknown
+  icon: icons/phone.svg
+  value_property: number
+  display_property: number
+  normalizer: phone_e164
+  properties:
+    - {name: number, type: string, required: true, matching: strict}
+    - {name: country_code, type: string, matching: loose}
+  sample_value: '+34 600 123 456'
+  regex_detect: '^(?:\+[0-9][0-9 ()\-]{5,18}[0-9]|[0-9]{9,15}|(?:[0-9]{2,4} ){2,4}[0-9]{2,4})$'
+  detect_priority: 50
+
+- id: rastro.Username
+  display_name: Nombre de usuario
+  display_name_en: Username
+  category: personal
+  base: rastro.Unknown
+  icon: icons/at-sign.svg
+  value_property: username
+  display_property: username
+  normalizer: lower
+  properties:
+    - {name: username, type: string, required: true, matching: strict}
+    - {name: platform, type: string, matching: loose}
+  sample_value: ana_garcia
+
+- id: rastro.Document
+  display_name: Documento
+  display_name_en: Document
+  category: personal
+  base: rastro.File
+  icon: icons/file-text.svg
+  value_property: name
+  display_property: name
+  normalizer: none
+  properties:
+    - {name: title, type: string, matching: loose}
+    - {name: author, type: string, matching: loose}
+  sample_value: informe.docx
+
+- id: rastro.Image
+  display_name: Imagen
+  display_name_en: Image
+  category: personal
+  base: rastro.File
+  icon: icons/image.svg
+  value_property: name
+  display_property: name
+  normalizer: none
+  properties:
+    - {name: width, type: int, matching: loose}
+    - {name: height, type: int, matching: loose}
+  sample_value: foto.jpg

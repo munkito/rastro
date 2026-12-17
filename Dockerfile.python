@@ -13,8 +13,11 @@ RUN mkdir -p apps/api/rastro_api apps/worker/rastro_worker packages/sdk-python/r
 COPY apps/api apps/api
 COPY apps/worker apps/worker
 COPY packages/sdk-python packages/sdk-python
+COPY packages/schema packages/schema
+COPY plugins plugins
 RUN uv sync --frozen --no-dev --all-packages \
- && rm -rf apps/api/tests apps/api/tests_adversarial \
+ && rm -rf apps/api/tests apps/api/tests_adversarial packages/sdk-python/tests \
+    packages/schema/tests plugins/*/tests \
  && useradd --system --uid 10001 rastro
 USER rastro
 WORKDIR /app/apps/api

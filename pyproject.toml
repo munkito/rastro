@@ -19,6 +19,8 @@ dev = [
   "import-linter>=2.1",
   "anyio>=4.6",
   "asgi-lifespan>=2.1",
+  "types-pyyaml>=6.0",
+  "types-jsonschema>=4.23",
 ]
 
 [tool.ruff]
@@ -53,7 +55,7 @@ ignore_missing_imports = true
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "session"
 asyncio_default_test_loop_scope = "session"
-testpaths = ["apps/api/tests"]
+testpaths = ["apps/api/tests", "packages/sdk-python/tests", "packages/schema/tests", "plugins/core/tests"]
 # El worker se importa desde su carpeta: no depende de cómo uv instale el paquete del workspace.
 pythonpath = ["apps/worker"]
 

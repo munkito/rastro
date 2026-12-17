@@ -11,11 +11,12 @@ from redis.asyncio import Redis
 from sqlalchemy import text
 
 from rastro_api.bootstrap import ensure_bootstrap_admin
+from rastro_api.core.catalog import load_catalog_service
 from rastro_api.core.secrets.crypto import load_master_key
 from rastro_api.db.base import get_engine, init_engine
 from rastro_api.logging_setup import configure_logging, log
 from rastro_api.middleware import make_middleware
-from rastro_api.routers import audit, auth, cases, graphs, users
+from rastro_api.routers import audit, auth, cases, catalog, graphs, users
 from rastro_api.settings import get_settings
 
 
@@ -24,6 +25,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     settings = get_settings()
     configure_logging(settings.log_level)
     load_master_key(settings.master_key.get_secret_value())  # falla pronto si es inválida
+    app.state.catalog = load_catalog_service(settings.plugins_dir)  # falla pronto si no valida
     init_engine(settings.database_url)
     app.state.redis = Redis.from_url(settings.redis_url)
     await ensure_bootstrap_admin()
@@ -51,7 +53,7 @@ def create_app() -> FastAPI:
         errors = [{"loc": e["loc"], "msg": e["msg"], "type": e["type"]} for e in exc.errors()]
         return JSONResponse({"detail": errors}, status_code=422)
 
-    for module in (auth, users, cases, graphs, audit):
+    for module in (auth, users, cases, graphs, audit, catalog):
         app.include_router(module.router)
 
     @app.get("/api/health")

@@ -4,6 +4,15 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 
 ## [Sin publicar]
 
+### F1 — Bloque B1: catálogo de tipos de entidad
+
+- **Paquete `plugins/core`** (`package.yaml`, `entities/*.yaml`, `icons/`, `tests/`): 48 tipos en 8 categorías (infraestructura 16, seguridad 10, personal 7, organización 3, ubicación 3, social 2, finanzas 4, dispositivos 3), con herencia (`Unknown` → `DNSName` → `Domain`, `Website`, `MXRecord`, `NSRecord`; `Hash` → `MD5Hash`, `SHA1Hash`, `SHA256Hash`; `File` → `Document`, `Image`; y otros), 15 tipos detectables con `regex_detect` y `detect_priority`, y 46 iconos Lucide (ISC).
+- **`packages/schema`:** `entity-type.schema.json` y `package.schema.json` (JSON Schema 2020-12) y `gen_ts.py`, que genera `apps/web/src/lib/catalog.generated.ts` (`EntityTypeId`, `EntityType`); `--check` falla si no está al día.
+- **`rastro-sdk`:** cargador y validador de catálogo (`load_catalog`), resolución de `ancestors`, detección por prioridad y CLI `rastro-sdk verify <paquete> [--with <paquete>]`. Dependencias nuevas: `jsonschema` y `pyyaml`.
+- **API:** servicio `rastro_api.core.catalog` (carga `RASTRO_PLUGINS_DIR` al arrancar, `is_ancestor`, `applicable_types`, `transform_applies`) y rutas `GET /api/catalog/entity-types` (con `ETag`) y `GET /api/catalog/icons/{type_id}.svg`. `Dockerfile.python` copia `plugins/` y `packages/schema/` a la imagen.
+- **CI:** `rastro-sdk verify plugins/core`, `gen_ts.py --check` y los tests de `packages` y `plugins`.
+- Desviación: `Domain` es hijo de `DNSName` (y no al revés); ver SYSTEM_DESIGN, «Catálogo de tipos».
+
 ### Seguridad (auditoría de F0)
 
 Auditoría de seguridad del 17/12/2026 sobre el commit `2ab32cf`: 14 hallazgos (6 medios y 8 bajos), todos corregidos con su prueba en `apps/api/tests/test_security_*.py` y, en la web, con Vitest.

@@ -1,0 +1,82 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://rastro.local/schema/entity-type.schema.json",
+  "title": "Tipo de entidad de Rastro",
+  "description": "Un tipo de entidad tal como se escribe en plugins/<paquete>/entities/*.yaml. Cada fichero YAML es una lista de tipos.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id", "display_name", "display_name_en", "category", "base", "icon",
+    "value_property", "display_property", "normalizer", "properties", "sample_value"
+  ],
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_]{0,31}\\.[A-Z][A-Za-z0-9]{0,63}$",
+      "description": "Con espacio de nombres: rastro.Domain."
+    },
+    "display_name": { "type": "string", "minLength": 1, "maxLength": 64 },
+    "display_name_en": { "type": "string", "minLength": 1, "maxLength": 64 },
+    "category": {
+      "enum": [
+        "infrastructure", "security", "personal", "organization",
+        "location", "social", "finance", "device"
+      ]
+    },
+    "base": {
+      "type": ["string", "null"],
+      "pattern": "^[a-z][a-z0-9_]{0,31}\\.[A-Z][A-Za-z0-9]{0,63}$",
+      "description": "Tipo padre (herencia simple). Solo rastro.Unknown, la raíz, lo lleva a null."
+    },
+    "icon": {
+      "type": "string",
+      "pattern": "^icons/[a-z0-9][a-z0-9_-]*\\.svg$",
+      "description": "Ruta del SVG dentro del paquete."
+    },
+    "value_property": { "type": "string", "pattern": "^[a-z][a-z0-9_]{0,63}$" },
+    "display_property": { "type": "string", "pattern": "^[a-z][a-z0-9_]{0,63}$" },
+    "normalizer": {
+      "enum": ["none", "lower", "domain", "ip", "email", "phone_e164", "url", "hash"]
+    },
+    "properties": {
+      "description": "Propiedades propias del tipo. Hereda las del base; una con el mismo nombre las redefine.",
+      "type": "array",
+      "minItems": 0,
+      "maxItems": 64,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name", "type"],
+        "properties": {
+          "name": { "type": "string", "pattern": "^[a-z][a-z0-9_]{0,63}$" },
+          "type": {
+            "enum": [
+              "string", "int", "float", "bool", "date", "datetime", "url", "email", "ip",
+              "string[]", "int[]", "json"
+            ]
+          },
+          "required": { "type": "boolean", "default": false },
+          "matching": { "enum": ["strict", "loose"], "default": "loose" },
+          "validation": {
+            "type": ["string", "null"],
+            "maxLength": 512,
+            "description": "Expresión regular (sintaxis común a Python y JavaScript) que debe cumplir el valor."
+          }
+        }
+      }
+    },
+    "sample_value": { "type": "string", "minLength": 1, "maxLength": 2048 },
+    "regex_detect": {
+      "type": ["string", "null"],
+      "maxLength": 1024,
+      "description": "Expresión regular anclada (^...$, sintaxis común a Python y JavaScript) para reconocer el tipo al pegar texto."
+    },
+    "detect_priority": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 100,
+      "default": 0,
+      "description": "Orden de detección: se prueba primero el número más alto, es decir, lo más específico."
+    }
+  }
+}

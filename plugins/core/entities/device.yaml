@@ -1,0 +1,43 @@
+- id: rastro.Device
+  display_name: Dispositivo
+  display_name_en: Device
+  category: device
+  base: rastro.Unknown
+  icon: icons/cpu.svg
+  value_property: name
+  display_property: name
+  normalizer: lower
+  properties:
+    - {name: name, type: string, required: true, matching: strict}
+    - {name: manufacturer, type: string, matching: loose}
+    - {name: model, type: string, matching: loose}
+    - {name: mac_address, type: string, matching: loose, validation: '^(?:[0-9A-Fa-f]{2}[:-]){5}[0-9A-Fa-f]{2}$'}
+  sample_value: router-oficina
+
+- id: rastro.Computer
+  display_name: Ordenador
+  display_name_en: Computer
+  category: device
+  base: rastro.Device
+  icon: icons/monitor.svg
+  value_property: name
+  display_property: name
+  normalizer: lower
+  properties:
+    - {name: hostname, type: string, matching: loose}
+    - {name: os, type: string, matching: loose}
+  sample_value: pc-contabilidad
+
+- id: rastro.MobilePhone
+  display_name: Móvil
+  display_name_en: Mobile phone
+  category: device
+  base: rastro.Device
+  icon: icons/smartphone.svg
+  value_property: name
+  display_property: name
+  normalizer: lower
+  properties:
+    - {name: imei, type: string, matching: loose, validation: '^[0-9]{15}$'}
+    - {name: os, type: string, matching: loose}
+  sample_value: móvil de Ana

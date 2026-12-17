@@ -1,0 +1,43 @@
+- id: rastro.Organization
+  display_name: Organización
+  display_name_en: Organization
+  category: organization
+  base: rastro.Unknown
+  icon: icons/building-2.svg
+  value_property: name
+  display_property: name
+  normalizer: lower
+  properties:
+    - {name: name, type: string, required: true, matching: strict}
+    - {name: website, type: url, matching: loose}
+    - {name: country, type: string, matching: loose}
+  sample_value: Ejemplo Asociación
+
+- id: rastro.Company
+  display_name: Empresa
+  display_name_en: Company
+  category: organization
+  base: rastro.Organization
+  icon: icons/briefcase.svg
+  value_property: name
+  display_property: name
+  normalizer: lower
+  properties:
+    - name: tax_id
+      type: string
+      matching: loose
+      validation: '^[A-Za-z0-9][A-Za-z0-9.\-]{4,19}$'
+  sample_value: Ejemplo S.L.
+
+- id: rastro.Brand
+  display_name: Marca
+  display_name_en: Brand
+  category: organization
+  base: rastro.Unknown
+  icon: icons/tag.svg
+  value_property: name
+  display_property: name
+  normalizer: lower
+  properties:
+    - {name: name, type: string, required: true, matching: strict}
+  sample_value: MarcaEjemplo

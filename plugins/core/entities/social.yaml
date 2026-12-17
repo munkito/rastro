@@ -1,0 +1,31 @@
+- id: rastro.SocialProfile
+  display_name: Perfil social
+  display_name_en: Social profile
+  category: social
+  base: rastro.Unknown
+  icon: icons/circle-user.svg
+  value_property: handle
+  display_property: handle
+  normalizer: lower
+  properties:
+    - {name: platform, type: string, required: true, matching: strict}
+    - {name: handle, type: string, required: true, matching: strict}
+    - {name: profile_url, type: url, matching: loose}
+    - {name: followers, type: int, matching: loose}
+  sample_value: '@ejemplo'
+
+- id: rastro.Post
+  display_name: Publicación
+  display_name_en: Post
+  category: social
+  base: rastro.Unknown
+  icon: icons/message-square.svg
+  value_property: url
+  display_property: url
+  normalizer: url
+  properties:
+    - {name: url, type: url, required: true, matching: strict}
+    - {name: text, type: string, matching: loose}
+    - {name: platform, type: string, matching: loose}
+    - {name: published_at, type: datetime, matching: loose}
+  sample_value: https://red.ejemplo.com/p/12345

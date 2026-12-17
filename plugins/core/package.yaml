@@ -1,0 +1,10 @@
+id: core
+version: 1.0.0
+contract: 1
+name: Rastro core (tipos de entidad base)
+author: Rastro
+license: MIT
+depends: []
+sources: []
+disclaimer: null
+enabled_by_default: true

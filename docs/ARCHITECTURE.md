@@ -68,19 +68,20 @@ apps/api/rastro_api/
     cases/              # casos y grafos
     graph/              # registro de operaciones, aplicación y reconciliación
     merge/              # fusión pura + normalizadores por tipo
-    catalog/            # carga y validación de tipos de entidad
+    catalog/            # servicio de catálogo: carga plugins/*, herencia, aplicabilidad de transforms, iconos
     plugins/            # cargador de paquetes y verificador
     secrets/            # AES-256-GCM, rotación de clave maestra
     http/               # cliente seguro (SSRF, rate limit, reintentos)
     runs/               # encolado, caché, cuotas, eventos de ejecución
-  routers/              # una capa fina por recurso, sin lógica de negocio
+  routers/              # una capa fina por recurso, sin lógica de negocio (catalog.py: /api/catalog/*)
   ws/                   # WebSocket por grafo
   db/                   # modelos SQLAlchemy y migraciones Alembic
 apps/worker/rastro_worker/
   jobs.py               # job arq que ejecuta un transform
   context.py            # implementación de TransformContext
 packages/sdk-python/rastro_sdk/
-  decorator.py, context.py, entities.py (generado), serve.py (F6), verify.py
+  schemas.py, catalog.py, catalog_build.py, loader.py, svg.py, verify.py, cli.py   # F1: catálogo y verificador
+  decorator.py, context.py, entities.py (generado), serve.py (F6)                 # F2 y siguientes
 ```
 
 Reglas de dependencia: `routers` → `core`; `core` no conoce `routers` ni `plugins/`; los paquetes solo importan `rastro_sdk`, nunca `rastro_api`. Una prueba de arquitectura (import-linter) lo comprueba en CI.
@@ -107,8 +108,8 @@ El trabajo pesado (detección al pegar en lotes grandes y, en F3, los layouts) v
 
 ### 3.3 Paquetes de datos
 
-- `packages/schema`: YAML de tipos, JSON Schemas (`entity-type`, `package`, `transform-manifest`), y generador de tipos TS y Python.
-- `plugins/core`: los tipos de entidad base y los transforms 1–6 en el MVP.
+- `packages/schema`: JSON Schemas (`entity-type`, `package` y, en F2, `transform-manifest`) y `gen_ts.py`, que escribe `apps/web/src/lib/catalog.generated.ts` (`EntityTypeId`, `EntityType`) y falla en CI con `--check` si no está al día. Los YAML de los tipos no viven aquí, sino en el paquete que los define.
+- `plugins/core`: los tipos de entidad base (48 en F1, con iconos Lucide) y los transforms 1–6 en el MVP.
 - `plugins/examples`: el servidor remoto de ejemplo (F6).
 
 ## 4. Despliegue
@@ -157,3 +158,12 @@ Volúmenes: `pgdata` y `evidence`. Límites de memoria pensados para el PC de re
 - **Contrato:** `rastro-sdk verify` sobre cada paquete.
 - **Frontend:** Vitest + Testing Library; E2E con Playwright (`--trace off`).
 - **Adversariales:** agentes que no ven la implementación escriben pruebas desde REQUIREMENTS.md.
+
+## 8. Catálogo de tipos de entidad (F1, bloque B1)
+
+- **Un fichero YAML por categoría** en `plugins/<paquete>/entities/*.yaml`; cada fichero es una lista de tipos validados por `packages/schema/entity-type.schema.json` (JSON Schema 2020-12). El id lleva espacio de nombres (`rastro.Domain`).
+- **Herencia simple** con `base`. `rastro.Unknown` es la raíz (`base: null`) y la única que puede serlo. Un tipo hereda las `properties` de su base y puede redefinir una por nombre (`MXRecord` hereda `fqdn` de `DNSName` y añade `priority`). `value_property`, `display_property` y `normalizer` los declara cada tipo.
+- **`rastro-sdk` carga y valida** (`rastro_sdk.loader.load_catalog`, reutilizado por la API): schema, ids únicos entre paquetes, `base` existente, sin ciclos, `value_property` y `display_property` presentes, expresiones compilables y portables a JavaScript, `regex_detect` anclado y que acepta su `sample_value`, `detect_priority` sin empates entre tipos detectables e iconos SVG seguros (sin scripts, sin referencias externas, máximo 32 KiB).
+- **`rastro-sdk verify <paquete> [--with <paquete-del-que-depende>]`** comprueba hoy: manifiesto y `contract`, tipos, iconos, presencia de `tests/` y el tope de 550 líneas. Transforms y fuentes llegan en F2.
+- **API:** `rastro_api.core.catalog.CatalogService` se carga al arrancar desde `RASTRO_PLUGINS_DIR` (por defecto, la carpeta `plugins` del repo o de la imagen) y falla pronto si algo no valida. Expone `ancestors`, `is_ancestor` (estricto), `applicable_types(tipo)` y `transform_applies(entrada, tipo)`, que implementan la herencia de transforms de F1-03. Rutas: `GET /api/catalog/entity-types` (con `ETag` y `If-None-Match`) y `GET /api/catalog/icons/{type_id}.svg`; ambas exigen sesión. Los SVG se sirven con CSP `default-src 'none'; sandbox` y `nosniff`.
+- **Todavía no hay** activación o desactivación de paquetes en BD (`packages.enabled`) ni `enabled_by_default`: en B1 se cargan todos los paquetes de la carpeta.

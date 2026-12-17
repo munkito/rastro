@@ -24,6 +24,7 @@ class Settings(BaseSettings):
     )
     trust_proxy: bool = Field(default=False, alias="RASTRO_TRUST_PROXY")
     max_body_bytes: int = Field(default=1_048_576, alias="RASTRO_MAX_BODY_BYTES")
+    plugins_dir: str | None = Field(default=None, alias="RASTRO_PLUGINS_DIR")
     log_level: str = Field(default="INFO", alias="RASTRO_LOG_LEVEL")
 
 

@@ -1,0 +1,152 @@
+# Arquitectura de Rastro
+
+Versión 0.1 · 17/12/2026 · Alcance: MVP (F0–F2). Flujos y datos en [SYSTEM_DESIGN.md](SYSTEM_DESIGN.md). Decisión de plugins en [adr/0001-arquitectura-de-plugins.md](adr/0001-arquitectura-de-plugins.md).
+
+## 1. Principio: núcleo pequeño y todo lo demás como plugins
+
+El **núcleo** solo:
+1. carga paquetes y valida su manifiesto y su contrato;
+2. define los contratos (tipo de entidad, transform y, más adelante, machine, importador, exportador y adaptador remoto);
+3. ofrece servicios comunes: autenticación y RBAC, registro de operaciones, fusión, auditoría, cliente HTTP seguro, secretos, caché, cuotas, cola y eventos.
+
+**Toda funcionalidad de dominio va en un paquete**: los tipos de entidad, los transforms de `core` y, en fases posteriores, las machines, los importadores y exportadores, el adaptador TRX y las fuentes con licencia. Una funcionalidad nueva es un paquete nuevo, no un cambio en el núcleo.
+
+## 2. Contrato de paquete
+
+```
+plugins/<paquete>/
+  package.yaml          # manifiesto
+  entities/*.yaml       # tipos de entidad (opcional)
+  icons/*.svg           # iconos propios (opcional)
+  transforms/*.py       # transforms con @transform (opcional)
+  tests/                # obligatorio: tests propios + cassettes respx
+```
+
+`package.yaml` (validado por `packages/schema/package.schema.json`):
+
+```yaml
+id: core
+version: 1.0.0                 # semver
+contract: 1                    # versión del contrato del núcleo que implementa
+name: Transforms integrados
+author: Rastro
+license: MIT
+depends: []                    # [{id, version: "^1.0"}]
+sources:                       # una por fuente de datos externa
+  - id: crtsh
+    auth: none                 # none | api_key | account
+    signup_url: null
+    docs_url: https://crt.sh/
+    license: "…"
+    quota: "…"
+    test_call: core.ct.domain_to_subdomains
+disclaimer: null               # texto que el admin acepta al instalar
+enabled_by_default: true       # false en las fuentes con licencia restringida
+```
+
+**Verificador de contrato común** (`rastro-sdk verify <ruta>`, que se ejecuta en CI para cada paquete):
+- el manifiesto es válido y `contract` es compatible con el núcleo;
+- cada tipo de entidad pasa el JSON Schema y su `base` existe;
+- cada transform tiene `id` con el prefijo del paquete, `version`, `input` y `outputs` que existen en el catálogo, y no captura secretos en `parameters`;
+- cada fuente declara `auth`, `docs_url`, `license` y `test_call`;
+- existe al menos un test por transform y todos pasan sin red (respx en modo estricto);
+- ningún fichero pasa de 550 líneas.
+
+Activar o desactivar un paquete es un cambio de estado en BD (`packages.enabled`) que el worker recarga sin tocar el código de otros paquetes.
+
+## 3. Módulos
+
+### 3.1 Backend (`apps/api`, `apps/worker`)
+
+```
+apps/api/rastro_api/
+  main.py               # creación de la app y montaje de routers
+  settings.py
+  core/                 # núcleo: no importa nada de plugins/
+    auth/               # login, MFA, sesiones, RBAC (dependencias FastAPI)
+    audit/              # escritura append-only
+    cases/              # casos y grafos
+    graph/              # registro de operaciones, aplicación y reconciliación
+    merge/              # fusión pura + normalizadores por tipo
+    catalog/            # carga y validación de tipos de entidad
+    plugins/            # cargador de paquetes y verificador
+    secrets/            # AES-256-GCM, rotación de clave maestra
+    http/               # cliente seguro (SSRF, rate limit, reintentos)
+    runs/               # encolado, caché, cuotas, eventos de ejecución
+  routers/              # una capa fina por recurso, sin lógica de negocio
+  ws/                   # WebSocket por grafo
+  db/                   # modelos SQLAlchemy y migraciones Alembic
+apps/worker/rastro_worker/
+  jobs.py               # job arq que ejecuta un transform
+  context.py            # implementación de TransformContext
+packages/sdk-python/rastro_sdk/
+  decorator.py, context.py, entities.py (generado), serve.py (F6), verify.py
+```
+
+Reglas de dependencia: `routers` → `core`; `core` no conoce `routers` ni `plugins/`; los paquetes solo importan `rastro_sdk`, nunca `rastro_api`. Una prueba de arquitectura (import-linter) lo comprueba en CI.
+
+### 3.2 Frontend (`apps/web`)
+
+```
+apps/web/src/
+  app/                  # rutas, proveedores (TanStack Query, i18n, tema)
+  features/
+    auth/  cases/  admin/
+    graph/
+      store/            # Zustand: selección, paneles, cola de operaciones pendientes
+      model/            # graphology + aplicar operaciones + fusión (TS) + deshacer
+      render/           # sigma v4, programas de nodo con atlas de iconos, LOD
+      canvas/           # interacción: arrastre, lazo, menú contextual, pegar
+      panels/           # detalle, lista virtualizada, salida de transforms
+      sync/             # cliente WebSocket y rebase
+  ui/                   # componentes shadcn adaptados al DESIGN_SYSTEM
+  i18n/es.json, en.json
+```
+
+El trabajo pesado (detección al pegar en lotes grandes y, en F3, los layouts) va en Web Workers.
+
+### 3.3 Paquetes de datos
+
+- `packages/schema`: YAML de tipos, JSON Schemas (`entity-type`, `package`, `transform-manifest`), generador de tipos TS y Python, y `merge-cases.json` (vectores de fusión compartidos).
+- `plugins/core`: los tipos de entidad base y los transforms 1–6 en el MVP.
+- `plugins/examples`: el servidor remoto de ejemplo (F6).
+
+## 4. Despliegue
+
+Docker Compose con 6 servicios en una red interna:
+
+| Servicio | Imagen | Expone | Notas |
+|---|---|---|---|
+| caddy | caddy:2 | 443 (y 80 → 443) | TLS interno en localhost, HSTS, CSP y cabeceras |
+| web | build multi-etapa → estáticos servidos por caddy | — | |
+| api | python:3.12-slim + uv | 8000 (solo red interna) | Usuario no root, FS de solo lectura salvo `/tmp` |
+| worker | misma imagen que api | — | Límite de memoria de 1 GiB |
+| postgres | postgres:16 | — | Volumen `pgdata`, `pg_trgm` |
+| redis | redis:7 | — | Sin persistencia obligatoria (las sesiones se pierden al reiniciar, que es aceptable) |
+
+Volúmenes: `pgdata` y `evidence`. Límites de memoria pensados para el PC de referencia (15 GiB): postgres 1 GiB, redis 256 MiB, api 512 MiB y worker 1 GiB.
+
+## 5. Límites de seguridad
+
+| Frontera | Amenaza | Control |
+|---|---|---|
+| Navegador → caddy | XSS, clickjacking, robo de sesión | CSP estricta sin `unsafe-inline` en scripts, `frame-ancestors 'none'`, cookie HttpOnly + Secure + SameSite=Strict, todo el contenido de usuario renderizado como texto |
+| caddy → api | Peticiones abusivas | Límite de tamaño del cuerpo, rate limit por IP y por usuario en login y ejecuciones |
+| api → BD | Inyección y elevación | SQLAlchemy con parámetros; rol de BD de la app sin permisos de DDL; auditoría sin UPDATE/DELETE |
+| api/worker → Internet | SSRF y DNS rebinding | Cliente HTTP único: resuelve, comprueba la IP contra la lista de bloqueo, conecta a esa IP y vuelve a comprobar en cada redirección |
+| Paquetes → núcleo | Código de terceros | En el MVP solo hay paquetes propios (`core`). Los paquetes de terceros llegan en F6 con firma opcional; hasta entonces no se instala código externo |
+| Secretos | Fuga de claves | AES-256-GCM con clave maestra en variable de entorno; las claves nunca salen en logs, errores, procedencia ni respuestas de API (solo los últimos 4 caracteres) |
+| Datos personales | Uso sin base jurídica | `personal_data=true` bloquea transforms sin base válida; auditoría de cada ejecución |
+
+## 6. Límites del código
+
+- Ningún fichero de código pasa de 500 líneas (margen hasta 550). CI lo comprueba con un script en `scripts/check_file_size.py`.
+- Las piezas con más riesgo de crecer (`graph/`, `render/`, `runs/`) se dividen por responsabilidad desde el principio: aplicación de operaciones, reconciliación e historial van en ficheros distintos.
+
+## 7. Pruebas
+
+- **Núcleo (TDD):** fusión (vectores compartidos Python/TS), operaciones y reconciliación, normalizadores, cifrado, SSRF, caché y cuotas.
+- **Transforms:** respx con cassettes grabadas; nunca red en CI.
+- **Contrato:** `rastro-sdk verify` sobre cada paquete.
+- **Frontend:** Vitest + Testing Library; E2E con Playwright (`--trace off`).
+- **Adversariales:** agentes que no ven la implementación escriben pruebas desde REQUIREMENTS.md.

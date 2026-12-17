@@ -1,0 +1,114 @@
+# Diseño del sistema de Rastro
+
+Versión 0.1 · 17/12/2026 · Alcance: MVP (F0–F2). Requisitos en [REQUIREMENTS.md](REQUIREMENTS.md) y estructura del código en [ARCHITECTURE.md](ARCHITECTURE.md).
+
+## 1. Vista general
+
+```
+Navegador (React + sigma v4)
+   │  HTTPS (REST)            │  WebSocket (operaciones y resultados)
+   ▼                          ▼
+ caddy (TLS, cabeceras) ──► api (FastAPI) ──► PostgreSQL 16
+                               │   ▲
+                       arq jobs│   │eventos (Redis pub/sub)
+                               ▼   │
+                             Redis 7 ◄── worker (arq) ──► fuentes externas
+                                                          (DNS, RDAP, crt.sh, InternetDB, RIPEstat)
+```
+
+- **api:** autenticación, RBAC, casos, grafos, registro de operaciones, catálogo de tipos y transforms, encolado y WebSocket.
+- **worker:** ejecuta transforms cargados desde los paquetes y publica los resultados en Redis.
+- **web:** SPA que mantiene una copia local del grafo (graphology) y la dibuja con sigma v4.
+
+## 2. Flujos principales
+
+### 2.1 Login
+1. El usuario envía usuario y contraseña. La API verifica Argon2id.
+2. Si tiene MFA, se pide el código TOTP y se marca como usado en su ventana.
+3. Se crea una sesión nueva: cookie `HttpOnly`, `Secure`, `SameSite=Strict` y id rotado. La sesión vive en Redis.
+4. Se registra en auditoría tanto si sale bien como si falla (sin la contraseña).
+
+### 2.2 Crear caso y grafo
+1. Formulario con finalidad, base jurídica (y texto de ponderación si es interés legítimo), retención y revisión.
+2. La API valida y crea `case` y un `graph` inicial. Se añaden dos entradas de auditoría.
+
+### 2.3 Editar el grafo (registro de operaciones)
+1. El cliente genera la operación (`op_id` UUIDv7, `type`, `payload`, `base_version`) y la **aplica en local** de forma optimista.
+2. La envía por WebSocket. La API, en una transacción:
+   - comprueba el permiso;
+   - si `base_version` es la actual, inserta en `graph_ops`, actualiza las tablas materializadas `entities` y `links`, sube `graphs.version` y difunde la operación a los clientes suscritos;
+   - si `base_version` es antigua, responde con las operaciones que faltan desde esa versión. El cliente deshace sus operaciones pendientes, aplica las del servidor y vuelve a aplicar y enviar las suyas (rebase). Si una ya no es válida, por ejemplo porque edita una entidad borrada, se descarta y se avisa.
+3. `op_id` es idempotente: si llega repetida, se responde con la confirmación original.
+4. Los `move` se agrupan en el cliente (debounce de 500 ms por nodo) y se envían como una operación con varias posiciones.
+5. **Deshacer** genera la operación inversa (no borra del registro). Rehacer vuelve a aplicar la operación original.
+
+### 2.4 Pegar texto
+El cliente recorre las expresiones `regex_detect` del catálogo, ordenadas de más específica a más general (el orden lo define el YAML con `detect_priority`). Crea las entidades en una sola operación por lotes `add_entities`. La fusión se aplica en el cliente y se confirma en el servidor.
+
+### 2.5 Ejecutar un transform (cadena Domain → IP → AS)
+1. Clic derecho, elegir transform y límite. El cliente llama a `POST /runs` con las entidades, el transform y los settings.
+2. La API comprueba permisos, `personal_data` frente a la base jurídica del caso, cuota y disclaimer aceptado. Crea `transform_runs` (estado `queued`), audita y encola un job arq por entidad.
+3. El worker consulta la caché por (transform, versión, valor normalizado, hash de settings). Si acierta, devuelve el resultado guardado y lo marca como `cached`.
+4. Si no acierta, ejecuta el transform con su `TransformContext`. El cliente HTTP aplica la protección SSRF, el rate limit y los reintentos. `ctx.raw()` calcula el SHA-256 y, si el caso conserva evidencias, guarda la respuesta comprimida.
+5. El worker publica cada lote de resultados en el canal Redis `run:{run_id}`. La API los convierte en operaciones `add_entities` y `add_links` con autor `transform:{id}@{versión}` y `provenance`, aplica la fusión en el servidor, persiste y difunde por WebSocket.
+6. El cliente inserta según llegan. El panel de salida muestra el progreso, los logs y los errores.
+7. Cancelar pone una marca en Redis. El transform la consulta (cancelación cooperativa) y, al vencer el timeout, el job se aborta.
+
+## 3. Datos (PostgreSQL)
+
+| Tabla | Campos clave | Notas |
+|---|---|---|
+| `users` | id, username, password_hash, mfa_secret (cifrado), role, locale, created_at | |
+| `cases` | id, name, description, purpose, legal_basis (enum), balancing_text, review_date, retention_until, status, tags[], created_by | `balancing_text` es obligatorio si `legal_basis = legitimate_interest` (CHECK) |
+| `case_members` | case_id, user_id, role | Permisos por caso |
+| `graphs` | id, case_id, name, version (bigint) | |
+| `graph_ops` | id (`op_id`), graph_id, seq, type, payload (JSONB), author, author_kind (user/transform/agent), created_at | Append-only; índice único (graph_id, seq) |
+| `entities` | id, graph_id, type_id, value, value_norm, properties (JSONB), display_overrides, weight, bookmark, note, overlays (JSONB), pinned, x, y, created_by, created_at | Índice (graph_id, type_id, value_norm); `pg_trgm` sobre value |
+| `entity_history` | entity_id, property, old_value, replaced_at, op_id | Historial de propiedades `loose` sustituidas |
+| `links` | id, graph_id, source_id, target_id, label, properties, direction, style, thickness, color, count, manual | Único (graph_id, source_id, target_id, label) |
+| `provenance` | id, subject_kind (entity/link), subject_id, transform_id, transform_version, run_id, input_entity_id, parameters (sin secretos), executed_by, executed_at, source_name, source_url, raw_response_sha256, raw_response_ref | Una fila por aportación |
+| `entity_types` | id, yaml (texto), source (package/custom), version | Los tipos de paquete se cargan al arrancar; los personalizados se guardan aquí |
+| `packages` | id, version, manifest (JSONB), enabled, license_accepted_by/at | |
+| `transforms` | id, package_id, version, manifest, enabled, settings (JSONB) | |
+| `api_keys` | id, source, owner_kind (org/user), owner_id, ciphertext, nonce, key_version, quota_day, quota_month | AES-256-GCM |
+| `transform_runs` | id, graph_id, transform_id, status, limit, requested_by, started_at, finished_at, error | |
+| `transform_cache` | key (sha256), transform_id, version, result (JSONB comprimido), created_at, expires_at | |
+| `quota_usage` | subject (user o api_key), day, month, count | Incremento atómico |
+| `audit_log` | id, at, actor, actor_kind, action, case_id, target, details (JSONB) | Append-only: rol de BD sin UPDATE/DELETE y trigger que los rechaza |
+
+- Las evidencias (respuestas en bruto) se guardan en un volumen `evidence/` como `sha256.json.zst`. `raw_response_ref` apunta al fichero.
+- Las migraciones se hacen con Alembic. No se edita a mano una migración aplicada.
+
+## 4. Integraciones externas (MVP)
+
+| Fuente | Uso | Acceso | Límites a respetar |
+|---|---|---|---|
+| DNS público (dnspython) | A, AAAA, MX, NS, TXT, CNAME, SOA y PTR | Sin clave | Resolver configurable (por defecto 1.1.1.1); rate limit propio de 20/s |
+| RDAP (bootstrap IANA) | Domain → registrante y fechas; IP → Netblock y AS | Sin clave | Respetar 429 y Retry-After |
+| crt.sh | Domain → subdominios y certificados | Sin clave | Lento e inestable: timeout de 60 s, caché larga, reintentos con backoff |
+| Shodan InternetDB | IP → puertos, CVE, hostnames y tags | Sin clave | Uso no comercial; personal, así que es compatible |
+| RIPEstat Data API | IP → AS, prefijo y país; AS → prefijos | Sin clave | Parámetro `sourceapp=rastro` |
+
+Las condiciones de cada fuente se **verifican en su documentación oficial al implementarla** y se anotan en `docs/fuentes.md` (F2-12). Si alguna ha cambiado, se avisa y se propone una sustituta.
+
+## 5. Decisiones y su motivo
+
+| Decisión | Motivo |
+|---|---|
+| sigma v4 en lugar de v3 | Es la línea mantenida y los plugins oficiales actuales (`@sigma/node-image` 4.x y `@sigma/export-image` 4.x) piden `sigma ^4`. Decidido por el usuario; el spike de F1 lo valida |
+| Registro de operaciones como fuente de verdad, con tablas materializadas | Da deshacer, historial, auditoría y colaboración futura sin un segundo mecanismo; las tablas materializadas mantienen las lecturas rápidas (p95 < 200 ms) |
+| Fusión implementada una vez en Python y portada a TypeScript con **los mismos vectores de prueba** (fichero JSON compartido en `packages/schema/merge-cases.json`) | El cliente la necesita para la vista optimista y el servidor tiene la última palabra; los vectores comunes evitan que diverjan |
+| WebSocket único por grafo para operaciones y resultados | Menos conexiones y un solo orden de llegada |
+| arq sobre Redis | Async nativo, encaja con FastAPI y es ligero para un equipo con 15 GiB |
+| Sesión por cookie en lugar de JWT en localStorage | Revocación inmediata, rotación y nada expuesto a XSS |
+| Sin OIDC en el MVP | Uso personal; queda opcional (abierto A1) |
+| Evidencias en el sistema de ficheros, no en BD | Las respuestas grandes no inflan PostgreSQL; el hash en la procedencia garantiza integridad |
+| Caché de transforms en PostgreSQL | Sobrevive a reinicios de Redis; las respuestas pagadas no se pierden |
+
+## 6. Configuración (variables de entorno)
+
+`DATABASE_URL`, `REDIS_URL`, `RASTRO_MASTER_KEY` (32 bytes en base64), `RASTRO_SESSION_SECRET`, `RASTRO_PUBLIC_URL`, `RASTRO_EVIDENCE_DIR`, `RASTRO_ALLOW_PRIVATE_RANGES` (vacío por defecto), `RASTRO_HTTP_USER_AGENT`. Se documentan en `.env.example` al crearlas en F0.
+
+## 7. Calidad de la web pública
+
+Rastro es una **herramienta self-hosted para uso personal, sin acceso público**. De la lista de calidad web solo aplican accesibilidad, móvil (uso en pantallas pequeñas sin desplazamiento horizontal en paneles) y rendimiento. Lo legal (aviso legal, cookies), SEO, analítica, sitemap y conversión no aplican. Si algún día se expone en Internet, se revisa este punto.

@@ -1,0 +1,105 @@
+# Requisitos de Rastro
+
+Versión 0.1 · 17/12/2026 · Alcance: **MVP = F0 + F1 + F2** (ver el plan interno). Lo posterior aparece al final solo como referencia.
+Fuente: la especificación original (no publicada). Si algo de aquí contradice la especificación, manda la especificación y este documento se corrige.
+
+## 1. Para quién y para qué
+
+- **Usuario principal:** el propietario, para uso personal. Es un analista que investiga infraestructura (dominios, DNS, IP, ASN, certificados) con fuentes públicas o gratuitas.
+- **Roles previstos:** `admin`, `analyst`, `viewer` y `auditor` (este último solo lee la auditoría). Aunque el uso sea personal, el MVP implementa los roles porque la especificación los exige y condicionan el modelo de datos.
+- **Problema que resuelve:** expandir un grafo de entidades consultando fuentes, sabiendo siempre de dónde salió cada dato, sin el límite de unas 5.000 entidades de las herramientas web existentes y con el cumplimiento RGPD integrado.
+
+## 2. Convenciones
+
+- Cada requisito tiene un id (`F0-03`, `RNF-05`…) y un **criterio de aceptación (CA)** que se puede comprobar con una prueba automática o con una prueba manual descrita.
+- «Debe» es obligatorio en el MVP. «Puede» es opcional.
+
+## 3. F0 — Base
+
+| Id | Requisito | Criterio de aceptación |
+|---|---|---|
+| F0-01 | Monorepo con la estructura de la especificación (sección 2) | Existen `apps/web`, `apps/api`, `apps/worker`, `packages/sdk-python`, `packages/schema`, `plugins/core`, `plugins/examples`, `mcp`, `scripts` y `docs`; CI comprueba que ningún fichero de código pasa de 550 líneas |
+| F0-02 | `docker compose up` levanta api, worker, web, postgres, redis y caddy | En una máquina limpia, con `.env` creado a partir de `.env.example`, `docker compose up -d` deja los 6 servicios sanos (healthcheck) en menos de 3 minutos, y `https://localhost` sirve la web |
+| F0-03 | CI con lint, tipos y tests de Python y TypeScript | Un PR con un error de tipos, de lint o un test en rojo falla en CI; uno correcto pasa |
+| F0-04 | Usuarios locales con contraseña Argon2id | El hash guardado empieza por `$argon2id$`; un login con la contraseña incorrecta devuelve 401 y no dice si el usuario existe |
+| F0-05 | MFA TOTP para usuarios locales | Con MFA activado, el login sin el código o con un código incorrecto falla; con un código válido entra. Un código no se puede reutilizar en la misma ventana |
+| F0-06 | Sesiones con rotación | El id de sesión cambia al hacer login y al elevar privilegios; el logout invalida la sesión en el servidor |
+| F0-07 | RBAC global y por caso | Un `viewer` no puede modificar un grafo (403); un usuario sin pertenencia a un caso no lo ve en listados ni por id (404); `auditor` solo lee la auditoría |
+| F0-08 | Casos con finalidad, base jurídica, retención, fecha de revisión, miembros, etiquetas y estado | No se puede crear un caso sin finalidad ni base jurídica (422). Con «interés legítimo» es obligatorio el texto de ponderación |
+| F0-09 | Varios grafos por caso | Se crean, renombran y borran grafos dentro de un caso; borrar un caso pide confirmación y queda en auditoría |
+| F0-10 | Registro de auditoría append-only | No existe ruta de API ni opción de UI para editar, borrar o desactivar entradas; la tabla rechaza UPDATE y DELETE a nivel de BD (trigger o permisos); login, creación de casos y cambios de rol quedan registrados con quién, qué, cuándo y caso |
+| F0-11 | i18n español e inglés, español por defecto | Todos los textos de la UI salen de ficheros de traducción; una prueba falla si falta una clave en `en` |
+| F0-12 | Logs JSON estructurados y métricas Prometheus | `GET /metrics` responde en formato Prometheus; los logs de la API son JSON válido línea a línea y no contienen contraseñas ni tokens (prueba con un secreto de prueba) |
+
+## 4. F1 — Grafo y edición
+
+| Id | Requisito | Criterio de aceptación |
+|---|---|---|
+| F1-01 | **Spike de render con sigma v4** antes del resto de F1 | ADR en `docs/adr/` con fps medidos en el PC de referencia (i7-1355U, Iris Xe, 1920×1080) para 50k nodos y 100k enlaces con iconos y LOD. Si no se llega a 30 fps: entre 25 y 30, se acepta con más simplificación a zoom lejano; por debajo de 25, se para y se propone una alternativa medida |
+| F1-02 | Catálogo de tipos de entidad en YAML validado por JSON Schema | Al menos 40 tipos en las 8 categorías de la especificación (3.1); CI valida todos los YAML; un YAML con un `base` inexistente o una herencia circular falla la validación |
+| F1-03 | Herencia de tipos | Un transform definido sobre `rastro.DNSName` aparece en `rastro.MXRecord`; uno sobre `rastro.Unknown` aparece en todos |
+| F1-04 | Tipos generados para TypeScript | `packages/schema` genera tipos TS desde los YAML; CI falla si los tipos generados no están al día |
+| F1-05 | Lienzo con paleta de entidades por categorías y buscador | Arrastrar un tipo al lienzo crea una entidad con su `sample_value` |
+| F1-06 | Edición de entidades y enlaces | Crear, editar (doble clic edita el valor), borrar, fijar (pin) y multiselección (rectángulo, lazo, Ctrl+clic) |
+| F1-07 | Pegar texto detecta tipos con `regex_detect` | Pegar 1.000 IP, dominios o emails mezclados crea 1.000 entidades del tipo correcto en menos de 3 s en el cliente (NFR de la especificación) |
+| F1-08 | **Fusión** como función pura | Tests que cubren las 5 reglas de la sección 3.2: subtipo conserva el más específico, normalización (dominio en minúsculas sin punto final, IP canónica, email en minúsculas, teléfono E.164), conflictos `strict` que impiden fusionar, propiedades `loose` con historial, notas concatenadas con autor, bookmark más reciente, peso máximo, procedencia acumulada, enlaces reasignados y duplicados con `count` sumado. La función es determinista: mismo orden de entrada, mismo resultado |
+| F1-09 | Registro de operaciones append-only | Cada cambio es una operación con id, autor, timestamp y versión del grafo; las tablas `entities` y `links` se reconstruyen a partir de las operaciones y salen idénticas (test) |
+| F1-10 | Aplicación optimista y reconciliación | Con dos clientes editando el mismo grafo, el que envía con una versión antigua recibe las operaciones pendientes y converge al mismo estado (test de concurrencia); reenviar una operación con el mismo id no la duplica |
+| F1-11 | Deshacer y rehacer ilimitado en la sesión | Deshacer N operaciones y rehacerlas deja el grafo igual que antes (test de propiedad) |
+| F1-12 | Movimientos agrupados | Arrastrar un nodo durante 2 s genera como mucho una operación `move` por cada ventana de debounce, no una por fotograma |
+| F1-13 | Persistencia | Recargar la página conserva entidades, enlaces, posiciones, notas y bookmarks |
+| F1-14 | Panel de detalle | Muestra y permite editar propiedades, nota (markdown), bookmark, peso, overlays y la **procedencia** de la entidad o del enlace seleccionado |
+| F1-15 | Vista de lista virtualizada | Lista 50.000 entidades con desplazamiento fluido, ordenable y filtrable por columna |
+| F1-16 | Atajos de teclado | `?` muestra la ayuda de atajos; todos los paneles y menús se pueden usar con teclado |
+
+## 5. F2 — Motor de transforms
+
+| Id | Requisito | Criterio de aceptación |
+|---|---|---|
+| F2-01 | SDK `rastro-sdk` con el decorador `@transform` de la sección 6.1 | Un transform de ejemplo con todos los campos del decorador se registra y aparece en el catálogo; si falta `id`, `input` o `version`, falla al cargar con un error claro |
+| F2-02 | `TransformContext` | Ofrece límite, settings, API key descifrada, cliente HTTP con timeout, reintentos y rate limit, `progress()`, `log()`, `raw()` y cancelación cooperativa. La API key nunca aparece en logs, errores ni procedencia (test con una clave de prueba) |
+| F2-03 | Menú contextual de transforms | Clic derecho en una o varias entidades muestra los transforms aplicables (incluidos los heredados), agrupados por set, con selector de límite (12, 50, 256, 1.000, 10.000) y «Ejecutar todos» del set |
+| F2-04 | Cola en Redis (arq) y resultados en streaming por WebSocket | Los resultados se ven en el grafo según llegan, con la fusión aplicada; el panel «Salida de transforms» muestra el log en tiempo real |
+| F2-05 | Cancelación y timeout | Se puede cancelar una ejecución o un lote; un transform que supera su timeout termina con error visible sin romper el resto del lote |
+| F2-06 | Caché por (transform, versión, valor de entrada, settings) con TTL | La segunda ejecución idéntica dentro del TTL no hace petición externa (test con respx) y lo indica en la salida |
+| F2-07 | Cuotas diarias y mensuales por usuario y por API key | Al superar la cuota, la ejecución se rechaza con un mensaje claro; el contador es visible en la UI |
+| F2-08 | API keys cifradas con AES-256-GCM | En BD solo hay texto cifrado y el nonce; sin la clave maestra (variable de entorno) no se descifra; rotar la clave maestra se puede hacer con un script |
+| F2-09 | Procedencia por nodo y enlace | Cada entidad y enlace creado por un transform guarda los campos de la sección 3.4; el `raw_response_sha256` coincide con el SHA-256 de la respuesta guardada |
+| F2-10 | `personal_data=true` exige base jurídica | Un transform marcado así se rechaza en un caso sin base jurídica válida y queda en auditoría |
+| F2-11 | Protección SSRF en el cliente HTTP común | Peticiones a 127.0.0.0/8, 10/8, 172.16/12, 192.168/16, 169.254/16 (metadatos de la nube), ::1, fc00::/7 y fe80::/10 se bloquean, también tras una redirección y tras resolver DNS (sin rebinding); el admin puede permitir rangos de forma explícita |
+| F2-12 | Transforms 1–6 de la sección 6.4 | DNS (A, AAAA, MX, NS, TXT, CNAME, SOA), PTR, RDAP/WHOIS, crt.sh, Shodan InternetDB y RIPEstat. Cada uno con tests de respuestas grabadas, sin red en CI. Sus condiciones de uso verificadas y anotadas en `docs/fuentes.md` |
+| F2-13 | **Criterio de cierre del MVP** | Desde el menú contextual se ejecuta en cadena Domain → IPv4 → AS con streaming, y la procedencia de cada nodo es visible en el panel de detalle |
+| F2-14 | Página de administración mínima | Lista los transforms instalados, permite activarlos y desactivarlos, editar settings globales y gestionar API keys (de la organización o del usuario) |
+| F2-15 | Auditoría de ejecuciones | Cada ejecución registra usuario, caso, transform, versión y entidad de entrada |
+
+## 6. Requisitos no funcionales (aplican al MVP)
+
+| Id | Requisito | Criterio de aceptación |
+|---|---|---|
+| RNF-01 | Seguridad: OWASP ASVS nivel 2 como referencia | Validación de toda entrada con Pydantic; cabeceras de seguridad (CSP, HSTS en caddy, X-Content-Type-Options, frame-ancestors); límite de tamaño de las peticiones |
+| RNF-02 | Rendimiento de la API | p95 < 200 ms en operaciones de grafo de hasta 10.000 entidades (prueba de carga en el PC de referencia) |
+| RNF-03 | Rendimiento del cliente | Insertar 10.000 entidades de un transform tarda menos de 3 s en el cliente |
+| RNF-04 | Render | Ver F1-01; el benchmark automático de Playwright llega en F3 |
+| RNF-05 | Privacidad | Minimización: el usuario elige qué propiedades guardar de un resultado. La purga por retención llega en F8, pero el modelo guarda desde F0 los datos que la harán posible |
+| RNF-06 | Accesibilidad | Contraste WCAG AA en tema claro y oscuro; navegación por teclado en paneles y menús |
+| RNF-07 | Tamaño del código | Ningún fichero de código pasa de 500 líneas (margen hasta 550), comprobado en CI |
+| RNF-08 | Plugins | Toda funcionalidad de transforms vive en paquetes con `package.yaml`; el verificador de contrato común pasa para cada paquete |
+| RNF-09 | Secretos | Nada en el repositorio; `.env.example` documenta cada variable; un escáner de secretos se ejecuta en CI |
+| RNF-10 | Pruebas adversariales | Por cada funcionalidad, agentes independientes escriben pruebas desde este documento sin ver la implementación |
+
+## 7. Fuera del MVP (referencia)
+
+- **F3:** layouts, viewlets, colecciones, selección avanzada, camino más corto, filtros, búsqueda global y benchmark de 50k.
+- **F4:** importar y exportar CSV/XLSX, GraphML, `.rastro`, `.mtgx`, PNG/SVG e informes.
+- **F5:** machines en YAML.
+- **F6:** transforms 7–12, paquetes instalables, transforms remotos y adaptador TRX XML (con interfaz preparada para JSON).
+- **F6b:** fuentes 13–33 y asistente de credenciales que abre URLs y valida.
+- **F7:** servidor MCP; después, el asistente IA de la UI.
+- **F8:** retención y purga, endurecimiento y documentación de usuario.
+- **F9:** colaboración en tiempo real.
+- **Fuera del producto:** marketplace, facturación, app de escritorio, monitorización social y scraping con login.
+
+## 8. Abierto
+
+- **A1.** OIDC (Entra ID o Keycloak) es opcional en la especificación. Para uso personal se propone dejarlo fuera del MVP.
+- **A2.** El valor del TTL de caché por defecto y las cuotas por defecto no están fijados. Se proponen 24 h y sin cuota para las fuentes sin clave.

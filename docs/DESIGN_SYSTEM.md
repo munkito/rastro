@@ -20,7 +20,8 @@ Versión 0.1 · 17/12/2026 · Estado: **aprobada el 17/12/2026**; se ajustará c
 | `--canvas` | `#ffffff` | `#0a0c10` | Fondo del lienzo del grafo |
 | `--panel` | `#ffffff` | `#151a21` | Paneles y barras |
 | `--panel-2` | `#eef0f4` | `#1c222b` | Cabeceras de panel y filas alternas |
-| `--line` | `#d8dde5` | `#2a313c` | Bordes y separadores |
+| `--line` | `#d8dde5` | `#2a313c` | Separadores y bordes de paneles (no de controles) |
+| `--line-strong` | `#7d8796` | `#667180` | Bordes de controles (3:1) |
 | `--ink` | `#14181f` | `#e6e9ee` | Texto principal (contraste ≥ 12:1) |
 | `--ink-2` | `#4b5563` | `#a1a9b6` | Texto secundario (≥ 4.5:1 sobre `--panel`) |
 | `--accent` | `#1f6feb` | `#4c8dff` | Acción principal, foco, selección |
@@ -95,8 +96,8 @@ Todos los componentes interactivos tienen los estados: normal, hover, foco visib
 
 | Componente | Notas |
 |---|---|
-| Botón | Primario (`--accent`), secundario (borde `--line`), fantasma y peligro (`--err`). Alto de 32 px en paneles y 40 px en diálogos; área táctil mínima de 44 px en pantallas táctiles |
-| Input, select, textarea | Alto de 32 px, borde `--line` y foco `--accent`; el error muestra borde `--err` y el mensaje debajo |
+| Botón | Primario (`--accent`), secundario (borde `--line-strong`), fantasma y peligro (`--err`). Alto de 32 px en paneles y 40 px en diálogos; área táctil mínima de 44 px en pantallas táctiles |
+| Input, select, textarea | Alto de 32 px, borde `--line-strong` y foco `--accent`; el error muestra borde `--err` y el mensaje debajo |
 | Panel acoplable | Cabecera de 36 px con título, acciones e icono de cerrar; redimensionable; recuerda tamaño y posición |
 | Menú contextual de transforms | Agrupado por set; buscador arriba; transforms heredados marcados con una etiqueta discreta; icono de candado si piden clave y de escudo si `personal_data`; selector de límite en el pie |
 | Tabla virtualizada | Filas de 28 px; cabecera fija; valores técnicos en mono; ordenar y filtrar por columna |

@@ -7,27 +7,23 @@ import { Alert } from '@/ui/Alert'
 import { Button } from '@/ui/Button'
 import { SelectInput, TextInput } from '@/ui/Field'
 import { Panel } from '@/ui/Page'
+import { ApiError } from '@/lib/api'
 import { errorText } from '@/lib/errors'
 import { CASE_ROLES } from '@/lib/types'
-import type { CaseRole, GlobalRole } from '@/lib/types'
-import { listUsers } from '@/features/admin/api'
-import { listMembers, removeMember, setMember } from './api'
+import type { CaseRole } from '@/lib/types'
+import { listMembers, lookupUser, removeMember, setMember } from './api'
 
 interface Props {
   caseId: string
   canManage: boolean
-  globalRole: GlobalRole | undefined
 }
 
-export function MembersSection({ caseId, canManage, globalRole }: Props) {
+export function MembersSection({ caseId, canManage }: Props) {
   const { t } = useTranslation()
   const qc = useQueryClient()
   const key = ['members', caseId]
   const members = useQuery({ queryKey: key, queryFn: () => listMembers(caseId) })
-  // Solo el admin puede listar usuarios; el resto introduce el id.
-  const isAdmin = globalRole === 'admin'
-  const users = useQuery({ queryKey: ['users'], queryFn: listUsers, enabled: isAdmin && canManage })
-  const [userId, setUserId] = useState('')
+  const [username, setUsername] = useState('')
   const [role, setRole] = useState<CaseRole>('viewer')
   const refresh = () => qc.invalidateQueries({ queryKey: key })
 
@@ -36,9 +32,18 @@ export function MembersSection({ caseId, canManage, globalRole }: Props) {
     onSuccess: () => void refresh(),
   })
   const add = useMutation({
-    mutationFn: () => setMember(caseId, userId.trim(), role),
+    // El owner escribe el nombre; se resuelve a id y después se añade el miembro.
+    mutationFn: async () => {
+      try {
+        const found = await lookupUser(username.trim())
+        await setMember(caseId, found.id, role)
+      } catch (e) {
+        if (e instanceof ApiError && e.status === 404) throw new ApiError(404, 'user_not_found')
+        throw e
+      }
+    },
     onSuccess: () => {
-      setUserId('')
+      setUsername('')
       void refresh()
     },
   })
@@ -49,7 +54,7 @@ export function MembersSection({ caseId, canManage, globalRole }: Props) {
 
   const onAdd = (e: FormEvent) => {
     e.preventDefault()
-    if (userId.trim()) add.mutate()
+    if (username.trim()) add.mutate()
   }
   const err = change.error ?? remove.error ?? add.error
 
@@ -66,7 +71,7 @@ export function MembersSection({ caseId, canManage, globalRole }: Props) {
                   aria-label={t('members.role_of', { name: m.username })}
                   value={m.role}
                   onChange={(e) => change.mutate({ userId: m.user_id, role: e.target.value as CaseRole })}
-                  className="min-h-[44px] rounded-sm border border-line bg-panel px-s2 text-14 pointer-fine:h-8 pointer-fine:min-h-0"
+                  className="min-h-[44px] rounded-sm border border-line-strong bg-panel px-s2 text-14 pointer-fine:h-8 pointer-fine:min-h-0"
                 >
                   {CASE_ROLES.map((r) => (
                     <option key={r} value={r}>
@@ -88,18 +93,15 @@ export function MembersSection({ caseId, canManage, globalRole }: Props) {
       {canManage && (
         <form onSubmit={onAdd} className="mt-s3 flex flex-wrap items-end gap-s2">
           <div className="min-w-0 flex-1 basis-48">
-            {isAdmin ? (
-              <SelectInput label={t('members.user')} value={userId} onChange={(e) => setUserId(e.target.value)}>
-                <option value="">{t('cases.fields.choose')}</option>
-                {users.data?.map((u) => (
-                  <option key={u.id} value={u.id}>
-                    {u.username}
-                  </option>
-                ))}
-              </SelectInput>
-            ) : (
-              <TextInput label={t('members.user_id')} value={userId} onChange={(e) => setUserId(e.target.value)} />
-            )}
+            <TextInput
+              label={t('members.username')}
+              value={username}
+              onChange={(e) => setUsername(e.target.value)}
+              autoComplete="off"
+              autoCapitalize="none"
+              spellCheck={false}
+              className="font-mono"
+            />
           </div>
           <div className="basis-36">
             <SelectInput label={t('members.role')} value={role} onChange={(e) => setRole(e.target.value as CaseRole)}>

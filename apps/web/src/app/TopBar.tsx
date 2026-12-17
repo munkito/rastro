@@ -14,7 +14,8 @@ const link = ({ isActive }: { isActive: boolean }) =>
     'inline-flex h-full items-center whitespace-nowrap border-b-2 px-s2 text-14 hover:bg-panel-2',
     isActive ? 'border-accent text-ink' : 'border-transparent text-ink-2',
   )
-const iconBtn = 'inline-flex h-9 min-w-9 items-center justify-center gap-s1 rounded-md px-s2 text-14 hover:bg-panel-2 text-ink'
+const iconBtn =
+  'inline-flex min-h-[44px] min-w-[44px] items-center justify-center gap-s1 rounded-md px-s2 text-14 text-ink hover:bg-panel-2 pointer-fine:h-9 pointer-fine:min-h-0 pointer-fine:min-w-9'
 
 export function TopBar() {
   const { t, i18n } = useTranslation()
@@ -33,9 +34,9 @@ export function TopBar() {
   const lang = (i18n.language === 'en' ? 'en' : 'es') as Locale
 
   return (
-    <header className="sticky top-0 z-40 flex h-11 items-center gap-s2 border-b border-line bg-panel px-s3">
-      <span className="mr-s2 font-semibold">{t('app.name')}</span>
-      <nav aria-label={t('nav.main')} className="flex h-full min-w-0 flex-1 items-stretch overflow-x-auto">
+    <header className="sticky top-0 z-40 flex min-h-11 flex-wrap items-center gap-x-s2 border-b border-line bg-panel px-s3 sm:h-11 sm:flex-nowrap">
+      <span className="mr-s2 flex-1 font-semibold sm:flex-none">{t('app.name')}</span>
+      <nav aria-label={t('nav.main')} className="order-last flex h-11 w-full min-w-0 items-stretch overflow-x-auto sm:order-none sm:h-full sm:w-auto sm:flex-1">
         <NavLink to="/cases" className={link}>
           {t('nav.cases')}
         </NavLink>
@@ -60,7 +61,7 @@ export function TopBar() {
         id="lang-select"
         value={lang}
         onChange={(e) => setLocale(e.target.value as Locale)}
-        className="h-8 rounded-sm border border-line bg-panel px-s1 text-13"
+        className="min-h-[44px] rounded-sm border border-line-strong bg-panel px-s1 text-13 pointer-fine:h-8 pointer-fine:min-h-0"
       >
         {LOCALES.map((l) => (
           <option key={l} value={l}>

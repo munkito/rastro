@@ -7,6 +7,7 @@ import { Button } from '@/ui/Button'
 import { TextInput } from '@/ui/Field'
 import { Page, Panel } from '@/ui/Page'
 import { errorText } from '@/lib/errors'
+import { useFocusFirstInvalid } from '@/lib/useFocusInvalid'
 import { changePassword, mfaEnable, mfaSetup } from './api'
 import { ME_KEY, useMe } from './useAuth'
 
@@ -73,6 +74,7 @@ function PasswordPanel() {
   const [current, setCurrent] = useState('')
   const [next, setNext] = useState('')
   const [err, setErr] = useState<string | undefined>()
+  const { ref, request } = useFocusFirstInvalid()
   const change = useMutation({
     mutationFn: () => changePassword({ current_password: current, new_password: next }),
     onSuccess: () => {
@@ -85,6 +87,7 @@ function PasswordPanel() {
     change.reset()
     if (next.length < 12) {
       setErr(t('account.password_short'))
+      request()
       return
     }
     setErr(undefined)
@@ -92,7 +95,7 @@ function PasswordPanel() {
   }
   return (
     <Panel title={t('account.password_title')}>
-      <form onSubmit={submit} noValidate className="flex max-w-md flex-col gap-s3">
+      <form ref={ref} onSubmit={submit} noValidate className="flex max-w-md flex-col gap-s3">
         <TextInput label={t('account.current_password')} type="password" value={current} onChange={(e) => setCurrent(e.target.value)} autoComplete="current-password" required />
         <TextInput label={t('account.new_password')} hint={t('account.password_hint')} type="password" value={next} error={err} onChange={(e) => setNext(e.target.value)} autoComplete="new-password" required />
         {change.error ? <Alert>{errorText(t, change.error)}</Alert> : null}

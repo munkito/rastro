@@ -34,6 +34,7 @@ export const user = (role: User['role'], extra: Partial<User> = {}): User => ({
   username: 'ana',
   role,
   mfa_enabled: false,
+  disabled: false,
   locale: 'es',
   created_at: '2026-01-01T00:00:00Z',
   ...extra,

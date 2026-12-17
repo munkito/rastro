@@ -12,6 +12,7 @@ import { errorText } from '@/lib/errors'
 import { useMe } from '@/features/auth/useAuth'
 import { getCase } from './api'
 import { DeleteCaseDialog } from './DeleteCaseDialog'
+import { StatusBadge } from './StatusBadge'
 import { GraphsSection } from './GraphsSection'
 import { MembersSection } from './MembersSection'
 import { canEditCase, canManageCase } from './permissions'
@@ -52,7 +53,7 @@ export function CaseDetailPage() {
           {edit && (
             <Link
               to={`/cases/${id}/edit`}
-              className="inline-flex min-h-[44px] items-center gap-s2 rounded-md border border-line bg-panel px-s3 text-14 font-medium hover:bg-panel-2 pointer-fine:h-8 pointer-fine:min-h-0"
+              className="inline-flex min-h-[44px] items-center gap-s2 rounded-md border border-line-strong bg-panel px-s3 text-14 font-medium hover:bg-panel-2 pointer-fine:h-8 pointer-fine:min-h-0"
             >
               <Pencil size={16} strokeWidth={1.75} aria-hidden />
               {t('common.edit')}
@@ -70,7 +71,7 @@ export function CaseDetailPage() {
       <Panel title={t('cases.data')}>
         <dl>
           <Row label={t('cases.fields.status')}>
-            <Badge>{t(`status.${data.status}`)}</Badge>
+            <StatusBadge status={data.status} />
           </Row>
           <Row label={t('cases.fields.description')}>{data.description || t('common.none')}</Row>
           <Row label={t('cases.fields.purpose')}>{data.purpose}</Row>
@@ -86,7 +87,9 @@ export function CaseDetailPage() {
             {data.tags.length ? (
               <span className="flex flex-wrap gap-s1">
                 {data.tags.map((tag) => (
-                  <Badge key={tag}>{tag}</Badge>
+                  <Badge key={tag}>
+                    <span className="font-mono">{tag}</span>
+                  </Badge>
                 ))}
               </span>
             ) : (
@@ -97,7 +100,7 @@ export function CaseDetailPage() {
         </dl>
       </Panel>
       <GraphsSection caseId={id} canEdit={edit} />
-      <MembersSection caseId={id} canManage={manage} globalRole={role} />
+      <MembersSection caseId={id} canManage={manage} />
       <DeleteCaseDialog open={confirmOpen} caseId={id} caseName={data.name} onClose={() => setConfirmOpen(false)} />
     </Page>
   )

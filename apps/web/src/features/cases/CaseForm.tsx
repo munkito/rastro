@@ -8,7 +8,8 @@ import { ApiError } from '@/lib/api'
 import { errorText } from '@/lib/errors'
 import type { CaseInput } from '@/lib/types'
 import { LEGAL_BASES } from '@/lib/types'
-import { validateCase, toInput } from './schema'
+import { useFocusFirstInvalid } from '@/lib/useFocusInvalid'
+import { serverIssueKey, validateCase, toInput } from './schema'
 import type { CaseFormValues } from './schema'
 
 interface Props {
@@ -31,10 +32,11 @@ export function CaseForm({ initial, submitLabel, pending, error, onSubmit, onCan
   const server = new Map<string, string>()
   let general: unknown = null
   if (error instanceof ApiError && error.code === 'validation' && error.issues.length > 0) {
-    for (const i of error.issues) if (i.field) server.set(i.field, i.message)
+    for (const i of error.issues) if (i.field) server.set(i.field, t(serverIssueKey(i.field)))
   } else if (error) {
     general = error
   }
+  const { ref, request } = useFocusFirstInvalid(server.size > 0 ? error : null)
   const msg = (k: keyof CaseFormValues): string | undefined => {
     const local = errors[k]
     return local ? t(local) : server.get(k)
@@ -45,14 +47,15 @@ export function CaseForm({ initial, submitLabel, pending, error, onSubmit, onCan
     const found = validateCase(values)
     setErrors(found)
     if (Object.keys(found).length === 0) onSubmit(toInput(values))
+    else request()
   }
 
   const li = values.legal_basis === 'legitimate_interest'
 
   return (
-    <form onSubmit={submit} noValidate className="flex flex-col gap-s4" aria-label={t('cases.form.aria')}>
+    <form ref={ref} onSubmit={submit} noValidate className="flex flex-col gap-s4" aria-label={t('cases.form.aria')}>
       {general ? <Alert>{errorText(t, general)}</Alert> : null}
-      <TextInput label={t('cases.fields.name')} required value={values.name} error={msg('name')} onChange={(e) => set('name', e.target.value)} maxLength={400} />
+      <TextInput label={t('cases.fields.name')} required value={values.name} error={msg('name')} onChange={(e) => set('name', e.target.value)} maxLength={200} />
       <TextArea label={t('cases.fields.description')} value={values.description} error={msg('description')} onChange={(e) => set('description', e.target.value)} />
       <TextArea
         label={t('cases.fields.purpose')}

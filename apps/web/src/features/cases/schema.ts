@@ -70,10 +70,23 @@ export function validateCase(v: CaseFormValues, today: string = todayISO()): Cas
   return e
 }
 
+/** Clave i18n del texto traducido para un error del servidor en `field`. */
+export function serverIssueKey(field: string): string {
+  const map: Record<string, string> = {
+    name: 'cases.validation.name',
+    purpose: 'cases.validation.purpose',
+    legal_basis: 'cases.validation.legal_basis',
+    balancing_text: 'cases.validation.balancing',
+    retention_until: 'cases.validation.retention_future',
+    tags: 'cases.validation.tags',
+  }
+  return map[field] ?? 'errors.validation'
+}
+
 export function toInput(v: CaseFormValues): CaseInput {
   return {
     name: v.name.trim(),
-    description: v.description.trim() || null,
+    description: v.description.trim(),
     purpose: v.purpose.trim(),
     legal_basis: v.legal_basis as LegalBasis,
     balancing_text: v.legal_basis === 'legitimate_interest' ? v.balancing_text.trim() : null,

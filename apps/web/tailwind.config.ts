@@ -13,6 +13,7 @@ export default {
         panel: v('panel'),
         'panel-2': v('panel-2'),
         line: v('line'),
+        'line-strong': v('line-strong'),
         ink: v('ink'),
         'ink-2': v('ink-2'),
         accent: v('accent'),
@@ -23,8 +24,8 @@ export default {
         info: v('info'),
       },
       fontFamily: {
-        sans: ['Inter', 'system-ui', 'sans-serif'],
-        mono: ['JetBrains Mono', 'ui-monospace', 'monospace'],
+        sans: ['"Inter Variable"', 'Inter', 'system-ui', 'sans-serif'],
+        mono: ['"JetBrains Mono Variable"', 'JetBrains Mono', 'ui-monospace', 'monospace'],
       },
       fontSize: {
         '12': ['12px', '1.45'],

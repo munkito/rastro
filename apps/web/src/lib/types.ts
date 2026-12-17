@@ -23,6 +23,7 @@ export interface User {
   username: string
   role: GlobalRole
   mfa_enabled: boolean
+  disabled: boolean
   locale: string
   created_at: string
 }
@@ -46,7 +47,7 @@ export interface Case {
 /** Campos editables de un caso (cuerpo de POST y PATCH). */
 export interface CaseInput {
   name: string
-  description: string | null
+  description: string
   purpose: string
   legal_basis: LegalBasis
   balancing_text: string | null

@@ -20,6 +20,14 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 - CI en GitHub Actions: ruff, mypy, import-linter, migraciones arriba y abajo, pytest, pruebas adversariales contra la API en marcha, ESLint, typecheck, Vitest, build, tamaño de ficheros y gitleaks.
 - Contrato de la API en `docs/api/F0.md`. ADR 0001 (plugins) y ADR 0002 (fusión solo en el servidor).
 
+### Corregido (revisión de interfaz por un agente separado)
+- Crear un caso sin descripción daba 422: el cliente enviaba `null`.
+- Inter y JetBrains Mono no se cargaban (nombre de familia equivocado).
+- Token `--line-strong` para los bordes de los controles, con contraste de 3:1 o más (antes era 1.3:1).
+- Errores del servidor traducidos, foco en el primer campo con error, título por pantalla y foco en el contenido al navegar.
+- Móvil: navegación en dos filas, áreas táctiles de 44 px, y tablas de casos y auditoría como tarjetas.
+- Estado del caso con color, miembros añadidos por nombre de usuario y diálogos con el fondo inerte.
+
 ### Seguridad (hallazgos de las pruebas adversariales, ya corregidos)
 - `before_id` mayor que bigint en `/api/audit` daba 500; ahora da 422.
 - Los 422 ya no devuelven el valor enviado (podía incluir una contraseña).

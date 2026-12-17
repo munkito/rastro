@@ -61,7 +61,7 @@ export function AuditPage() {
       {audit.isPending && <p>{t('common.loading')}</p>}
       {audit.data && rows.length === 0 && <p className="text-ink-2">{t('audit.empty')}</p>}
       {rows.length > 0 && (
-        <TableWrap label={t('audit.title')}>
+        <TableWrap label={t('audit.title')} cards>
           <thead>
             <tr>
               <th className={th}>{t('audit.when')}</th>
@@ -74,11 +74,11 @@ export function AuditPage() {
           <tbody>
             {rows.map((r) => (
               <tr key={r.id}>
-                <td className={`${td} whitespace-nowrap font-mono text-13`}>{r.at.replace('T', ' ').slice(0, 19)}</td>
-                <td className={`${td} font-mono`}>{r.actor ?? r.actor_kind}</td>
-                <td className={`${td} font-mono`}>{r.action}</td>
-                <td className={`${td} break-all font-mono text-13`}>{r.target ?? t('common.none')}</td>
-                <td className={`${td} break-all font-mono text-13`}>{r.details ? JSON.stringify(r.details) : ''}</td>
+                <td className={`${td} sm:whitespace-nowrap font-mono text-13`} data-label={t('audit.when')}>{r.at.replace('T', ' ').slice(0, 19)}</td>
+                <td className={`${td} font-mono`} data-label={t('audit.actor')}>{r.actor ?? r.actor_kind}</td>
+                <td className={`${td} font-mono`} data-label={t('audit.action')}>{r.action}</td>
+                <td className={`${td} break-words sm:break-all font-mono text-13`} data-label={t('audit.target')}>{r.target ?? t('common.none')}</td>
+                <td className={`${td} break-words sm:break-all font-mono text-13`} data-label={t('audit.details')}>{r.details ? JSON.stringify(r.details) : ''}</td>
               </tr>
             ))}
           </tbody>

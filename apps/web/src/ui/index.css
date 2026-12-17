@@ -23,6 +23,7 @@
   *,
   *::before,
   *::after {
+    transition-property: color, background-color, border-color, text-decoration-color, fill, stroke, opacity, box-shadow, transform, filter;
     transition-duration: var(--dur-fast);
     transition-timing-function: var(--ease);
   }
@@ -30,6 +31,45 @@
     * {
       animation: none !important;
       transition: none !important;
+    }
+  }
+}
+
+/* Tablas como tarjetas en móvil: cada fila es una tarjeta con etiqueta y valor apilados. */
+@layer components {
+  @media (max-width: 639px) {
+    table.cards,
+    table.cards tbody,
+    table.cards tr,
+    table.cards td {
+      display: block;
+    }
+    table.cards thead {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip: rect(0 0 0 0);
+    }
+    table.cards tr {
+      margin-bottom: var(--s-3);
+      border: 1px solid var(--line);
+      border-radius: var(--r-md);
+      background: var(--panel);
+    }
+    table.cards td {
+      border-bottom: 0;
+      padding: var(--s-1) var(--s-3);
+    }
+    table.cards td:empty {
+      display: none;
+    }
+    table.cards td::before {
+      content: attr(data-label);
+      font-family: theme("fontFamily.sans");
+      display: block;
+      font-size: 13px;
+      color: var(--ink-2);
     }
   }
 }

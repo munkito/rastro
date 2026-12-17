@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { useEffect } from 'react'
+import { useEffect, useRef } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { Navigate, Outlet, Route, Routes, useLocation } from 'react-router-dom'
@@ -29,6 +29,14 @@ function Shell() {
   const me = useMe()
   const loc = useLocation()
   useUnauthorizedRedirect()
+  const mainRef = useRef<HTMLElement>(null)
+  const lastPath = useRef(loc.pathname)
+  // Al cambiar de pantalla el foco pasa al contenido; no en la primera carga.
+  useEffect(() => {
+    if (lastPath.current === loc.pathname) return
+    lastPath.current = loc.pathname
+    mainRef.current?.focus()
+  }, [loc.pathname])
   if (me.isPending) return <p className="p-s6">{t('common.loading')}</p>
   if (!me.data) return <Navigate to="/login" replace state={{ from: loc.pathname }} />
   return (
@@ -37,7 +45,7 @@ function Shell() {
         {t('nav.skip')}
       </a>
       <TopBar />
-      <main id="main" tabIndex={-1}>
+      <main id="main" ref={mainRef} tabIndex={-1} className="outline-none">
         <Outlet />
       </main>
     </>

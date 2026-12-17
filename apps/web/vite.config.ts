@@ -6,6 +6,7 @@ import { defineConfig } from 'vite'
 export default defineConfig({
   plugins: [react()],
   resolve: { alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) } },
+  build: { assetsInlineLimit: 0 },
   server: { proxy: { '/api': 'http://localhost:8000' } },
   test: {
     environment: 'jsdom',

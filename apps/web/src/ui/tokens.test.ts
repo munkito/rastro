@@ -40,6 +40,9 @@ describe.each([
     ['info', 'panel', 4.5],
     ['accent', 'bg', 3],
     ['line', 'panel', 1.2],
+    ['line-strong', 'panel', 3],
+    ['line-strong', 'bg', 3],
+    ['line-strong', 'panel-2', 3],
   ])('%s sobre %s >= %s', (fg, bg, min) => {
     expect(ratio(t[fg]!, t[bg]!)).toBeGreaterThanOrEqual(min)
   })

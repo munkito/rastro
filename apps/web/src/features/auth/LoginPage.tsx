@@ -8,6 +8,7 @@ import { Button } from '@/ui/Button'
 import { TextInput } from '@/ui/Field'
 import { ApiError } from '@/lib/api'
 import { errorText } from '@/lib/errors'
+import { useDocumentTitle } from '@/lib/useDocumentTitle'
 import type { User } from '@/lib/types'
 import { login } from './api'
 import { ME_KEY, useMe } from './useAuth'
@@ -21,6 +22,7 @@ export function LoginPage() {
   const [password, setPassword] = useState('')
   const [totp, setTotp] = useState('')
   const [needTotp, setNeedTotp] = useState(false)
+  useDocumentTitle(needTotp ? t('login.totp_title') : t('login.title'))
 
   const mut = useMutation<User, ApiError>({
     mutationFn: () => login({ username, password, ...(needTotp ? { totp: totp.trim() } : {}) }),
@@ -73,7 +75,7 @@ export function LoginPage() {
             <TextInput label={t('login.password')} type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" required />
           </>
         )}
-        <div aria-live="assertive">{showError ? <Alert>{errorText(t, mut.error)}</Alert> : null}</div>
+        {showError ? <Alert>{errorText(t, mut.error)}</Alert> : null}
         <Button type="submit" variant="primary" size="lg" loading={mut.isPending}>
           {needTotp ? t('login.verify') : t('login.submit')}
         </Button>

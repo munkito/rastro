@@ -70,7 +70,7 @@ export function TextInput({
           id={id}
           aria-describedby={describedBy}
           aria-invalid={invalid || undefined}
-          className={cn(control, 'min-h-[44px] pointer-fine:h-8 pointer-fine:min-h-0', invalid ? 'border-err' : 'border-line', className)}
+          className={cn(control, 'min-h-[44px] pointer-fine:h-8 pointer-fine:min-h-0', invalid ? 'border-err' : 'border-line-strong', className)}
           {...rest}
         />
       )}
@@ -93,7 +93,7 @@ export function SelectInput({
           id={id}
           aria-describedby={describedBy}
           aria-invalid={invalid || undefined}
-          className={cn(control, 'min-h-[44px] pointer-fine:h-8 pointer-fine:min-h-0', invalid ? 'border-err' : 'border-line', className)}
+          className={cn(control, 'min-h-[44px] pointer-fine:h-8 pointer-fine:min-h-0', invalid ? 'border-err' : 'border-line-strong', className)}
           {...rest}
         >
           {children}
@@ -117,7 +117,7 @@ export function TextArea({
           id={id}
           aria-describedby={describedBy}
           aria-invalid={invalid || undefined}
-          className={cn(control, 'py-s1', invalid ? 'border-err' : 'border-line', className)}
+          className={cn(control, 'py-s1', invalid ? 'border-err' : 'border-line-strong', className)}
           rows={3}
           {...rest}
         />

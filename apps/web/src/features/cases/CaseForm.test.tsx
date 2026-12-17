@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { ApiError } from '@/lib/api'
 import { renderApp } from '@/test/utils'
 import { CaseForm } from './CaseForm'
-import { emptyCase, todayISO, validateCase } from './schema'
+import { emptyCase, todayISO, toInput, validateCase } from './schema'
 import type { CaseFormValues } from './schema'
 
 const valid: CaseFormValues = {
@@ -36,6 +36,15 @@ describe('validateCase', () => {
   it('valida finalidad, nombre y etiquetas', () => {
     const e = validateCase({ ...valid, name: '', purpose: 'corta', tags: Array(21).fill('a').join(',') })
     expect(Object.keys(e).sort()).toEqual(['name', 'purpose', 'tags'])
+  })
+})
+
+describe('toInput', () => {
+  it('sin descripción envía cadena vacía, nunca null', () => {
+    const body = toInput({ ...valid, description: '   ' })
+    expect(body.description).toBe('')
+    expect(JSON.parse(JSON.stringify(body))).toHaveProperty('description', '')
+    expect(toInput({ ...valid, description: ' hola ' }).description).toBe('hola')
   })
 })
 
@@ -75,9 +84,26 @@ describe('CaseForm', () => {
     expect(screen.getByText(/posterior a hoy/)).toBeInTheDocument()
   })
 
-  it('muestra los 422 del servidor junto al campo', () => {
-    setup(new ApiError(422, 'validation', [{ field: 'purpose', message: 'mensaje del servidor' }]))
-    expect(screen.getByText('mensaje del servidor')).toBeInTheDocument()
+  it('muestra los 422 del servidor traducidos junto al campo', () => {
+    setup(new ApiError(422, 'validation', [
+      { field: 'purpose', message: 'String should have at least 10 characters' },
+      { field: 'review_date', message: 'Input should be a valid date' },
+    ]))
+    expect(screen.queryByText(/String should/)).not.toBeInTheDocument()
+    expect(screen.getByText(/La finalidad es obligatoria/)).toBeInTheDocument()
+    expect(screen.getByText(/no ha aceptado/)).toBeInTheDocument()
+    expect(screen.getByLabelText(/^Finalidad/)).toHaveAttribute('aria-invalid', 'true')
+  })
+
+  it('enfoca el primer control inválido al enviar con errores', async () => {
+    const { u } = setup()
+    await u.click(screen.getByRole('button', { name: 'Crear caso' }))
+    expect(screen.getByLabelText(/^Nombre/)).toHaveFocus()
+  })
+
+  it('el nombre admite como máximo 200 caracteres', () => {
+    setup()
+    expect(screen.getByLabelText(/^Nombre/)).toHaveAttribute('maxlength', '200')
   })
 
   it('ofrece las 5 bases jurídicas traducidas', () => {

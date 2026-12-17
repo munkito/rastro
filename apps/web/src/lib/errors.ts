@@ -14,6 +14,7 @@ const KNOWN = new Set([
   'last_owner',
   'confirm_mismatch',
   'validation',
+  'user_not_found',
   'network',
 ])
 

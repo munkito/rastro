@@ -8,6 +8,7 @@ import { SelectInput, TextInput } from '@/ui/Field'
 import { Badge } from '@/ui/Badge'
 import { Page, Panel, TableWrap, td, th } from '@/ui/Page'
 import { errorText } from '@/lib/errors'
+import { useFocusFirstInvalid } from '@/lib/useFocusInvalid'
 import { GLOBAL_ROLES } from '@/lib/types'
 import type { GlobalRole } from '@/lib/types'
 import { createUser, listUsers } from './api'
@@ -23,6 +24,7 @@ export function UsersPage() {
   const [role, setRole] = useState<GlobalRole>('analyst')
   const [errs, setErrs] = useState<{ username?: string; password?: string }>({})
 
+  const { ref, request } = useFocusFirstInvalid()
   const create = useMutation({
     mutationFn: () => createUser({ username, password, role, locale: i18n.language }),
     onSuccess: () => {
@@ -39,12 +41,13 @@ export function UsersPage() {
     if (password.length < 12) found.password = t('users.validation.password')
     setErrs(found)
     if (!found.username && !found.password) create.mutate()
+    else request()
   }
 
   return (
     <Page title={t('users.title')}>
       <Panel title={t('users.new')}>
-        <form onSubmit={submit} noValidate className="grid gap-s4 sm:grid-cols-2">
+        <form ref={ref} onSubmit={submit} noValidate className="grid gap-s4 sm:grid-cols-2">
           <TextInput label={t('users.username')} required value={username} error={errs.username} onChange={(e) => setUsername(e.target.value)} autoComplete="off" />
           <TextInput label={t('users.password')} required type="password" value={password} error={errs.password} onChange={(e) => setPassword(e.target.value)} autoComplete="new-password" />
           <SelectInput label={t('users.role')} value={role} onChange={(e) => setRole(e.target.value as GlobalRole)}>

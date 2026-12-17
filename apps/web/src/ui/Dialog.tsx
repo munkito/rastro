@@ -22,6 +22,11 @@ export function Dialog({ open, title, onClose, children }: Props) {
     if (!open) return
     const previous = document.activeElement as HTMLElement | null
     const root = ref.current
+    // Fondo inerte y sin desplazamiento mientras el diálogo está abierto.
+    const app = document.getElementById('root')
+    const prevOverflow = document.body.style.overflow
+    app?.setAttribute('inert', '')
+    document.body.style.overflow = 'hidden'
     root?.querySelector<HTMLElement>(FOCUSABLE)?.focus()
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
@@ -44,6 +49,8 @@ export function Dialog({ open, title, onClose, children }: Props) {
     document.addEventListener('keydown', onKey)
     return () => {
       document.removeEventListener('keydown', onKey)
+      app?.removeAttribute('inert')
+      document.body.style.overflow = prevOverflow
       previous?.focus()
     }
   }, [open])

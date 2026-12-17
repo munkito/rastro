@@ -1,6 +1,9 @@
 import type { ReactNode } from 'react'
+import { cn } from './cn'
+import { useDocumentTitle } from '@/lib/useDocumentTitle'
 
 export function Page({ title, actions, children }: { title: string; actions?: ReactNode; children: ReactNode }) {
+  useDocumentTitle(title)
   return (
     <section className="mx-auto w-full max-w-5xl px-s4 py-s6">
       <div className="mb-s4 flex flex-wrap items-center justify-between gap-s3">
@@ -26,11 +29,16 @@ export function Panel({ title, actions, children }: { title?: string; actions?: 
   )
 }
 
-/** Tabla con desplazamiento horizontal contenido dentro de su caja (nunca de la página). */
-export function TableWrap({ label, children }: { label: string; children: ReactNode }) {
+/**
+ * Tabla con desplazamiento horizontal contenido dentro de su caja (nunca de la página).
+ * Con `cards`, por debajo de 640 px cada fila es una tarjeta (cada `td` lleva `data-label`).
+ */
+export function TableWrap({ label, cards = false, children }: { label: string; cards?: boolean; children: ReactNode }) {
   return (
     <div className="overflow-x-auto" role="region" aria-label={label} tabIndex={0}>
-      <table className="w-full min-w-[32rem] border-collapse text-left text-14">{children}</table>
+      <table className={cn('w-full border-collapse text-left text-14', cards ? 'cards min-w-0 sm:min-w-[32rem]' : 'min-w-[32rem]')}>
+        {children}
+      </table>
     </div>
   )
 }

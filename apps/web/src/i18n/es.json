@@ -34,6 +34,7 @@
     "self_change": "No puedes cambiar tu propio rol ni desactivarte.",
     "last_owner": "El caso debe tener al menos un propietario.",
     "confirm_mismatch": "El nombre escrito no coincide con el del caso.",
+    "user_not_found": "No existe ese usuario.",
     "validation": "Hay datos que el servidor no ha aceptado. Revisa los campos marcados.",
     "network": "No se pudo conectar con el servidor. Comprueba tu conexión e inténtalo de nuevo.",
     "forbidden": "No tienes permiso para hacer esto.",
@@ -133,8 +134,7 @@
     "title": "Miembros",
     "role_of": "Rol de {{name}}",
     "remove_named": "Quitar a {{name}}",
-    "user": "Usuario",
-    "user_id": "ID del usuario",
+    "username": "Nombre de usuario",
     "role": "Rol",
     "add": "Añadir miembro"
   },

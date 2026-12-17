@@ -14,6 +14,8 @@ export const createGraph = (caseId: string, name: string) =>
 export const renameGraph = (id: string, name: string) => api<Graph>(`/graphs/${id}`, { method: 'PATCH', body: { name } })
 export const deleteGraph = (id: string) => api(`/graphs/${id}`, { method: 'DELETE' })
 
+export const lookupUser = (username: string) =>
+  api<{ id: string; username: string }>('/users/lookup', { query: { username } })
 export const listMembers = (caseId: string) => api<Member[]>(`/cases/${caseId}/members`)
 export const setMember = (caseId: string, userId: string, role: CaseRole) =>
   api(`/cases/${caseId}/members/${userId}`, { method: 'PUT', body: { role } })

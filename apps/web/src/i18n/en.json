@@ -34,6 +34,7 @@
     "self_change": "You cannot change your own role or disable yourself.",
     "last_owner": "The case must keep at least one owner.",
     "confirm_mismatch": "The name you typed does not match the case name.",
+    "user_not_found": "That user does not exist.",
     "validation": "The server rejected some data. Check the marked fields.",
     "network": "Could not reach the server. Check your connection and try again.",
     "forbidden": "You do not have permission to do this.",
@@ -133,8 +134,7 @@
     "title": "Members",
     "role_of": "Role of {{name}}",
     "remove_named": "Remove {{name}}",
-    "user": "User",
-    "user_id": "User ID",
+    "username": "Username",
     "role": "Role",
     "add": "Add member"
   },

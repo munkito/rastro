@@ -45,8 +45,12 @@ def test_old_session_stays_dead_after_new_logins(make_user):
     u = make_user()
     old = open_sessions(u, 1)[0]
     new = rand_password()
-    assert u.api.post("/api/auth/password",
-                      json={"current_password": u.password, "new_password": new}).status_code == 204
+    assert (
+        u.api.post(
+            "/api/auth/password", json={"current_password": u.password, "new_password": new}
+        ).status_code
+        == 204
+    )
     u.password = new
     open_sessions(u, 3)
     assert not alive(old)
@@ -96,7 +100,22 @@ def test_logout_session_cannot_be_reused(make_user):
 
 # ---------- Paginación ----------
 
-BAD_LIMITS = ["0", "501", "-1", "abc", str(10**30), "", "1.5", "1e2", "0x10", " ", "NaN", "1;2", "%00", "٣"]
+BAD_LIMITS = [
+    "0",
+    "501",
+    "-1",
+    "abc",
+    str(10**30),
+    "",
+    "1.5",
+    "1e2",
+    "0x10",
+    " ",
+    "NaN",
+    "1;2",
+    "%00",
+    "٣",
+]
 BAD_OFFSETS = ["-1", "abc", "", "-0.5", str(-(10**30)), "1e2", "NaN"]
 
 
@@ -151,7 +170,9 @@ def test_cases_pagination_is_consistent_newest_first(pager):
     assert full == [c["id"] for c in reversed(cases)], "orden no es del más reciente al más antiguo"
     paged = []
     for off in (0, 3, 6):
-        paged += [c["id"] for c in u.api.get("/api/cases", params={"limit": 3, "offset": off}).json()]
+        paged += [
+            c["id"] for c in u.api.get("/api/cases", params={"limit": 3, "offset": off}).json()
+        ]
     assert paged == full and len(set(paged)) == 7
     assert [c["id"] for c in u.api.get("/api/cases").json()] == full  # límite por defecto
 
@@ -189,7 +210,9 @@ def test_graph_quota_100_per_case_with_concurrent_creation(make_user, make_case)
     for i in range(94):  # con «Grafo 1» son 95
         assert u.api.post(path, json={"name": f"q-{i}"}).status_code == 201
     with ThreadPoolExecutor(25) as ex:
-        codes = list(ex.map(lambda i: u.api.post(path, json={"name": f"par-{i}"}).status_code, range(25)))
+        codes = list(
+            ex.map(lambda i: u.api.post(path, json={"name": f"par-{i}"}).status_code, range(25))
+        )
     assert codes.count(201) == 5, f"se crearon {codes.count(201)} en vez de 5: {codes}"
     assert set(codes) <= {201, 409}, codes
     total = len(u.api.get(path, params={"limit": 500}).json())
@@ -215,7 +238,10 @@ def test_graph_quota_is_per_case(make_user, make_case):
 def test_case_quota_1000_per_user_with_concurrent_creation(admin, make_user):
     """F6: 1.000 casos por usuario como mucho; 30 altas simultáneas en el límite no lo superan (~15 s; los casos quedan en la BD de pruebas)."""
     u = make_user("analyst")
-    create = lambda _: u.api.post("/api/cases", json=case_payload(name=rand_name("q"))).status_code
+
+    def create(_: int) -> int:
+        return u.api.post("/api/cases", json=case_payload(name=rand_name("q"))).status_code
+
     with ThreadPoolExecutor(16) as ex:
         first = list(ex.map(create, range(985)))
         assert first.count(201) == 985, set(first)

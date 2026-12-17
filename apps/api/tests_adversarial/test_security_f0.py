@@ -105,7 +105,9 @@ def test_burst_with_correct_password_cannot_slip_past_limit(make_user):
     for i in range(10):
         login(u.username, f"mala-{i}-xxxxxxxx", xff=ip)
     with ThreadPoolExecutor(20) as ex:
-        codes = list(ex.map(lambda _: login(u.username, u.password, xff=ip)[0].status_code, range(20)))
+        codes = list(
+            ex.map(lambda _: login(u.username, u.password, xff=ip)[0].status_code, range(20))
+        )
     assert codes == [429] * 20, codes
 
 
@@ -115,13 +117,16 @@ def test_ipv6_same_slash64_shares_counter(make_user):
     u = make_user(do_login=False)
     net = f"2001:db8:{secrets.randbelow(0xFFFF):x}:{secrets.randbelow(0xFFFF):x}"
     codes = [
-        login(rand_name("g"), "mala-contraseña-1", xff=f"{net}::{i + 1:x}")[0].status_code for i in range(13)
+        login(rand_name("g"), "mala-contraseña-1", xff=f"{net}::{i + 1:x}")[0].status_code
+        for i in range(13)
     ]
     assert 429 in codes, f"el /64 no se agrupó: {codes}"
     r, _ = login(u.username, u.password, xff=f"{net}:ffff:ffff:ffff:ffff")
     assert r.status_code == 429, "otra dirección del mismo /64 no está limitada"
     other = f"2001:db8:{secrets.randbelow(0xFFFF):x}:ffff::1"
-    assert login(u.username, u.password, xff=other)[0].status_code == 200, "otro /64 quedó bloqueado"
+    assert login(u.username, u.password, xff=other)[0].status_code == 200, (
+        "otro /64 quedó bloqueado"
+    )
 
 
 @needs_proxy
@@ -130,7 +135,8 @@ def test_xff_last_hop_is_the_one_counted(make_user):
     u = make_user(do_login=False)
     last, other = uip(), uip()
     codes = [
-        login(rand_name("g"), "mala-contraseña-1", xff=f"{uip()}, {last}")[0].status_code for _ in range(13)
+        login(rand_name("g"), "mala-contraseña-1", xff=f"{uip()}, {last}")[0].status_code
+        for _ in range(13)
     ]
     assert 429 in codes, f"un atacante evita el límite falsificando el primer salto: {codes}"
     assert login(u.username, u.password, xff=other)[0].status_code == 200
@@ -142,22 +148,32 @@ def test_xff_last_hop_is_the_one_counted(make_user):
 def test_mfa_setup_without_or_wrong_password_gives_no_secret(make_user):
     """F0-05: mfa/setup sin contraseña, vacía, nula o incorrecta nunca devuelve el secreto."""
     u = make_user()
-    cases = [({}, (400, 422)), ({"password": None}, (400, 401, 422)), ({"password": ""}, (400, 401, 422)),
-             ({"password": 12345}, (400, 401, 422)), ({"password": "incorrecta-1234"}, (401,)),
-             ({"password": u.password.upper()}, (401,)), ({"password": [u.password]}, (400, 422))]
+    cases = [
+        ({}, (400, 422)),
+        ({"password": None}, (400, 401, 422)),
+        ({"password": ""}, (400, 401, 422)),
+        ({"password": 12345}, (400, 401, 422)),
+        ({"password": "incorrecta-1234"}, (401,)),
+        ({"password": u.password.upper()}, (401,)),
+        ({"password": [u.password]}, (400, 422)),
+    ]
     for body, allowed in cases:
         r = u.api.post("/api/auth/mfa/setup", json=body)
         assert r.status_code in allowed, (body, r.status_code, r.text)
         assert "secret" not in r.text and "otpauth" not in r.text, r.text
-    assert u.api.get("/api/auth/me").status_code == 200  # menos de 5 fallos de contraseña: sesión viva
+    assert (
+        u.api.get("/api/auth/me").status_code == 200
+    )  # menos de 5 fallos de contraseña: sesión viva
     assert u.api.get("/api/auth/me").json()["mfa_enabled"] is False
 
 
 def test_mfa_setup_five_wrong_passwords_close_session_then_429(make_user):
     """F0-05/F3: al 5.º fallo de contraseña en mfa/setup se cierra la sesión; después, 429 aun con la correcta."""
     u = make_user()
-    codes = [u.api.post("/api/auth/mfa/setup", json={"password": f"mala-{i}-xxxxxxxx"}).status_code
-             for i in range(5)]
+    codes = [
+        u.api.post("/api/auth/mfa/setup", json={"password": f"mala-{i}-xxxxxxxx"}).status_code
+        for i in range(5)
+    ]
     assert codes[:4] == [401] * 4, codes
     assert codes[4] in (401, 429), codes
     assert u.api.get("/api/auth/me").status_code == 401, "la sesión sigue viva tras 5 fallos"
@@ -180,16 +196,22 @@ def test_password_change_five_wrong_closes_session_then_429(make_user):
     """F3: 5 fallos de current_password: 400 x4, sesión cerrada y después 429 aun con la contraseña correcta."""
     u = make_user()
     new = rand_password()
-    codes = [u.api.post("/api/auth/password",
-                        json={"current_password": f"mala-{i}-xxxxxxxx", "new_password": new}).status_code
-             for i in range(5)]
+    codes = [
+        u.api.post(
+            "/api/auth/password",
+            json={"current_password": f"mala-{i}-xxxxxxxx", "new_password": new},
+        ).status_code
+        for i in range(5)
+    ]
     assert codes[:4] == [400] * 4, codes
     assert codes[4] in (400, 429), codes
     assert u.api.get("/api/auth/me").status_code == 401
     r, api2 = login(u.username, u.password)
     assert r.status_code == 200, "la contraseña no debe haber cambiado"
     r = api2.post("/api/auth/password", json={"current_password": u.password, "new_password": new})
-    assert r.status_code == 429, f"se pudo cambiar la contraseña durante el bloqueo: {r.status_code}"
+    assert r.status_code == 429, (
+        f"se pudo cambiar la contraseña durante el bloqueo: {r.status_code}"
+    )
     assert login(u.username, new)[0].status_code == 401
 
 
@@ -199,8 +221,10 @@ def test_reauth_limit_is_shared_between_setup_and_password(make_user):
     for i in range(3):
         u.api.post("/api/auth/mfa/setup", json={"password": f"mala-{i}-xxxxxxxx"})
     for i in range(2):
-        u.api.post("/api/auth/password", json={"current_password": f"mala-{i}-xxxxxxxx",
-                                               "new_password": rand_password()})
+        u.api.post(
+            "/api/auth/password",
+            json={"current_password": f"mala-{i}-xxxxxxxx", "new_password": rand_password()},
+        )
     assert u.api.get("/api/auth/me").status_code == 401, "los límites no se comparten"
 
 

@@ -43,7 +43,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v6
-        with: { python-version: "3.12" }
+        with: { python-version: "3.12", prune-cache: false }
       - run: uv sync --all-packages --frozen
       - name: Lint
         run: uv run ruff check . && uv run ruff format --check .
@@ -69,9 +69,17 @@ jobs:
         run: |
           docker exec $(docker ps -qf ancestor=postgres:16-alpine) \
             psql -U rastro -qc "TRUNCATE users, cases, case_members, graphs CASCADE"
-          (cd apps/api && uv run uvicorn rastro_api.main:app --port 8000 &)
+          # El servidor se lanza con el Python del venv, no con `uv run`: un uv vivo
+          # bloquea la limpieza de la caché de setup-uv al final del job.
+          (cd apps/api && exec ../../.venv/bin/uvicorn rastro_api.main:app --port 8000) &
+          echo $! > "$RUNNER_TEMP/api.pid"
           for i in $(seq 1 30); do curl -sf localhost:8000/api/health && break; sleep 1; done
-          uv run pytest -q -p no:cacheprovider -c apps/api/tests_adversarial/pytest.ini apps/api/tests_adversarial
+          .venv/bin/pytest -q -p no:cacheprovider -c apps/api/tests_adversarial/pytest.ini apps/api/tests_adversarial
+      - name: Parar la API de pruebas
+        if: always()
+        run: |
+          if [ -f "$RUNNER_TEMP/api.pid" ]; then kill "$(cat "$RUNNER_TEMP/api.pid")" 2>/dev/null || true; fi
+          pkill -f "uvicorn rastro_api.main:app" || true
 
   web:
     runs-on: ubuntu-latest

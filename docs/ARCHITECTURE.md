@@ -66,8 +66,7 @@ apps/api/rastro_api/
     auth/               # login, MFA, sesiones, RBAC (dependencias FastAPI)
     audit/              # escritura append-only
     cases/              # casos y grafos
-    graph/              # registro de operaciones, aplicación y reconciliación
-    merge/              # fusión pura + normalizadores por tipo
+    graph/              # núcleo del grafo (F1, B2): normalizadores, fusión pura y motor de operaciones (§9)
     catalog/            # servicio de catálogo: carga plugins/*, herencia, aplicabilidad de transforms, iconos
     plugins/            # cargador de paquetes y verificador
     secrets/            # AES-256-GCM, rotación de clave maestra
@@ -75,7 +74,7 @@ apps/api/rastro_api/
     runs/               # encolado, caché, cuotas, eventos de ejecución
   routers/              # una capa fina por recurso, sin lógica de negocio (catalog.py: /api/catalog/*)
   ws/                   # WebSocket por grafo
-  db/                   # modelos SQLAlchemy y migraciones Alembic
+  db/                   # modelos SQLAlchemy (models.py, graph_models.py) y migraciones Alembic
 apps/worker/rastro_worker/
   jobs.py               # job arq que ejecuta un transform
   context.py            # implementación de TransformContext
@@ -137,7 +136,7 @@ Volúmenes: `pgdata` y `evidence`. Límites de memoria pensados para el PC de re
 | Frontera | Amenaza | Control |
 |---|---|---|
 | Navegador → caddy | XSS, clickjacking, robo de sesión | CSP estricta sin `unsafe-inline` en scripts, `frame-ancestors 'none'`, cookie HttpOnly + Secure + SameSite=Strict, todo el contenido de usuario renderizado como texto |
-| caddy → api | Peticiones abusivas | Límite de tamaño del cuerpo. Login: límite atómico por (usuario, IP) y por IP (IPv6 por /64), y límite propio del paso TOTP por usuario. Re-autenticación limitada por usuario. Argon2id en hilos con concurrencia 4. Paginación de listados y cuotas de casos y grafos. Rate limit de ejecuciones en F8 |
+| caddy → api | Peticiones abusivas | Límite de tamaño del cuerpo (2 MB en caddy y 1 MiB en la API; 5 MiB solo en `POST /api/graphs/{id}/ops`, contado también al leer el cuerpo). Cuotas de 100.000 entidades y 200.000 enlaces por grafo. Login: límite atómico por (usuario, IP) y por IP (IPv6 por /64), y límite propio del paso TOTP por usuario. Re-autenticación limitada por usuario. Argon2id en hilos con concurrencia 4. Paginación de listados y cuotas de casos y grafos. Rate limit de ejecuciones en F8 |
 | Sesiones | Robo de sesión, sesiones que sobreviven | Vida deslizante (12 h) y absoluta (7 días); marca `valid_after` por usuario que invalida todas las anteriores al cambiar la contraseña, activar MFA, cambiar el rol o desactivar; 20 sesiones por usuario como mucho; activar el MFA pide la contraseña; `reset-mfa` por CLI |
 | api/worker → postgres y redis | Acceso desde otros contenedores o el host, ejecución de código vía la cola | Red `backend` interna; Redis con contraseña; jobs de arq en JSON, nunca pickle |
 | api → BD | Inyección y elevación | SQLAlchemy con parámetros; rol de BD de la app sin permisos de DDL; auditoría sin UPDATE/DELETE |
@@ -167,3 +166,28 @@ Volúmenes: `pgdata` y `evidence`. Límites de memoria pensados para el PC de re
 - **`rastro-sdk verify <paquete> [--with <paquete-del-que-depende>]`** comprueba hoy: manifiesto y `contract`, tipos, iconos, presencia de `tests/` y el tope de 550 líneas. Transforms y fuentes llegan en F2.
 - **API:** `rastro_api.core.catalog.CatalogService` se carga al arrancar desde `RASTRO_PLUGINS_DIR` (por defecto, la carpeta `plugins` del repo o de la imagen) y falla pronto si algo no valida. Expone `ancestors`, `is_ancestor` (estricto), `applicable_types(tipo)` y `transform_applies(entrada, tipo)`, que implementan la herencia de transforms de F1-03. Rutas: `GET /api/catalog/entity-types` (con `ETag` y `If-None-Match`) y `GET /api/catalog/icons/{type_id}.svg`; ambas exigen sesión. Los SVG se sirven con CSP `default-src 'none'; sandbox` y `nosniff`.
 - **Todavía no hay** activación o desactivación de paquetes en BD (`packages.enabled`) ni `enabled_by_default`: en B1 se cargan todos los paquetes de la carpeta.
+
+## 9. Núcleo del grafo (F1, bloque B2)
+
+`apps/api/rastro_api/core/graph/`, un módulo por responsabilidad:
+
+| Módulo | Qué hace |
+|---|---|
+| `model.py` | Forma en memoria de `Entity` y `Link` (diccionarios JSON, inmutables por convención), límites y formato de fechas |
+| `normalize.py` | Normalizadores de `value_norm` (`idna`, `ipaddress`, `phonenumbers`, `urllib`). Totales e idempotentes |
+| `typeinfo.py` | Vista del catálogo para fusión y validación: `same_lineage`, `most_specific`, `matching` de cada propiedad |
+| `validate.py` | Valor (1 a 2.048 caracteres, validación del tipo sobre el valor normalizado) y propiedades (tipo, expresión, nombre, tamaño). Lanza `Problem(loc, msg, type)` |
+| `merge.py` | **Fusión pura y determinista** (reglas 1 a 6 de F1.md §4): `can_merge`, `pick_target`, `merge`, `merge_note`, `reassign_links` |
+| `state.py` | `GraphState`: estado de trabajo de un lote, en memoria, con índices por `value_norm`, por extremo y por (origen, destino, etiqueta). Emite los `effects`. Si le falta un dato lanza `NeedMore` |
+| `ops_entities.py`, `ops_links.py`, `ops_misc.py` | Una función por tipo de operación, puras sobre `GraphState` |
+| `runner.py` | Ejecuta un lote en orden, todo o nada, y antepone `["ops", i]` al `loc` de los errores |
+| `prefetch.py` | Deduce del `payload` qué cargar antes de ejecutar (una consulta por clase de dato: candidatas por `value_norm`, entidades, enlaces, procedencia) |
+| `store.py` | Carga desde la BD y `apply_effects`, **único camino de escritura** de `entities` y `links` |
+| `oplog.py` | `graph_ops` (append-only), `entity_history` y lectura de operaciones en JSON hecho por PostgreSQL |
+| `ops.py` | Motor: bloqueo `FOR UPDATE`, versión (409), idempotencia por `op_id`, ejecución con recargas, cuotas y escritura |
+| `read.py` | `GET /state` en una sola sentencia SQL que construye el JSON |
+| `schemas.py` | Pydantic de `POST /ops` (unión discriminada por `type`) |
+
+Flujo de `POST /ops`: el router (`routers/graph_ops.py`) comprueba RBAC, lee el cuerpo con límite y valida el esquema; `ops.submit_ops` bloquea el grafo, decide 409 o idempotencia, carga lo necesario, ejecuta el lote en memoria (si falta algo, lo carga y repite: el lote es determinista), comprueba cuotas y escribe con `apply_effects`, `graph_ops` y `entity_history`; el router audita `graph.ops` y confirma.
+
+Como las tablas solo se escriben aplicando `effects`, reproducir los del registro las reconstruye (F1-09, `tests/test_graph_rebuild.py`). La lógica de las operaciones no toca la BD, así que se prueba sin ella (`tests/test_graph_ops_pure.py`, `tests/test_graph_merge.py`).

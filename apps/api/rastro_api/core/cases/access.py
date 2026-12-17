@@ -6,7 +6,7 @@ from fastapi import HTTPException
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from rastro_api.db.models import Case, CaseMember, User
+from rastro_api.db.models import Case, CaseMember, Graph, User
 
 WRITE_CASE_ROLES = {"owner", "editor"}
 READ_ONLY_GLOBAL = {"viewer", "auditor"}
@@ -56,3 +56,12 @@ def ensure_owner(user: User, role: str | None) -> None:
         return
     if user.role in READ_ONLY_GLOBAL or role != "owner":
         raise HTTPException(403, "forbidden")
+
+
+async def load_graph(db: AsyncSession, user: User, raw_id: str) -> tuple[Graph, str | None]:
+    """El grafo y el rol del usuario en su caso; 404 si no existe o no lo puede ver."""
+    graph = await db.get(Graph, parse_id(raw_id))
+    if graph is None:
+        raise HTTPException(404, "not_found")
+    _, role = await load_case(db, user, str(graph.case_id))
+    return graph, role

@@ -1,0 +1,138 @@
+"""Estado y operaciones del grafo (docs/api/F1.md §2 y §3)."""
+
+import json
+from typing import Annotated, Any
+
+from fastapi import APIRouter, HTTPException, Query, Request, Response
+from fastapi.responses import JSONResponse
+from pydantic import ValidationError
+
+from rastro_api.core.audit.log import record
+from rastro_api.core.auth.deps import DB, CurrentUser
+from rastro_api.core.cases.access import ensure_can_write, load_graph
+from rastro_api.core.catalog import CatalogDep
+from rastro_api.core.graph.model import MAX_OPS_PER_REQUEST, OPS_MAX_BODY_BYTES
+from rastro_api.core.graph.oplog import ops_json
+from rastro_api.core.graph.ops import (
+    GraphNotFound,
+    InvalidOps,
+    OpIn,
+    QuotaExceeded,
+    VersionConflict,
+    submit_ops,
+)
+from rastro_api.core.graph.read import state_json
+from rastro_api.core.graph.schemas import OpsIn
+from rastro_api.schemas import _has_nul
+
+router = APIRouter(tags=["graph"])
+JSON = "application/json"
+
+
+@router.get("/api/graphs/{graph_id}/state")
+async def get_state(graph_id: str, user: CurrentUser, db: DB) -> Response:
+    graph, _ = await load_graph(db, user, graph_id)
+    body = await state_json(db, graph.id)
+    if body is None:
+        raise HTTPException(404, "not_found")
+    return Response(body, media_type=JSON)
+
+
+@router.get("/api/graphs/{graph_id}/ops")
+async def get_ops(
+    graph_id: str,
+    user: CurrentUser,
+    db: DB,
+    since: Annotated[int, Query(ge=0)] = 0,
+    limit: Annotated[int, Query(ge=1, le=MAX_OPS_PER_REQUEST)] = 1000,
+) -> Response:
+    graph, _ = await load_graph(db, user, graph_id)
+    body, version = await ops_json(db, graph.id, since, limit)
+    return Response(f'{{"version":{version},"ops":{body}}}', media_type=JSON)
+
+
+async def _read_body(request: Request) -> bytes:
+    """Cuerpo con límite contado al leer: no basta con Content-Length (puede faltar)."""
+    chunks: list[bytes] = []
+    size = 0
+    async for chunk in request.stream():
+        size += len(chunk)
+        if size > OPS_MAX_BODY_BYTES:
+            raise HTTPException(413, "body_too_large")
+        chunks.append(chunk)
+    return b"".join(chunks)
+
+
+def _invalid(errors: list[dict[str, Any]]) -> JSONResponse:
+    return JSONResponse({"detail": errors}, status_code=422)
+
+
+def _parse(raw: bytes) -> OpsIn | JSONResponse:
+    try:
+        data = json.loads(raw)
+    except (ValueError, UnicodeDecodeError):
+        return _invalid([{"loc": ["body"], "msg": "JSON no válido", "type": "json_invalid"}])
+    if _has_nul(data):
+        return _invalid(
+            [
+                {
+                    "loc": ["body"],
+                    "msg": "El texto contiene caracteres no válidos",
+                    "type": "value_error",
+                }
+            ]
+        )
+    try:
+        return OpsIn.model_validate(data)
+    except ValidationError as exc:
+        # Sin "input" ni "ctx": un 422 nunca devuelve lo enviado.
+        return _invalid(
+            [{"loc": list(e["loc"]), "msg": e["msg"], "type": e["type"]} for e in exc.errors()]
+        )
+
+
+@router.post("/api/graphs/{graph_id}/ops")
+async def post_ops(
+    graph_id: str, request: Request, user: CurrentUser, db: DB, catalog: CatalogDep
+) -> Response:
+    graph, role = await load_graph(db, user, graph_id)
+    ensure_can_write(user, role)
+    parsed = _parse(await _read_body(request))
+    if isinstance(parsed, JSONResponse):
+        return parsed
+    ops = [OpIn(op.op_id, op.type, parsed.payload_of(i)) for i, op in enumerate(parsed.ops)]
+    try:
+        outcome = await submit_ops(
+            db, graph.id, parsed.base_version, ops, catalog=catalog, author=user.username
+        )
+    except GraphNotFound as exc:
+        raise HTTPException(404, "not_found") from exc
+    except VersionConflict as conflict:
+        await db.rollback()
+        more = "true" if conflict.more else "false"
+        body = (
+            f'{{"detail":"version_conflict","version":{conflict.version},'
+            f'"more":{more},"ops":{conflict.ops_json}}}'
+        )
+        return Response(body, status_code=409, media_type=JSON)
+    except InvalidOps as invalid:
+        await db.rollback()
+        return _invalid(invalid.errors)
+    except QuotaExceeded as exc:
+        await db.rollback()
+        raise HTTPException(409, "quota_exceeded") from exc
+    record(
+        db,
+        actor=user.username,
+        action="graph.ops",
+        case_id=graph.case_id,
+        target=str(graph.id),
+        details={
+            "graph_id": str(graph.id),
+            "count": len(ops),
+            "applied": outcome.applied,
+            "types": sorted({op.type for op in ops}),
+        },
+    )
+    await db.commit()
+    return JSONResponse({"version": outcome.version, "results": outcome.results})

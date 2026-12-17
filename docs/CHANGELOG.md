@@ -13,6 +13,22 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 - **CI:** `rastro-sdk verify plugins/core`, `gen_ts.py --check` y los tests de `packages` y `plugins`.
 - Desviación: `Domain` es hijo de `DNSName` (y no al revés); ver SYSTEM_DESIGN, «Catálogo de tipos».
 
+### F1 — Bloque B2: núcleo del grafo en el servidor
+
+- **Migración 0002:** `graph_ops` (append-only, con trigger), `entities`, `entity_history`, `links` y `provenance`, con cascada al borrar el grafo o el caso.
+- **Normalizadores** de dominio, IP, email, teléfono E.164, URL y hash, con `idna` y `phonenumbers`.
+- **Fusión como función pura** (`core/graph/merge.py`), escrita con TDD: subtipos, `Unknown`, conflicto de propiedades `strict`, `loose` con historial, notas con autor, enlaces reasignados y deduplicados sumando `count`.
+- **Motor de operaciones:** bloqueo del grafo, 409 con las operaciones pendientes, idempotencia por `op_id`, todo o nada (422) y `effects` con `before` e `id_map`. Rutas `GET /state`, `GET /ops?since=` y `POST /ops`, con un límite de 5 MiB solo en esta ruta, también en caddy.
+- Reproducir los `effects` del registro reconstruye las tablas idénticas (F1-09). Dos clientes convergen tras un 409 (F1-10).
+- Rendimiento: 5.000 altas con la mitad fusionándose en 0,69 s; `GET /state` con 50.000 entidades y 100.000 enlaces en 1,75 s.
+
+### F1 — Bloque B3: lienzo del grafo
+
+- Página del grafo con paleta por categorías, lienzo sigma 4.1.2 con iconos y barra de deshacer, rehacer y zoom.
+- Sincronización sin React: cola de operaciones, rebase tras un 409, reintentos con el mismo `op_id`, y altas provisionales atenuadas que pasan a definitivas con `id_map`, conservando la selección.
+- Deshacer y rehacer ilimitados con operaciones inversas, con test de propiedades (fast-check). `move` con debounce de 500 ms.
+- Edición del valor (doble clic, Intro o F2), borrado, enlaces (Mayús y arrastrar), pin, y multiselección con rectángulo, lazo y Ctrl+clic.
+
 ### Seguridad (auditoría de F0)
 
 Auditoría de seguridad del 17/12/2026 sobre el commit `2ab32cf`: 14 hallazgos (6 medios y 8 bajos), todos corregidos con su prueba en `apps/api/tests/test_security_*.py` y, en la web, con Vitest.

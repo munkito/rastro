@@ -9,7 +9,7 @@ El primer diseño implementaba las reglas de fusión dos veces, en Python (servi
 
 ## Decisión
 
-- Las reglas de fusión existen **solo en el servidor** (`apps/api/rastro_api/core/merge`).
+- Las reglas de fusión existen **solo en el servidor** (`apps/api/rastro_api/core/graph/merge.py`).
 - El cliente pinta las entidades que crea (alta manual, pegado, edición del valor) al momento como **provisionales**, con un estilo atenuado y sin fusionar.
 - El servidor responde con la operación fusionada y un mapa `id provisional → id definitivo`. El cliente sustituye las provisionales, quita las absorbidas y traslada la selección.
 - Las ediciones que no pueden provocar fusión (mover, nota, bookmark, peso, estilo, borrar) siguen siendo optimistas.

@@ -51,13 +51,14 @@ Navegador (React + sigma v4)
 1. El cliente genera la operación (`op_id` UUIDv7, `type`, `payload`, `base_version`).
    - Las que **no pueden provocar fusión** (`move`, `update_entity` de nota, bookmark, peso, overlays o estilo, `delete`, `add_link` manual) se **aplican en local** de forma optimista.
    - Las que **crean entidades o cambian su valor o tipo** (`add_entities`, pegado, editar el valor) se pintan al momento **como provisionales** (estilo atenuado), sin fusionar. Cuando llega la respuesta del servidor, que es la única implementación de la fusión, las provisionales se **sustituyen** por el resultado: las que se fusionaron desaparecen y la selección se traslada a la entidad resultante usando el mapa `id provisional → id definitivo` que devuelve el servidor. Ver [ADR 0002](adr/0002-fusion-solo-en-servidor.md).
-2. La envía por WebSocket. La API, en una transacción:
+2. La envía en lote con `POST /api/graphs/{id}/ops` (en F1; el WebSocket para difundir llega en F2). La API, en una transacción con el grafo bloqueado (`SELECT … FOR UPDATE`):
    - comprueba el permiso;
-   - si `base_version` es la actual, inserta en `graph_ops`, actualiza las tablas materializadas `entities` y `links`, sube `graphs.version` y difunde la operación a los clientes suscritos;
-   - si `base_version` es antigua, responde con las operaciones que faltan desde esa versión. El cliente deshace sus operaciones pendientes, aplica las del servidor y vuelve a aplicar y enviar las suyas (rebase). Si una ya no es válida, por ejemplo porque edita una entidad borrada, se descarta y se avisa.
-3. `op_id` es idempotente: si llega repetida, se responde con la confirmación original.
+   - si hay operaciones posteriores a `base_version` que no son de esta petición, responde 409 con ellas. El cliente deshace sus operaciones pendientes, aplica las del servidor y vuelve a aplicar y enviar las suyas (rebase). Si una ya no es válida, por ejemplo porque edita una entidad borrada, se descarta y se avisa;
+   - si no, carga solo lo que el lote necesita (las candidatas a fusión de todas las altas en una consulta), ejecuta las operaciones en memoria en orden, todo o nada (422 con `loc: ["ops", i, …]`), comprueba las cuotas, escribe `entities` y `links` **aplicando los `effects` calculados**, añade cada operación a `graph_ops` con `seq` consecutivos y pone `graphs.version` al último. Se audita `graph.ops`.
+3. `op_id` es idempotente: si llega repetida, se responde con la confirmación original (sus `effects` y su `seq`), también con una `base_version` antigua.
 4. Los `move` se agrupan en el cliente (debounce de 500 ms por nodo) y se envían como una operación con varias posiciones.
-5. **Deshacer** genera la operación inversa (no borra del registro). Rehacer vuelve a aplicar la operación original.
+5. **Deshacer** genera la operación inversa a partir de los `before` de los `effects` (no borra del registro). Rehacer vuelve a aplicar la operación original. `restore` no fusiona, para que deshacer deje el grafo como estaba.
+6. `GET /state` y `GET /ops?since=` leen versión y datos en una sola sentencia SQL, así que son coherentes aunque otro escriba a la vez.
 
 ### 2.4 Pegar texto
 El cliente recorre las expresiones `regex_detect` del catálogo, ordenadas de más específica a más general (el orden lo define el YAML con `detect_priority`: **se prueba primero el número más alto**, así que una URL (90) va antes que un email (88), un hash SHA-256 (75) y un dominio (30). Dos tipos detectables no pueden repetir prioridad). Crea las entidades en una sola operación por lotes `add_entities` y las pinta como provisionales. El servidor aplica la fusión y devuelve el resultado, que sustituye a las provisionales.
@@ -79,11 +80,11 @@ El cliente recorre las expresiones `regex_detect` del catálogo, ordenadas de m�
 | `cases` | id, name, description, purpose, legal_basis (enum), balancing_text, review_date, retention_until, status, tags[], created_by | `balancing_text` es obligatorio si `legal_basis = legitimate_interest` (CHECK) |
 | `case_members` | case_id, user_id, role | Permisos por caso |
 | `graphs` | id, case_id, name, version (bigint) | |
-| `graph_ops` | id (`op_id`), graph_id, seq, type, payload (JSONB), author, author_kind (user/transform/agent), created_at | Append-only; índice único (graph_id, seq) |
-| `entities` | id, graph_id, type_id, value, value_norm, properties (JSONB), display_overrides, weight, bookmark, note, overlays (JSONB), pinned, x, y, created_by, created_at | Índice (graph_id, type_id, value_norm); `pg_trgm` sobre value |
-| `entity_history` | entity_id, property, old_value, replaced_at, op_id | Historial de propiedades `loose` sustituidas |
-| `links` | id, graph_id, source_id, target_id, label, properties, direction, style, thickness, color, count, manual | Único (graph_id, source_id, target_id, label) |
-| `provenance` | id, subject_kind (entity/link), subject_id, transform_id, transform_version, run_id, input_entity_id, parameters (sin secretos), executed_by, executed_at, source_name, source_url, raw_response_sha256, raw_response_ref | Una fila por aportación |
+| `graph_ops` | graph_id, seq, op_id, type, payload (JSONB), effects (JSONB), author, author_kind (user/transform/agent), created_at | Append-only: trigger que rechaza UPDATE y TRUNCATE, y DELETE salvo en cascada al borrar su grafo o su caso. PK (graph_id, seq); único (graph_id, op_id). `effects` es el resultado resuelto de la operación |
+| `entities` | id, graph_id, type_id, value, value_norm, properties (JSONB), display_overrides, weight, bookmark, note, overlays (JSONB), pinned, x, y, created_by, created_at, updated_at, provenance (JSONB) | Índice (graph_id, md5(value_norm)): un `value_norm` largo no cabe en un btree. Solo se escribe aplicando `effects`. El índice `pg_trgm` sobre value llega con la búsqueda (F3) |
+| `entity_history` | id, graph_id, entity_id, property, old_value (JSONB), replaced_at, op_id | Valores `loose` sustituidos al fusionar |
+| `links` | id, graph_id, source_id, target_id, label, properties, direction, style, thickness, color, count, manual, provenance (JSONB) | Único (graph_id, source_id, target_id, label), diferido a fin de transacción. FK a `entities` en cascada |
+| `provenance` | id, graph_id, subject_kind (entity/link), subject_id, transform_id, transform_version, run_id, input_entity_id, parameters (sin secretos), executed_by, executed_at, source_name, source_url, raw_response_sha256, raw_response_ref | Una fila por aportación, inmutable (la escriben los transforms desde F2). `entities.provenance` y `links.provenance` llevan copia de sus registros; al restaurar, el servidor la toma de esta tabla, no del cliente |
 | `entity_types` | id, yaml (texto), source (package/custom), version | Los tipos de paquete se cargan al arrancar; los personalizados se guardan aquí |
 | `packages` | id, version, manifest (JSONB), enabled, license_accepted_by/at | |
 | `transforms` | id, package_id, version, manifest, enabled, settings (JSONB) | |

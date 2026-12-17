@@ -1,0 +1,166 @@
+"""Motor de operaciones del grafo (docs/api/F1.md §3).
+
+En una transacción con el grafo bloqueado (`FOR UPDATE`):
+1. comprueba la versión (409 con lo pendiente) e idempotencia por `op_id`;
+2. carga solo lo que el lote necesita y lo ejecuta en memoria (`runner`), todo o nada (422);
+3. comprueba las cuotas, escribe los `effects` en `entities`/`links` y añade las operaciones al
+   registro con `seq` consecutivos; `graphs.version` pasa a ser el último `seq`.
+"""
+
+import uuid
+from dataclasses import dataclass, field
+from datetime import UTC, datetime
+from typing import Any
+
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from rastro_api.core.graph import oplog, store
+from rastro_api.core.graph.model import (
+    MAX_ENTITIES_PER_GRAPH,
+    MAX_LINKS_PER_GRAPH,
+    MAX_OPS_PER_REQUEST,
+    Effect,
+    parse_ts,
+    ts,
+)
+from rastro_api.core.graph.prefetch import first_need
+from rastro_api.core.graph.runner import IndexedOp, run_batch
+from rastro_api.core.graph.state import GraphState, NeedMore, Snapshot
+from rastro_api.core.graph.typeinfo import CatalogLike
+from rastro_api.core.graph.validate import Problem
+from rastro_api.db.models import Graph
+
+MAX_RERUNS = 50
+
+
+class GraphNotFound(Exception):
+    pass
+
+
+@dataclass
+class VersionConflict(Exception):
+    version: int
+    ops_json: str  # CommittedOp[] desde base_version, ya en JSON
+    more: bool
+
+
+@dataclass
+class InvalidOps(Exception):
+    errors: list[dict[str, Any]]
+
+
+class QuotaExceeded(Exception):
+    pass
+
+
+@dataclass
+class OpsOutcome:
+    version: int
+    results: list[dict[str, Any]]
+    applied: int
+    timing: dict[str, float] = field(default_factory=dict)
+
+
+@dataclass(frozen=True)
+class OpIn:
+    op_id: uuid.UUID
+    type: str
+    payload: dict[str, Any]
+
+
+async def _run(
+    db: AsyncSession,
+    graph_id: uuid.UUID,
+    fresh: list[IndexedOp],
+    catalog: CatalogLike,
+    author: str,
+    now: str,
+) -> tuple[GraphState, list[list[Effect]]]:
+    snap = Snapshot()
+    snap.entity_count, snap.link_count = await store.counts(db, graph_id)
+    await store.fill(db, graph_id, snap, first_need(fresh, catalog))
+    for _ in range(MAX_RERUNS):
+        st = GraphState(snap, catalog, author=author, now=now, new_id=lambda: str(uuid.uuid4()))
+        try:
+            return st, run_batch(st, fresh)
+        except NeedMore as need:
+            await store.fill(db, graph_id, snap, need)
+    raise RuntimeError("el lote necesita demasiadas cargas")  # pragma: no cover
+
+
+async def submit_ops(
+    db: AsyncSession,
+    graph_id: uuid.UUID,
+    base_version: int,
+    ops: list[OpIn],
+    *,
+    catalog: CatalogLike,
+    author: str,
+    author_kind: str = "user",
+) -> OpsOutcome:
+    """Aplica `ops` y deja la sesión lista para `commit` (quien llama confirma o deshace)."""
+    lock = select(Graph).where(Graph.id == graph_id).with_for_update()
+    graph = await db.scalar(lock.execution_options(populate_existing=True))
+    if graph is None:
+        raise GraphNotFound
+    op_ids = [op.op_id for op in ops]
+    if len(set(op_ids)) != len(op_ids):
+        dup = next(i for i, o in enumerate(op_ids) if o in op_ids[:i])
+        raise InvalidOps([_err(("ops", dup, "op_id"), "op_id repetido", "duplicate_op_id")])
+    if base_version != graph.version and (
+        base_version > graph.version
+        or await oplog.foreign_since(db, graph_id, base_version, op_ids)
+    ):
+        since = min(base_version, graph.version)
+        body, upto = await oplog.ops_json(db, graph_id, since, MAX_OPS_PER_REQUEST)
+        raise VersionConflict(upto, body, upto < graph.version)
+    known = await oplog.known_results(db, graph_id, op_ids)
+    fresh = [
+        IndexedOp(i, op.type, op.payload) for i, op in enumerate(ops) if str(op.op_id) not in known
+    ]
+    if not fresh:
+        return OpsOutcome(graph.version, [known[str(o)] for o in op_ids], 0)
+    now = ts(datetime.now(UTC))
+    try:
+        st, effects = await _run(db, graph_id, fresh, catalog, author, now)
+    except Problem as exc:
+        raise InvalidOps([_err(exc.loc, exc.msg, exc.kind)]) from None
+    if (
+        st.entity_delta > 0 and st.snap.entity_count + st.entity_delta > MAX_ENTITIES_PER_GRAPH
+    ) or (st.link_delta > 0 and st.snap.link_count + st.link_delta > MAX_LINKS_PER_GRAPH):
+        raise QuotaExceeded
+    seq = graph.version
+    rows: list[dict[str, Any]] = []
+    new_results: dict[str, dict[str, Any]] = {}
+    seq_of: dict[int, uuid.UUID] = {}
+    for op, fx in zip(fresh, effects, strict=True):
+        seq += 1
+        oid = ops[op.index].op_id
+        seq_of[op.index] = oid
+        new_results[str(oid)] = {"op_id": str(oid), "seq": seq, "effects": fx}
+        rows.append(
+            {
+                "graph_id": graph_id,
+                "seq": seq,
+                "op_id": oid,
+                "type": op.type,
+                "payload": op.payload,
+                "effects": fx,
+                "author": author[:64],
+                "author_kind": author_kind,
+                "created_at": parse_ts(now),
+            }
+        )
+    await store.apply_effects(db, graph_id, (f for fx in effects for f in fx))
+    await oplog.append(db, rows)
+    await oplog.append_history(
+        db, graph_id, now, [(seq_of[i], eid, prop, old) for i, eid, prop, old in st.history]
+    )
+    graph.version = seq
+    results = [new_results.get(str(o)) or known[str(o)] for o in op_ids]
+    return OpsOutcome(seq, results, len(fresh))
+
+
+def _err(loc: tuple[str | int, ...], msg: str, kind: str) -> dict[str, Any]:
+    return {"loc": list(loc), "msg": msg, "type": kind}

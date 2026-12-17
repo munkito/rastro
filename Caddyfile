@@ -5,7 +5,13 @@
 {$RASTRO_SITE_ADDRESS:localhost} {
 	tls internal
 	encode zstd gzip
-	request_body {
+	# POST /api/graphs/{id}/ops admite lotes de hasta 5 MiB (docs/api/F1.md §3); el resto, 2 MB.
+	@graph_ops path_regexp ^/api/graphs/[^/]+/ops$
+	request_body @graph_ops {
+		max_size 5MiB
+	}
+	@not_graph_ops not path_regexp ^/api/graphs/[^/]+/ops$
+	request_body @not_graph_ops {
 		max_size 2MB
 	}
 	header {

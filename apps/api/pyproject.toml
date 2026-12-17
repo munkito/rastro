@@ -17,6 +17,8 @@ dependencies = [
   "structlog>=24.4",
   "prometheus-client>=0.21",
   "rastro-sdk",
+  "idna>=3.10",
+  "phonenumbers>=8.13",
 ]
 
 [tool.uv.sources]

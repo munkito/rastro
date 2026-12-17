@@ -40,6 +40,9 @@ async def started_app() -> AsyncIterator[None]:
 @pytest.fixture(autouse=True)
 async def clean(started_app: None) -> AsyncIterator[None]:
     async with get_engine().begin() as conn:
+        # graph_ops es append-only (también ante TRUNCATE): solo en las pruebas se desactivan
+        # los triggers durante el vaciado (necesita superusuario, como el Postgres de pruebas).
+        await conn.execute(text("SET LOCAL session_replication_role = replica"))
         await conn.execute(text("TRUNCATE users, cases, case_members, graphs CASCADE"))
     await app.state.redis.flushdb()
     await ensure_bootstrap_admin()

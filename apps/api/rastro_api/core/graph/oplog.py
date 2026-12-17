@@ -1,0 +1,90 @@
+"""Registro de operaciones (`graph_ops`, append-only) y lecturas en JSON hechas por PostgreSQL."""
+
+import uuid
+from typing import Any, cast
+
+from sqlalchemy import Table, select, text
+from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from rastro_api.core.graph.model import parse_ts
+from rastro_api.db.graph_models import EntityHistory, GraphOp
+
+# Mismo formato que `model.ts`: las fechas salen iguales en `effects` y en las lecturas.
+TS_SQL = """to_char({col} AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"+00:00"')"""
+
+_OPS_SQL = f"""
+SELECT coalesce(json_agg(json_build_object(
+    'seq', seq, 'op_id', op_id, 'type', type, 'payload', payload, 'effects', effects,
+    'author', author, 'author_kind', author_kind, 'created_at', {TS_SQL.format(col="created_at")}
+  ) ORDER BY seq), '[]')::text, count(*), max(seq),
+  (SELECT version FROM graphs WHERE id = :gid)
+FROM (
+  SELECT * FROM graph_ops WHERE graph_id = :gid AND seq > :since ORDER BY seq LIMIT :lim
+) s
+"""  # noqa: S608
+
+
+async def ops_json(
+    db: AsyncSession, graph_id: uuid.UUID, since: int, limit: int
+) -> tuple[str, int]:
+    """`CommittedOp[]` con `seq > since` (como mucho `limit`) ya en JSON, y la versión a la que
+    llega quien las aplica: la del grafo o, si se cortó por `limit`, el `seq` de la última.
+    Todo sale de una sola sentencia, así que es coherente aunque otro escriba a la vez."""
+    row = (await db.execute(text(_OPS_SQL), {"gid": graph_id, "since": since, "lim": limit})).one()
+    body, count, last, version = str(row[0]), int(row[1]), row[2], int(row[3] or 0)
+    return body, int(last) if count == limit else max(version, since)
+
+
+async def known_results(
+    db: AsyncSession, graph_id: uuid.UUID, op_ids: list[uuid.UUID]
+) -> dict[str, dict[str, Any]]:
+    """Resultado original de las operaciones ya aplicadas (idempotencia por `op_id`)."""
+    stmt = select(GraphOp.op_id, GraphOp.seq, GraphOp.effects).where(
+        GraphOp.graph_id == graph_id, GraphOp.op_id.in_(op_ids)
+    )
+    return {
+        str(r.op_id): {"op_id": str(r.op_id), "seq": r.seq, "effects": r.effects}
+        for r in (await db.execute(stmt)).all()
+    }
+
+
+async def foreign_since(
+    db: AsyncSession, graph_id: uuid.UUID, since: int, op_ids: list[uuid.UUID]
+) -> bool:
+    """¿Hay operaciones posteriores a `since` que no estén en esta petición?"""
+    stmt = (
+        select(GraphOp.seq)
+        .where(GraphOp.graph_id == graph_id, GraphOp.seq > since, GraphOp.op_id.not_in(op_ids))
+        .limit(1)
+    )
+    return (await db.scalar(stmt)) is not None
+
+
+async def append(db: AsyncSession, rows: list[dict[str, Any]]) -> None:
+    if rows:
+        await db.execute(insert(cast(Table, GraphOp.__table__)), rows)
+
+
+async def append_history(
+    db: AsyncSession,
+    graph_id: uuid.UUID,
+    now: str,
+    items: list[tuple[uuid.UUID, str, str, Any]],
+) -> None:
+    """Valores `loose` sustituidos por una fusión: (op_id, entity_id, propiedad, valor)."""
+    if not items:
+        return
+    at = parse_ts(now)
+    rows = [
+        {
+            "graph_id": graph_id,
+            "entity_id": uuid.UUID(eid),
+            "property": prop,
+            "old_value": old,
+            "replaced_at": at,
+            "op_id": op_id,
+        }
+        for op_id, eid, prop, old in items
+    ]
+    await db.execute(insert(cast(Table, EntityHistory.__table__)), rows)

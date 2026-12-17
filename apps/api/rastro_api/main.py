@@ -16,7 +16,7 @@ from rastro_api.core.secrets.crypto import load_master_key
 from rastro_api.db.base import get_engine, init_engine
 from rastro_api.logging_setup import configure_logging, log
 from rastro_api.middleware import make_middleware
-from rastro_api.routers import audit, auth, cases, catalog, graphs, users
+from rastro_api.routers import audit, auth, cases, catalog, graph_ops, graphs, users
 from rastro_api.settings import get_settings
 
 
@@ -53,7 +53,7 @@ def create_app() -> FastAPI:
         errors = [{"loc": e["loc"], "msg": e["msg"], "type": e["type"]} for e in exc.errors()]
         return JSONResponse({"detail": errors}, status_code=422)
 
-    for module in (auth, users, cases, graphs, audit, catalog):
+    for module in (auth, users, cases, graphs, graph_ops, audit, catalog):
         app.include_router(module.router)
 
     @app.get("/api/health")

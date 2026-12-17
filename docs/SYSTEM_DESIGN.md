@@ -35,7 +35,7 @@ Navegador (React + sigma v4)
 ### 2.3 Editar el grafo (registro de operaciones)
 1. El cliente genera la operación (`op_id` UUIDv7, `type`, `payload`, `base_version`).
    - Las que **no pueden provocar fusión** (`move`, `update_entity` de nota, bookmark, peso, overlays o estilo, `delete`, `add_link` manual) se **aplican en local** de forma optimista.
-   - Las que **crean entidades o cambian su valor o tipo** (`add_entities`, pegado, editar el valor) **no se pintan hasta que el servidor responde** con la operación ya fusionada. El cliente **no implementa la fusión**: el servidor es local y responde en decenas de milisegundos, así que no hay duplicados que aparezcan y desaparezcan ni ids que cambien bajo la selección. Mientras llega la respuesta, se muestra un indicador de «guardando».
+   - Las que **crean entidades o cambian su valor o tipo** (`add_entities`, pegado, editar el valor) se pintan al momento **como provisionales** (estilo atenuado), sin fusionar. Cuando llega la respuesta del servidor, que es la única implementación de la fusión, las provisionales se **sustituyen** por el resultado: las que se fusionaron desaparecen y la selección se traslada a la entidad resultante usando el mapa `id provisional → id definitivo` que devuelve el servidor. Ver [ADR 0002](adr/0002-fusion-solo-en-servidor.md).
 2. La envía por WebSocket. La API, en una transacción:
    - comprueba el permiso;
    - si `base_version` es la actual, inserta en `graph_ops`, actualiza las tablas materializadas `entities` y `links`, sube `graphs.version` y difunde la operación a los clientes suscritos;
@@ -45,7 +45,7 @@ Navegador (React + sigma v4)
 5. **Deshacer** genera la operación inversa (no borra del registro). Rehacer vuelve a aplicar la operación original.
 
 ### 2.4 Pegar texto
-El cliente recorre las expresiones `regex_detect` del catálogo, ordenadas de más específica a más general (el orden lo define el YAML con `detect_priority`). Crea las entidades en una sola operación por lotes `add_entities`. El servidor aplica la fusión y devuelve el resultado, que es lo que el cliente pinta.
+El cliente recorre las expresiones `regex_detect` del catálogo, ordenadas de más específica a más general (el orden lo define el YAML con `detect_priority`). Crea las entidades en una sola operación por lotes `add_entities` y las pinta como provisionales. El servidor aplica la fusión y devuelve el resultado, que sustituye a las provisionales.
 
 ### 2.5 Ejecutar un transform (cadena Domain → IP → AS)
 1. Clic derecho, elegir transform y límite. El cliente llama a `POST /runs` con las entidades, el transform y los settings.
@@ -99,7 +99,7 @@ Las condiciones de cada fuente se **verifican en su documentación oficial al im
 |---|---|
 | sigma v4 en lugar de v3 | Es la línea mantenida y los plugins oficiales actuales (`@sigma/node-image` 4.x y `@sigma/export-image` 4.x) piden `sigma ^4`. Decidido por el usuario; el spike de F1 lo valida |
 | Registro de operaciones como fuente de verdad, con tablas materializadas | Da deshacer, historial, auditoría y colaboración futura sin un segundo mecanismo; las tablas materializadas mantienen las lecturas rápidas (p95 < 200 ms) |
-| **La fusión solo existe en el servidor** (Python). El cliente pinta lo que crea entidades cuando el servidor lo confirma; el resto de ediciones son optimistas | Decidido por el usuario el 17/12/2026: una sola implementación de las reglas de fusión, sin riesgo de que cliente y servidor diverjan. Con el servidor en local, la espera es imperceptible; la cola de operaciones pendientes del cliente se simplifica |
+| **La fusión solo existe en el servidor** (Python). El cliente pinta las altas como provisionales y las sustituye por el resultado del servidor ([ADR 0002](adr/0002-fusion-solo-en-servidor.md)) | Decidido por el usuario el 17/12/2026: una sola implementación de las reglas de fusión y ningún riesgo de que cliente y servidor diverjan |
 | WebSocket único por grafo para operaciones y resultados | Menos conexiones y un solo orden de llegada |
 | arq sobre Redis | Async nativo, encaja con FastAPI y es ligero para un equipo con 15 GiB |
 | Sesión por cookie en lugar de JWT en localStorage | Revocación inmediata, rotación y nada expuesto a XSS |

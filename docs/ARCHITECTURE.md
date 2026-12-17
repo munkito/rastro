@@ -94,7 +94,7 @@ apps/web/src/
     auth/  cases/  admin/
     graph/
       store/            # Zustand: selección, paneles, cola de operaciones pendientes
-      model/            # graphology + aplicar operaciones confirmadas + deshacer (sin fusión: la hace el servidor)
+      model/            # graphology + aplicar operaciones + entidades provisionales + deshacer (sin fusión: la hace el servidor)
       render/           # sigma v4, programas de nodo con atlas de iconos, LOD
       canvas/           # interacción: arrastre, lazo, menú contextual, pegar
       panels/           # detalle, lista virtualizada, salida de transforms

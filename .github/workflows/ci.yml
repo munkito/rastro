@@ -72,9 +72,13 @@ jobs:
           RASTRO_BOOTSTRAP_ADMIN_PASSWORD: root-password-123
           RASTRO_TEST_ADMIN_USER: root
           RASTRO_TEST_ADMIN_PASSWORD: root-password-123
+          RASTRO_PLUGINS_DIR: ${{ github.workspace }}/plugins
         run: |
+          # BD limpia sin TRUNCATE: graph_ops es append-only y su trigger rechaza
+          # el TRUNCATE en cascada. Se recrea el esquema y se vuelve a migrar.
           docker exec $(docker ps -qf ancestor=postgres:16-alpine) \
-            psql -U rastro -qc "TRUNCATE users, cases, case_members, graphs CASCADE"
+            psql -U rastro -qc "DROP SCHEMA public CASCADE; CREATE SCHEMA public"
+          (cd apps/api && ../../.venv/bin/alembic upgrade head)
           # El servidor se lanza con el Python del venv, no con `uv run`: un uv vivo
           # bloquea la limpieza de la caché de setup-uv al final del job.
           (cd apps/api && exec ../../.venv/bin/uvicorn rastro_api.main:app --port 8000) &

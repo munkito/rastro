@@ -16,7 +16,7 @@ from rastro_api.schemas import CaseFields, CaseOut, MemberIn, MemberOut
 router = APIRouter(prefix="/api/cases", tags=["cases"])
 Creator = Annotated[User, Depends(require_roles("admin", "analyst"))]
 Limit = Annotated[int, Query(ge=1, le=500)]
-Offset = Annotated[int, Query(ge=0)]
+Offset = Annotated[int, Query(ge=0, le=1_000_000)]
 MAX_CASES_PER_USER = 1000
 
 

@@ -14,7 +14,7 @@ from rastro_api.schemas import GraphIn, GraphOut
 
 router = APIRouter(tags=["graphs"])
 Limit = Annotated[int, Query(ge=1, le=500)]
-Offset = Annotated[int, Query(ge=0)]
+Offset = Annotated[int, Query(ge=0, le=1_000_000)]
 MAX_GRAPHS_PER_CASE = 100
 
 

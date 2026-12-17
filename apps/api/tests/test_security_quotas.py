@@ -103,3 +103,8 @@ def test_worker_uses_json_not_pickle() -> None:
 
     with pytest.raises(ValueError):  # json.JSONDecodeError es un ValueError
         job_deserializer(pickle.dumps(Boom()))
+
+
+async def test_huge_offset_is_422_not_500(admin: Client) -> None:
+    """Hallazgo adversarial: offset mayor que bigint daba 500."""
+    assert (await admin.get("/api/cases", params={"offset": 10**30})).status_code == 422

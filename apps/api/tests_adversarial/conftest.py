@@ -3,6 +3,8 @@
 import pytest
 from helpers import ADMIN_PASSWORD, ADMIN_USER, Api, case_payload, create_user, enable_mfa, login
 
+pytest_plugins = ["graph_fixtures"]
+
 
 def pytest_collection_modifyitems(items):
     # Las pruebas que bloquean la IP de pruebas van al final.

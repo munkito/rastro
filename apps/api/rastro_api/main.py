@@ -15,7 +15,7 @@ from rastro_api.core.catalog import load_catalog_service
 from rastro_api.core.secrets.crypto import load_master_key
 from rastro_api.db.base import get_engine, init_engine
 from rastro_api.logging_setup import configure_logging, log
-from rastro_api.middleware import make_middleware
+from rastro_api.middleware import JsonDepthLimit, make_middleware
 from rastro_api.routers import audit, auth, cases, catalog, graph_ops, graphs, users
 from rastro_api.settings import get_settings
 
@@ -45,6 +45,10 @@ def create_app() -> FastAPI:
         redoc_url=None,
         openapi_url="/api/openapi.json",
     )
+    # El último añadido queda por fuera: `JsonDepthLimit` va por dentro del middleware HTTP, para
+    # que su error salga en la ruta (al leer el cuerpo) y lo convierta en 422 el manejador de
+    # `HTTPException`, no dentro del grupo de tareas de `BaseHTTPMiddleware`.
+    app.add_middleware(JsonDepthLimit)
     app.middleware("http")(make_middleware(settings.max_body_bytes))
 
     @app.exception_handler(RequestValidationError)

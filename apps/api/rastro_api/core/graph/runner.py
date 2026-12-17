@@ -4,7 +4,7 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from typing import Any
 
-from rastro_api.core.graph import ops_entities, ops_links, ops_misc
+from rastro_api.core.graph import ops_entities, ops_links, ops_misc, restore
 from rastro_api.core.graph.model import Effect
 from rastro_api.core.graph.state import GraphState
 from rastro_api.core.graph.validate import Problem
@@ -16,7 +16,7 @@ APPLIERS: dict[str, Callable[[GraphState, dict[str, Any]], None]] = {
     "add_links": ops_links.add_links,
     "update_link": ops_links.update_link,
     "move": ops_misc.move,
-    "restore": ops_misc.restore,
+    "restore": restore.restore,
 }
 
 

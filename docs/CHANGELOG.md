@@ -29,6 +29,16 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 - Deshacer y rehacer ilimitados con operaciones inversas, con test de propiedades (fast-check). `move` con debounce de 500 ms.
 - Edición del valor (doble clic, Intro o F2), borrado, enlaces (Mayús y arrastrar), pin, y multiselección con rectángulo, lazo y Ctrl+clic.
 
+### F1: pruebas adversariales de la API del grafo
+
+- 751 casos de caja negra (permisos, fusión, límites, aislamiento, concurrencia y autoría). Corregido lo que encontraron:
+  - **JSON muy anidado daba 500** (`RecursionError`). Ahora 422 `json_too_deep` en toda la API (más de 32 niveles) y en valores de propiedades (más de 8).
+  - **`GET /ops?since=2**70` daba 500.** `since` y `base_version` acotados a 2⁶³−1.
+  - **Autoría falseable con `restore`.** Solo se restauran estados registrados en el grafo (migración 0003, índice GIN) y autor, fechas, `count` y procedencia salen del registro. Un id que nunca existió da 422 `not_restorable`.
+  - Validación estricta de tipos (sin `"5"` ni `"yes"`), color `#` con 3, 4, 6 u 8 dígitos y `fullmatch` en lugar de `$` (nombres de propiedad y `validation` del catálogo).
+  - Más de 5.000 operaciones: el contrato pasa a 422 `too_long` (v0.3).
+- 4 pruebas adversariales ajustadas al contrato v0.3, cada una con su «Ajuste explicado».
+
 ### F1 — Bloque B4: paneles del grafo
 
 - Pegar texto (Ctrl+V o botón): detecta el tipo con `regex_detect` por `detect_priority`, coloca las entidades en rejilla y un deshacer quita el pegado entero. 1.000 valores mezclados en 11 ms en el cliente. Lo que no casa con ningún tipo se guarda como `rastro.Phrase`.

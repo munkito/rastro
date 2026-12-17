@@ -45,12 +45,12 @@ def first_need(ops: Sequence[IndexedOp], catalog: CatalogLike) -> NeedMore:
         elif op.type == "move":
             need.entities.update(pos["id"] for pos in p["positions"])
         elif op.type == "restore":
+            # Los extremos, la procedencia y el resto salen del estado registrado: se cargan
+            # después, cuando el estado los pide (`NeedMore`).
             for e in p.get("entities", []):
                 need.entities.add(e["id"])
-                need.provenance.update(str(x.get("id")) for x in e.get("provenance", []))
+                need.records.add(e["id"])
             for lk in p.get("links", []):
                 need.links.add(lk["id"])
-                need.entities.update((lk["source_id"], lk["target_id"]))
-                need.links_of.add(lk["source_id"])
-                need.provenance.update(str(x.get("id")) for x in lk.get("provenance", []))
+                need.records.add(lk["id"])
     return need

@@ -13,7 +13,7 @@ import idna
 import phonenumbers
 
 DEFAULT_PHONE_REGION = "ES"
-_IPV4_LEADING_ZEROS = re.compile(r"^\d{1,3}(?:\.\d{1,3}){3}$")
+_IPV4_LEADING_ZEROS = re.compile(r"\d{1,3}(?:\.\d{1,3}){3}")  # con fullmatch
 _HASH_SEPARATORS = re.compile(r"[\s:\-]")
 _DEFAULT_PORTS = {"http": 80, "https": 443, "ftp": 21, "ws": 80, "wss": 443}
 
@@ -39,7 +39,7 @@ def _domain(value: str) -> str:
 
 def _ip(value: str) -> str:
     raw = value.strip()
-    if _IPV4_LEADING_ZEROS.match(raw):
+    if _IPV4_LEADING_ZEROS.fullmatch(raw):
         # 010.001.002.003 se interpreta en decimal (no en octal) y se quitan los ceros.
         raw = ".".join(str(int(part)) for part in raw.split("."))
     try:

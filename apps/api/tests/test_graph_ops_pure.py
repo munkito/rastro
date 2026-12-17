@@ -14,12 +14,17 @@ from tests.graph_helpers import CAT, T1, make_entity, make_link
 
 
 def new_state(
-    entities: list[Entity] = (), links: list[Link] = (), complete: bool = True
-) -> GraphState:  # type: ignore[assignment]
+    entities: list[Entity] = (),  # type: ignore[assignment]
+    links: list[Link] = (),  # type: ignore[assignment]
+    complete: bool = True,
+    records: dict[tuple[str, str], list[dict[str, Any]]] | None = None,
+) -> GraphState:
+    """`records`: estados anteriores registrados en `graph_ops` (lo que `restore` acepta)."""
     snap = Snapshot(
         entities={e["id"]: e for e in entities},
         links={lk["id"]: lk for lk in links},
         complete=complete,
+        records=records or {},
     )
     ids = itertools.count(1000)
     return GraphState(snap, CAT, author="bea", now=T1, new_id=lambda: str(uuid.UUID(int=next(ids))))
@@ -319,7 +324,7 @@ def test_restore_recreates_and_rejects_existing() -> None:
     lk = make_link(a, b, count=3)
     st = new_state([a, b], [lk])
     [deleted] = run(st, ("delete", {"entity_ids": [a["id"]], "link_ids": []}))
-    st2 = new_state([b])
+    st2 = new_state([b], records={("entity", a["id"]): [a], ("link", lk["id"]): [lk]})
     [fx] = run(st2, ("restore", {"entities": [a], "links": [lk]}))
     assert st2.entities[a["id"]] == {**a, "updated_at": T1}
     assert st2.links[lk["id"]] == lk
@@ -332,7 +337,7 @@ def test_restore_recreates_and_rejects_existing() -> None:
 def test_restore_does_not_merge() -> None:
     a = make_entity("rastro.Domain", "a.com")
     twin = make_entity("rastro.Domain", "a.com")
-    st = new_state([twin])
+    st = new_state([twin], records={("entity", a["id"]): [a]})
     run(st, ("restore", {"entities": [a], "links": []}))
     assert set(st.entities) == {a["id"], twin["id"]}
 

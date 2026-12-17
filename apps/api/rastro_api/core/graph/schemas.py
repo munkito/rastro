@@ -4,7 +4,16 @@ import math
 import uuid
 from typing import Annotated, Any, Literal
 
-from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, field_validator
+from pydantic import (
+    AfterValidator,
+    AwareDatetime,
+    BaseModel,
+    ConfigDict,
+    Field,
+    Strict,
+    field_validator,
+)
+from pydantic_core import PydanticCustomError
 
 from rastro_api.core.graph.model import (
     BOOKMARKS,
@@ -22,6 +31,7 @@ from rastro_api.core.graph.model import (
     OVERLAY_POSITIONS,
     STYLES,
 )
+from rastro_api.core.jsonlimits import MAX_VALUE_DEPTH, value_depth
 
 Bookmark = Literal[BOOKMARKS] | None  # type: ignore[valid-type]
 Ref = Annotated[str, Field(min_length=1, max_length=100)]
@@ -30,9 +40,26 @@ Value = Annotated[str, Field(min_length=1, max_length=MAX_VALUE_CHARS)]
 Note = Annotated[str, Field(max_length=MAX_NOTE_CHARS)]
 Weight = Annotated[int, Field(ge=0, le=100)]
 Label = Annotated[str, Field(max_length=MAX_LABEL_CHARS)]
-Color = Annotated[str, Field(pattern=r"^#[0-9A-Fa-f]{3,8}$")]
+# `#rgb`, `#rgba`, `#rrggbb` o `#rrggbbaa` (el motor de `pattern` no acepta `\n` antes del `$`).
+Color = Annotated[str, Field(pattern=r"^#(?:[0-9A-Fa-f]{3,4}|[0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$")]
 Thickness = Annotated[int, Field(ge=1, le=10)]
-Props = Annotated[dict[str, Any], Field(max_length=100)]
+MAX_VERSION = 2**63 - 1  # BIGINT de PostgreSQL
+# Las operaciones se validan en modo estricto; las fechas y los UUID llegan como texto en el JSON.
+Lax = Strict(False)
+
+
+def _shallow(props: dict[str, Any]) -> dict[str, Any]:
+    """Cada valor con `MAX_VALUE_DEPTH` niveles de anidamiento como mucho."""
+    if any(value_depth(v) > MAX_VALUE_DEPTH for v in props.values()):
+        raise PydanticCustomError(
+            "json_too_deep",
+            "Un valor tiene más de {limit} niveles de anidamiento",
+            {"limit": MAX_VALUE_DEPTH},
+        )
+    return props
+
+
+Props = Annotated[dict[str, Any], Field(max_length=100), AfterValidator(_shallow)]
 
 
 def _coord(v: float) -> float:
@@ -42,7 +69,7 @@ def _coord(v: float) -> float:
 
 
 class In(BaseModel):
-    model_config = ConfigDict(extra="forbid", strict=False)
+    model_config = ConfigDict(extra="forbid", strict=True)
 
 
 class Overlay(In):
@@ -147,8 +174,8 @@ class FullEntity(NewEntity):
     overlays: Overlays | None = None
     pinned: bool = False
     created_by: Annotated[str, Field(max_length=64)] | None = None
-    created_at: AwareDatetime | None = None
-    updated_at: AwareDatetime | None = None
+    created_at: Annotated[AwareDatetime, Lax] | None = None
+    updated_at: Annotated[AwareDatetime, Lax] | None = None
     provenance: Annotated[list[ProvenanceRef], Field(max_length=1000)] = []
 
 
@@ -193,7 +220,7 @@ class Restore(In):
 
 
 class _Op(In):
-    op_id: uuid.UUID
+    op_id: Annotated[uuid.UUID, Lax]
 
 
 class AddEntitiesOp(_Op):
@@ -238,7 +265,7 @@ Op = Annotated[
 
 
 class OpsIn(In):
-    base_version: Annotated[int, Field(ge=0)]
+    base_version: Annotated[int, Field(ge=0, le=MAX_VERSION)]
     ops: Annotated[list[Op], Field(min_length=1, max_length=MAX_OPS_PER_REQUEST)]
 
     def payload_of(self, index: int) -> dict[str, Any]:

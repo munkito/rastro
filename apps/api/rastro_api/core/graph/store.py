@@ -14,6 +14,7 @@ from sqlalchemy import Row, Table, Text, any_, bindparam, delete, func, or_, sel
 from sqlalchemy.dialects.postgresql import ARRAY, UUID, insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from rastro_api.core.graph import oplog
 from rastro_api.core.graph.model import (
     ENTITY_FIELDS,
     LINK_FIELDS,
@@ -119,6 +120,16 @@ async def fill(db: AsyncSession, graph_id: uuid.UUID, snap: Snapshot, need: Need
         snap.links_of |= {str(i) for i in owners}
     await _fill_links(db, graph_id, snap, need)
     await _fill_provenance(db, graph_id, snap, need)
+    await _fill_records(db, graph_id, snap, need)
+
+
+async def _fill_records(
+    db: AsyncSession, graph_id: uuid.UUID, snap: Snapshot, need: NeedMore
+) -> None:
+    ids = sorted({i for i in map(canonical_id, need.records) if i} - snap.records_loaded)
+    for kind, rid, state in await oplog.recorded_states(db, graph_id, ids):
+        snap.records.setdefault((kind, rid), []).append(state)
+    snap.records_loaded.update(ids)
 
 
 async def _fill_links(

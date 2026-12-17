@@ -14,7 +14,7 @@ from rastro_api.core.graph.model import (
 from rastro_api.core.graph.normalize import normalize
 from rastro_api.core.graph.typeinfo import PropDef, TypeInfo
 
-PROP_NAME = re.compile(r"^[a-z][a-z0-9_]{0,63}$")
+PROP_NAME = re.compile(r"[a-z][a-z0-9_]{0,63}")  # con fullmatch: `$` aceptaría un "\n" final
 
 
 class Problem(Exception):
@@ -84,7 +84,7 @@ def check_properties(info: TypeInfo, props: dict[str, Any], value_norm: str) -> 
     if len(out) > MAX_PROPERTIES:
         raise Problem(("properties",), "Demasiadas propiedades", "too_many_properties")
     for name, v in out.items():
-        if not isinstance(name, str) or not PROP_NAME.match(name):
+        if not isinstance(name, str) or not PROP_NAME.fullmatch(name):
             raise Problem(("properties",), "Nombre de propiedad no válido", "invalid_property")
         prop = info.props.get(name)
         if prop is None or name == info.value_property:

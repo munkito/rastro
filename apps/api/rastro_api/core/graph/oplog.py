@@ -3,8 +3,8 @@
 import uuid
 from typing import Any, cast
 
-from sqlalchemy import Table, select, text
-from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy import String, Table, select, text
+from sqlalchemy.dialects.postgresql import JSONB, insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from rastro_api.core.graph.model import parse_ts
@@ -23,6 +23,34 @@ FROM (
   SELECT * FROM graph_ops WHERE graph_id = :gid AND seq > :since ORDER BY seq LIMIT :lim
 ) s
 """  # noqa: S608
+
+
+# Estados anteriores registrados: `before` de `entity_delete`, `link_delete` y de los `link_upsert`
+# que cambiaron un enlace existente. `graph_ops_restorable_ids(effects)` (migración 0003) da los
+# ids de esos efectos y tiene un índice GIN: solo se leen las operaciones que tocan esos ids.
+_RECORDS_SQL = """
+SELECT CASE WHEN e.fx->>'kind' = 'entity_delete' THEN 'entity' ELSE 'link' END AS kind,
+       coalesce(e.fx->>'id', e.fx->'link'->>'id') AS id,
+       e.fx->'before' AS before
+FROM graph_ops o CROSS JOIN LATERAL jsonb_array_elements(o.effects) WITH ORDINALITY AS e(fx, n)
+WHERE o.graph_id = :gid
+  AND graph_ops_restorable_ids(o.effects) && CAST(:ids AS text[])
+  AND jsonb_typeof(e.fx->'before') = 'object'
+  AND e.fx->>'kind' IN ('entity_delete', 'link_delete', 'link_upsert')
+  AND coalesce(e.fx->>'id', e.fx->'link'->>'id') = ANY(CAST(:ids AS text[]))
+ORDER BY o.seq, e.n
+"""
+
+
+async def recorded_states(
+    db: AsyncSession, graph_id: uuid.UUID, ids: list[str]
+) -> list[tuple[str, str, dict[str, Any]]]:
+    """(`entity` | `link`, id, estado) de cada estado anterior registrado de esos ids, en orden."""
+    if not ids:
+        return []
+    stmt = text(_RECORDS_SQL).columns(kind=String, id=String, before=JSONB)
+    rows = (await db.execute(stmt, {"gid": graph_id, "ids": ids})).all()
+    return [(r.kind, r.id, r.before) for r in rows]
 
 
 async def ops_json(

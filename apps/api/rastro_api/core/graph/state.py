@@ -31,6 +31,7 @@ class NeedMore(Exception):
         links_of: Iterable[str] = (),
         links: Iterable[str] = (),
         provenance: Iterable[str] = (),
+        records: Iterable[str] = (),
     ) -> None:
         super().__init__("need more data")
         self.entities = set(entities)
@@ -38,6 +39,7 @@ class NeedMore(Exception):
         self.links_of = set(links_of)
         self.links = set(links)
         self.provenance = set(provenance)
+        self.records = set(records)
 
 
 @dataclass
@@ -53,6 +55,10 @@ class Snapshot:
     provenance: dict[str, dict[str, Any]] = field(default_factory=dict)
     missing_provenance: set[str] = field(default_factory=set)
     foreign: set[str] = field(default_factory=set)  # ids de otro grafo: no se pueden reutilizar
+    # Estados registrados en `graph_ops` de entidades y enlaces que ya no existen (para
+    # `restore`), del más antiguo al más reciente: clave ("entity" | "link", id).
+    records: dict[tuple[str, str], list[dict[str, Any]]] = field(default_factory=dict)
+    records_loaded: set[str] = field(default_factory=set)
     entity_count: int = 0
     link_count: int = 0
     # True: el snapshot es el grafo entero (pruebas puras); lo que no está, no existe.
@@ -102,6 +108,7 @@ class GraphState:
         self.effects: list[Effect] = []
         self._up_e: dict[str, Effect] = {}
         self._up_l: dict[str, Effect] = {}
+        self.batch_records: dict[tuple[str, str], list[dict[str, Any]]] = defaultdict(list)
 
     # --- operación en curso ------------------------------------------------------------------
 
@@ -161,6 +168,15 @@ class GraphState:
             return None
         raise NeedMore(provenance={pid})
 
+    def recorded(self, kind: str, rid: str) -> list[dict[str, Any]]:
+        """Estados que tuvo la entidad o el enlace según el registro (y las operaciones anteriores
+        del lote), del más antiguo al más reciente. Vacío si nunca existió en este grafo."""
+        if canonical_id(rid) != rid:
+            return []
+        if rid not in self.snap.records_loaded and not self.snap.complete:
+            raise NeedMore(records={rid})
+        return [*self.snap.records.get((kind, rid), ()), *self.batch_records.get((kind, rid), ())]
+
     # --- escritura -------------------------------------------------------------------------
 
     def put_entity(self, new: Entity, before: Entity | None) -> None:
@@ -186,6 +202,7 @@ class GraphState:
         old = self.entities.pop(eid)
         self.by_norm[old["value_norm"]].discard(eid)
         self.gone_e.add(eid)
+        self.batch_records[("entity", eid)].append(old)
         self.entity_delta -= 1
         self.effects.append({"kind": "entity_delete", "id": eid, "before": old})
 
@@ -203,6 +220,8 @@ class GraphState:
             self._up_l[lid]["link"] = new
         else:
             fx = {"kind": "link_upsert", "link": new, "before": before}
+            if before is not None:
+                self.batch_records[("link", lid)].append(before)
             self._up_l[lid] = fx
             self.effects.append(fx)
 
@@ -210,6 +229,7 @@ class GraphState:
         old = self.links.pop(lid)
         self._unindex_link(old)
         self.gone_l.add(lid)
+        self.batch_records[("link", lid)].append(old)
         self.link_delta -= 1
         self._up_l.pop(lid, None)
         self.effects.append({"kind": "link_delete", "id": lid, "before": old})

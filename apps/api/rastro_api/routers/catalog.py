@@ -15,7 +15,7 @@ SVG_HEADERS = {
     "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; sandbox",
     "X-Content-Type-Options": "nosniff",
 }
-_TAG = re.compile(r'^(?:W/)?"[^"]*"$')
+_TAG = re.compile(r'(?:W/)?"[^"]*"')  # con fullmatch
 
 
 def _etag_matches(header: str | None, etag: str) -> bool:
@@ -25,7 +25,7 @@ def _etag_matches(header: str | None, etag: str) -> bool:
         return True
     wanted = etag.removeprefix("W/")
     return any(
-        _TAG.match(tag) is not None and tag.removeprefix("W/") == wanted
+        _TAG.fullmatch(tag) is not None and tag.removeprefix("W/") == wanted
         for tag in (t.strip() for t in header.split(","))
     )
 

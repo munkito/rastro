@@ -41,6 +41,33 @@ class TypeInfo:
 _CACHE: dict[tuple[str, str], TypeInfo | None] = {}
 
 
+def compile_validation(pattern: str) -> re.Pattern[str]:
+    """Compila una `validation` del catálogo con `$` = fin del texto, como en JSON Schema y en
+    JavaScript. En Python, `$` también acepta un `\\n` final: se cambia por `\\Z` cada `$` que no
+    esté escapado ni dentro de una clase `[...]`."""
+    out: list[str] = []
+    i, in_class = 0, False
+    while i < len(pattern):
+        ch = pattern[i]
+        if ch == "\\":
+            out.append(pattern[i : i + 2])
+            i += 2
+            continue
+        if in_class:
+            in_class = ch != "]" or out[-1] in ("[", "[^")
+        elif ch == "[":
+            in_class = True
+            if pattern[i + 1 : i + 2] == "^":
+                out.append("[^")
+                i += 2
+                continue
+        elif ch == "$":
+            ch = "\\Z"
+        out.append(ch)
+        i += 1
+    return re.compile("".join(out))
+
+
 def type_info(catalog: CatalogLike, type_id: str) -> TypeInfo | None:
     key = (catalog.version, type_id)
     if key not in _CACHE:
@@ -54,7 +81,7 @@ def type_info(catalog: CatalogLike, type_id: str) -> TypeInfo | None:
                     name=raw["name"],
                     type=raw["type"],
                     matching=raw.get("matching", "loose"),
-                    validation=re.compile(pattern) if pattern else None,
+                    validation=compile_validation(pattern) if pattern else None,
                 )
             info = TypeInfo(
                 id=type_id,

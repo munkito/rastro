@@ -180,6 +180,8 @@ Volúmenes: `pgdata` y `evidence`. Límites de memoria pensados para el PC de re
 | `merge.py` | **Fusión pura y determinista** (reglas 1 a 6 de F1.md §4): `can_merge`, `pick_target`, `merge`, `merge_note`, `reassign_links` |
 | `state.py` | `GraphState`: estado de trabajo de un lote, en memoria, con índices por `value_norm`, por extremo y por (origen, destino, etiqueta). Emite los `effects`. Si le falta un dato lanza `NeedMore` |
 | `ops_entities.py`, `ops_links.py`, `ops_misc.py` | Una función por tipo de operación, puras sobre `GraphState` |
+| `restore.py` | `restore` solo de estados registrados en `graph_ops` (índice GIN de la migración 0003); todo se toma del registro, el cliente solo elige el estado |
+| `core/jsonlimits.py` + middleware `JsonDepthLimit` | Rechaza en toda la API cuerpos JSON con más de 32 niveles (422 `json_too_deep`), sin recursión y en tiempo lineal |
 | `runner.py` | Ejecuta un lote en orden, todo o nada, y antepone `["ops", i]` al `loc` de los errores |
 | `prefetch.py` | Deduce del `payload` qué cargar antes de ejecutar (una consulta por clase de dato: candidatas por `value_norm`, entidades, enlaces, procedencia) |
 | `store.py` | Carga desde la BD y `apply_effects`, **único camino de escritura** de `entities` y `links` |

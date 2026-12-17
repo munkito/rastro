@@ -102,19 +102,26 @@ async def test_restore_uses_canonical_provenance(admin: Client) -> None:
                 source_name="dns",
             )
         )
+        # Como hará un transform (F2): la entidad cita ese registro de procedencia.
+        await conn.execute(
+            text("UPDATE entities SET provenance = CAST(:p AS jsonb) WHERE id = :id"),
+            {"p": f'[{{"id": "{pid}", "transform_id": "copia.antigua"}}]', "id": uuid.UUID(eid)},
+        )
     deleted = await post_ok(admin, gid, 1, op("delete", {"entity_ids": [eid], "link_ids": []}))
     before = deleted["results"][0]["effects"][0]["before"]
-    forged = {**before, "provenance": [{"id": str(pid), "transform_id": "falsificado"}]}
-    await post_ok(admin, gid, 2, op("restore", {"entities": [forged], "links": []}))
+    # Solo cuenta el id: el contenido de la procedencia sale de la tabla, no del cuerpo.
+    sent = {**before, "provenance": [{"id": str(pid), "transform_id": "falsificado"}]}
+    await post_ok(admin, gid, 2, op("restore", {"entities": [sent], "links": []}))
     [e] = (await state(admin, gid))["entities"]
     assert e["id"] == eid and e["created_at"] == before["created_at"]
     [p] = e["provenance"]
     assert p["id"] == str(pid) and p["transform_id"] == "core.dns.domain_to_ipv4"
     assert p["executed_at"] == "2026-12-17T00:00:00.000000+00:00"
     await post_ok(admin, gid, 3, op("delete", {"entity_ids": [eid], "link_ids": []}))
-    unknown = {**before, "provenance": [{"id": str(uuid.uuid4())}]}
-    r = await post(admin, gid, 4, op("restore", {"entities": [unknown], "links": []}))
-    assert r.status_code == 422 and r.json()["detail"][0]["type"] == "unknown_provenance"
+    # Una procedencia que la entidad no tenía no se puede añadir al restaurar (F1-09).
+    other = {**before, "provenance": [{"id": str(uuid.uuid4())}]}
+    r = await post(admin, gid, 4, op("restore", {"entities": [other], "links": []}))
+    assert r.status_code == 422 and r.json()["detail"][0]["type"] == "not_restorable"
 
 
 async def test_restore_cannot_reuse_ids_from_another_graph(admin: Client) -> None:

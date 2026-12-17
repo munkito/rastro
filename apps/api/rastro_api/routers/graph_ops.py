@@ -22,7 +22,8 @@ from rastro_api.core.graph.ops import (
     submit_ops,
 )
 from rastro_api.core.graph.read import state_json
-from rastro_api.core.graph.schemas import OpsIn
+from rastro_api.core.graph.schemas import MAX_VERSION, OpsIn
+from rastro_api.core.jsonlimits import TOO_DEEP_DETAIL
 from rastro_api.schemas import _has_nul
 
 router = APIRouter(tags=["graph"])
@@ -43,7 +44,7 @@ async def get_ops(
     graph_id: str,
     user: CurrentUser,
     db: DB,
-    since: Annotated[int, Query(ge=0)] = 0,
+    since: Annotated[int, Query(ge=0, le=MAX_VERSION)] = 0,
     limit: Annotated[int, Query(ge=1, le=MAX_OPS_PER_REQUEST)] = 1000,
 ) -> Response:
     graph, _ = await load_graph(db, user, graph_id)
@@ -72,6 +73,8 @@ def _parse(raw: bytes) -> OpsIn | JSONResponse:
         data = json.loads(raw)
     except (ValueError, UnicodeDecodeError):
         return _invalid([{"loc": ["body"], "msg": "JSON no válido", "type": "json_invalid"}])
+    except RecursionError:  # el middleware ya lo impide; esto es la última red
+        return _invalid(TOO_DEEP_DETAIL)
     if _has_nul(data):
         return _invalid(
             [

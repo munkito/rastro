@@ -47,4 +47,18 @@ describe('entity_move (docs/api/F1.md §3.2)', () => {
     expect(engine.model.entities.get('a')).toMatchObject({ x: 50, y: 50 })
     expect(engine.model.entities.get('b')).toMatchObject({ x: 2, y: 2 })
   })
+
+  it('la confirmación de un movimiento anterior no hace saltar el arrastre en curso', async () => {
+    const { engine, server } = await setup([entity('a')])
+    engine.dragging.add('a')
+    engine.moveTo('a', 10, 10)
+    engine.moves.flush(['a'])
+    engine.moveTo('a', 20, 20)
+    await engine.drain()
+    expect(server.entities.get('a')).toMatchObject({ x: 10, y: 10 })
+    expect(engine.model.entities.get('a')).toMatchObject({ x: 20, y: 20 })
+    engine.endDrag(['a'])
+    await engine.drain()
+    expect(server.entities.get('a')).toMatchObject({ x: 20, y: 20 })
+  })
 })

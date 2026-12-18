@@ -49,9 +49,11 @@ Alternativas descartadas:
 
 ## Consecuencias
 
-- Apertura del grafo de 50.000 entidades: **de ≈ 8 s a ≈ 3,4 s** hasta el primer dibujo completo, y el hilo principal
-  queda libre en ese momento (antes, 1,5 s después). Cifras de la medición final en el CHANGELOG.
-- Mover 50.000 entidades: **de 45 MiB a ≈ 5 MiB** de respuesta y de `effects`, y deshacerlo es una operación `move`.
+- Apertura del grafo de 50.000 entidades, medida A/B en la misma máquina y con la misma carga: **de 5,2 s a 2,7 s**
+  hasta el primer dibujo completo (con más carga, de 7,9 s a 3,4 s), y el hilo principal queda libre en ese momento
+  (antes, 1,2 s después). Cifras completas en el CHANGELOG.
+- Mover 50.000 entidades: **respuesta de 45 MiB a 8 MiB**, `effects` en `graph_ops` de 48 a 8,7 MiB (en disco, de 5,5 a
+  3,4 MiB) y de 8,2 s a 3,7 s; deshacerlo es una sola operación `move`.
 - Cambio incompatible del contrato (F1.md §9): quien reproduzca `effects` debe aplicar `entity_move`. Las operaciones
   ya registradas siguen siendo `entity_upsert` y se reproducen igual.
 - `performance.mark('rastro:…')` en la carga deja ver las fases en el perfil del navegador y en el banco.

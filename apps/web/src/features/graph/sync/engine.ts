@@ -259,6 +259,7 @@ export class GraphEngine {
   // ---- respuestas ----------------------------------------------------------------------
 
   private onOk(batch: PendingOp[], version: number, effects: Effect[][]): void {
+    this.holdLive()
     this.revertAll()
     const map = new Map<string, string>()
     batch.forEach((p, i) => {
@@ -273,6 +274,7 @@ export class GraphEngine {
   }
 
   private onConflict(version: number, committed: { op_id: string; effects: Effect[] }[]): void {
+    this.holdLive()
     this.revertAll()
     const own = new Map(this.pending.map((p) => [p.op.op_id, p]))
     const acked = new Set<PendingOp>()
@@ -310,12 +312,36 @@ export class GraphEngine {
   private finishRebase(map: Map<string, string>): void {
     if (map.size) this.pending = this.pending.map((p) => ({ ...p, op: remapOp(p.op, map) as Op }))
     this.reapplyAll()
+    this.restoreLive()
     if (map.size) this.opts.onIdMap?.(map, new Set(this.mergedTmp))
     this.mergedTmp.clear()
     this.emit()
   }
 
   // ---- parches locales -----------------------------------------------------------------
+
+  /** Posiciones en vivo (arrastre o aún sin enviar): revertAll las pisaría con las de un parche. */
+  private live = new Map<string, { x: number; y: number }>()
+
+  private isLive(id: string): boolean {
+    return this.moves.isDirty(id) || this.dragging.has(id)
+  }
+
+  private holdLive(): void {
+    this.live.clear()
+    for (const id of new Set([...this.dragging, ...this.moves.ids()])) {
+      const e = this.model.entities.get(id)
+      if (e) this.live.set(id, { x: e.x, y: e.y })
+    }
+  }
+
+  private restoreLive(): void {
+    for (const [id, p] of this.live) {
+      const e = this.model.entities.get(id)
+      if (e && this.isLive(id) && (e.x !== p.x || e.y !== p.y)) this.model.setEntity({ ...e, ...p })
+    }
+    this.live.clear()
+  }
 
   private revertAll(): void {
     for (let i = this.pending.length - 1; i >= 0; i--) {
@@ -358,14 +384,14 @@ export class GraphEngine {
         case 'entity_upsert': {
           let e = clean(f.entity)
           const cur = m.entities.get(e.id)
-          if (cur && (this.moves.isDirty(e.id) || this.dragging.has(e.id))) e = { ...e, x: cur.x, y: cur.y }
+          if (cur && this.isLive(e.id)) e = { ...e, ...(this.live.get(e.id) ?? { x: cur.x, y: cur.y }) }
           m.setEntity(e)
           break
         }
         case 'entity_move': {
           const cur = m.entities.get(f.id)
           // lo que se está arrastrando o aún no ha salido manda sobre la posición del servidor
-          if (cur && !this.moves.isDirty(f.id) && !this.dragging.has(f.id)) m.setEntity({ ...cur, x: f.x, y: f.y })
+          if (cur && !this.isLive(f.id)) m.setEntity({ ...cur, x: f.x, y: f.y })
           break
         }
         case 'entity_delete':

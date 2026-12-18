@@ -127,7 +127,8 @@ export function createSigma(container: HTMLElement, graph: Graph, theme: ThemeNa
   if (warm) {
     const w = warm
     warm = null
-    w.box.style.cssText = 'position:absolute;inset:0'
+    // propiedades sueltas: `cssText` borraría el cursor que sigma pone en su contenedor
+    Object.assign(w.box.style, { position: 'absolute', inset: '0', left: '0', top: '0', width: '', height: '', visibility: '' })
     container.appendChild(w.box)
     sigma = w.sigma
     sigma.once('kill', () => w.box.remove())
@@ -138,6 +139,16 @@ export function createSigma(container: HTMLElement, graph: Graph, theme: ThemeNa
     // elementos se procesan una sola vez (antes, el constructor y el `refresh` de la rejilla nueva).
     sigma = buildSigma(container, graph.emptyCopy(), theme, [])
   }
+  try {
+    attach(sigma, graph, opts)
+  } catch (err) {
+    sigma.kill() // sin esto el contexto WebGL queda vivo
+    throw err
+  }
+  return sigma
+}
+
+function attach(sigma: Sigma, graph: Graph, opts: DragOptions): void {
   sigma.setSettings({
     enableNodeDrag: opts.draggable,
     getDraggedNodes: opts.draggedNodes,
@@ -149,7 +160,6 @@ export function createSigma(container: HTMLElement, graph: Graph, theme: ThemeNa
   sigma.setGraph(graph)
   // sigma 4.1.2 no pasa el grafo nuevo de `setGraph` a su gestor de arrastre
   const drag = (sigma as unknown as { internals?: { dragManager?: { graph?: unknown } } }).internals?.dragManager
-  if (!drag || !('graph' in drag)) throw new Error('sigma: no se encuentra el gestor de arrastre')
-  drag.graph = graph
-  return sigma
+  if (drag && 'graph' in drag) drag.graph = graph
+  else console.warn('sigma: no se encuentra el gestor de arrastre; arrastrar puede usar un grafo viejo')
 }

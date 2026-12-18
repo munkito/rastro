@@ -26,6 +26,12 @@ class Settings(BaseSettings):
     max_body_bytes: int = Field(default=1_048_576, alias="RASTRO_MAX_BODY_BYTES")
     plugins_dir: str | None = Field(default=None, alias="RASTRO_PLUGINS_DIR")
     log_level: str = Field(default="INFO", alias="RASTRO_LOG_LEVEL")
+    # rangos privados que el admin permite a los transforms (F2-11), separados por comas
+    egress_allow_raw: str = Field(default="", alias="RASTRO_EGRESS_ALLOW")
+
+    @property
+    def egress_allow(self) -> list[str]:
+        return [p.strip() for p in self.egress_allow_raw.split(",") if p.strip()]
 
 
 @lru_cache

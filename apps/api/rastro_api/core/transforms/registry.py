@@ -56,13 +56,11 @@ class TransformRegistry:
         return [s for s in self.all() if s.id in enabled and self.applies(s, type_id)]
 
     async def enabled_ids(self, db: AsyncSession) -> set[str]:
-        pkg_rows = dict(
-            (await db.execute(select(PackageState.id, PackageState.enabled))).tuples().all()
-        )
+        pkg_rows = dict((await db.execute(select(PackageState.id, PackageState.enabled))).all())
         tr_rows = dict(
-            (await db.execute(select(TransformSettings.transform_id, TransformSettings.enabled)))
-            .tuples()
-            .all()
+            (
+                await db.execute(select(TransformSettings.transform_id, TransformSettings.enabled))
+            ).all()
         )
         out = set()
         for tid, pkg in self._package_of.items():

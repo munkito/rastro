@@ -72,14 +72,17 @@ apps/api/rastro_api/
     secrets/            # AES-256-GCM (crypto.py) y claves de API de las fuentes con rotación (keys.py)
     transforms/         # F2: registro de transforms de los paquetes y su activación (registry.py),
                         #     cliente HTTP seguro (http.py: SSRF sin rebinding, rate limit, reintentos,
-                        #     tope de tamaño), caché (cache.py) y cuotas (quota.py); ejecución en B2
-  routers/              # una capa fina por recurso, sin lógica de negocio (catalog.py: /api/catalog/*)
-  ws/                   # WebSocket por grafo
+                        #     tope de tamaño), caché (cache.py), cuotas (quota.py), alta y cancelación de
+                        #     ejecuciones (runs.py), cola arq en JSON (queue.py) y aplicación de
+                        #     resultados con procedencia (apply.py)
+  routers/              # una capa fina por recurso, sin lógica de negocio (catalog.py: /api/catalog/*,
+                        #     runs.py: /api/transforms y /api/runs, ws.py: WebSocket de una ejecución)
   db/                   # modelos SQLAlchemy (models.py, graph_models.py, transform_models.py) y migraciones
   credentials_cli.py    # claves de las fuentes desde la terminal (scripts/credenciales.py lo llama en el contenedor)
 apps/worker/rastro_worker/
-  jobs.py               # job arq que ejecuta un transform
-  context.py            # implementación de TransformContext
+  main.py               # WorkerSettings de arq: carga catálogo, registro y clave maestra al arrancar
+  execute.py            # job run_transform: caché, clave y su cuota, timeout, cancelación, aplicar y publicar
+  context.py            # implementación de TransformContext (tacha la clave de API en logs y errores)
 packages/sdk-python/rastro_sdk/
   schemas.py, catalog.py, catalog_build.py, loader.py, svg.py, verify.py, cli.py   # F1: catálogo y verificador
   transform.py (@transform), results.py, context.py, testing.py (FakeContext), transforms_loader.py   # F2
@@ -116,10 +119,11 @@ El trabajo pesado (detección al pegar en lotes grandes y, en F3, los layouts) v
 
 ## 4. Despliegue
 
-Docker Compose con 6 servicios en dos redes:
+Docker Compose con 6 servicios en tres redes:
 
 - `edge`: caddy, web y api. Es la única con salida al exterior.
 - `backend` (`internal: true`, sin salida a Internet ni acceso desde el host): postgres, redis, api y worker. La api está en las dos; caddy y web no llegan a la BD ni a Redis.
+- `egress`: solo el worker, para que los transforms consulten las fuentes. Toda petición pasa por `SafeClient`; los rangos privados están bloqueados salvo los de `RASTRO_EGRESS_ALLOW`.
 
 Caddy publica 443 y 80 **solo en IPv4** (`0.0.0.0:…`). Sin IPv6 en la red de Docker, `docker-proxy` haría que todos los clientes IPv6 llegasen con la IP de la pasarela y compartiesen el mismo contador de login. Si algún día se publica por IPv6, hay que activar IPv6 en la red para que la IP real llegue a la API.
 
@@ -128,7 +132,7 @@ Caddy publica 443 y 80 **solo en IPv4** (`0.0.0.0:…`). Sin IPv6 en la red de D
 | caddy | caddy:2 | 443 (y 80 → 443) | TLS interno en localhost, HSTS, CSP y cabeceras |
 | web | build multi-etapa → estáticos servidos por caddy | — | |
 | api | python:3.12-slim + uv | 8000 (solo red interna) | Usuario no root, FS de solo lectura salvo `/tmp` |
-| worker | misma imagen que api | — | Límite de memoria de 1 GiB. Solo en `backend`: los transforms de F2 necesitarán una red de salida propia, con el cliente anti-SSRF. Jobs de arq en JSON, no pickle |
+| worker | misma imagen que api | — | Límite de memoria de 1 GiB. En `backend` y `egress`. Jobs de arq en JSON, no pickle, con `max_tries = 1` (un job que falla no se repite solo) |
 | postgres | postgres:16 | — | Volumen `pgdata`, `pg_trgm` |
 | redis | redis:7 | — | Con contraseña (`REDIS_PASSWORD`, `--requirepass`), `--maxmemory 200mb` y `noeviction` (si se llena, las escrituras fallan en vez de perder sesiones o jobs en silencio). Sin persistencia (las sesiones se pierden al reiniciar, que es aceptable) |
 

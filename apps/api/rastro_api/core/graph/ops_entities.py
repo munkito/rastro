@@ -53,7 +53,8 @@ def build_entity(st: GraphState, item: dict[str, Any], loc: Loc, eid: str) -> En
         "created_by": st.author,
         "created_at": st.now,
         "updated_at": st.now,
-        "provenance": [],
+        # solo el worker la pone (`_provenance`): la API rechaza campos que no están en el esquema
+        "provenance": list(item.get("_provenance") or []),
     }
 
 

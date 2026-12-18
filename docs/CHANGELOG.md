@@ -24,6 +24,19 @@ en el núcleo).
 - Migración 0005: `packages`, `transform_settings`, `api_keys`, `transform_runs`, `transform_jobs`,
   `transform_cache`, `evidence` y `cases.keep_evidence`.
 
+### B2 Ejecución, cola y WebSocket (18/12/2026)
+
+- `POST /api/graphs/{id}/runs`, `GET /api/runs/{id}`, `POST /api/runs/{id}/cancel` y `GET /api/transforms?type=…`
+  (aplicables por herencia de tipos). Comprueba permisos, aplicabilidad, settings, límite, disclaimer, base jurídica
+  de los transforms con datos personales (F2-10, rechazo auditado), clave de API y cuota del usuario. Audita
+  `transform.run` con versión, límite y entidades de entrada (F2-15).
+- Worker `run_transform`: caché, clave y su cuota, timeout, cancelación cooperativa, recorte al límite, aplicación con
+  procedencia (ADR 0004) e idempotencia por job. Un error termina solo ese job y nunca incluye la clave de API.
+- Las operaciones del grafo admiten procedencia interna (`_provenance`), solo desde el worker: los enlaces que crea un
+  transform no son manuales y, si se repiten, suman su procedencia.
+- WebSocket `/api/ws/runs/{id}` que retransmite los eventos de la ejecución, con sesión y comprobación de `Origin`.
+- Red `egress` solo para el worker y `RASTRO_EGRESS_ALLOW` para los rangos privados que permita el admin.
+
 ## [F1] — 18/12/2026: grafo y edición
 
 ### Verificación con capturas (18/12/2026)

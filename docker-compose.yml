@@ -8,6 +8,7 @@ x-python-env: &python-env
   RASTRO_PUBLIC_URL: ${RASTRO_PUBLIC_URL:-https://localhost}
   RASTRO_TRUST_PROXY: "true"
   RASTRO_LOG_LEVEL: ${RASTRO_LOG_LEVEL:-INFO}
+  RASTRO_EGRESS_ALLOW: ${RASTRO_EGRESS_ALLOW:-}
 
 services:
   caddy:
@@ -64,9 +65,10 @@ services:
   worker:
     build: { context: ., dockerfile: Dockerfile.python }
     command: ["arq", "rastro_worker.main.WorkerSettings"]
-    # Solo la red interna (sin salida a Internet). Los transforms de F2 necesitarán una red
-    # de salida propia, con el cliente anti-SSRF.
-    networks: [backend]
+    # backend para Postgres y Redis; egress para que los transforms consulten las fuentes.
+    # Toda petición saliente pasa por SafeClient (anti-SSRF): bloquea rangos privados, salvo los
+    # que el admin permita en RASTRO_EGRESS_ALLOW (F2-11).
+    networks: [backend, egress]
     environment: *python-env
     depends_on:
       api: { condition: service_healthy }
@@ -128,6 +130,8 @@ networks:
   # postgres, redis, api y worker. internal: sin salida a Internet ni acceso desde el host.
   backend:
     internal: true
+  # Solo el worker: salida a Internet para los transforms, sin nada más dentro.
+  egress: {}
 
 volumes:
   pgdata:

@@ -2,6 +2,7 @@
 
 from typing import Any
 
+from rastro_api.core.graph.merge import union_by_id
 from rastro_api.core.graph.model import Link
 from rastro_api.core.graph.state import GraphState
 from rastro_api.core.graph.validate import Problem
@@ -37,12 +38,14 @@ def add_links(st: GraphState, payload: dict[str, Any]) -> None:
         source, target = st.resolve(item["source_id"]), st.resolve(item["target_id"])
         check_endpoints(st, source, target, loc)
         label = item.get("label", "")
+        prov = list(item.get("_provenance") or [])  # solo desde el worker (ADR 0004)
         existing = st.find_link(source, target, label)
         if existing is not None:
             updated = {
                 **existing,
                 "count": existing["count"] + 1,
                 "properties": {**existing["properties"], **(item.get("properties") or {})},
+                "provenance": union_by_id(existing["provenance"], prov),
             }
             st.put_link(updated, existing)
             st.id_map(item["tmp_id"], existing["id"], merged=True)
@@ -54,8 +57,8 @@ def add_links(st: GraphState, payload: dict[str, Any]) -> None:
             **{k: item.get(k, v) for k, v in LINK_DEFAULTS.items()},
             "label": label,
             "count": 1,
-            "manual": True,
-            "provenance": [],
+            "manual": not prov,
+            "provenance": prov,
         }
         st.put_link(link, None)
         st.id_map(item["tmp_id"], link["id"], merged=False)

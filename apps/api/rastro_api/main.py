@@ -13,11 +13,12 @@ from sqlalchemy import text
 from rastro_api.bootstrap import ensure_bootstrap_admin
 from rastro_api.core.catalog import load_catalog_service
 from rastro_api.core.secrets.crypto import load_master_key
+from rastro_api.core.transforms import queue
 from rastro_api.core.transforms.registry import load_registry
 from rastro_api.db.base import get_engine, init_engine
 from rastro_api.logging_setup import configure_logging, log
 from rastro_api.middleware import JsonDepthLimit, make_middleware
-from rastro_api.routers import audit, auth, cases, catalog, graph_ops, graphs, users
+from rastro_api.routers import audit, auth, cases, catalog, graph_ops, graphs, runs, users, ws
 from rastro_api.settings import get_settings
 
 
@@ -30,9 +31,11 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     app.state.transforms = load_registry(app.state.catalog, settings.plugins_dir)
     init_engine(settings.database_url)
     app.state.redis = Redis.from_url(settings.redis_url)
+    app.state.arq = await queue.open_pool(settings.redis_url)
     await ensure_bootstrap_admin()
     log.info("api.started")
     yield
+    await app.state.arq.aclose()
     await app.state.redis.aclose()
     await get_engine().dispose()
 
@@ -59,7 +62,7 @@ def create_app() -> FastAPI:
         errors = [{"loc": e["loc"], "msg": e["msg"], "type": e["type"]} for e in exc.errors()]
         return JSONResponse({"detail": errors}, status_code=422)
 
-    for module in (auth, users, cases, graphs, graph_ops, audit, catalog):
+    for module in (auth, users, cases, graphs, graph_ops, audit, catalog, runs, ws):
         app.include_router(module.router)
 
     @app.get("/api/health")

@@ -1,12 +1,17 @@
-"""Configuración de arq. En F0 solo hay un job de comprobación de salud."""
+"""Configuración de arq: el worker ejecuta los transforms (ADR 0004)."""
 
-import json
 from typing import Any, ClassVar
 
 from arq.connections import RedisSettings
 
+from rastro_api.core.catalog import load_catalog_service
+from rastro_api.core.secrets.crypto import load_master_key
+from rastro_api.core.transforms.queue import job_deserializer, job_serializer
+from rastro_api.core.transforms.registry import load_registry
+from rastro_api.db.base import get_engine, init_engine
 from rastro_api.logging_setup import configure_logging, log
 from rastro_api.settings import get_settings
+from rastro_worker.execute import run_transform
 
 
 async def ping(ctx: dict[str, Any]) -> str:
@@ -14,24 +19,29 @@ async def ping(ctx: dict[str, Any]) -> str:
 
 
 async def startup(ctx: dict[str, Any]) -> None:
-    configure_logging(get_settings().log_level)
-    log.info("worker.started")
+    settings = get_settings()
+    configure_logging(settings.log_level)
+    init_engine(settings.database_url)
+    ctx["master"] = load_master_key(settings.master_key.get_secret_value())
+    ctx["catalog"] = load_catalog_service(settings.plugins_dir)
+    ctx["registry"] = load_registry(ctx["catalog"], settings.plugins_dir)
+    ctx["allow"] = tuple(settings.egress_allow)
+    # arq pone en ctx["redis"] su propio cliente: sirve también para publicar eventos
+    log.info("worker.started", transforms=len(ctx["registry"]))
 
 
-def job_serializer(data: dict[str, Any]) -> bytes:
-    """JSON en vez de pickle: quien pueda escribir en Redis no puede ejecutar código aquí."""
-    return json.dumps(data, separators=(",", ":"), default=str).encode()
-
-
-def job_deserializer(raw: bytes) -> dict[str, Any]:
-    data: dict[str, Any] = json.loads(raw)
-    return data
+async def shutdown(ctx: dict[str, Any]) -> None:
+    await get_engine().dispose()
 
 
 class WorkerSettings:
-    functions: ClassVar[list[Any]] = [ping]
+    functions: ClassVar[list[Any]] = [ping, run_transform]
     on_startup = startup
+    on_shutdown = shutdown
     redis_settings = RedisSettings.from_dsn(get_settings().redis_url)
     health_check_interval = 10
+    max_jobs = 10
+    job_timeout = 15 * 60
+    max_tries = 1  # un job que falla no se repite solo: el error se ve en el panel de salida
     job_serializer = staticmethod(job_serializer)
     job_deserializer = staticmethod(job_deserializer)

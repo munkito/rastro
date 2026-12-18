@@ -1,0 +1,158 @@
+"""Job del worker: aplica, cachea, respeta timeout, cancelación, límite y no filtra la clave
+(F2-04, F2-05, F2-06, F2-09)."""
+
+import asyncio
+import json
+import uuid
+from collections.abc import Iterator
+from pathlib import Path
+from typing import Any
+
+import pytest
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from rastro_api.core.secrets import keys
+from rastro_api.core.transforms.queue import channel
+from rastro_api.core.transforms.registry import TransformRegistry
+from rastro_api.db.base import get_engine
+from rastro_api.main import app
+from rastro_api.routers.common import master_key
+from rastro_worker.execute import run_transform
+from tests.conftest import Client
+from tests.graph_api_helpers import state
+from tests.test_transforms_runs_api import graph_with, start
+from tests.transform_fixtures import demo_registry
+
+SECRET = "DEMOKEY-SECRETO-123"
+
+
+@pytest.fixture
+def reg(tmp_path: Path) -> Iterator[TransformRegistry]:
+    old = app.state.transforms
+    app.state.transforms = r = demo_registry(tmp_path)
+    yield r
+    app.state.transforms = old
+
+
+def ctx(reg: TransformRegistry) -> dict[str, Any]:
+    return {
+        "redis": app.state.redis,
+        "registry": reg,
+        "catalog": app.state.catalog,
+        "master": master_key(),
+        "allow": (),
+    }
+
+
+async def launch(
+    admin: Client, tid: str, *items: tuple[str, str], **kw: Any
+) -> tuple[str, dict[str, Any]]:
+    _, gid, ids = await graph_with(admin, *items)
+    r = await start(admin, gid, tid, ids, **kw)
+    assert r.status_code == 202, r.text
+    return gid, r.json()
+
+
+async def collect(run_id: str) -> tuple[Any, list[dict[str, Any]]]:
+    sub = app.state.redis.pubsub()
+    await sub.subscribe(channel(run_id))
+    events: list[dict[str, Any]] = []
+
+    async def drain() -> None:
+        for _ in range(50):
+            m = await sub.get_message(ignore_subscribe_messages=True, timeout=0.05)
+            if m is not None:
+                events.append(json.loads(m["data"]))
+        await sub.aclose()
+
+    return drain, events
+
+
+async def test_aplica_publica_y_termina(admin: Client, reg: TransformRegistry) -> None:
+    gid, run = await launch(
+        admin, "demo.x.dns_to_ip", ("rastro.DNSName", "www.ejemplo.com"), settings={"n": 3}
+    )
+    drain, events = await collect(run["id"])
+    assert await run_transform(ctx(reg), run["jobs"][0]["id"]) == "done"
+    await drain()
+    st = await state(admin, gid)
+    ips = sorted(e["value"] for e in st["entities"] if e["type_id"] == "rastro.IPv4Address")
+    assert ips == ["192.0.2.1", "192.0.2.2", "192.0.2.3"]
+    kinds = [e["type"] for e in events]
+    assert kinds[0] == "job" and "log" in kinds and "ops" in kinds and kinds[-1] == "done"
+    ops = next(e for e in events if e["type"] == "ops")
+    assert ops["version"] == st["version"] and ops["ops"][0]["author_kind"] == "transform"
+    got = (await admin.get(f"/api/runs/{run['id']}")).json()
+    assert got["status"] == "done" and got["jobs"][0]["results"] == 3
+
+
+async def test_la_segunda_vez_sale_de_la_cache(admin: Client, reg: TransformRegistry) -> None:
+    _, run = await launch(admin, "demo.x.dns_to_ip", ("rastro.DNSName", "www.ejemplo.com"))
+    await run_transform(ctx(reg), run["jobs"][0]["id"])
+    _, run2 = await launch(admin, "demo.x.dns_to_ip", ("rastro.DNSName", "www.ejemplo.com"))
+    await run_transform(ctx(reg), run2["jobs"][0]["id"])
+    job = (await admin.get(f"/api/runs/{run2['id']}")).json()["jobs"][0]
+    assert job["cached"] is True and job["results"] == 2
+
+
+async def test_el_limite_recorta(admin: Client, reg: TransformRegistry) -> None:
+    gid, run = await launch(
+        admin, "demo.x.dns_to_ip", ("rastro.DNSName", "a.ejemplo.com"), settings={"n": 20}
+    )
+    await run_transform(ctx(reg), run["jobs"][0]["id"])
+    st = await state(admin, gid)
+    assert sum(e["type_id"] == "rastro.IPv4Address" for e in st["entities"]) == 12
+
+
+async def test_timeout_termina_con_error_sin_romper_el_lote(
+    admin: Client, reg: TransformRegistry
+) -> None:
+    _, run = await launch(
+        admin, "demo.x.slow", ("rastro.Domain", "a.com"), ("rastro.Domain", "b.com")
+    )
+    a, b = (j["id"] for j in run["jobs"])
+    assert await run_transform(ctx(reg), a) == "error"
+    assert await run_transform(ctx(reg), b) == "error"
+    got = (await admin.get(f"/api/runs/{run['id']}")).json()
+    assert got["status"] == "done" and got["failed"] == 2
+    assert "tiempo agotado" in got["jobs"][0]["error"]
+
+
+async def test_la_clave_nunca_sale_en_el_error(admin: Client, reg: TransformRegistry) -> None:
+    async with AsyncSession(get_engine()) as db:
+        from sqlalchemy import select
+
+        from rastro_api.db.models import User
+
+        uid = await db.scalar(select(User.id).where(User.username == "root"))
+        assert uid is not None
+        await keys.store_key(db, master_key(), source_id="demokey", secret=SECRET, created_by=uid)
+        await db.commit()
+    _, run = await launch(admin, "demo.x.boom", ("rastro.Domain", "a.com"))
+    drain, events = await collect(run["id"])
+    assert await run_transform(ctx(reg), run["jobs"][0]["id"]) == "error"
+    await drain()
+    got = (await admin.get(f"/api/runs/{run['id']}")).json()
+    assert "RuntimeError" in got["jobs"][0]["error"] and SECRET not in json.dumps(got)
+    assert SECRET not in json.dumps(events)
+    gid, run = await launch(admin, "demo.x.keyed", ("rastro.Domain", "b.com"))
+    await run_transform(ctx(reg), run["jobs"][0]["id"])
+    st = await state(admin, gid)
+    assert f"clave de {len(SECRET)}" in [e["value"] for e in st["entities"]]
+    assert SECRET not in json.dumps(st)
+
+
+async def test_cancelada_no_se_ejecuta(admin: Client, reg: TransformRegistry) -> None:
+    gid, run = await launch(admin, "demo.x.dns_to_ip", ("rastro.DNSName", "www.ejemplo.com"))
+    await app.state.redis.set(f"run:{run['id']}:cancel", "1")
+    assert await run_transform(ctx(reg), run["jobs"][0]["id"]) == "cancelled"
+    assert len((await state(admin, gid))["entities"]) == 1
+
+
+async def test_job_repetido_o_inexistente(admin: Client, reg: TransformRegistry) -> None:
+    _, run = await launch(admin, "demo.x.any", ("rastro.Domain", "a.com"))
+    jid = run["jobs"][0]["id"]
+    assert await run_transform(ctx(reg), jid) == "done"
+    assert await run_transform(ctx(reg), jid) == "done"  # no se vuelve a ejecutar
+    assert await run_transform(ctx(reg), str(uuid.uuid4())) == "missing"
+    await asyncio.sleep(0)

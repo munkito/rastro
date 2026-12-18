@@ -1,0 +1,261 @@
+"""Job `run_transform`: ejecuta un transform sobre una entidad y aplica su salida (ADR 0004).
+
+Pasos: comprobar cancelación, caché, clave y cuota de la clave, ejecutar con timeout, recortar al
+límite, guardar en caché, aplicar al grafo con procedencia y publicar en el canal de la ejecución.
+Un fallo termina este job con error visible sin afectar a los demás del lote (F2-05).
+"""
+
+import asyncio
+import uuid
+from datetime import UTC, datetime
+from typing import Any
+
+from redis.asyncio import Redis
+from sqlalchemy import update
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from rastro_api.core.graph.ops import InvalidOps, QuotaExceeded
+from rastro_api.core.secrets import keys
+from rastro_api.core.transforms import cache, quota
+from rastro_api.core.transforms.apply import RunInfo, apply_results
+from rastro_api.core.transforms.http import BlockedAddress, SafeClient
+from rastro_api.core.transforms.queue import channel
+from rastro_api.core.transforms.registry import TransformRegistry
+from rastro_api.core.transforms.runs import cancel_key
+from rastro_api.db.base import get_engine
+from rastro_api.db.graph_models import Entity
+from rastro_api.db.models import Case, User
+from rastro_api.db.transform_models import ApiKey, TransformJob, TransformRun, TransformSettings
+from rastro_api.logging_setup import log
+from rastro_sdk import InEntity, OutEntity, TransformSpec
+from rastro_worker.context import WorkerContext, event_json, redact
+
+CANCEL_POLL = 0.5
+MAX_ERROR_CHARS = 500
+
+
+class JobFailed(Exception):
+    """Error que se muestra al usuario tal cual (ya sin secretos)."""
+
+
+async def _publish(redis: Redis, run_id: uuid.UUID, event: dict[str, Any]) -> None:
+    await redis.publish(channel(run_id), event_json(event))
+
+
+async def _watch_cancel(redis: Redis, run_id: uuid.UUID, wctx: WorkerContext) -> None:
+    while not wctx.cancelled():
+        if await redis.exists(cancel_key(run_id)):
+            wctx.cancel()
+            return
+        await asyncio.sleep(CANCEL_POLL)
+
+
+def _valid_results(
+    out: Any, spec: TransformSpec, known: Any, limit: int, wctx: WorkerContext
+) -> list[OutEntity]:
+    if not isinstance(out, list | tuple):
+        raise JobFailed("el transform no devolvió una lista")
+    good = []
+    for r in out:
+        if not isinstance(r, OutEntity) or r.type_id not in known or not isinstance(r.value, str):
+            wctx.log("warning", f"resultado descartado: {type(r).__name__}")
+            continue
+        good.append(r)
+    if len(good) > limit:
+        wctx.log("info", f"límite de {limit} resultados alcanzado ({len(good)} encontrados)")
+    return good[:limit]
+
+
+async def _run_spec(
+    db: AsyncSession,
+    redis: Redis,
+    state: dict[str, Any],
+    spec: TransformSpec,
+    run: TransformRun,
+    entity: Entity,
+    keep_evidence: bool,
+    job_id: uuid.UUID,
+) -> tuple[list[OutEntity], WorkerContext | None, bool]:
+    key = cache.cache_key(spec.id, spec.version, entity.value_norm, run.settings)
+    admin = await db.get(TransformSettings, spec.id)
+    ttl = admin.cache_ttl if admin and admin.cache_ttl is not None else spec.cache_ttl
+    if ttl > 0 and (hit := await cache.get(db, key)) is not None:
+        return hit[: run.limit], None, True
+    secret = None
+    if spec.requires_api_key:
+        found = await keys.resolve_key(db, state["master"], spec.requires_api_key, run.created_by)
+        if found is None:
+            raise JobFailed(f"falta la clave de API de {spec.requires_api_key}")
+        key_id, secret = found
+        row = await db.get(ApiKey, key_id)
+        try:
+            await quota.consume(
+                redis,
+                f"key:{key_id}",
+                daily=row.daily_quota if row else None,
+                monthly=row.monthly_quota if row else None,
+            )
+        except quota.QuotaExceeded as exc:
+            raise JobFailed(f"cuota {exc.period} de la clave agotada ({exc.limit})") from None
+    timeout = float(admin.timeout) if admin and admin.timeout else spec.timeout
+    http = SafeClient(
+        timeout=min(timeout, 60.0),
+        rate_limit=spec.rate_limit,
+        rate_key=spec.id,
+        allow=state.get("allow", ()),
+    )
+    wctx = WorkerContext(
+        limit=run.limit,
+        settings=run.settings,
+        api_key=secret,
+        http=http,
+        keep_evidence=keep_evidence,
+        job_id=str(job_id),
+        publish=lambda ev: _publish(redis, run.id, ev),
+    )
+    watcher = asyncio.create_task(_watch_cancel(redis, run.id, wctx))
+    try:
+        inp = InEntity(entity.type_id, entity.value, dict(entity.properties), str(entity.id))
+        out = await asyncio.wait_for(spec.func(inp, wctx), timeout=timeout)
+    except TimeoutError:
+        raise JobFailed(f"tiempo agotado ({timeout:g} s)") from None
+    except BlockedAddress as exc:
+        raise JobFailed(f"destino bloqueado: {exc.host}") from None
+    except JobFailed:
+        raise
+    except Exception as exc:
+        msg = redact(f"{type(exc).__name__}: {exc}", secret)[:MAX_ERROR_CHARS]
+        raise JobFailed(msg) from None
+    finally:
+        watcher.cancel()
+        await http.aclose()
+        await wctx.flush()
+    results = _valid_results(out, spec, state["catalog"], run.limit, wctx)
+    if ttl > 0 and not wctx.cancelled():
+        await cache.put(db, key, spec.id, results, ttl=ttl)
+    return results, wctx, False
+
+
+async def run_transform(ctx: dict[str, Any], job_id: str) -> str:
+    """Punto de entrada de arq. Devuelve el estado final del job."""
+    redis: Redis = ctx["redis"]
+    registry: TransformRegistry = ctx["registry"]
+    jid = uuid.UUID(job_id)
+    async with AsyncSession(get_engine(), expire_on_commit=False) as db:
+        job = await db.get(TransformJob, jid, with_for_update=True)
+        if job is None or job.status != "queued":
+            return job.status if job else "missing"
+        run = await db.get(TransformRun, job.run_id)
+        assert run is not None
+        run_id = run.id
+        if await redis.exists(cancel_key(run.id)):
+            return await finish(db, redis, run_id, jid, "cancelled")
+        job.status, job.started_at = "running", datetime.now(UTC)
+        if run.status == "queued":
+            run.status = "running"
+        await db.commit()
+        await _publish(redis, run.id, {"type": "job", "job_id": job_id, "status": "running"})
+        spec = registry.get(run.transform_id)
+        entity = await db.get(Entity, job.input_entity_id)
+        case = await db.get(Case, run.case_id)
+        user = await db.get(User, run.created_by)
+        try:
+            if spec is None or run.transform_id not in await registry.enabled_ids(db):
+                raise JobFailed("el transform ya no está instalado o está desactivado")
+            if entity is None or entity.graph_id != run.graph_id:
+                raise JobFailed("la entidad de entrada ya no existe")
+            results, wctx, cached = await _run_spec(
+                db, redis, ctx, spec, run, entity, bool(case and case.keep_evidence), jid
+            )
+            if wctx is not None and wctx.cancelled():
+                return await finish(db, redis, run_id, jid, "cancelled")
+            info = RunInfo(run.id, jid, run.graph_id, user.username if user else "?", run.settings)
+            input_entity = {"id": str(entity.id), "x": entity.x, "y": entity.y}
+            applied = await apply_results(
+                db,
+                spec=spec,
+                info=info,
+                input_entity=input_entity,
+                results=results,
+                raws=wctx.raws if wctx else [],
+                catalog=ctx["catalog"],
+            )
+            job.cached, job.results = cached, len(results)
+            await db.commit()
+            if applied is not None:
+                await _publish(
+                    redis,
+                    run.id,
+                    {
+                        "type": "ops",
+                        "job_id": job_id,
+                        "version": applied.outcome.version,
+                        "ops": applied.committed,
+                    },
+                )
+            return await finish(db, redis, run_id, jid, "done")
+        except JobFailed as exc:
+            await db.rollback()
+            return await finish(db, redis, run_id, jid, "error", str(exc))
+        except (InvalidOps, QuotaExceeded) as exc:
+            await db.rollback()
+            msg = "el grafo está lleno" if isinstance(exc, QuotaExceeded) else "resultado no válido"
+            log.warning("transform.apply_failed", job_id=job_id, error=type(exc).__name__)
+            return await finish(db, redis, run_id, jid, "error", msg)
+
+
+async def finish(
+    db: AsyncSession,
+    redis: Redis,
+    run_id: uuid.UUID,
+    job_id: uuid.UUID,
+    status: str,
+    error: str | None = None,
+) -> str:
+    """Cierra el job y, si era el último, la ejecución. Publica los dos eventos."""
+    job = await db.get(TransformJob, job_id, with_for_update=True, populate_existing=True)
+    assert job is not None
+    job.status, job.error, job.finished_at = status, error, datetime.now(UTC)
+    cached, results = job.cached, job.results
+    row = (
+        await db.execute(
+            update(TransformRun)
+            .where(TransformRun.id == run_id)
+            .values(
+                finished=TransformRun.finished + 1,
+                failed=TransformRun.failed + (1 if status == "error" else 0),
+            )
+            .returning(
+                TransformRun.finished, TransformRun.total, TransformRun.status, TransformRun.failed
+            )
+        )
+    ).one()
+    done = row.finished >= row.total
+    final = row.status
+    if done and row.status in ("queued", "running"):
+        final = "done"
+        await db.execute(
+            update(TransformRun)
+            .where(TransformRun.id == run_id)
+            .values(status="done", finished_at=datetime.now(UTC))
+        )
+    await db.commit()
+    await _publish(
+        redis,
+        run_id,
+        {
+            "type": "job",
+            "job_id": str(job_id),
+            "status": status,
+            "cached": cached,
+            "results": results,
+            "error": error,
+        },
+    )
+    if done:
+        await _publish(
+            redis,
+            run_id,
+            {"type": "done", "status": final, "finished": row.finished, "failed": row.failed},
+        )
+    return status

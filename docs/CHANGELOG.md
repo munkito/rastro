@@ -7,6 +7,25 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 Plan interno de F2; decisiones en los ADR 0004 (el worker aplica los resultados) y 0005 (normalizadores
 en el núcleo).
 
+### B5 Cierre: pruebas adversariales (18/12/2026)
+
+Tres agentes separados, sin ver la implementación, escribieron pruebas a partir de REQUIREMENTS y los contratos:
+
+- **API, caja negra** (Sonnet): 415 pruebas en `apps/api/tests_adversarial/test_transforms_*.py`. Fallaban 10. Corregido:
+  un NUL en el id de fuente al borrar una clave daba 500 (ahora 422); altas concurrentes de la misma clave daban 500 (se
+  serializan con un bloqueo consultivo); lista de entidades vacía devuelve `invalid_entity_count`; el WebSocket cierra
+  con 4401/4403/4404 tras aceptar (antes el navegador solo veía un HTTP 403) y exige `Origin`; borrar un caso con un
+  transform en curso podía interbloquearse (se bloquea primero el grafo, como el worker). Dos pruebas se relajaron con
+  su motivo: con un cuerpo mal formado la validación va antes que el permiso (422), igual que en el grafo de F1, sin
+  revelar nada.
+- **SSRF y secretos** (Opus): 216 pruebas nuevas en `apps/api/tests/test_adversarial_ssrf_{egress,secrets,crypto}.py`.
+  La protección anti-SSRF aguantó todo. Corregido: el logger de httpx escribía la URL con la clave en INFO (ahora
+  WARNING); la clave codificada para URL (`+`, `/`, `=`) se escapaba en procedencia, logs y errores (se tachan también
+  sus formas codificadas); `encrypt`/`decrypt` exigen una clave de 32 bytes.
+- **Cliente web** (Sonnet): 40 pruebas en `features/transforms/adversarial.test.ts`. Corregido: snapshot tardío o
+  roto, JSON que no es objeto, niveles de log desconocidos, jobs `__proto__`, respuesta de otro grafo y la carrera al
+  cambiar de grafo mientras responde la API.
+
 ### B4 Interfaz (18/12/2026)
 
 - Menú contextual de transforms: clic derecho en una entidad, `Mayús+F10` o tecla de menú. Muestra los transforms aplicables

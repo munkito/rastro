@@ -3,7 +3,7 @@
 import pytest
 from helpers import ADMIN_PASSWORD, ADMIN_USER, Api, case_payload, create_user, enable_mfa, login
 
-pytest_plugins = ["graph_fixtures"]
+pytest_plugins = ["graph_fixtures", "transform_fixtures"]
 
 
 def pytest_collection_modifyitems(items):

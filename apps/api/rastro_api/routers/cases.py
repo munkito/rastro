@@ -103,10 +103,18 @@ async def update_case(case_id: str, patch: dict[str, object], user: CurrentUser,
 
 @router.delete("/{case_id}", status_code=204)
 async def delete_case(case_id: str, confirm: str, user: CurrentUser, db: DB) -> None:
-    case, role = await load_case(db, user, case_id, for_update=True)
+    case, role = await load_case(db, user, case_id)
     ensure_owner(user, role)
     if confirm != case.name:
         raise HTTPException(400, "confirm_mismatch")
+    # mismo orden de bloqueo que el worker al aplicar resultados (grafo y después caso): si se
+    # bloqueara antes el caso, un transform en curso y el borrado en cascada se interbloquean
+    await db.execute(
+        select(Graph.id).where(Graph.case_id == case.id).order_by(Graph.id).with_for_update()
+    )
+    still = await db.scalar(select(Case.id).where(Case.id == case.id).with_for_update())
+    if still is None:  # otro borrado concurrente llegó antes
+        raise HTTPException(404, "not_found")
     record(db, actor=user.username, action="case.deleted", case_id=case.id, target=case.name)
     await db.delete(case)
     await db.commit()

@@ -31,8 +31,8 @@ IDLE_PING = 25.0
 
 
 def origin_ok(origin: str | None, public_url: str) -> bool:
-    if origin is None:  # cliente que no es un navegador: la cookie la tuvo que poner él
-        return True
+    if origin is None:  # el contrato exige Origin igual a RASTRO_PUBLIC_URL; sin él, se rechaza
+        return False
     a, b = urlsplit(origin), urlsplit(public_url)
     return (a.scheme, a.netloc.lower()) == (b.scheme, b.netloc.lower())
 
@@ -83,7 +83,10 @@ async def relay(
 
 @router.websocket("/api/ws/runs/{run_id}")
 async def run_events(ws: WebSocket, run_id: str) -> None:
+    # se acepta el handshake y se cierra con el código del contrato (4401/4403/4404): si se cerrara
+    # antes, el navegador solo vería un HTTP 403 sin código de cierre
     if not origin_ok(ws.headers.get("origin"), get_settings().public_url):
+        await ws.accept()
         await ws.close(code=4403)
         return
     redis: Redis = ws.app.state.redis
@@ -92,6 +95,7 @@ async def run_events(ws: WebSocket, run_id: str) -> None:
             run, jobs = await authorize(db, redis, ws.cookies.get(sessions.COOKIE_NAME), run_id)
             snapshot: dict[str, Any] = {"type": "snapshot", "run": run_out(run, jobs)}
     except HTTPException as exc:
+        await ws.accept()
         await ws.close(code=4000 + exc.status_code)
         return
     await ws.accept()

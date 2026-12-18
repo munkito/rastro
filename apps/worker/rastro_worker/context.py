@@ -10,6 +10,7 @@ import hashlib
 import json
 from collections.abc import Callable, Coroutine
 from typing import Any
+from urllib.parse import quote, quote_plus
 
 from rastro_api.core.transforms.apply import RawResponse
 from rastro_api.core.transforms.http import SafeClient
@@ -24,7 +25,14 @@ Publish = Callable[[dict[str, Any]], Coroutine[Any, Any, None]]
 
 
 def redact(text: str, secret: str | None) -> str:
-    return text.replace(secret, "***") if secret else text
+    """Tacha la clave tal cual y en sus formas codificadas para URL (`+`, `/`, `=`, espacios…)."""
+    if not secret:
+        return text
+    forms = {secret, quote(secret, safe=""), quote_plus(secret, safe=""), quote(secret)}
+    forms |= {f.lower() for f in forms if "%" in f}  # %2b además de %2B
+    for form in sorted(forms, key=len, reverse=True):
+        text = text.replace(form, "***")
+    return text
 
 
 class WorkerContext:

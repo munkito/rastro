@@ -22,13 +22,21 @@ def load_master_key(b64: str) -> bytes:
     return key
 
 
+def _check(key: bytes) -> None:
+    # AES-256-GCM: nunca AES-128/192 por error de configuración
+    if len(key) != 32:
+        raise ValueError("la clave debe tener 32 bytes (AES-256)")
+
+
 def encrypt(key: bytes, plaintext: str, aad: bytes = b"") -> str:
+    _check(key)
     nonce = os.urandom(NONCE_BYTES)
     ct = AESGCM(key).encrypt(nonce, plaintext.encode(), aad)
     return base64.b64encode(nonce + ct).decode()
 
 
 def decrypt(key: bytes, token: str, aad: bytes = b"") -> str:
+    _check(key)
     raw = base64.b64decode(token)
     nonce, ct = raw[:NONCE_BYTES], raw[NONCE_BYTES:]
     return AESGCM(key).decrypt(nonce, ct, aad).decode()

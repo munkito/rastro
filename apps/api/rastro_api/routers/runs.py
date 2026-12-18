@@ -28,7 +28,8 @@ router = APIRouter(tags=["transforms"])
 class RunIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
     transform_id: str = Field(min_length=1, max_length=200)
-    entity_ids: list[str] = Field(min_length=1, max_length=1000)
+    # el recuento lo valida create_run (422 invalid_entity_count); aquí solo un tope contra abusos
+    entity_ids: list[str] = Field(max_length=10_000)
     limit: int = 12
     settings: dict[str, Any] = Field(default_factory=dict, max_length=50)
     disclaimer_accepted: bool = False

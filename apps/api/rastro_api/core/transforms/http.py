@@ -18,6 +18,7 @@ por donde viajan las API keys.
 
 import asyncio
 import ipaddress
+import logging
 import socket
 import time
 from collections.abc import Awaitable, Callable, Iterable, Mapping, Sequence
@@ -27,6 +28,11 @@ from typing import Any, Self
 
 import httpcore
 import httpx
+
+# httpx registra cada petición en INFO con la URL completa, y la URL puede llevar la API key de
+# la fuente (F2-02, «nunca se registran secretos»): sus loggers solo hablan a partir de WARNING.
+for _name in ("httpx", "httpcore"):
+    logging.getLogger(_name).setLevel(logging.WARNING)
 
 __all__ = ["BlockedAddress", "ResponseTooLarge", "SafeClient", "is_blocked", "parse_rate"]
 

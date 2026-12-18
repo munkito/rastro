@@ -21,7 +21,7 @@ from tests.transform_fixtures import demo_registry
 @pytest.mark.parametrize(
     ("origin", "ok"),
     [
-        (None, True),
+        (None, False),
         ("https://localhost", True),
         ("HTTPS://LOCALHOST", True),
         ("https://localhost:8443", False),

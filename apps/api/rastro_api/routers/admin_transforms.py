@@ -9,7 +9,7 @@ import re
 from datetime import UTC, datetime
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends, HTTPException, Path, Request
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 from sqlalchemy import select
 
@@ -86,6 +86,10 @@ def valid_sources(reg: TransformRegistry) -> set[str]:
     for info in reg.package_info.values():
         out.update(info["sources"])
     return out
+
+
+# mismo patrón que en los cuerpos: un NUL u otro carácter raro es 422, no un 500 de la BD
+SourcePath = Annotated[str, Path(min_length=1, max_length=64, pattern=r"^[a-z0-9][a-z0-9._-]*$")]
 
 
 def _require_source(reg: TransformRegistry, source_id: str) -> None:
@@ -251,7 +255,7 @@ async def set_org_key(body: KeyIn, request: Request, admin: Admin, db: DB) -> di
 
 
 @router.delete("/api/admin/api-keys/{source_id}", status_code=204)
-async def delete_org_key(source_id: str, admin: Admin, db: DB) -> None:
+async def delete_org_key(source_id: SourcePath, admin: Admin, db: DB) -> None:
     if not await keys.delete_key(db, source_id=source_id):
         raise HTTPException(404, "not_found")
     record(
@@ -298,7 +302,7 @@ async def set_my_key(body: MyKeyIn, request: Request, user: CurrentUser, db: DB)
 
 
 @router.delete("/api/me/api-keys/{source_id}", status_code=204)
-async def delete_my_key(source_id: str, user: CurrentUser, db: DB) -> None:
+async def delete_my_key(source_id: SourcePath, user: CurrentUser, db: DB) -> None:
     if not await keys.delete_key(db, source_id=source_id, owner_user_id=user.id):
         raise HTTPException(404, "not_found")
     record(

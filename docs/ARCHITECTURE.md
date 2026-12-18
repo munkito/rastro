@@ -82,7 +82,7 @@ apps/api/rastro_api/
 apps/worker/rastro_worker/
   main.py               # WorkerSettings de arq: carga catálogo, registro y clave maestra al arrancar
   execute.py            # job run_transform: caché, clave y su cuota, timeout, cancelación, aplicar y publicar
-  context.py            # implementación de TransformContext (tacha la clave de API en logs y errores)
+  context.py            # implementación de TransformContext (tacha la clave de API, también codificada para URL, en logs, errores y procedencia; los loggers de httpx van a WARNING)
 packages/sdk-python/rastro_sdk/
   schemas.py, catalog.py, catalog_build.py, loader.py, svg.py, verify.py, cli.py   # F1: catálogo y verificador
   transform.py (@transform), results.py, context.py, testing.py (FakeContext), transforms_loader.py   # F2

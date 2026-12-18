@@ -27,7 +27,36 @@ uv run --with pytest --with httpx --with pyotp --with anyio pytest apps/api/test
 | `test_audit.py` | Append-only (405), entradas y actores, ausencia de secretos, filtros y paginación |
 | `test_concurrency.py` | Carreras: altas duplicadas, último owner, logins, TOTP, borrados |
 | `test_leaks.py` | Hashes/secretos en salidas, eco en 422, errores sin trazas, `/metrics` |
+| `test_transforms_launch.py` | F2: `POST /api/graphs/{id}/runs`: límites, ids de entidad (IDOR, duplicados, enormes), transform inexistente/desactivado/no aplicable, settings, JSON roto o profundo, campos extra, concurrencia |
+| `test_transforms_perms.py` | F2: lanzar, leer y cancelar ejecuciones según rol (viewer, auditor, no miembro, otro caso, sin sesión), 404 vs 403 |
+| `test_transforms_ws.py` | F2: WebSocket `/api/ws/runs/{id}`: sin cookie, Origin ajeno o ausente, otro caso, flujo `snapshot` y fin |
+| `test_transforms_legal.py` | F2-10: base jurídica (caso cerrado, revisión vencida) y su auditoría; disclaimer (428, una vez por usuario, auditado) |
+| `test_transforms_cancel.py` | F2-05: cancelar dos veces, una terminada, carreras concurrentes, borrar un caso con ejecución activa |
+| `test_transforms_admin.py` | F2-14/F2-07: rutas de admin por rol, validación de ajustes (rangos, tipos, atomicidad), paquetes, cuotas por usuario |
+| `test_transforms_apikeys.py` | F2-14/F2-08: claves de API: el secreto nunca vuelve (respuestas, errores 422, auditoría), validación, `/api/me/*` aislado por usuario |
+| `test_transforms_audit.py` | F2-15: cada ejecución deja usuario, caso, transform, versión y entidad; los rechazos no dejan `transform.run` |
 | `test_ratelimit.py` | Límite por par (usuario, IP) y por IP (se ejecutan siempre al final) |
+
+## Pruebas de transforms (F2)
+
+Escritas solo desde `docs/api/F2.md`, `docs/REQUIREMENTS.md` (F2-01…F2-15), `SYSTEM_DESIGN.md` y `ARCHITECTURE.md`. Usan transforms reales del paquete core (`core.dns.domain_to_ipv4` sobre `example.com`, `core.rdap.domain` para `personal_data`), pero solo miran la API y los estados: valen aunque el worker no tenga red (si una ejecución tiene que acabar, esperan con timeout y aceptan `done` o `error`).
+
+```bash
+# Desde la raíz del repo; la API de compose no publica el puerto 8000: usa la IP del contenedor
+# (docker inspect rastro-api-1 --format '{{range .NetworkSettings.Networks}}{{.IPAddress}} {{end}}').
+set -a; . ./.env; set +a
+export RASTRO_TEST_BASE_URL=http://<ip-del-contenedor-api>:8000
+export RASTRO_TEST_ADMIN_USER="$RASTRO_BOOTSTRAP_ADMIN_USER" RASTRO_TEST_ADMIN_PASSWORD="$RASTRO_BOOTSTRAP_ADMIN_PASSWORD"
+# RASTRO_TEST_ORIGIN (por defecto https://localhost) debe coincidir con RASTRO_PUBLIC_URL (WebSocket).
+uv run --with pytest --with httpx --with pyotp --with anyio --with websockets \
+  pytest apps/api/tests_adversarial/test_transforms_*.py -q 2>&1 | grep -vi "password\|cookie"
+```
+
+- Necesitan además `websockets` (cliente WebSocket síncrono).
+- Cada prueba crea su propio caso, grafo y tres entidades (`transform_fixtures.py`), cancela sus ejecuciones al acabar y borra el caso. Las pruebas de administración devuelven a su valor por defecto el transform `core.dns.domain_to_ns`, el paquete `core` y las claves de la primera fuente de `/api/me/api-key-sources`.
+- El disclaimer es por usuario y persiste entre pruebas: las que necesitan ver el 428 usan un usuario nuevo.
+- `transform_fixtures.py` cierra el keep-alive a 1 s y reintenta una vez ante un reset de conexión (los 5 s de uvicorn y los `sleep` de los WebSocket lo provocaban).
+- Interpretaciones del contrato que pueden ser matices y no fallos: el código de cancelar (200 o 202), el orden validación/permiso (se exige 404/403 antes que 422), «Origin ausente» como rechazo, la revisión «de hoy» como no vencida, y los códigos WebSocket 4401/4403/4404 frente a un 403 de handshake.
 
 ## Notas operativas
 

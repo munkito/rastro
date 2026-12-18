@@ -8,7 +8,7 @@ import uuid
 from datetime import UTC, datetime
 from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from rastro_api.core.secrets.crypto import decrypt, encrypt
@@ -38,6 +38,10 @@ async def store_key(
         if owner_user_id is None
         else (ApiKey.owner_user_id == owner_user_id)
     )
+    # serializa altas concurrentes de la misma (fuente, dueño): sin esto, dos INSERT chocan con el
+    # índice único y uno acaba en 500
+    lock = f"api_key:{source_id}:{owner_user_id or 'org'}"
+    await db.execute(text("SELECT pg_advisory_xact_lock(hashtext(:k))"), {"k": lock})
     row = await db.scalar(select(ApiKey).where(ApiKey.source_id == source_id, owner))
     if row is None:
         row = ApiKey(id=uuid.uuid4(), source_id=source_id, owner_user_id=owner_user_id)

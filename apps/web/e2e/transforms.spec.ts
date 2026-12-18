@@ -100,7 +100,7 @@ test.describe('transforms F2', () => {
     await page.keyboard.press('Shift+F10')
     const menu = page.getByRole('menu')
     await expect(menu).toBeVisible()
-    await expect(menu.getByRole('searchbox')).toBeFocused()
+    await expect(page.getByRole('searchbox', { name: 'Buscar transform' })).toBeFocused()
     await page.keyboard.press('Escape')
     await expect(menu).toBeHidden()
   })

@@ -5,6 +5,7 @@ base jurídica (`personal_data`), clave de API y cuota del usuario. Crea la ejec
 entidad y lo audita (F2-15). Quien llama confirma y después encola los jobs.
 """
 
+import hashlib
 import uuid
 from datetime import UTC, date, datetime
 from typing import Any
@@ -19,7 +20,12 @@ from rastro_api.core.transforms import quota
 from rastro_api.core.transforms.registry import TransformRegistry
 from rastro_api.db.graph_models import Entity
 from rastro_api.db.models import Case, Graph, User
-from rastro_api.db.transform_models import TransformJob, TransformRun, TransformSettings
+from rastro_api.db.transform_models import (
+    DisclaimerAcceptance,
+    TransformJob,
+    TransformRun,
+    TransformSettings,
+)
 from rastro_sdk import TransformSpec
 from rastro_sdk.transform import SETTING_TYPES
 
@@ -38,6 +44,38 @@ def legal_basis_ok(case: Case, today: date | None = None) -> bool:
     """Base jurídica válida: caso abierto y fecha de revisión no vencida (decisión del usuario)."""
     today = today or datetime.now(UTC).date()
     return case.status == "open" and (case.review_date is None or case.review_date >= today)
+
+
+def disclaimer_hash(text: str) -> str:
+    return hashlib.sha256(text.encode()).hexdigest()
+
+
+async def disclaimer_ok(db: AsyncSession, user: User, spec: TransformSpec, *, accept: bool) -> bool:
+    """Se acepta una vez por usuario, transform y texto (PROMPT §6.1); la aceptación se audita."""
+    assert spec.disclaimer
+    key = (user.id, spec.id, disclaimer_hash(spec.disclaimer))
+    if await db.get(DisclaimerAcceptance, key) is not None:
+        return True
+    if not accept:
+        return False
+    db.add(DisclaimerAcceptance(user_id=key[0], transform_id=key[1], text_sha256=key[2]))
+    record(
+        db,
+        actor=user.username,
+        action="transform.disclaimer_accepted",
+        target=spec.id,
+        details={"text_sha256": key[2]},
+    )
+    return True
+
+
+async def accepted_disclaimers(db: AsyncSession, user: User) -> set[tuple[str, str]]:
+    rows = await db.execute(
+        select(DisclaimerAcceptance.transform_id, DisclaimerAcceptance.text_sha256).where(
+            DisclaimerAcceptance.user_id == user.id
+        )
+    )
+    return {(t, h) for t, h in rows.all()}
 
 
 def merge_settings(
@@ -94,7 +132,7 @@ async def create_run(
         raise RunRejected(422, "not_applicable")
     admin = await db.get(TransformSettings, spec.id)
     merged = merge_settings(spec, admin.settings if admin else {}, settings)
-    if spec.disclaimer and not disclaimer_accepted:
+    if spec.disclaimer and not await disclaimer_ok(db, user, spec, accept=disclaimer_accepted):
         raise RunRejected(428, "disclaimer_required", spec.disclaimer)
     if spec.personal_data and not legal_basis_ok(case):
         record(

@@ -32,6 +32,8 @@ en el núcleo).
   RIPEstat (`sourceapp=rastro`, aviso si la llamada está obsoleta).
 - Pruebas con respuestas grabadas (respx, sin red) de cada fuente y de la cadena Domain → IPv4 → AS de punta a punta
   (API, worker, grafo y procedencia).
+- El disclaimer de un transform se acepta una vez por usuario y versión del texto (PROMPT §6.1), con auditoría
+  `transform.disclaimer_accepted` (migración 0006).
 - `docs/fuentes.md`: términos de ARIN, de la base de datos de RIPE y estado de crt.sh.
 
 ### B2 Ejecución, cola y WebSocket (18/12/2026)

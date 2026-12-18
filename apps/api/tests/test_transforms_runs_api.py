@@ -118,7 +118,7 @@ async def test_datos_personales_exigen_base_juridica_valida(
     assert entry["case_id"] == case_id and entry["details"]["reason"] == "legal_basis_required"
 
 
-async def test_disclaimer_y_clave(admin: Client) -> None:
+async def test_disclaimer_y_clave(admin: Client, audit_log: AuditReader) -> None:
     _, gid, ids = await graph_with(admin, ("rastro.Domain", "ejemplo.com"))
     r = await start(admin, gid, "demo.x.disclaimer", ids)
     assert (r.status_code, r.json()["detail"]) == (428, "disclaimer_required")

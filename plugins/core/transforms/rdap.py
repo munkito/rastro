@@ -2,7 +2,7 @@
 
 Los datos de contacto pueden ser personales: los dos transforms son `personal_data` y solo corren
 en casos con base jurídica válida (F2-10). Cada registro tiene sus condiciones (docs/fuentes.md):
-el disclaimer las resume y se acepta en cada ejecución.
+el disclaimer las resume y cada usuario lo acepta la primera vez.
 """
 
 import ipaddress

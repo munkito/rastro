@@ -165,3 +165,16 @@ class Evidence(Base):
     url: Mapped[str] = mapped_column(Text, nullable=False)
     body_gz: Mapped[bytes] = mapped_column(LargeBinary, nullable=False)
     created_at: Mapped[datetime] = _now()
+
+
+class DisclaimerAcceptance(Base):
+    """Aceptación del disclaimer de un transform por un usuario. Si el texto cambia (otro hash),
+    hay que volver a aceptarlo."""
+
+    __tablename__ = "disclaimer_acceptances"
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
+    )
+    transform_id: Mapped[str] = mapped_column(String(200), primary_key=True)
+    text_sha256: Mapped[str] = mapped_column(String(64), primary_key=True)
+    accepted_at: Mapped[datetime] = _now()

@@ -13,6 +13,13 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
   foráneas no tenían índice (`links.source_id`, `entity_history.graph_id`, `case_members.user_id`,
   `cases.created_by`). Migración 0004; ahora tarda unos 2 s. Una prueba comprueba que toda clave foránea tiene
   índice, y la CI ejecuta `alembic check`.
+- Corregido: con el zoom cercano, el grafo de 50.000 entidades no mostraba ninguna etiqueta. La rejilla de etiquetas
+  de sigma 4.1.2 solo tiene celdas dentro del lienzo a zoom 1 y, con `autoRescale: false`, los nodos alejados del centro
+  se quedaban sin etiqueta. Se sustituye por `UnboundedLabelGrid` (`labelGrid.ts`), también cuando sigma la recrea.
+- Corregido: dos entidades pegadas a 120–170 px compartían celda de etiqueta y una se quedaba sin ella. La celda pasa de
+  190 a 120 px, la separación mínima del pegado.
+- Medido: abrir el grafo de 50.000 entidades en el navegador tarda unos 8 s (`GET /state` 2,6 s, de ellos 1,9 s en el
+  servidor; el resto es montar el grafo en el cliente). F1 no tenía objetivo para esto; queda como deuda de F3.
 
 ### Seguridad (auditoría de F1)
 

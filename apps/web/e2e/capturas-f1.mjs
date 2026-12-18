@@ -147,6 +147,9 @@ const s2 = await settle(gid, (s) => s.entities.length === pasted.length, `${past
 const dupes = s2.entities.filter((e) => e.value_norm === 'ejemplo.com').length
 if (dupes !== 1) throw new Error(`ejemplo.com aparece ${dupes} veces`)
 await page.getByRole('button', { name: 'Ver todo' }).click()
+// el aviso del pegado se cierra para que no tape nodos
+await page.getByRole('button', { name: 'Cerrar aviso' }).click()
+await page.waitForTimeout(600)
 await shot('06-pegado-sin-duplicados.png')
 
 // 5. Enlace con Mayús + arrastrar, mover, deshacer y rehacer
@@ -234,18 +237,37 @@ if (BIG) {
   console.log(`grafo grande: ${big.entities.length} entidades, ${big.links.length} enlaces, carga por API ${((Date.now() - t0) / 1000).toFixed(1)} s`)
   const tOpen = Date.now()
   await page.goto(`/cases/${bigCase}/graphs/${bg}`)
-  await page.locator('[data-graph-canvas] canvas').first().waitFor()
+  // abierto = el contador de la barra muestra las 50.000 entidades (estado descargado y grafo montado)
+  await page.getByText(/50\.000 entidades/).first().waitFor({ timeout: 120_000 })
+  const tReady = Date.now()
+  const stateTiming = await page.evaluate(() => {
+    const r = performance.getEntriesByType('resource').find((e) => /\/state(\?|$)/.test(e.name))
+    return r ? { total: r.duration, wait: r.responseStart - r.requestStart, download: r.responseEnd - r.responseStart, bytes: r.encodedBodySize } : null
+  })
+  console.log(`grafo grande abierto en ${((tReady - tOpen) / 1000).toFixed(2)} s (navegación + GET /state + montar el grafo)`)
+  if (stateTiming)
+    console.log(`  GET /state en el navegador: ${(stateTiming.total / 1000).toFixed(2)} s (servidor ${(stateTiming.wait / 1000).toFixed(2)} s, descarga ${(stateTiming.download / 1000).toFixed(2)} s, ${(stateTiming.bytes / 1048576).toFixed(1)} MiB comprimidos)`)
   await page.getByRole('button', { name: 'Ver todo' }).click()
   await page.waitForTimeout(1500)
-  console.log(`grafo grande abierto en ${((Date.now() - tOpen) / 1000).toFixed(1)} s`)
   await shot('13-grafo-50k.png')
+  // zoom sobre una zona con nodos (el centro del anillo está vacío)
   const c = await canvas().boundingBox()
-  await page.mouse.move(c.x + c.width / 2, c.y + c.height / 2)
-  for (let i = 0; i < 8; i++) {
+  const target = await page.evaluate(({ w, h }) => {
+    const pts = Object.values(window.__rastro.allScreen())
+    const inside = pts.filter((p) => p.x > w * 0.2 && p.x < w * 0.8 && p.y > h * 0.15 && p.y < h * 0.85)
+    // el nodo más cercano a la horizontal central, empezando por la izquierda: cae en el anillo
+    return inside.sort((a, b) => Math.abs(a.y - h / 2) - Math.abs(b.y - h / 2) || a.x - b.x)[0]
+  }, { w: c.width, h: c.height })
+  await page.mouse.move(c.x + target.x, c.y + target.y)
+  for (let i = 0; i < 14; i++) {
     await page.mouse.wheel(0, -240)
     await page.waitForTimeout(60)
   }
   await page.waitForTimeout(1200)
+  // con el zoom cercano tiene que haber etiquetas (en F1 faltaban fuera del lienzo de zoom 1)
+  const shown = await page.evaluate(() => window.__rastro.labels().length)
+  console.log(`etiquetas visibles con zoom cercano: ${shown}`)
+  if (shown < 5) throw new Error(`con zoom cercano solo hay ${shown} etiquetas`)
   await shot('14-grafo-50k-zoom.png')
 }
 

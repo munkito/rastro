@@ -6,7 +6,7 @@ import { attachMirror, newGraph } from './mirror'
 import { GraphEngine } from './sync/engine'
 import type { Notice, SyncStatus } from './sync/engine'
 import { opAddEntities, opAddLinks, opDelete, opUpdateEntity, opUpdateLink } from './sync/ops'
-import { buildDetectors, FALLBACK_TYPE, gridPositions, parsePaste, spacingFor } from './paste/detect'
+import { avoidOverlap, buildDetectors, FALLBACK_TYPE, gridPositions, parsePaste, spacingFor } from './paste/detect'
 import type { Detector, ParseResult } from './paste/detect'
 import { uuidv7 } from './sync/uuid7'
 import type { Entity, Link, NewEntity, Transport } from './sync/types'
@@ -316,7 +316,9 @@ export const useGraphStore = create<GraphStore>((set, get) => {
       const e = mutating()
       if (!e) return null
       const r = parsePaste(text, get().detectors, get().hasPhrase)
-      const pos = gridPositions(r.items.length, center.x, center.y, spacingFor(r.items.map((it) => it.value)))
+      const spacing = spacingFor(r.items.map((it) => it.value))
+      // la rejilla no tapa entidades que ya estaban en el grafo
+      const pos = avoidOverlap(gridPositions(r.items.length, center.x, center.y, spacing), e.model.entities.values(), spacing)
       const news: NewEntity[] = r.items.map((it, i) => ({
         tmp_id: uuidv7(), type_id: it.typeId, value: it.value, x: pos[i]!.x, y: pos[i]!.y,
       }))

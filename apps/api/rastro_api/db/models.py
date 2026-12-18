@@ -11,6 +11,7 @@ from sqlalchemy import (
     DateTime,
     Enum,
     ForeignKey,
+    Index,
     String,
     Text,
     UniqueConstraint,
@@ -68,12 +69,15 @@ class Case(Base):
         Enum(*CASE_STATUSES, name="case_status"), default="open", nullable=False
     )
     tags: Mapped[list[str]] = mapped_column(ARRAY(String(50)), default=list, nullable=False)
-    created_by: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"), nullable=False)
+    created_by: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("users.id"), nullable=False, index=True
+    )
     created_at: Mapped[datetime] = _created()
 
 
 class CaseMember(Base):
     __tablename__ = "case_members"
+    __table_args__ = (Index("ix_case_members_user_id", "user_id"),)
     case_id: Mapped[uuid.UUID] = mapped_column(
         ForeignKey("cases.id", ondelete="CASCADE"), primary_key=True
     )

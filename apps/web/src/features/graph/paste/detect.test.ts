@@ -1,6 +1,6 @@
 import type { EntityType } from '@/lib/catalog.generated'
 import { describe, expect, it } from 'vitest'
-import { buildDetectors, detectType, gridPositions, MAX_PASTE, MIN_SPACING, parsePaste, spacingFor } from './detect'
+import { avoidOverlap, buildDetectors, detectType, gridPositions, MAX_PASTE, MIN_SPACING, parsePaste, spacingFor } from './detect'
 import { DETECT_TYPES } from './detectFixtures'
 
 const det = buildDetectors(DETECT_TYPES)
@@ -114,5 +114,32 @@ describe('separación de la rejilla de pegado', () => {
     expect(spacingFor(['x'.repeat(30)])).toBeGreaterThan(120)
     expect(spacingFor(['x'.repeat(30)])).toBeLessThan(spacingFor(['x'.repeat(40)]))
     expect(spacingFor(['x'.repeat(2000)])).toBe(280)
+  })
+})
+
+describe('rejilla de pegado sin tapar nodos existentes', () => {
+  // Visto en la verificación de F1: un dominio en (0, 0) y un pegado centrado en (0, 0) dejaban una
+  // IP encima del dominio, con su icono y su etiqueta tapando los del dominio.
+  const near = (a: { x: number; y: number }, b: { x: number; y: number }, d: number) => Math.hypot(a.x - b.x, a.y - b.y) < d
+
+  it('sin nodos cerca deja la rejilla donde estaba', () => {
+    const grid = gridPositions(4, 0, 0)
+    expect(avoidOverlap(grid, [{ x: 5000, y: 5000 }], 120)).toEqual(grid)
+  })
+
+  it('si un punto cae sobre un nodo existente, desplaza la rejilla entera hasta dejarla libre', () => {
+    const existing = [{ x: 0, y: 0 }, { x: 60, y: 60 }, { x: -200, y: 130 }]
+    const grid = gridPositions(9, 0, 0)
+    const out = avoidOverlap(grid, existing, 120)
+    expect(out).toHaveLength(9)
+    for (const p of out) for (const e of existing) expect(near(p, e, 60)).toBe(false)
+    // se mueve como bloque: las separaciones internas no cambian
+    expect(out[1]!.x - out[0]!.x).toBe(grid[1]!.x - grid[0]!.x)
+  })
+
+  it('con muchos nodos existentes sigue terminando y devuelve puntos libres', () => {
+    const existing = gridPositions(2500, 0, 0, 60)
+    const out = avoidOverlap(gridPositions(100, 0, 0), existing, 120)
+    for (const p of out) for (const e of existing) expect(near(p, e, 60)).toBe(false)
   })
 })

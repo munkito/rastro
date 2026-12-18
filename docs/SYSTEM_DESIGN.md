@@ -81,7 +81,7 @@ El cliente recorre las expresiones `regex_detect` del catálogo, ordenadas de m�
 | `case_members` | case_id, user_id, role | Permisos por caso |
 | `graphs` | id, case_id, name, version (bigint) | |
 | `graph_ops` | graph_id, seq, op_id, type, payload (JSONB), effects (JSONB), author, author_kind (user/transform/agent), created_at | Append-only: trigger que rechaza UPDATE y TRUNCATE, y DELETE salvo en cascada al borrar su grafo o su caso. PK (graph_id, seq); único (graph_id, op_id). `effects` es el resultado resuelto de la operación. Índice GIN sobre `graph_ops_restorable_ids(effects)` (ids con estado anterior restaurable, migración 0003) para que `restore` encuentre esos estados sin recorrer el registro |
-| `entities` | id, graph_id, type_id, value, value_norm, properties (JSONB), display_overrides, weight, bookmark, note, overlays (JSONB), pinned, x, y, created_by, created_at, updated_at, provenance (JSONB) | Índice (graph_id, md5(value_norm)): un `value_norm` largo no cabe en un btree. Solo se escribe aplicando `effects`. El índice `pg_trgm` sobre value llega con la búsqueda (F3) |
+
 | `entity_history` | id, graph_id, entity_id, property, old_value (JSONB), replaced_at, op_id | Valores `loose` sustituidos al fusionar |
 | `links` | id, graph_id, source_id, target_id, label, properties, direction, style, thickness, color, count, manual, provenance (JSONB) | Único (graph_id, source_id, target_id, label), diferido a fin de transacción. FK a `entities` en cascada |
 | `provenance` | id, graph_id, subject_kind (entity/link), subject_id, transform_id, transform_version, run_id, input_entity_id, parameters (sin secretos), executed_by, executed_at, source_name, source_url, raw_response_sha256, raw_response_ref | Una fila por aportación, inmutable (la escriben los transforms desde F2). `entities.provenance` y `links.provenance` llevan copia de sus registros; al restaurar, el servidor la toma de esta tabla, no del cliente |
@@ -93,6 +93,8 @@ El cliente recorre las expresiones `regex_detect` del catálogo, ordenadas de m�
 | `transform_cache` | key (sha256), transform_id, version, result (JSONB comprimido), created_at, expires_at | |
 | `quota_usage` | subject (user o api_key), day, month, count | Incremento atómico |
 | `audit_log` | id, at, actor, actor_kind, action, case_id, target, details (JSONB) | Append-only: rol de BD sin UPDATE/DELETE y trigger que los rechaza |
+
+Toda clave foránea tiene un índice que empieza por su columna (migración 0004 y `tests/test_db_fk_indexes.py`), para que los borrados en cascada no recorran tablas enteras.
 
 - Las evidencias (respuestas en bruto) se guardan en un volumen `evidence/` como `sha256.json.zst`. `raw_response_ref` apunta al fichero.
 - Las migraciones se hacen con Alembic. No se edita a mano una migración aplicada.

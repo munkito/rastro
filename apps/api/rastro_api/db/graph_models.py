@@ -92,6 +92,8 @@ class Link(Base):
             initially="DEFERRED",
         ),
         Index("ix_links_target", "target_id"),
+        # sin él, borrar entidades recorre `links` entero por cada una (cascada de la FK)
+        Index("ix_links_source", "source_id"),
     )
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True)
     graph_id: Mapped[uuid.UUID] = _graph_fk()
@@ -116,6 +118,7 @@ class EntityHistory(Base):
     """Valores `loose` sustituidos al fusionar (F1.md §4, regla 4)."""
 
     __tablename__ = "entity_history"
+    __table_args__ = (Index("ix_entity_history_graph_id", "graph_id"),)
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
     graph_id: Mapped[uuid.UUID] = _graph_fk()
     entity_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), nullable=False, index=True)

@@ -13,9 +13,24 @@ target_metadata = Base.metadata
 
 
 def _run(connection) -> None:  # type: ignore[no-untyped-def]
-    context.configure(connection=connection, target_metadata=target_metadata, compare_type=True)
+    context.configure(
+        connection=connection,
+        target_metadata=target_metadata,
+        compare_type=True,
+        include_object=_include_object,
+    )
     with context.begin_transaction():
         context.run_migrations()
+
+
+# Índices de expresión creados a mano en una migración y que el modelo no declara.
+_MANUAL_INDEXES = {"ix_graph_ops_restorable"}
+
+
+def _include_object(
+    obj: object, name: str | None, type_: str, reflected: bool, compare_to: object
+) -> bool:
+    return not (type_ == "index" and name in _MANUAL_INDEXES)
 
 
 async def _main() -> None:

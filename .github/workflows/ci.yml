@@ -60,7 +60,7 @@ jobs:
       - name: Migraciones
         working-directory: apps/api
         env: { DATABASE_URL: "${{ env.TEST_DATABASE_URL }}" }
-        run: uv run alembic upgrade head && uv run alembic downgrade base && uv run alembic upgrade head
+        run: uv run alembic upgrade head && uv run alembic downgrade base && uv run alembic upgrade head && uv run alembic check
       - name: Tests
         run: uv run pytest -q
       - name: Pruebas adversariales (API en marcha)

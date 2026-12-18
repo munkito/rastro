@@ -4,6 +4,16 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 
 ## [F1] — 18/12/2026: grafo y edición
 
+### Verificación con capturas (18/12/2026)
+
+- Capturas de la prueba manual de F1 en `docs/capturas/F1/`, generadas con `apps/web/e2e/capturas-f1.mjs`.
+- Corregido: el pegado colocaba su rejilla encima de entidades que ya estaban (en el centro del lienzo),
+  tapando su icono y su etiqueta. Ahora la rejilla se desplaza en bloque hasta quedar libre (`avoidOverlap`).
+- Corregido: borrar un caso con 50.000 entidades y 100.000 enlaces tardaba unos 150 s, porque cuatro claves
+  foráneas no tenían índice (`links.source_id`, `entity_history.graph_id`, `case_members.user_id`,
+  `cases.created_by`). Migración 0004; ahora tarda unos 2 s. Una prueba comprueba que toda clave foránea tiene
+  índice, y la CI ejecuta `alembic check`.
+
 ### Seguridad (auditoría de F1)
 
 Auditoría de seguridad de los cambios de F1 (7 commits desde `9b75ce2`, 242 ficheros) el 18/12/2026, sobre `0a41ce0`, con esfuerzo medio: **0 hallazgos**, estado verificado. Antes, las pruebas adversariales ya habían encontrado y corregido 7 fallos (ver «pruebas adversariales de la API del grafo»), entre ellos la autoría falseable con `restore` y los 500 con JSON muy anidado.

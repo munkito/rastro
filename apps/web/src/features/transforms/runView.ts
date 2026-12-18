@@ -30,7 +30,7 @@ const FINAL: ReadonlySet<RunStatus> = new Set(['done', 'cancelled', 'error'])
 export const isFinal = (s: RunStatus) => FINAL.has(s)
 
 export function fromRun(run: RunInfo, title: string): RunView {
-  const jobs = Object.fromEntries(run.jobs.map((j) => [j.id, j]))
+  const jobs = Object.fromEntries((Array.isArray(run.jobs) ? run.jobs : []).map((j) => [j.id, j]))
   return { ...counts(jobs), id: run.id, transformId: run.transform_id, title, status: run.status, total: run.total, finished: run.finished, failed: run.failed, jobs, logs: [], stale: false }
 }
 
@@ -38,6 +38,12 @@ function counts(jobs: Record<string, JobInfo>) {
   const list = Object.values(jobs)
   return { cached: list.filter((j) => j.cached).length, results: list.reduce((n, j) => n + (j.results || 0), 0) }
 }
+
+const LEVELS: ReadonlySet<string> = new Set(['debug', 'info', 'warning', 'error'])
+/** Un nivel desconocido llega como `info`: la vista solo tiene icono para los cuatro del contrato. */
+const levelOf = (l: unknown): LogLine['level'] => (typeof l === 'string' && LEVELS.has(l) ? (l as LogLine['level']) : 'info')
+
+const isRun = (r: unknown): r is RunInfo => typeof r === 'object' && r !== null && Array.isArray((r as RunInfo).jobs) && typeof (r as RunInfo).status === 'string'
 
 let logN = 0
 function log(v: RunView, line: Omit<LogLine, 'n'>): LogLine[] {
@@ -49,12 +55,15 @@ function log(v: RunView, line: Omit<LogLine, 'n'>): LogLine[] {
 export function applyEvent(v: RunView, ev: RunEvent): RunView {
   switch (ev.type) {
     case 'snapshot': {
+      // el snapshot llega el primero; si llega tarde, no deshace un final ni acepta datos rotos
+      if (isFinal(v.status) || !isRun(ev.run)) return v
       const next = fromRun(ev.run, v.title)
       return { ...next, logs: v.logs }
     }
     case 'job': {
-      const cur = v.jobs[ev.job_id]
-      if (!cur) return v
+      // solo jobs propios de la ejecución (`__proto__` o `constructor` no cuentan)
+      if (typeof ev.job_id !== 'string' || !Object.hasOwn(v.jobs, ev.job_id)) return v
+      const cur = v.jobs[ev.job_id]!
       const job: JobInfo = {
         ...cur,
         status: ev.status,
@@ -70,7 +79,7 @@ export function applyEvent(v: RunView, ev: RunEvent): RunView {
       return { ...v, ...counts(jobs), jobs, finished, failed, status, logs }
     }
     case 'log':
-      return { ...v, logs: log(v, { jobId: ev.job_id, level: ev.level, message: ev.message }) }
+      return { ...v, logs: log(v, { jobId: ev.job_id ?? null, level: levelOf(ev.level), message: String(ev.message ?? '') }) }
     case 'done':
       return { ...v, status: ev.status, finished: ev.finished, failed: ev.failed, stale: false }
     case 'cancelled':

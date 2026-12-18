@@ -61,13 +61,15 @@ export const useRuns = create<RunsStore>((set, get) => {
     const ws = sockets.make(runSocketUrl(runId))
     open.set(runId, ws)
     ws.onmessage = (m) => {
-      let ev: RunEvent
+      let ev: unknown
       try {
-        ev = JSON.parse(String(m.data)) as RunEvent
+        ev = JSON.parse(String(m.data))
       } catch {
         return
       }
-      get().event(runId, ev)
+      // llega de la red: solo objetos con un `type` de texto
+      if (typeof ev !== 'object' || ev === null || Array.isArray(ev) || typeof (ev as { type?: unknown }).type !== 'string') return
+      get().event(runId, ev as RunEvent)
     }
     ws.onclose = () => {
       if (open.get(runId) !== ws) return
@@ -100,6 +102,8 @@ export const useRuns = create<RunsStore>((set, get) => {
       const info = await startRun(graphId, {
         transform_id: t.id, entity_ids: ids, limit, ...(acceptDisclaimer ? { disclaimer_accepted: true } : {}),
       })
+      // se cambió de grafo mientras respondía la API, o la respuesta es de otro grafo: no se muestra
+      if (get().graphId !== graphId || info.graph_id !== graphId) return
       const view = fromRun(info, t.display_name)
       set({ runs: trim([view, ...get().runs]), panelOpen: true })
       connect(info.id)

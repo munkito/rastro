@@ -89,10 +89,16 @@ async def test_aplica_publica_y_termina(admin: Client, reg: TransformRegistry) -
 async def test_la_segunda_vez_sale_de_la_cache(admin: Client, reg: TransformRegistry) -> None:
     _, run = await launch(admin, "demo.x.dns_to_ip", ("rastro.DNSName", "www.ejemplo.com"))
     await run_transform(ctx(reg), run["jobs"][0]["id"])
-    _, run2 = await launch(admin, "demo.x.dns_to_ip", ("rastro.DNSName", "www.ejemplo.com"))
+    gid2, run2 = await launch(admin, "demo.x.dns_to_ip", ("rastro.DNSName", "www.ejemplo.com"))
     await run_transform(ctx(reg), run2["jobs"][0]["id"])
     job = (await admin.get(f"/api/runs/{run2['id']}")).json()["jobs"][0]
     assert job["cached"] is True and job["results"] == 2
+    # lo que sale de la caché conserva la huella y la URL de la respuesta original
+    st = await state(admin, gid2)
+    ip = next(e for e in st["entities"] if e["type_id"] == "rastro.IPv4Address")
+    prov = ip["provenance"][0]
+    assert len(prov["raw_response_sha256"]) == 64
+    assert prov["source_url"] == "https://dns.example/www.ejemplo.com"
 
 
 async def test_el_limite_recorta(admin: Client, reg: TransformRegistry) -> None:

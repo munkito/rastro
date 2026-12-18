@@ -1,7 +1,11 @@
 """Caché de la salida de los transforms (F2-06), en PostgreSQL.
 
 Clave: SHA-256 de (transform, versión, valor normalizado de la entrada, settings canónicos). Guarda
-la salida del transform, nunca la respuesta en bruto: las evidencias son cosa del caso.
+la salida del transform y la huella (SHA-256 y URL) de cada respuesta, para que lo que sale de la
+caché conserve su procedencia; nunca la respuesta en bruto: las evidencias son cosa del caso.
+
+Formato: `{"results": [...], "raws": [{"sha256", "url"}]}`. Se sigue leyendo el anterior (una lista
+de resultados sin huellas) hasta que caduque.
 """
 
 import dataclasses
@@ -38,14 +42,34 @@ def loads(data: list[dict[str, Any]]) -> list[OutEntity]:
     return [OutEntity(**{k: v for k, v in d.items() if k in fields}) for d in data]
 
 
-async def get(db: AsyncSession, key: str, *, now: datetime | None = None) -> list[OutEntity] | None:
+Raw = dict[str, str]
+
+
+async def get_entry(
+    db: AsyncSession, key: str, *, now: datetime | None = None
+) -> tuple[list[OutEntity], list[Raw]] | None:
+    """Resultados y huellas de las respuestas, o `None` si no hay o caducó."""
     now = now or datetime.now(UTC)
     row = await db.scalar(
         select(TransformCache.results).where(
             TransformCache.key == key, TransformCache.expires_at > now
         )
     )
-    return None if row is None else loads(row)
+    if row is None:
+        return None
+    if isinstance(row, list):
+        return loads(row), []
+    raws = [
+        {"sha256": str(r["sha256"]), "url": str(r["url"])}
+        for r in row.get("raws", [])
+        if isinstance(r, dict) and "sha256" in r and "url" in r
+    ]
+    return loads(row.get("results", [])), raws
+
+
+async def get(db: AsyncSession, key: str, *, now: datetime | None = None) -> list[OutEntity] | None:
+    entry = await get_entry(db, key, now=now)
+    return None if entry is None else entry[0]
 
 
 async def put(
@@ -56,6 +80,7 @@ async def put(
     *,
     ttl: int,
     now: datetime | None = None,
+    raws: Sequence[Raw] = (),
 ) -> None:
     """Guarda o sustituye. Con `ttl` 0 no guarda nada."""
     if ttl <= 0:
@@ -64,7 +89,7 @@ async def put(
     values = {
         "key": key,
         "transform_id": transform_id,
-        "results": dumps(results),
+        "results": {"results": dumps(results), "raws": [dict(r) for r in raws]},
         "created_at": now,
         "expires_at": now + timedelta(seconds=ttl),
     }

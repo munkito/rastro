@@ -26,11 +26,15 @@ async function addDomain(api: Api, graphId: string): Promise<void> {
 
 async function rightClick(page: Page, label: string): Promise<void> {
   const canvas = page.locator('[data-graph-canvas]')
+  // los resultados se colocan alrededor de la entrada: se encuadra todo para que la entidad esté a la vista
+  await canvas.focus()
+  await page.keyboard.press('Shift+F')
   const box = (await canvas.boundingBox())!
   let p: { x: number; y: number } | null = null
+  const inside = (q: { x: number; y: number } | null) => Boolean(q && q.x > 8 && q.y > 8 && q.x < box.width - 8 && q.y < box.height - 8)
   await expect
-    .poll(async () => (p = await page.evaluate((v) => (window as unknown as { __rastro: { screenOf(v: string): { x: number; y: number } | null } }).__rastro.screenOf(v), label)), { timeout: 15_000 })
-    .not.toBeNull()
+    .poll(async () => inside((p = await page.evaluate((v) => (window as unknown as { __rastro: { screenOf(v: string): { x: number; y: number } | null } }).__rastro.screenOf(v), label))), { timeout: 15_000 })
+    .toBe(true)
   await page.mouse.click(box.x + p!.x, box.y + p!.y, { button: 'right' })
 }
 
@@ -83,7 +87,7 @@ test.describe('transforms F2', () => {
     await rightClick(page, as)
     await page.keyboard.press('Escape') // cierra el menú; la entidad queda seleccionada
     const detail = page.getByRole('complementary', { name: 'Detalle' })
-    await expect(detail.getByText('core.ripestat.ip_to_as')).toBeVisible()
+    await expect(detail.getByText('core.ripestat.ip_to_as', { exact: true })).toBeVisible()
     await expect(detail.getByText('RIPEstat Data API')).toBeVisible()
     await expect(detail.getByText(/SHA-256/)).toBeVisible()
   })

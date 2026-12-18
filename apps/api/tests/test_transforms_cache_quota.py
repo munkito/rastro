@@ -8,6 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from rastro_api.core.transforms import cache, quota
 from rastro_api.db.base import get_engine
+from rastro_api.db.transform_models import TransformCache
 from rastro_api.main import app
 from rastro_sdk import OutEntity
 
@@ -51,6 +52,27 @@ async def test_ttl_cero_no_guarda_y_put_sustituye(started_app: None) -> None:
         await db.commit()
         assert await cache.get(db, "b" * 64, now=now) == []
         assert await cache.purge_expired(db, now=now + timedelta(hours=1)) == 1
+
+
+async def test_guarda_la_huella_de_las_respuestas_y_lee_lo_antiguo(started_app: None) -> None:
+    now = datetime(2026, 12, 18, 12, tzinfo=UTC)
+    raws = [{"sha256": "f" * 64, "url": "https://ejemplo.test/x"}]
+    async with AsyncSession(get_engine()) as db:
+        await cache.put(db, "r" * 64, "core.dns.a", OUT, ttl=60, now=now, raws=raws)
+        # formato anterior: una lista de resultados sin huellas
+        db.add(
+            TransformCache(
+                key="o" * 64,
+                transform_id="core.dns.a",
+                results=cache.dumps(OUT),
+                created_at=now,
+                expires_at=now + timedelta(seconds=60),
+            )
+        )
+        await db.commit()
+        assert await cache.get_entry(db, "r" * 64, now=now) == (OUT, raws)
+        assert await cache.get_entry(db, "o" * 64, now=now) == (OUT, [])
+        assert await cache.get(db, "r" * 64, now=now) == OUT
 
 
 @pytest.fixture

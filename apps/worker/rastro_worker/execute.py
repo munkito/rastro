@@ -17,7 +17,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from rastro_api.core.graph.ops import InvalidOps, QuotaExceeded
 from rastro_api.core.secrets import keys
 from rastro_api.core.transforms import cache, quota
-from rastro_api.core.transforms.apply import RunInfo, apply_results
+from rastro_api.core.transforms.apply import RawResponse, RunInfo, apply_results
 from rastro_api.core.transforms.http import BlockedAddress, SafeClient
 from rastro_api.core.transforms.queue import channel
 from rastro_api.core.transforms.registry import TransformRegistry
@@ -75,12 +75,14 @@ async def _run_spec(
     entity: Entity,
     keep_evidence: bool,
     job_id: uuid.UUID,
-) -> tuple[list[OutEntity], WorkerContext | None, bool]:
+) -> tuple[list[OutEntity], WorkerContext | list[RawResponse], bool]:
+    """Resultados, contexto (o huellas de la caché) y si salió de la caché."""
     key = cache.cache_key(spec.id, spec.version, entity.value_norm, run.settings)
     admin = await db.get(TransformSettings, spec.id)
     ttl = admin.cache_ttl if admin and admin.cache_ttl is not None else spec.cache_ttl
-    if ttl > 0 and (hit := await cache.get(db, key)) is not None:
-        return hit[: run.limit], None, True
+    if ttl > 0 and (hit := await cache.get_entry(db, key)) is not None:
+        results, raws = hit
+        return results[: run.limit], [RawResponse(r["sha256"], r["url"], None) for r in raws], True
     secret = None
     if spec.requires_api_key:
         found = await keys.resolve_key(db, state["master"], spec.requires_api_key, run.created_by)
@@ -132,7 +134,8 @@ async def _run_spec(
         await wctx.flush()
     results = _valid_results(out, spec, state["catalog"], run.limit, wctx)
     if ttl > 0 and not wctx.cancelled():
-        await cache.put(db, key, spec.id, results, ttl=ttl)
+        raws = [{"sha256": r.sha256, "url": r.url} for r in wctx.raws]
+        await cache.put(db, key, spec.id, results, ttl=ttl, raws=raws)
     return results, wctx, False
 
 
@@ -164,9 +167,11 @@ async def run_transform(ctx: dict[str, Any], job_id: str) -> str:
                 raise JobFailed("el transform ya no está instalado o está desactivado")
             if entity is None or entity.graph_id != run.graph_id:
                 raise JobFailed("la entidad de entrada ya no existe")
-            results, wctx, cached = await _run_spec(
+            results, origin, cached = await _run_spec(
                 db, redis, ctx, spec, run, entity, bool(case and case.keep_evidence), jid
             )
+            wctx = origin if isinstance(origin, WorkerContext) else None
+            raws = wctx.raws if wctx is not None else origin if isinstance(origin, list) else []
             if wctx is not None and wctx.cancelled():
                 return await finish(db, redis, run_id, jid, "cancelled")
             info = RunInfo(run.id, jid, run.graph_id, user.username if user else "?", run.settings)
@@ -177,7 +182,7 @@ async def run_transform(ctx: dict[str, Any], job_id: str) -> str:
                 info=info,
                 input_entity=input_entity,
                 results=results,
-                raws=wctx.raws if wctx else [],
+                raws=raws,
                 catalog=ctx["catalog"],
             )
             job.cached, job.results = cached, len(results)

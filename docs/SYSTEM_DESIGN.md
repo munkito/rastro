@@ -91,7 +91,7 @@ El cliente recorre las expresiones `regex_detect` del catálogo, ordenadas de m�
 | `api_keys` | id, source_id, owner_user_id (vacío = de la organización), ciphertext, daily_quota, monthly_quota, created_by | AES-256-GCM con la clave maestra; el id va como dato asociado (el cifrado de una fila no vale en otra). Una por fuente y dueño (índices únicos parciales) |
 | `transform_runs` | id, graph_id, case_id, transform_id, transform_version, settings (sin secretos), limit, status, total, finished, failed, created_by, created_at, finished_at | |
 | `transform_jobs` | id, run_id, input_entity_id, status, cached, results, error, started_at, finished_at | Un job de arq por entidad de entrada |
-| `transform_cache` | key (sha256 de transform, versión, valor normalizado y settings), transform_id, results (JSONB), created_at, expires_at | Guarda la salida del transform, no la respuesta en bruto. TTL 24 h por defecto |
+| `transform_cache` | key (sha256 de transform, versión, valor normalizado y settings), transform_id, results (JSONB `{results, raws}`), created_at, expires_at | Guarda la salida del transform y el SHA-256 y la URL de cada respuesta (para que lo cacheado conserve su procedencia), nunca la respuesta en bruto. TTL 24 h por defecto |
 | `disclaimer_acceptances` | user_id, transform_id, text_sha256, accepted_at | Disclaimer aceptado por un usuario (PROMPT §6.1). Si cambia el texto, cambia el hash y se vuelve a pedir |
 | `evidence` | id, graph_id, run_id, sha256, url, body_gz, created_at | Solo si el caso tiene `keep_evidence` (desactivado por defecto). Se borra en cascada con el grafo |
 

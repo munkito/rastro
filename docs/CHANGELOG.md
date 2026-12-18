@@ -21,6 +21,8 @@ en el núcleo).
   `/api/admin/packages/{id}`, `/api/admin/transforms/{id}`, `/api/admin/api-keys` y `/api/me/api-keys`, todas auditadas
   sin valores secretos. La parte de administración la implementó un subagente (Sonnet).
 - E2E `e2e/transforms.spec.ts`: cadena Domain → IPv4 → AS desde el menú, con procedencia en el detalle.
+- Corregido: lo que salía de la caché perdía el SHA-256 y la URL de la procedencia. La caché guarda ahora la huella
+  de cada respuesta (nunca el cuerpo), con formato `{"results", "raws"}`; el formato anterior se sigue leyendo.
 
 ### B1 Núcleo (18/12/2026)
 

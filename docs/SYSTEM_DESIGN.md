@@ -86,17 +86,20 @@ El cliente recorre las expresiones `regex_detect` del catálogo, ordenadas de m�
 | `links` | id, graph_id, source_id, target_id, label, properties, direction, style, thickness, color, count, manual, provenance (JSONB) | Único (graph_id, source_id, target_id, label), diferido a fin de transacción. FK a `entities` en cascada |
 | `provenance` | id, graph_id, subject_kind (entity/link), subject_id, transform_id, transform_version, run_id, input_entity_id, parameters (sin secretos), executed_by, executed_at, source_name, source_url, raw_response_sha256, raw_response_ref | Una fila por aportación, inmutable (la escriben los transforms desde F2). `entities.provenance` y `links.provenance` llevan copia de sus registros; al restaurar, el servidor la toma de esta tabla, no del cliente |
 | `entity_types` | id, yaml (texto), source (package/custom), version | Los tipos de paquete se cargan al arrancar; los personalizados se guardan aquí |
-| `packages` | id, version, manifest (JSONB), enabled, license_accepted_by/at | |
-| `transforms` | id, package_id, version, manifest, enabled, settings (JSONB) | |
-| `api_keys` | id, source, owner_kind (org/user), owner_id, ciphertext, nonce, key_version, quota_day, quota_month | AES-256-GCM |
-| `transform_runs` | id, graph_id, transform_id, status, limit, requested_by, started_at, finished_at, error | |
-| `transform_cache` | key (sha256), transform_id, version, result (JSONB comprimido), created_at, expires_at | |
-| `quota_usage` | subject (user o api_key), day, month, count | Incremento atómico |
+| `packages` | id, enabled, updated_at | Solo si el admin cambia la activación; sin fila vale `enabled_by_default` del manifiesto. La aceptación de licencias llega con F6b |
+| `transform_settings` | transform_id, enabled, settings (JSONB), cache_ttl, timeout, user_daily_quota, user_monthly_quota | Ajustes del admin; sin fila valen los del decorador |
+| `api_keys` | id, source_id, owner_user_id (vacío = de la organización), ciphertext, daily_quota, monthly_quota, created_by | AES-256-GCM con la clave maestra; el id va como dato asociado (el cifrado de una fila no vale en otra). Una por fuente y dueño (índices únicos parciales) |
+| `transform_runs` | id, graph_id, case_id, transform_id, transform_version, settings (sin secretos), limit, status, total, finished, failed, created_by, created_at, finished_at | |
+| `transform_jobs` | id, run_id, input_entity_id, status, cached, results, error, started_at, finished_at | Un job de arq por entidad de entrada |
+| `transform_cache` | key (sha256 de transform, versión, valor normalizado y settings), transform_id, results (JSONB), created_at, expires_at | Guarda la salida del transform, no la respuesta en bruto. TTL 24 h por defecto |
+| `evidence` | id, graph_id, run_id, sha256, url, body_gz, created_at | Solo si el caso tiene `keep_evidence` (desactivado por defecto). Se borra en cascada con el grafo |
+
+Las cuotas (F2-07) son contadores en Redis por ámbito y por día o mes de calendario UTC (`quota:<ámbito>:d:AAAAMMDD`), con caducidad; se comprueban y suman en un solo paso (script Lua), así que un lote que no cabe no gasta nada.
 | `audit_log` | id, at, actor, actor_kind, action, case_id, target, details (JSONB) | Append-only: rol de BD sin UPDATE/DELETE y trigger que los rechaza |
 
 Toda clave foránea tiene un índice que empieza por su columna (migración 0004 y `tests/test_db_fk_indexes.py`), para que los borrados en cascada no recorran tablas enteras.
 
-- Las evidencias (respuestas en bruto) se guardan en un volumen `evidence/` como `sha256.json.zst`. `raw_response_ref` apunta al fichero.
+- Las evidencias (respuestas en bruto) se guardan comprimidas en la tabla `evidence`, no en un volumen: así se borran con su grafo o caso en la misma transacción (RGPD). `raw_response_ref` es `evidence:<id>`.
 - Las migraciones se hacen con Alembic. No se edita a mano una migración aplicada.
 
 ## 4. Integraciones externas (MVP)

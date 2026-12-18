@@ -2,6 +2,28 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 
+## [F2] — en curso: transforms
+
+Plan interno de F2; decisiones en los ADR 0004 (el worker aplica los resultados) y 0005 (normalizadores
+en el núcleo).
+
+### B1 Núcleo (18/12/2026)
+
+- SDK: decorador `@transform` que valida la especificación al importar (id `paquete.fuente.accion`, entrada, salidas,
+  versión semver, settings tipados, rate limit, timeout y TTL de caché), `OutEntity`, `TransformContext` y
+  `FakeContext` para las pruebas de los paquetes. El manifiesto declara sus módulos (`transforms:`) y
+  `rastro-sdk verify` los importa y comprueba sus tipos.
+- Cliente HTTP común `SafeClient` (F2-11): fija la conexión a la IP comprobada (sin DNS rebinding), revisa cada
+  redirección, bloquea rangos privados y sus formas incrustadas (IPv4 mapeada, NAT64, 6to4), ignora los proxies del
+  entorno, limita el tamaño de la respuesta y nunca pone cabeceras en los errores. Lo implementó un agente (modelo
+  opus) con TDD; otro agente (modelo sonnet), sin ver el código, escribió 240 pruebas adversariales. Pasan todas.
+- Claves de API cifradas (F2-08) con rotación de la clave maestra; `scripts/credenciales.py set|list|delete|rotate-master`
+  pide los secretos con entrada oculta.
+- Caché de salidas en PostgreSQL (F2-06) y cuotas diarias y mensuales en Redis (F2-07).
+- Registro de transforms y activación por paquete y por transform (base de F2-14).
+- Migración 0005: `packages`, `transform_settings`, `api_keys`, `transform_runs`, `transform_jobs`,
+  `transform_cache`, `evidence` y `cases.keep_evidence`.
+
 ## [F1] — 18/12/2026: grafo y edición
 
 ### Verificación con capturas (18/12/2026)

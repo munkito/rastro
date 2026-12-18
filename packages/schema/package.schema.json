@@ -4,27 +4,62 @@
   "title": "Manifiesto de paquete de Rastro (package.yaml)",
   "type": "object",
   "additionalProperties": false,
-  "required": ["id", "version", "contract", "name", "author", "license"],
+  "required": [
+    "id",
+    "version",
+    "contract",
+    "name",
+    "author",
+    "license"
+  ],
   "properties": {
-    "id": { "type": "string", "pattern": "^[a-z][a-z0-9_]{0,31}$" },
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_]{0,31}$"
+    },
     "version": {
       "type": "string",
       "pattern": "^(0|[1-9]\\d*)\\.(0|[1-9]\\d*)\\.(0|[1-9]\\d*)(?:-[0-9A-Za-z.-]+)?(?:\\+[0-9A-Za-z.-]+)?$"
     },
-    "contract": { "type": "integer", "minimum": 1 },
-    "name": { "type": "string", "minLength": 1, "maxLength": 128 },
-    "author": { "type": "string", "minLength": 1, "maxLength": 128 },
-    "license": { "type": "string", "minLength": 1, "maxLength": 128 },
+    "contract": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128
+    },
+    "author": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128
+    },
+    "license": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128
+    },
     "depends": {
       "type": "array",
       "default": [],
       "items": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["id", "version"],
+        "required": [
+          "id",
+          "version"
+        ],
         "properties": {
-          "id": { "type": "string", "pattern": "^[a-z][a-z0-9_]{0,31}$" },
-          "version": { "type": "string", "minLength": 1, "maxLength": 64 }
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]{0,31}$"
+          },
+          "version": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          }
         }
       }
     },
@@ -34,19 +69,71 @@
       "items": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["id", "auth", "docs_url", "license", "test_call"],
+        "required": [
+          "id",
+          "auth",
+          "docs_url",
+          "license",
+          "test_call"
+        ],
         "properties": {
-          "id": { "type": "string", "pattern": "^[a-z][a-z0-9_]{0,63}$" },
-          "auth": { "enum": ["none", "api_key", "account"] },
-          "signup_url": { "type": ["string", "null"] },
-          "docs_url": { "type": "string", "minLength": 1 },
-          "license": { "type": "string", "minLength": 1 },
-          "quota": { "type": ["string", "null"] },
-          "test_call": { "type": "string", "minLength": 1 }
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]{0,63}$"
+          },
+          "auth": {
+            "enum": [
+              "none",
+              "api_key",
+              "account"
+            ]
+          },
+          "signup_url": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "docs_url": {
+            "type": "string",
+            "minLength": 1
+          },
+          "license": {
+            "type": "string",
+            "minLength": 1
+          },
+          "quota": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "test_call": {
+            "type": "string",
+            "minLength": 1
+          }
         }
       }
     },
-    "disclaimer": { "type": ["string", "null"] },
-    "enabled_by_default": { "type": "boolean", "default": true }
+    "transforms": {
+      "type": "array",
+      "default": [],
+      "uniqueItems": true,
+      "description": "Módulos de transforms del paquete, relativos a su carpeta",
+      "items": {
+        "type": "string",
+        "pattern": "^transforms/[a-z][a-z0-9_]*\\.py$"
+      }
+    },
+    "disclaimer": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "enabled_by_default": {
+      "type": "boolean",
+      "default": true
+    }
   }
 }

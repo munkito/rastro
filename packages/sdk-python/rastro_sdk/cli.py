@@ -12,7 +12,10 @@ def _verify(args: argparse.Namespace) -> int:
     report = verify_package(Path(args.path), [Path(p) for p in args.with_packages])
     if report.ok and report.package is not None:
         pkg = report.package
-        print(f"OK {pkg.id} {pkg.version}: {report.types} tipos de entidad")
+        print(
+            f"OK {pkg.id} {pkg.version}: {report.types} tipos de entidad, "
+            f"{report.transforms} transforms"
+        )
         return 0
     for problem in report.problems:
         print(f"ERROR {problem}", file=sys.stderr)

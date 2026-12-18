@@ -69,6 +69,10 @@ class Case(Base):
         Enum(*CASE_STATUSES, name="case_status"), default="open", nullable=False
     )
     tags: Mapped[list[str]] = mapped_column(ARRAY(String(50)), default=list, nullable=False)
+    # conservar las respuestas en bruto de los transforms (RGPD: desactivado por defecto)
+    keep_evidence: Mapped[bool] = mapped_column(
+        Boolean, default=False, server_default="false", nullable=False
+    )
     created_by: Mapped[uuid.UUID] = mapped_column(
         ForeignKey("users.id"), nullable=False, index=True
     )

@@ -69,18 +69,21 @@ apps/api/rastro_api/
     graph/              # núcleo del grafo (F1, B2): normalizadores, fusión pura y motor de operaciones (§9)
     catalog/            # servicio de catálogo: carga plugins/*, herencia, aplicabilidad de transforms, iconos
     plugins/            # cargador de paquetes y verificador
-    secrets/            # AES-256-GCM, rotación de clave maestra
-    http/               # cliente seguro (SSRF, rate limit, reintentos)
-    runs/               # encolado, caché, cuotas, eventos de ejecución
+    secrets/            # AES-256-GCM (crypto.py) y claves de API de las fuentes con rotación (keys.py)
+    transforms/         # F2: registro de transforms de los paquetes y su activación (registry.py),
+                        #     cliente HTTP seguro (http.py: SSRF sin rebinding, rate limit, reintentos,
+                        #     tope de tamaño), caché (cache.py) y cuotas (quota.py); ejecución en B2
   routers/              # una capa fina por recurso, sin lógica de negocio (catalog.py: /api/catalog/*)
   ws/                   # WebSocket por grafo
-  db/                   # modelos SQLAlchemy (models.py, graph_models.py) y migraciones Alembic
+  db/                   # modelos SQLAlchemy (models.py, graph_models.py, transform_models.py) y migraciones
+  credentials_cli.py    # claves de las fuentes desde la terminal (scripts/credenciales.py lo llama en el contenedor)
 apps/worker/rastro_worker/
   jobs.py               # job arq que ejecuta un transform
   context.py            # implementación de TransformContext
 packages/sdk-python/rastro_sdk/
   schemas.py, catalog.py, catalog_build.py, loader.py, svg.py, verify.py, cli.py   # F1: catálogo y verificador
-  decorator.py, context.py, entities.py (generado), serve.py (F6)                 # F2 y siguientes
+  transform.py (@transform), results.py, context.py, testing.py (FakeContext), transforms_loader.py   # F2
+  serve.py (F6)
 ```
 
 Reglas de dependencia: `routers` → `core`; `core` no conoce `routers` ni `plugins/`; los paquetes solo importan `rastro_sdk`, nunca `rastro_api`. Una prueba de arquitectura (import-linter) lo comprueba en CI.

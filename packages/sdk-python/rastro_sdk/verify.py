@@ -1,14 +1,16 @@
 """Verificador de contrato de un paquete (`rastro-sdk verify`).
 
-Hoy comprueba el manifiesto, los tipos de entidad, los iconos y el tamaño de los ficheros.
-Los transforms y las fuentes se verifican a partir de F2.
+Comprueba el manifiesto, los tipos de entidad, los iconos, los transforms (que importan, que sus
+ids son del paquete y que sus tipos de entrada y salida existen) y el tamaño de los ficheros.
 """
 
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from rastro_sdk.catalog import Catalog
 from rastro_sdk.errors import CatalogError
 from rastro_sdk.loader import Package, load_catalog, load_manifest
+from rastro_sdk.transforms_loader import load_transforms
 
 MAX_LINES = 550
 CODE_SUFFIXES = {".py", ".ts", ".tsx", ".js", ".jsx", ".sh"}
@@ -19,6 +21,7 @@ SKIP_DIRS = {"__pycache__", "node_modules", ".venv", ".mypy_cache", ".pytest_cac
 class VerifyReport:
     package: Package | None = None
     types: int = 0
+    transforms: int = 0
     problems: list[str] = field(default_factory=list)
 
     @property
@@ -52,14 +55,33 @@ def verify_package(path: Path, with_packages: list[Path] | None = None) -> Verif
             report.problems.append(f"depende de {dep['id']}: indica su ruta con --with")
     if not (path / "tests").is_dir():
         report.problems.append("falta la carpeta tests/ (obligatoria)")
+    catalog: Catalog | None = None
     try:
         catalog = load_catalog([*extras, path], strict_root=bool(extras) or _has_types(path))
         report.types = catalog.count_for_package(report.package.id)
     except CatalogError as exc:
         report.problems.extend(exc.problems)
+    report.problems.extend(_transform_problems(report, catalog))
     report.problems.extend(_size_problems(path))
     return report
 
 
 def _has_types(path: Path) -> bool:
     return any((path / "entities").glob("*.yaml"))
+
+
+def _transform_problems(report: VerifyReport, catalog: Catalog | None) -> list[str]:
+    assert report.package is not None
+    try:
+        specs = load_transforms(report.package)
+    except CatalogError as exc:
+        return exc.problems
+    report.transforms = len(specs)
+    if catalog is None:
+        return []
+    return [
+        f"{s.id}: tipo de entidad desconocido {t}"
+        for s in specs
+        for t in (*s.inputs, *s.outputs)
+        if t not in catalog
+    ]

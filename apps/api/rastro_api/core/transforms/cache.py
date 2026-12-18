@@ -1,0 +1,84 @@
+"""Caché de la salida de los transforms (F2-06), en PostgreSQL.
+
+Clave: SHA-256 de (transform, versión, valor normalizado de la entrada, settings canónicos). Guarda
+la salida del transform, nunca la respuesta en bruto: las evidencias son cosa del caso.
+"""
+
+import dataclasses
+import hashlib
+import json
+from collections.abc import Sequence
+from datetime import UTC, datetime, timedelta
+from typing import Any
+
+from sqlalchemy import delete, select
+from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from rastro_api.db.transform_models import TransformCache
+from rastro_sdk import OutEntity
+
+
+def cache_key(transform_id: str, version: str, value_norm: str, settings: dict[str, Any]) -> str:
+    canon = json.dumps(
+        [transform_id, version, value_norm, settings],
+        sort_keys=True,
+        separators=(",", ":"),
+        ensure_ascii=False,
+    )
+    return hashlib.sha256(canon.encode()).hexdigest()
+
+
+def dumps(results: Sequence[OutEntity]) -> list[dict[str, Any]]:
+    return [dataclasses.asdict(r) for r in results]
+
+
+def loads(data: list[dict[str, Any]]) -> list[OutEntity]:
+    fields = {f.name for f in dataclasses.fields(OutEntity)}
+    return [OutEntity(**{k: v for k, v in d.items() if k in fields}) for d in data]
+
+
+async def get(db: AsyncSession, key: str, *, now: datetime | None = None) -> list[OutEntity] | None:
+    now = now or datetime.now(UTC)
+    row = await db.scalar(
+        select(TransformCache.results).where(
+            TransformCache.key == key, TransformCache.expires_at > now
+        )
+    )
+    return None if row is None else loads(row)
+
+
+async def put(
+    db: AsyncSession,
+    key: str,
+    transform_id: str,
+    results: Sequence[OutEntity],
+    *,
+    ttl: int,
+    now: datetime | None = None,
+) -> None:
+    """Guarda o sustituye. Con `ttl` 0 no guarda nada."""
+    if ttl <= 0:
+        return
+    now = now or datetime.now(UTC)
+    values = {
+        "key": key,
+        "transform_id": transform_id,
+        "results": dumps(results),
+        "created_at": now,
+        "expires_at": now + timedelta(seconds=ttl),
+    }
+    stmt = insert(TransformCache).values(**values)
+    await db.execute(
+        stmt.on_conflict_do_update(
+            index_elements=[TransformCache.key],
+            set_={k: stmt.excluded[k] for k in ("results", "created_at", "expires_at")},
+        )
+    )
+
+
+async def purge_expired(db: AsyncSession, *, now: datetime | None = None) -> int:
+    res = await db.execute(
+        delete(TransformCache).where(TransformCache.expires_at <= (now or datetime.now(UTC)))
+    )
+    return int(getattr(res, "rowcount", 0) or 0)

@@ -2,7 +2,12 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 
-## [Sin publicar]
+## [F1] — 18/12/2026: grafo y edición
+
+### Seguridad (auditoría de F1)
+
+Auditoría de seguridad de los cambios de F1 (7 commits desde `9b75ce2`, 242 ficheros) el 18/12/2026, sobre `0a41ce0`, con esfuerzo medio: **0 hallazgos**, estado verificado. Antes, las pruebas adversariales ya habían encontrado y corregido 7 fallos (ver «pruebas adversariales de la API del grafo»), entre ellos la autoría falseable con `restore` y los 500 con JSON muy anidado.
+
 
 ### F1 — Bloque B1: catálogo de tipos de entidad
 

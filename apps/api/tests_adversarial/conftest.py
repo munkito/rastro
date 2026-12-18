@@ -1,5 +1,7 @@
 """Fixtures de las pruebas adversariales (habla directamente con la API, sin caddy)."""
 
+import os
+
 import pytest
 from helpers import ADMIN_PASSWORD, ADMIN_USER, Api, case_payload, create_user, enable_mfa, login
 
@@ -24,6 +26,22 @@ def admin() -> Api:
 @pytest.fixture(scope="session")
 def admin_me(admin):
     return admin.get("/api/auth/me").json()
+
+
+@pytest.fixture(scope="session", autouse=True)
+def _dns_resolver(admin):
+    """Con RASTRO_TEST_DOH, los transforms DNS resuelven contra ese DoH (la CI usa `doh_stub.py`)."""
+    url = os.environ.get("RASTRO_TEST_DOH")
+    if not url:
+        return
+    r = admin.get("/api/admin/transforms")
+    assert r.status_code == 200, r.text
+    for t in r.json()["transforms"]:
+        if t["id"].startswith("core.dns."):
+            put = admin.put(
+                f"/api/admin/transforms/{t['id']}", json={"settings": {"resolver": url}}
+            )
+            assert put.status_code == 200, put.text
 
 
 @pytest.fixture(scope="session", autouse=True)

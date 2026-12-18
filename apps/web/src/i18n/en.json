@@ -349,6 +349,9 @@
     "shortcut": "Transforms menu for the selection"
   },
   "graph": {
+    "property": {
+      "name": "Name"
+    },
     "open_named": "Open graph {{name}}",
     "back": "Back to case",
     "loading": "Loading graph…",

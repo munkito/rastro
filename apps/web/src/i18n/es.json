@@ -349,6 +349,9 @@
     "shortcut": "Menú de transforms de la selección"
   },
   "graph": {
+    "property": {
+      "name": "Nombre"
+    },
     "open_named": "Abrir el grafo {{name}}",
     "back": "Volver al caso",
     "loading": "Cargando el grafo…",

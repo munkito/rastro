@@ -20,7 +20,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from rastro_api.core.graph.model import MAX_ITEMS_PER_OP, parse_ts, ts
 from rastro_api.core.graph.ops import OpIn, OpsOutcome, submit_ops
 from rastro_api.core.graph.typeinfo import CatalogLike
-from rastro_api.db.graph_models import Provenance
+from rastro_api.db.graph_models import Entity, Provenance
 from rastro_api.db.models import Graph
 from rastro_api.db.transform_models import Evidence
 from rastro_sdk import OutEntity, TransformSpec
@@ -28,6 +28,7 @@ from rastro_sdk import OutEntity, TransformSpec
 RING = 12  # resultados por anillo alrededor de la entrada
 RADIUS = 220.0
 RING_STEP = 160.0
+MIN_GAP = 110.0  # distancia mínima entre un resultado y cualquier otra entidad
 OP_NS = uuid.UUID("5b0c9f1e-6a43-4a57-9d7e-3f1f0e2a7c11")
 
 
@@ -54,15 +55,31 @@ class Applied:
     entity_ids: list[str]
 
 
-def fan_positions(x: float, y: float, n: int) -> list[tuple[float, float]]:
-    """Anillos alrededor de la entrada: 12 en el primero, 12 más por anillo."""
-    out = []
-    for i in range(n):
-        ring, k = divmod(i, RING)
-        count = min(RING, n - ring * RING)
-        angle = 2 * math.pi * k / count - math.pi / 2
+def fan_positions(
+    x: float, y: float, n: int, occupied: Sequence[tuple[float, float]] = ()
+) -> list[tuple[float, float]]:
+    """Anillos alrededor de la entrada (12 huecos por anillo) que esquivan lo ya ocupado.
+
+    Un hueco a menos de `MIN_GAP` de una entidad existente o de otro resultado se salta; si el
+    anillo se llena, sigue en el siguiente. Sin nada alrededor, los n primeros huecos se reparten
+    por igual en el anillo (como antes).
+    """
+    taken = list(occupied)
+    out: list[tuple[float, float]] = []
+    ring = 0
+    while len(out) < n:
+        left = n - len(out)
+        count = RING if taken else min(RING, left)
         r = RADIUS + ring * RING_STEP
-        out.append((x + r * math.cos(angle), y + r * math.sin(angle)))
+        for k in range(count):
+            if len(out) == n:
+                break
+            angle = 2 * math.pi * k / count - math.pi / 2
+            p = (x + r * math.cos(angle), y + r * math.sin(angle))
+            if all(math.dist(p, t) >= MIN_GAP for t in taken):
+                out.append(p)
+                taken.append(p)
+        ring += 1
     return out
 
 
@@ -120,7 +137,18 @@ async def apply_results(
                 )
             )
     input_id = str(input_entity["id"])
-    pos = fan_positions(float(input_entity["x"]), float(input_entity["y"]), len(results))
+    x0, y0 = float(input_entity["x"]), float(input_entity["y"])
+    reach = RADIUS + RING_STEP * (len(results) // RING + 2) + MIN_GAP
+    near = (
+        await db.execute(
+            select(Entity.x, Entity.y).where(
+                Entity.graph_id == info.graph_id,
+                Entity.x.between(x0 - reach, x0 + reach),
+                Entity.y.between(y0 - reach, y0 + reach),
+            )
+        )
+    ).all()
+    pos = fan_positions(x0, y0, len(results), occupied=[(float(a), float(b)) for a, b in near])
     ents, links, records = [], [], []
     for i, r in enumerate(results):
         er = _record(spec, info, input_id, last, now, evidence_id)

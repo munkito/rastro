@@ -71,6 +71,19 @@ def test_posiciones_en_anillos() -> None:
     assert abs(math.dist(pos[12], (100, 50)) - 380) < 1e-6
 
 
+def test_las_posiciones_esquivan_lo_que_ya_hay() -> None:
+    """Un resultado nunca cae encima de una entidad existente ni de otro resultado."""
+    taken = [(100.0, 50.0 + 220.0), (100.0 + 220.0, 50.0)]  # debajo y a la derecha de la entrada
+    pos = fan_positions(100, 50, 2, occupied=taken)
+    for p in pos:
+        assert all(math.dist(p, t) >= 110 for t in taken)
+    assert math.dist(pos[0], pos[1]) >= 110
+    # lleno el primer anillo: pasa al siguiente
+    ring = fan_positions(100, 50, 12)
+    out = fan_positions(100, 50, 1, occupied=ring)
+    assert abs(math.dist(out[0], (100, 50)) - 380) < 1e-6
+
+
 async def test_crea_entidades_enlaces_y_procedencia(admin: Client) -> None:
     gid, eid, ent = await setup(admin)
     i = info(gid)

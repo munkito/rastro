@@ -26,6 +26,10 @@ Tres agentes separados, sin ver la implementación, escribieron pruebas a partir
   roto, JSON que no es objeto, niveles de log desconocidos, jobs `__proto__`, respuesta de otro grafo y la carrera al
   cambiar de grafo mientras responde la API.
 
+Verificación con capturas (`docs/capturas/F2/`, script `apps/web/e2e/capturas-f2.mjs`) y 15/15 E2E. Arreglado lo que
+mostraron: un resultado podía caer encima de una entidad existente (el anillo de resultados ahora salta los huecos a
+menos de 110 px de otra entidad y sigue en el anillo siguiente); la propiedad `name` se muestra como «Nombre».
+
 ### B4 Interfaz (18/12/2026)
 
 - Menú contextual de transforms: clic derecho en una entidad, `Mayús+F10` o tecla de menú. Muestra los transforms aplicables

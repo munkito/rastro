@@ -1,5 +1,6 @@
 import { layerImage, TextureManager } from '@sigma/node-image'
 import { installUnboundedLabelGrid, LABEL_DENSITY, LABEL_GRID_CELL } from './labelGrid'
+import { CHAR_PX } from './paste/detect'
 import Sigma from 'sigma'
 import { extremityArrow, layerFill, sdfCircle } from 'sigma/rendering'
 import type Graph from 'graphology'
@@ -90,7 +91,8 @@ export function createSigma(
       getNodeDragPosition: (n: string) => ({ x: graph.getNodeAttribute(n, 'x') as number, y: graph.getNodeAttribute(n, 'y') as number }),
     },
   } as ConstructorParameters<typeof Sigma>[2])
-  installUnboundedLabelGrid(sigma)
+  // ancho aproximado de la etiqueta en pantalla, para no pintar dos etiquetas que se pisan
+  installUnboundedLabelGrid(sigma, (key) => String(graph.getNodeAttribute(key, 'label') ?? '').length * CHAR_PX + 6)
   sigma.refresh()
   return sigma
 }

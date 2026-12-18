@@ -18,6 +18,13 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
   se quedaban sin etiqueta. Se sustituye por `UnboundedLabelGrid` (`labelGrid.ts`), también cuando sigma la recrea.
 - Corregido: dos entidades pegadas a 120–170 px compartían celda de etiqueta y una se quedaba sin ella. La celda pasa de
   190 a 120 px, la separación mínima del pegado.
+- Revisión de interfaz de estos arreglos por un agente separado (modelo sonnet, con el encargo de usar las skills
+  ui-ux-pro-max e impeccable contra DESIGN_SYSTEM.md): 3 hallazgos medios y 5 bajos, corregidos:
+  - el pegado que se apartaba podía quedar fuera de la vista: ahora busca el hueco más cercano en anillos alrededor
+    del centro (o debajo de todo el grafo, siempre libre) y la cámara lo encuadra (`paste/placement.ts`, `focusRequest`);
+  - la celda de 120 px evitaba perder etiquetas pero no que se pisaran: se descartan las que solaparían en pantalla;
+  - coste por fotograma con 50.000 nodos: claves de celda numéricas y celdas con su fila y columna;
+  - posiciones no finitas ignoradas y DESIGN_SYSTEM.md al día.
 - Medido: abrir el grafo de 50.000 entidades en el navegador tarda unos 8 s (`GET /state` 2,6 s, de ellos 1,9 s en el
   servidor; el resto es montar el grafo en el cliente). F1 no tenía objetivo para esto; queda como deuda de F3.
 

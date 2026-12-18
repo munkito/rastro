@@ -79,3 +79,40 @@ describe('installUnboundedLabelGrid', () => {
     expect(() => installUnboundedLabelGrid({})).toThrow(/rejilla de etiquetas/)
   })
 })
+
+describe('UnboundedLabelGrid sin solapes', () => {
+  const grid = (width: (k: string) => number) => {
+    const g = new UnboundedLabelGrid(width)
+    g.resizeAndClear({ width: 800, height: 600 }, 120)
+    return g
+  }
+
+  it('dos etiquetas anchas a la misma altura en celdas vecinas: solo la primera', () => {
+    const g = grid(() => 200)
+    g.add('a', 12, { x: 10, y: 50 })
+    g.add('b', 12, { x: 130, y: 52 })
+    g.organize()
+    expect(g.getLabelsToDisplay(1, 0.35, { x1: 0, y1: 0, x2: 800, y2: 600 })).toEqual(['a'])
+  })
+
+  it('las mismas a distinta altura o con zoom cercano no se pisan y salen las dos', () => {
+    const g = grid(() => 200)
+    g.add('a', 12, { x: 10, y: 50 })
+    g.add('b', 12, { x: 130, y: 90 })
+    g.organize()
+    expect(g.getLabelsToDisplay(1, 0.35, { x1: 0, y1: 0, x2: 800, y2: 600 }).sort()).toEqual(['a', 'b'])
+    const h = grid(() => 200)
+    h.add('a', 12, { x: 10, y: 50 })
+    h.add('b', 12, { x: 130, y: 52 })
+    h.organize()
+    // a zoom 0,25 hay 120 / 0,25 = 480 px de pantalla entre ellas: caben
+    expect(h.getLabelsToDisplay(0.25, 0.35, { x1: 0, y1: 0, x2: 800, y2: 600 }).sort()).toEqual(['a', 'b'])
+  })
+
+  it('ignora nodos sin posición válida', () => {
+    const g = grid(() => 50)
+    g.add('nan', 12, { x: Number.NaN, y: 0 })
+    g.organize()
+    expect(g.getLabelsToDisplay(1, 0.35)).toEqual([])
+  })
+})

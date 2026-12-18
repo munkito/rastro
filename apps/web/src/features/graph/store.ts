@@ -6,7 +6,8 @@ import { attachMirror, newGraph } from './mirror'
 import { GraphEngine } from './sync/engine'
 import type { Notice, SyncStatus } from './sync/engine'
 import { opAddEntities, opAddLinks, opDelete, opUpdateEntity, opUpdateLink } from './sync/ops'
-import { avoidOverlap, buildDetectors, FALLBACK_TYPE, gridPositions, parsePaste, spacingFor } from './paste/detect'
+import { buildDetectors, FALLBACK_TYPE, gridPositions, parsePaste, spacingFor } from './paste/detect'
+import { avoidOverlap } from './paste/placement'
 import type { Detector, ParseResult } from './paste/detect'
 import { uuidv7 } from './sync/uuid7'
 import type { Entity, Link, NewEntity, Transport } from './sync/types'
@@ -52,6 +53,8 @@ export interface GraphStore {
   pending: number
   sync: SyncStatus
   notice: (StoreNotice & { n: number }) | null
+  /** Petición al lienzo de encuadrar estas entidades (un pegado que se apartó fuera de la vista). */
+  focusRequest: { ids: string[]; n: number } | null
   entityCount: number
   linkCount: number
   open(o: OpenOptions): Promise<void>
@@ -127,6 +130,7 @@ export const useGraphStore = create<GraphStore>((set, get) => {
     selection: [],
     linkSel: [],
     anchor: null,
+    focusRequest: null,
     selectMode: false,
     rev: 0,
     detectors: [],
@@ -186,7 +190,7 @@ export const useGraphStore = create<GraphStore>((set, get) => {
       const { engine } = get()
       engine?.moves.dispose()
       if (engine) engine.model.listener = null
-      set({ phase: 'idle', engine: null, selection: [], linkSel: [], anchor: null, editing: null, canUndo: false, canRedo: false, pending: 0 })
+      set({ phase: 'idle', engine: null, selection: [], linkSel: [], anchor: null, editing: null, canUndo: false, canRedo: false, pending: 0, focusRequest: null })
     },
 
     select(ids, mode = 'replace') {
@@ -318,7 +322,9 @@ export const useGraphStore = create<GraphStore>((set, get) => {
       const r = parsePaste(text, get().detectors, get().hasPhrase)
       const spacing = spacingFor(r.items.map((it) => it.value))
       // la rejilla no tapa entidades que ya estaban en el grafo
-      const pos = avoidOverlap(gridPositions(r.items.length, center.x, center.y, spacing), e.model.entities.values(), spacing)
+      const grid = gridPositions(r.items.length, center.x, center.y, spacing)
+      const pos = avoidOverlap(grid, e.model.entities.values(), spacing)
+      const shifted = grid.length > 0 && (pos[0]!.x !== grid[0]!.x || pos[0]!.y !== grid[0]!.y)
       const news: NewEntity[] = r.items.map((it, i) => ({
         tmp_id: uuidv7(), type_id: it.typeId, value: it.value, x: pos[i]!.x, y: pos[i]!.y,
       }))
@@ -326,6 +332,8 @@ export const useGraphStore = create<GraphStore>((set, get) => {
       for (let i = 0; i < news.length; i += PASTE_CHUNK) chunks.push(opAddEntities(news.slice(i, i + PASTE_CHUNK)))
       const ok = chunks.length === 0 || e.submit(chunks)
       if (ok && news.length) set({ selection: news.map((n) => n.tmp_id), linkSel: [], anchor: news[news.length - 1]!.tmp_id })
+      // si el bloque se apartó, la cámara lo sigue para que no quede fuera de la vista
+      if (ok && shifted) set({ focusRequest: { ids: news.map((n) => n.tmp_id), n: (get().focusRequest?.n ?? 0) + 1 } })
       const created = ok ? news.length : 0
       get().flash({ code: 'pasted', created, merged: 0, duplicates: r.duplicates, ignored: r.ignored })
       pasteWatch = { n: noticeN, ids: new Set(news.map((x) => x.tmp_id)), total: created, merged: 0, duplicates: r.duplicates, ignored: r.ignored }

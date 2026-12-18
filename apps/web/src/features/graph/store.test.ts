@@ -132,3 +132,28 @@ describe('store del grafo', () => {
     expect(st().anchor).toBeNull()
   })
 })
+
+describe('pegado que se aparta para no tapar entidades', () => {
+  const st = () => useGraphStore.getState()
+  afterEach(() => st().close())
+  const open = async (x: number, y: number) => {
+    const server = new FakeServer()
+    server.seed([entity('x', { value: 'ya.example', value_norm: 'ya.example', x, y })])
+    await st().open({ transport: server, types: TYPES, icons: {}, readOnly: false })
+  }
+
+  it('si el centro está ocupado, pide al lienzo encuadrar lo pegado', async () => {
+    await open(0, 0)
+    // una sola entidad cae justo en el centro, encima de la que ya estaba
+    st().pasteText('192.0.2.9', { x: 0, y: 0 })
+    const req = st().focusRequest
+    expect(req?.ids).toHaveLength(1)
+    expect(req?.ids).toEqual(st().selection)
+  })
+
+  it('si el centro está libre, la cámara no se mueve', async () => {
+    await open(5000, 5000)
+    st().pasteText('192.0.2.9\nejemplo.org', { x: 0, y: 0 })
+    expect(st().focusRequest).toBeNull()
+  })
+})

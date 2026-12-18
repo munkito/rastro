@@ -115,7 +115,7 @@ export function parsePaste(text: string, detectors: readonly Detector[], hasPhra
 export const MIN_SPACING = 120
 const MAX_SPACING = 280
 /** ≈ ancho de un carácter de la etiqueta (12 px) y holgura del nodo. */
-const CHAR_PX = 6.6
+export const CHAR_PX = 6.6
 const NODE_PAD = 44
 
 /** Separación de la rejilla: al menos `MIN_SPACING`, y más si hay etiquetas largas (con tope). */
@@ -134,37 +134,3 @@ export function gridPositions(n: number, cx: number, cy: number, spacing = MIN_S
   return Array.from({ length: n }, (_, i) => ({ x: x0 + (i % cols) * spacing, y: y0 + Math.floor(i / cols) * spacing }))
 }
 
-/**
- * Desplaza la rejilla como bloque (hacia abajo, fila a fila) hasta que ningún punto quede a menos de
- * `spacing / 2` de un nodo existente, para que el pegado no tape entidades que ya estaban.
- */
-export function avoidOverlap(
-  grid: readonly { x: number; y: number }[],
-  existing: Iterable<{ x: number; y: number }>,
-  spacing: number,
-): { x: number; y: number }[] {
-  if (grid.length === 0) return []
-  const r = spacing / 2
-  const cells = new Map<string, { x: number; y: number }[]>()
-  const key = (cx: number, cy: number) => `${cx},${cy}`
-  for (const p of existing) {
-    const k = key(Math.floor(p.x / r), Math.floor(p.y / r))
-    const bucket = cells.get(k)
-    if (bucket) bucket.push(p)
-    else cells.set(k, [p])
-  }
-  const blocked = (x: number, y: number) => {
-    const cx = Math.floor(x / r)
-    const cy = Math.floor(y / r)
-    for (let i = -1; i <= 1; i++)
-      for (let j = -1; j <= 1; j++)
-        for (const q of cells.get(key(cx + i, cy + j)) ?? []) if (Math.hypot(q.x - x, q.y - y) < r) return true
-    return false
-  }
-  // con 100.000 nodos como mucho, unos cientos de intentos bastan para salir de cualquier grafo
-  for (let step = 0; step < 2000; step++) {
-    const dy = step * r
-    if (grid.every((p) => !blocked(p.x, p.y + dy))) return grid.map((p) => ({ x: p.x, y: p.y + dy }))
-  }
-  return grid.map((p) => ({ ...p }))
-}

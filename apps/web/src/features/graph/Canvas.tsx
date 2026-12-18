@@ -135,6 +135,10 @@ export function Canvas({ apiRef }: { apiRef: MutableRefObject<CanvasApi | null> 
       neighbor,
       reveal,
     }
+    // un pegado que se apartó para no tapar entidades se encuadra (está en el grafo como provisional)
+    const unfocus = useGraphStore.subscribe((s, prev) => {
+      if (s.focusRequest && s.focusRequest !== prev.focusRequest) focus(s.focusRequest.ids.filter((id) => graph.hasNode(id)))
+    })
     const unbind = bindInteractions(sigma, setOverlay)
     const unprobe = installE2eHook(sigma)
     // Tras `resize` hay que pedir un dibujo: sin él el lienzo se queda en blanco al abrir la lista.
@@ -145,6 +149,7 @@ export function Canvas({ apiRef }: { apiRef: MutableRefObject<CanvasApi | null> 
     ro.observe(el)
     force((n) => n + 1)
     return () => {
+      unfocus()
       unbind()
       unprobe()
       ro.disconnect()

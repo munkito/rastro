@@ -138,6 +138,12 @@ async def test_cuota_del_usuario(admin: Client) -> None:
     assert (await start(admin, gid, "demo.x.any", ids)).status_code == 202
     r = await start(admin, gid, "demo.x.any", ids)
     assert (r.status_code, r.json()["detail"], r.json()["info"]) == (429, "quota_exceeded", "day:3")
+    listed = {t["id"]: t for t in (await admin.get("/api/transforms")).json()}
+    assert listed["demo.x.any"]["quota"] == {
+        "daily": 3,
+        "monthly": None,
+        "used": {"day": 2, "month": 2},
+    }
 
 
 async def test_cancelar(admin: Client) -> None:

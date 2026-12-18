@@ -9,7 +9,7 @@ export default defineConfig({
   build: { assetsInlineLimit: 0 },
   server: {
     // `RASTRO_DEV_PROXY=https://localhost` apunta el dev server a la pila de Docker (la usan los E2E)
-    proxy: { '/api': { target: process.env.RASTRO_DEV_PROXY ?? 'http://localhost:8000', changeOrigin: true, secure: false } },
+    proxy: { '/api': { target: process.env.RASTRO_DEV_PROXY ?? 'http://localhost:8000', changeOrigin: true, secure: false, ws: true } },
   },
   test: {
     exclude: ['e2e/**', 'node_modules/**'],

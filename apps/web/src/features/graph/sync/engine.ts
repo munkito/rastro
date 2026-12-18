@@ -178,6 +178,27 @@ export class GraphEngine {
     while (this.running) await this.running
   }
 
+  /**
+   * Trae las operaciones de otros (p. ej. las que aplica un transform, ADR 0004) y las integra
+   * como en un rebase. Si hay un envío en curso no hace nada: su respuesta 409 ya las traerá.
+   */
+  refresh(): Promise<void> {
+    this.chain = this.chain.then(async () => {
+      if (this.running || !this.transport.getOps) return
+      const base = this.version
+      let page: { version: number; ops: { op_id: string; effects: Effect[] }[] }
+      try {
+        page = await this.transport.getOps(base)
+      } catch {
+        return
+      }
+      // mientras tanto pudo empezar un envío o llegar otra respuesta: entonces se descarta
+      if (this.running || this.version !== base || page.version <= base) return
+      this.onConflict(page.version, page.ops)
+    })
+    return this.chain
+  }
+
   // ---- envío ---------------------------------------------------------------------------
 
   private kick(): void {

@@ -7,6 +7,7 @@ un paquete sin fila en `packages` sigue su `enabled_by_default`; un transform si
 
 from collections.abc import Iterable
 from pathlib import Path
+from typing import Any
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -30,6 +31,8 @@ class TransformRegistry:
         self._specs: dict[str, TransformSpec] = {}
         self._package_of: dict[str, str] = {}
         self.package_defaults: dict[str, bool] = {}
+        # id de paquete -> {"name", "version", "sources"} (lo rellena `load_registry`)
+        self.package_info: dict[str, dict[str, Any]] = {}
         for pkg_id, default, specs in packages:
             self.package_defaults[pkg_id] = default
             for s in specs:
@@ -75,6 +78,7 @@ def load_registry(
     """Importa los transforms de todos los paquetes. Lanza `CatalogError` si alguno no valida."""
     root = Path(plugins_dir) if plugins_dir else default_plugins_dir()
     packages = []
+    info: dict[str, dict[str, Any]] = {}
     for d in discover_packages(root):
         pkg = load_manifest(d)
         specs = load_transforms(pkg)
@@ -83,7 +87,13 @@ def load_registry(
         ]
         if unknown:
             raise CatalogError([f"tipo de entidad desconocido en {u}" for u in unknown])
+        info[pkg.id] = {
+            "name": str(pkg.manifest.get("name", pkg.id)),
+            "version": pkg.version,
+            "sources": [str(x["id"]) for x in pkg.manifest.get("sources", []) if "id" in x],
+        }
         packages.append((pkg.id, bool(pkg.manifest.get("enabled_by_default", True)), specs))
     registry = TransformRegistry(catalog, packages)
+    registry.package_info = info
     log.info("transforms.loaded", transforms=len(registry))
     return registry

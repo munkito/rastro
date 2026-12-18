@@ -55,6 +55,10 @@ export interface GraphStore {
   notice: (StoreNotice & { n: number }) | null
   /** Petición al lienzo de encuadrar estas entidades (un pegado que se apartó fuera de la vista). */
   focusRequest: { ids: string[]; n: number } | null
+  /** Entidades recién llegadas de un transform: el lienzo las resalta 600 ms (DESIGN_SYSTEM §6). */
+  pulse: { ids: string[]; n: number } | null
+  /** Trae del servidor lo que aplicó un transform (ADR 0004) y resalta lo nuevo. */
+  refreshFromServer(): Promise<void>
   entityCount: number
   linkCount: number
   open(o: OpenOptions): Promise<void>
@@ -131,6 +135,7 @@ export const useGraphStore = create<GraphStore>((set, get) => {
     linkSel: [],
     anchor: null,
     focusRequest: null,
+    pulse: null,
     selectMode: false,
     rev: 0,
     detectors: [],
@@ -190,7 +195,7 @@ export const useGraphStore = create<GraphStore>((set, get) => {
       const { engine } = get()
       engine?.moves.dispose()
       if (engine) engine.model.listener = null
-      set({ phase: 'idle', engine: null, selection: [], linkSel: [], anchor: null, editing: null, canUndo: false, canRedo: false, pending: 0, focusRequest: null })
+      set({ phase: 'idle', engine: null, selection: [], linkSel: [], anchor: null, editing: null, canUndo: false, canRedo: false, pending: 0, focusRequest: null, pulse: null })
     },
 
     select(ids, mode = 'replace') {
@@ -338,6 +343,16 @@ export const useGraphStore = create<GraphStore>((set, get) => {
       get().flash({ code: 'pasted', created, merged: 0, duplicates: r.duplicates, ignored: r.ignored })
       pasteWatch = { n: noticeN, ids: new Set(news.map((x) => x.tmp_id)), total: created, merged: 0, duplicates: r.duplicates, ignored: r.ignored }
       return r
+    },
+
+    async refreshFromServer() {
+      const e = get().engine
+      if (!e) return
+      const before = new Set(e.model.entities.keys())
+      await e.refresh()
+      if (get().engine !== e) return
+      const ids = [...e.model.entities.keys()].filter((id) => !before.has(id))
+      if (ids.length) set({ pulse: { ids, n: (get().pulse?.n ?? 0) + 1 } })
     },
 
     undo() {

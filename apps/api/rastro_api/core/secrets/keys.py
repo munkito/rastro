@@ -51,6 +51,23 @@ async def store_key(
     return row
 
 
+async def delete_key(
+    db: AsyncSession, *, source_id: str, owner_user_id: uuid.UUID | None = None
+) -> bool:
+    """Borra la clave de una fuente (de la organización si no hay usuario). False si no existe."""
+    owner = (
+        ApiKey.owner_user_id.is_(None)
+        if owner_user_id is None
+        else (ApiKey.owner_user_id == owner_user_id)
+    )
+    row = await db.scalar(select(ApiKey).where(ApiKey.source_id == source_id, owner))
+    if row is None:
+        return False
+    await db.delete(row)
+    await db.flush()
+    return True
+
+
 async def resolve_key(
     db: AsyncSession, master: bytes, source_id: str, user_id: uuid.UUID
 ) -> tuple[uuid.UUID, str] | None:
@@ -93,6 +110,7 @@ async def list_keys(
             "owner_user_id": str(r.owner_user_id) if r.owner_user_id else None,
             "daily_quota": r.daily_quota,
             "monthly_quota": r.monthly_quota,
+            "created_at": r.created_at.isoformat(),
             "updated_at": r.updated_at.isoformat(),
         }
         for r in (await db.scalars(stmt)).all()

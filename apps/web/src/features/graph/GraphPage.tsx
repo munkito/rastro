@@ -23,6 +23,10 @@ import { useGraphStore } from './store'
 import { httpTransport } from './sync/transport'
 import { Toolbar } from './Toolbar'
 import { useGraphShortcuts } from './useGraphShortcuts'
+import { DisclaimerDialog } from '@/features/transforms/DisclaimerDialog'
+import { OutputPanel } from '@/features/transforms/OutputPanel'
+import { TransformMenu } from '@/features/transforms/TransformMenu'
+import { useRuns } from '@/features/transforms/runs'
 
 const toggle =
   'inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-md hover:bg-panel-2 pointer-fine:h-8 pointer-fine:min-h-0 pointer-fine:min-w-8 min-[1200px]:hidden'
@@ -64,6 +68,16 @@ export function GraphPage() {
   const [list, setList] = useState(false)
   const [help, setHelp] = useState(false)
   const [paste, setPaste] = useState(false)
+  const output = useRuns((s) => s.panelOpen)
+  const setOutput = (v: boolean) => useRuns.getState().setPanel(v)
+  // las ejecuciones son de este grafo: al cambiar de grafo se cierran sus WebSocket
+  useEffect(() => {
+    useRuns.getState().bind(graphId)
+    return () => useRuns.getState().bind(null)
+  }, [graphId])
+  const openTransforms = (ids: string[], at: { x: number; y: number }) => {
+    if (ids.length && !useGraphStore.getState().readOnly) useRuns.getState().openMenu({ ...at, ids })
+  }
   const root = useRef<HTMLDivElement>(null)
   const detail = useRef<HTMLElement>(null)
   const name = graphs.data?.find((g) => g.id === graphId)?.name ?? t('graph.canvas')
@@ -89,6 +103,8 @@ export function GraphPage() {
     togglePalette: () => setLeft((v) => !v),
     openHelp: () => setHelp(true),
     openPaste: () => !useGraphStore.getState().readOnly && setPaste(true),
+    openTransforms,
+    toggleOutput: () => setOutput(!useRuns.getState().panelOpen),
     // Intro con una entidad activa: el detalle se abre (si estaba cerrado) y recibe el foco
     openDetail: () => {
       setRight(true)
@@ -138,7 +154,15 @@ export function GraphPage() {
         <p className="p-s6">{t('graph.loading')}</p>
       ) : (
         <>
-          <Toolbar api={() => api.current} list={list} onList={() => setList(!list)} onHelp={() => setHelp(true)} onPaste={() => setPaste(true)} />
+          <Toolbar
+            api={() => api.current}
+            list={list}
+            onList={() => setList(!list)}
+            onHelp={() => setHelp(true)}
+            onPaste={() => setPaste(true)}
+            output={output}
+            onOutput={readOnly ? undefined : () => setOutput(!output)}
+          />
           <div className="relative flex min-h-0 flex-1">
             <aside
               aria-label={t('graph.palette.title')}
@@ -151,7 +175,7 @@ export function GraphPage() {
               <Palette types={types!} disabled={readOnly} onCreate={create} onClose={() => setLeft(false)} />
             </aside>
             <div className="relative min-w-0 flex-1">
-              <Canvas apiRef={api} />
+              <Canvas apiRef={api} onNodeMenu={openTransforms} />
               <NoticeToast />
             </div>
             <aside
@@ -172,6 +196,13 @@ export function GraphPage() {
               <EntityList focusOn={(ids) => api.current?.focus(ids)} onClose={() => setList(false)} />
             </div>
           )}
+          {output && (
+            <div className="h-64 shrink-0 border-t border-line bg-panel">
+              <OutputPanel onClose={() => setOutput(false)} />
+            </div>
+          )}
+          <TransformMenu />
+          <DisclaimerDialog />
           <PasteDialog open={paste} onClose={() => setPaste(false)} center={() => api.current?.center() ?? { x: 0, y: 0 }} />
         </>
       )}

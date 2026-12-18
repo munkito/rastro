@@ -104,7 +104,10 @@ apps/web/src/
       render/           # sigma v4, programas de nodo con atlas de iconos, LOD
       canvas/           # interacción: arrastre, lazo, menú contextual, pegar
       panels/           # detalle, lista virtualizada, salida de transforms
-      sync/             # cliente WebSocket y rebase
+      sync/             # operaciones, rebase y refresh() de las operaciones ajenas (resultados de transforms)
+    transforms/         # menú contextual, aviso de la fuente, panel de salida y estado de las ejecuciones
+                        # (Zustand `useRuns`, un WebSocket por ejecución en /api/ws/runs/{id})
+    admin/              # usuarios, auditoría y administración de transforms, paquetes y claves de API
   ui/                   # tokens.css y componentes propios (estilo shadcn) según DESIGN_SYSTEM
   i18n/es.json, en.json
 ```

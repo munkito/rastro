@@ -8,6 +8,7 @@ import { LoginPage } from '@/features/auth/LoginPage'
 import { canSeeAudit, canSeeUsers, ME_KEY, useMe } from '@/features/auth/useAuth'
 import { AuditPage } from '@/features/admin/AuditPage'
 import { UsersPage } from '@/features/admin/UsersPage'
+import { TransformsAdminPage } from '@/features/admin/TransformsAdminPage'
 import { CaseDetailPage } from '@/features/cases/CaseDetailPage'
 import { CaseFormPage } from '@/features/cases/CaseFormPage'
 import { CasesListPage } from '@/features/cases/CasesListPage'
@@ -92,6 +93,7 @@ export function App() {
           }
         />
         <Route path="/users" element={<Guard allow={canSeeUsers}><UsersPage /></Guard>} />
+        <Route path="/admin/transforms" element={<Guard allow={canSeeUsers}><TransformsAdminPage /></Guard>} />
         <Route path="/audit" element={<Guard allow={canSeeAudit}><AuditPage /></Guard>} />
         <Route path="/account" element={<AccountPage />} />
       </Route>

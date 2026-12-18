@@ -1,0 +1,51 @@
+import { screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { mockFetch, renderApp } from '@/test/utils'
+import { OutputPanel } from './OutputPanel'
+import { useRuns } from './runs'
+import { applyEvent, fromRun } from './runView'
+
+const base = {
+  graph_id: 'g1', transform_id: 'core.dns.domain_to_ipv4', transform_version: '1.0.0', limit: 12, created_at: null,
+  finished: 0, failed: 0,
+}
+
+describe('salida de transforms', () => {
+  afterEach(() => {
+    useRuns.setState({ runs: [] })
+    vi.unstubAllGlobals()
+  })
+
+  it('vacía explica cómo empezar', () => {
+    renderApp(<OutputPanel onClose={() => {}} />)
+    expect(screen.getByText(/Haz clic derecho en una entidad/)).toBeInTheDocument()
+  })
+
+  it('muestra progreso, caché, errores y log, y cancela la que sigue en curso', async () => {
+    let done = fromRun({ ...base, id: 'r1', status: 'running', total: 2, jobs: [
+      { id: 'j1', input_entity_id: 'a', status: 'running', cached: false, results: 0, error: null },
+      { id: 'j2', input_entity_id: 'b', status: 'running', cached: false, results: 0, error: null },
+    ] }, 'A Direcciones IPv4')
+    done = applyEvent(done, { type: 'job', job_id: 'j1', status: 'done', cached: true, results: 3 })
+    done = applyEvent(done, { type: 'job', job_id: 'j2', status: 'error', error: 'crt.sh respondió 502' })
+    done = applyEvent(done, { type: 'done', status: 'done', finished: 2, failed: 1 })
+    const live = fromRun({ ...base, id: 'r2', status: 'running', total: 1, jobs: [
+      { id: 'j3', input_entity_id: 'a', status: 'running', cached: false, results: 0, error: null },
+    ] }, 'RDAP del dominio')
+    useRuns.setState({ runs: [live, done] })
+    const fetch = mockFetch(() => ({ status: 202, body: { status: 'cancelled' } }))
+    const u = userEvent.setup()
+    renderApp(<OutputPanel onClose={() => {}} />)
+    expect(screen.getByText('1 de caché')).toBeInTheDocument()
+    expect(screen.getByText('1 con error')).toBeInTheDocument()
+    expect(screen.getByText('3 resultados')).toBeInTheDocument()
+    expect(screen.getByText('crt.sh respondió 502')).toBeInTheDocument() // con error, el log se abre solo
+    expect(screen.getAllByRole('progressbar')[1]).toHaveAttribute('aria-valuenow', '2')
+    await u.click(screen.getByRole('button', { name: 'Cancelar ejecución' }))
+    expect(String(fetch.mock.calls[0]![0])).toBe('/api/runs/r2/cancel')
+    expect(useRuns.getState().runs[0]!.status).toBe('cancelled')
+    await u.click(screen.getByRole('button', { name: 'Quitar A Direcciones IPv4 de la lista' }))
+    expect(useRuns.getState().runs.map((r) => r.id)).toEqual(['r2'])
+  })
+})

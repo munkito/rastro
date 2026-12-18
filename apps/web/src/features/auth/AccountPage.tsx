@@ -10,6 +10,7 @@ import type { TFunction } from 'i18next'
 import { ApiError } from '@/lib/api'
 import { errorText } from '@/lib/errors'
 import { useFocusFirstInvalid } from '@/lib/useFocusInvalid'
+import { ApiKeysPanel } from '@/features/admin/ApiKeysPanel'
 import { changePassword, mfaEnable, mfaSetup } from './api'
 import { ME_KEY, useMe } from './useAuth'
 
@@ -51,11 +52,7 @@ function MfaPanel() {
     setMissing(false)
     setup.mutate()
   }
-  const passwordError = missing
-    ? t('account.password_required')
-    : setup.error instanceof ApiError && setup.error.code === 'invalid_credentials'
-      ? t('account.password_wrong')
-      : undefined
+  const passwordError = missing ? t('account.password_required') : setup.error instanceof ApiError && setup.error.code === 'invalid_credentials' ? t('account.password_wrong') : undefined
   const submit = (e: FormEvent) => {
     e.preventDefault()
     enable.mutate()
@@ -69,7 +66,16 @@ function MfaPanel() {
           <p className="text-ink-2">{t('account.mfa_help')}</p>
           {!setup.data && (
             <form ref={ref} onSubmit={startSetup} noValidate className="flex max-w-md flex-col gap-s3">
-              <TextInput label={t('account.mfa_password')} hint={t('account.mfa_password_help')} type="password" value={password} error={passwordError} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" required />
+              <TextInput
+                label={t('account.mfa_password')}
+                hint={t('account.mfa_password_help')}
+                type="password"
+                value={password}
+                error={passwordError}
+                onChange={(e) => setPassword(e.target.value)}
+                autoComplete="current-password"
+                required
+              />
               {setup.error && !passwordError ? <Alert>{errorText(t, setup.error)}</Alert> : null}
               <div>
                 <Button type="submit" variant="primary" loading={setup.isPending}>
@@ -89,7 +95,16 @@ function MfaPanel() {
                 <code className="block break-all rounded-sm border border-line bg-panel-2 px-s2 py-s1 font-mono text-13">{setup.data.otpauth_uri}</code>
               </div>
               {/* El formulario de la contraseña desaparece: el foco pasa al campo del código. */}
-              <TextInput label={t('account.mfa_code')} value={code} onChange={(e) => setCode(e.target.value)} inputMode="numeric" autoComplete="one-time-code" required autoFocus className="font-mono" />
+              <TextInput
+                label={t('account.mfa_code')}
+                value={code}
+                onChange={(e) => setCode(e.target.value)}
+                inputMode="numeric"
+                autoComplete="one-time-code"
+                required
+                autoFocus
+                className="font-mono"
+              />
               {enable.error ? <Alert>{errorText(t, enable.error)}</Alert> : null}
               <div>
                 <Button type="submit" variant="primary" loading={enable.isPending}>
@@ -132,7 +147,16 @@ function PasswordPanel() {
     <Panel title={t('account.password_title')}>
       <form ref={ref} onSubmit={submit} noValidate className="flex max-w-md flex-col gap-s3">
         <TextInput label={t('account.current_password')} type="password" value={current} onChange={(e) => setCurrent(e.target.value)} autoComplete="current-password" required />
-        <TextInput label={t('account.new_password')} hint={t('account.password_hint')} type="password" value={next} error={err} onChange={(e) => setNext(e.target.value)} autoComplete="new-password" required />
+        <TextInput
+          label={t('account.new_password')}
+          hint={t('account.password_hint')}
+          type="password"
+          value={next}
+          error={err}
+          onChange={(e) => setNext(e.target.value)}
+          autoComplete="new-password"
+          required
+        />
         {change.error ? <Alert>{reauthError(t, change.error)}</Alert> : null}
         {change.isSuccess ? <Alert kind="ok">{t('account.password_changed')}</Alert> : null}
         <div>
@@ -155,6 +179,7 @@ export function AccountPage() {
       </p>
       <MfaPanel />
       <PasswordPanel />
+      <ApiKeysPanel scope="user" />
     </Page>
   )
 }

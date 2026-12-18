@@ -1,0 +1,81 @@
+import type { JobInfo, RunEvent, RunInfo, RunStatus } from './api'
+
+export const MAX_LOG_LINES = 500
+
+export interface LogLine {
+  n: number
+  jobId: string | null
+  level: 'debug' | 'info' | 'warning' | 'error'
+  message: string
+}
+
+/** Estado de una ejecución en el panel de salida (se reconstruye con los eventos del WebSocket). */
+export interface RunView {
+  id: string
+  transformId: string
+  title: string
+  status: RunStatus
+  total: number
+  finished: number
+  failed: number
+  cached: number
+  results: number
+  jobs: Record<string, JobInfo>
+  logs: LogLine[]
+  /** Se perdió la conexión antes del final: el estado puede no estar al día. */
+  stale: boolean
+}
+
+const FINAL: ReadonlySet<RunStatus> = new Set(['done', 'cancelled', 'error'])
+export const isFinal = (s: RunStatus) => FINAL.has(s)
+
+export function fromRun(run: RunInfo, title: string): RunView {
+  const jobs = Object.fromEntries(run.jobs.map((j) => [j.id, j]))
+  return { ...counts(jobs), id: run.id, transformId: run.transform_id, title, status: run.status, total: run.total, finished: run.finished, failed: run.failed, jobs, logs: [], stale: false }
+}
+
+function counts(jobs: Record<string, JobInfo>) {
+  const list = Object.values(jobs)
+  return { cached: list.filter((j) => j.cached).length, results: list.reduce((n, j) => n + (j.results || 0), 0) }
+}
+
+let logN = 0
+function log(v: RunView, line: Omit<LogLine, 'n'>): LogLine[] {
+  const logs = [...v.logs, { ...line, n: ++logN }]
+  return logs.length > MAX_LOG_LINES ? logs.slice(logs.length - MAX_LOG_LINES) : logs
+}
+
+/** Aplica un evento. Es puro: devuelve otra vista o la misma si no cambia nada. */
+export function applyEvent(v: RunView, ev: RunEvent): RunView {
+  switch (ev.type) {
+    case 'snapshot': {
+      const next = fromRun(ev.run, v.title)
+      return { ...next, logs: v.logs }
+    }
+    case 'job': {
+      const cur = v.jobs[ev.job_id]
+      if (!cur) return v
+      const job: JobInfo = {
+        ...cur,
+        status: ev.status,
+        cached: ev.cached ?? cur.cached,
+        results: ev.results ?? cur.results,
+        error: ev.error ?? (ev.status === 'error' ? cur.error : null),
+      }
+      const jobs = { ...v.jobs, [ev.job_id]: job }
+      const finished = Object.values(jobs).filter((j) => isFinal(j.status)).length
+      const failed = Object.values(jobs).filter((j) => j.status === 'error').length
+      const status: RunStatus = v.status === 'queued' && ev.status === 'running' ? 'running' : v.status
+      const logs = ev.status === 'error' && ev.error ? log(v, { jobId: ev.job_id, level: 'error', message: ev.error }) : v.logs
+      return { ...v, ...counts(jobs), jobs, finished, failed, status, logs }
+    }
+    case 'log':
+      return { ...v, logs: log(v, { jobId: ev.job_id, level: ev.level, message: ev.message }) }
+    case 'done':
+      return { ...v, status: ev.status, finished: ev.finished, failed: ev.failed, stale: false }
+    case 'cancelled':
+      return { ...v, status: 'cancelled' }
+    default:
+      return v
+  }
+}

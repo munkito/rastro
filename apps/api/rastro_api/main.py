@@ -18,7 +18,18 @@ from rastro_api.core.transforms.registry import load_registry
 from rastro_api.db.base import get_engine, init_engine
 from rastro_api.logging_setup import configure_logging, log
 from rastro_api.middleware import JsonDepthLimit, make_middleware
-from rastro_api.routers import audit, auth, cases, catalog, graph_ops, graphs, runs, users, ws
+from rastro_api.routers import (
+    admin_transforms,
+    audit,
+    auth,
+    cases,
+    catalog,
+    graph_ops,
+    graphs,
+    runs,
+    users,
+    ws,
+)
 from rastro_api.settings import get_settings
 
 
@@ -62,7 +73,18 @@ def create_app() -> FastAPI:
         errors = [{"loc": e["loc"], "msg": e["msg"], "type": e["type"]} for e in exc.errors()]
         return JSONResponse({"detail": errors}, status_code=422)
 
-    for module in (auth, users, cases, graphs, graph_ops, audit, catalog, runs, ws):
+    for module in (
+        auth,
+        users,
+        cases,
+        graphs,
+        graph_ops,
+        audit,
+        catalog,
+        runs,
+        admin_transforms,
+        ws,
+    ):
         app.include_router(module.router)
 
     @app.get("/api/health")

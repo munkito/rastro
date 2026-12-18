@@ -22,10 +22,25 @@ function invalidIndex(data: unknown): { index: number; message: string; code?: s
   return { index: -1, message: '' }
 }
 
+const PAGE = 1000
+
 /** Transporte HTTP de docs/api/F1.md §2 y §3. */
 export function httpTransport(graphId: string): Transport {
   return {
     getState: () => api<GraphState>(`/graphs/${graphId}/state`),
+    async getOps(since: number) {
+      const ops: CommittedOp[] = []
+      let version = since
+      for (;;) {
+        const page = await api<{ version: number; ops: CommittedOp[] }>(`/graphs/${graphId}/ops`, {
+          query: { since: version, limit: PAGE },
+        })
+        ops.push(...page.ops)
+        const more = page.ops.length >= PAGE && page.version > version
+        version = page.version
+        if (!more) return { version, ops }
+      }
+    },
     async postOps(baseVersion: number, ops: Op[]): Promise<PostOutcome> {
       try {
         const r = await api<{ version: number; results: OpResult[] }>(`/graphs/${graphId}/ops`, {

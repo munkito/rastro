@@ -28,13 +28,22 @@ export interface CanvasApi {
   neighbor(from: string | null, dir: Dir): string | null
   /** Mueve la vista solo si la entidad queda fuera de ella. */
   reveal(id: string): void
+  /** Posición de la entidad en la ventana (coordenadas de cliente), para anclar un menú. */
+  clientOf?(id: string): Pt | null
 }
 
 /** Cámara por defecto: con 1 unidad = 1 px, el origen del grafo cae en el centro de la vista. */
 const HOME = { x: 0.5, y: 0.5, ratio: 1 } as const
 
 /** Isla de sigma: el grafo de graphology vive en el store y sigma solo lo dibuja. */
-export function Canvas({ apiRef }: { apiRef: MutableRefObject<CanvasApi | null> }) {
+export function Canvas({
+  apiRef,
+  onNodeMenu,
+}: {
+  apiRef: MutableRefObject<CanvasApi | null>
+  /** Clic derecho en una entidad: menú de transforms de la selección (F2-03). */
+  onNodeMenu?: (ids: string[], at: Pt) => void
+}) {
   const { t } = useTranslation()
   const theme = useTheme((s) => s.theme)
   const graph = useGraphStore((s) => s.graph)
@@ -51,6 +60,8 @@ export function Canvas({ apiRef }: { apiRef: MutableRefObject<CanvasApi | null> 
   const litEdges = useRef<string[]>([])
   const [overlay, setOverlay] = useState<Overlay>(null)
   const [, force] = useState(0)
+  const menuRef = useRef(onNodeMenu)
+  menuRef.current = onNodeMenu
 
   useEffect(() => {
     const el = box.current
@@ -124,6 +135,21 @@ export function Canvas({ apiRef }: { apiRef: MutableRefObject<CanvasApi | null> 
         void sigma.getCamera().animate({ x: mid.x, y: mid.y }, { duration })
       } else frame(b, duration)
     }
+    const clientOf = (id: string): Pt | null => {
+      if (!graph.hasNode(id)) return null
+      const p = sigma.graphToViewport({ x: graph.getNodeAttribute(id, 'x') as number, y: graph.getNodeAttribute(id, 'y') as number })
+      const r = el.getBoundingClientRect()
+      return { x: r.left + p.x, y: r.top + p.y }
+    }
+    // clic derecho en una entidad: si no estaba seleccionada, pasa a ser la selección
+    sigma.on('rightClickNode', ({ node, event }) => {
+      event.preventSigmaDefault()
+      const st = useGraphStore.getState()
+      const ids = st.selection.includes(node) ? st.selection : [node]
+      if (!st.selection.includes(node)) st.select([node])
+      const orig = event.original as MouseEvent
+      menuRef.current?.(ids, { x: orig.clientX, y: orig.clientY })
+    })
     fit()
     apiRef.current = {
       zoomIn: () => void sigma.getCamera().zoomIn({ duration: 180 }),
@@ -134,10 +160,27 @@ export function Canvas({ apiRef }: { apiRef: MutableRefObject<CanvasApi | null> 
       fromClient,
       neighbor,
       reveal,
+      clientOf,
     }
     // un pegado que se apartó para no tapar entidades se encuadra (está en el grafo como provisional)
     const unfocus = useGraphStore.subscribe((s, prev) => {
       if (s.focusRequest && s.focusRequest !== prev.focusRequest) focus(s.focusRequest.ids.filter((id) => graph.hasNode(id)))
+    })
+    // resultados nuevos de un transform: resaltado de 600 ms (sin él con movimiento reducido)
+    const timers = new Set<ReturnType<typeof setTimeout>>()
+    const unpulse = useGraphStore.subscribe((s, prev) => {
+      if (!s.pulse || s.pulse === prev.pulse) return
+      if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return
+      const ids = s.pulse.ids.filter((id) => graph.hasNode(id) && !s.selection.includes(id))
+      if (!ids.length) return
+      sigma.setNodesState(ids, { isHighlighted: true })
+      const timer = setTimeout(() => {
+        timers.delete(timer)
+        const sel = new Set(useGraphStore.getState().selection)
+        const off = ids.filter((id) => graph.hasNode(id) && !sel.has(id))
+        if (off.length) sigma.setNodesState(off, { isHighlighted: false })
+      }, PULSE_MS)
+      timers.add(timer)
     })
     const unbind = bindInteractions(sigma, setOverlay)
     const unprobe = installE2eHook(sigma)
@@ -150,6 +193,8 @@ export function Canvas({ apiRef }: { apiRef: MutableRefObject<CanvasApi | null> 
     force((n) => n + 1)
     return () => {
       unfocus()
+      unpulse()
+      timers.forEach(clearTimeout)
       unbind()
       unprobe()
       ro.disconnect()
@@ -199,6 +244,7 @@ export function Canvas({ apiRef }: { apiRef: MutableRefObject<CanvasApi | null> 
       aria-describedby="graph-canvas-hint"
       data-graph-canvas
       onPointerDown={() => wrap.current?.focus({ preventScroll: true })}
+      onContextMenu={(e) => e.preventDefault()}
       onDragOver={(e) => {
         if (e.dataTransfer.types.includes('application/x-rastro-type')) e.preventDefault()
       }}
@@ -239,6 +285,8 @@ export function Canvas({ apiRef }: { apiRef: MutableRefObject<CanvasApi | null> 
     </div>
   )
 }
+
+const PULSE_MS = 600
 
 /** Margen del «ver todo»: el conjunto ocupa ≈ 87 % de la vista. */
 const FIT_MARGIN = 1.15

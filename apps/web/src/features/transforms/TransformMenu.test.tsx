@@ -1,0 +1,128 @@
+import { screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { useGraphStore } from '@/features/graph/store'
+import { FakeServer } from '@/features/graph/sync/fakeServer'
+import { entity } from '@/features/graph/sync/testkit'
+import { TYPES } from '@/features/graph/testTypes'
+import { mockFetch, renderApp } from '@/test/utils'
+import type { TransformInfo } from './api'
+import { DisclaimerDialog } from './DisclaimerDialog'
+import { sockets, useRuns } from './runs'
+import { groupBySet, isInherited, targetsOf, TransformMenu } from './TransformMenu'
+
+const tr = (over: Partial<TransformInfo>): TransformInfo => ({
+  id: 'core.dns.domain_to_ipv4', version: '1.0.0', display_name: 'A Direcciones IPv4', description: '', set: 'core.dns', source: 'DNS',
+  inputs: ['rastro.DNSName'], outputs: ['rastro.IPv4Address'], settings: {}, personal_data: false, disclaimer: null,
+  disclaimer_accepted: false, requires_api_key: null, applies_to: ['rastro.Domain'],
+  quota: { daily: null, monthly: null, used: { day: 0, month: 0 } }, ...over,
+})
+const A = tr({})
+const MX = tr({ id: 'core.dns.domain_to_mx', display_name: 'MX Servidores de correo' })
+const RDAP = tr({
+  id: 'core.rdap.domain', display_name: 'RDAP del dominio', set: 'core.rdap', source: 'RDAP', inputs: ['rastro.Domain'],
+  personal_data: true, disclaimer: 'Condiciones de los registros', requires_api_key: 'x',
+  quota: { daily: 10, monthly: null, used: { day: 4, month: 4 } },
+})
+const RUN = {
+  id: 'r1', graph_id: 'g1', transform_id: A.id, transform_version: '1.0.0', status: 'queued', limit: 12, total: 1, finished: 0,
+  failed: 0, created_at: null, jobs: [{ id: 'j1', input_entity_id: 'a', status: 'queued', cached: false, results: 0, error: null }],
+}
+
+describe('funciones del menú', () => {
+  it('agrupa por set, ordena y filtra', () => {
+    expect(groupBySet([RDAP, MX, A], '').map(([s, l]) => [s, l.map((x) => x.display_name)])).toEqual([
+      ['core.dns', ['A Direcciones IPv4', 'MX Servidores de correo']],
+      ['core.rdap', ['RDAP del dominio']],
+    ])
+    expect(groupBySet([RDAP, MX, A], 'rdap').map(([s]) => s)).toEqual(['core.rdap'])
+  })
+  it('heredado y entidades a las que aplica', () => {
+    expect([isInherited(A), isInherited(RDAP)]).toEqual([true, false])
+    const types: Record<string, string> = { a: 'rastro.Domain', b: 'rastro.IPv4Address' }
+    expect(targetsOf(A, ['a', 'b'], (id) => types[id])).toEqual(['a'])
+  })
+})
+
+describe('menú contextual de transforms', () => {
+  beforeEach(async () => {
+    const server = new FakeServer()
+    server.seed([entity('a'), entity('b', { type_id: 'rastro.IPv4Address', value: '192.0.2.1' })])
+    await useGraphStore.getState().open({ transport: server, types: TYPES, icons: {}, readOnly: false })
+    sockets.make = () => ({ close() {}, onmessage: null, onclose: null }) as unknown as WebSocket
+    useRuns.getState().bind('g1')
+    useRuns.getState().openMenu({ x: 10, y: 10, ids: ['a', 'b'] })
+  })
+  afterEach(() => {
+    useRuns.getState().bind(null)
+    useGraphStore.getState().close()
+    vi.unstubAllGlobals()
+  })
+
+  it('muestra los aplicables con sus marcas y lanza con el límite elegido', async () => {
+    const fetch = mockFetch((url) => {
+      if (url.startsWith('/api/transforms?')) return { body: [A, MX, RDAP] }
+      if (url === '/api/graphs/g1/runs') return { status: 202, body: RUN }
+      return { status: 404 }
+    })
+    const u = userEvent.setup()
+    renderApp(<TransformMenu />)
+    expect(await screen.findByRole('menuitem', { name: /A Direcciones IPv4/ })).toBeInTheDocument()
+    expect(String(fetch.mock.calls[0]![0])).toContain('type=rastro.Domain')
+    expect(screen.getByRole('menuitem', { name: /RDAP del dominio/ })).toHaveAccessibleName(/clave de API.*datos personales/i)
+    expect(screen.getAllByText('heredado')).toHaveLength(2)
+    expect(screen.getByText(/quedan 6 de 10 hoy/)).toBeInTheDocument()
+    expect(screen.getAllByText(/aplica a 1 de 2/).length).toBeGreaterThan(0)
+    await u.selectOptions(screen.getByRole('combobox'), '256')
+    await u.click(screen.getByRole('menuitem', { name: /A Direcciones IPv4/ }))
+    await waitFor(() => expect(useRuns.getState().menu).toBeNull())
+    const post = fetch.mock.calls.find(([url]) => url === '/api/graphs/g1/runs')!
+    expect(JSON.parse(String(post[1]!.body))).toEqual({ transform_id: A.id, entity_ids: ['a'], limit: 256 })
+  })
+
+  it('el teclado recorre los elementos y Escape cierra', async () => {
+    mockFetch(() => ({ body: [A, MX] }))
+    const u = userEvent.setup()
+    renderApp(<TransformMenu />)
+    await screen.findByRole('menuitem', { name: /A Direcciones/ })
+    await u.keyboard('{ArrowDown}')
+    expect(screen.getByRole('menuitem', { name: /Ejecutar los 2/ })).toHaveFocus()
+    await u.keyboard('{ArrowDown}')
+    expect(screen.getByRole('menuitem', { name: /A Direcciones/ })).toHaveFocus()
+    await u.keyboard('{Escape}')
+    expect(useRuns.getState().menu).toBeNull()
+  })
+
+  it('con disclaimer pide aceptarlo y después lanza aceptándolo', async () => {
+    const fetch = mockFetch((url) => {
+      if (url.startsWith('/api/transforms?')) return { body: [RDAP] }
+      if (url === '/api/graphs/g1/runs') return { status: 202, body: { ...RUN, transform_id: RDAP.id } }
+      return { status: 404 }
+    })
+    const u = userEvent.setup()
+    renderApp(
+      <>
+        <TransformMenu />
+        <DisclaimerDialog />
+      </>,
+    )
+    await u.click(await screen.findByRole('menuitem', { name: /RDAP del dominio/ }))
+    expect(await screen.findByRole('dialog')).toHaveTextContent('Condiciones de los registros')
+    await u.click(screen.getByRole('button', { name: 'Aceptar y ejecutar' }))
+    await waitFor(() => expect(useRuns.getState().pendingDisclaimer).toBeNull())
+    const post = fetch.mock.calls.find(([url]) => url === '/api/graphs/g1/runs')!
+    expect(JSON.parse(String(post[1]!.body))).toMatchObject({ transform_id: RDAP.id, entity_ids: ['a'], disclaimer_accepted: true })
+  })
+
+  it('un rechazo se explica sin cerrar el menú', async () => {
+    mockFetch((url) => {
+      if (url.startsWith('/api/transforms?')) return { body: [A] }
+      return { status: 403, body: { detail: 'legal_basis_required', info: '' } }
+    })
+    const u = userEvent.setup()
+    renderApp(<TransformMenu />)
+    await u.click(await screen.findByRole('menuitem', { name: /A Direcciones/ }))
+    expect(await screen.findByRole('alert')).toHaveTextContent(/base jurídica válida/)
+    expect(useRuns.getState().menu).not.toBeNull()
+  })
+})

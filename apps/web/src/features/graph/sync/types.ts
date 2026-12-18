@@ -135,4 +135,6 @@ export type PostOutcome =
 export interface Transport {
   getState(): Promise<GraphState>
   postOps(baseVersion: number, ops: Op[]): Promise<PostOutcome>
+  /** Operaciones confirmadas posteriores a `since` (todas las páginas), p. ej. las de un transform. */
+  getOps?(since: number): Promise<{ version: number; ops: CommittedOp[] }>
 }

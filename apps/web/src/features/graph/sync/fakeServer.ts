@@ -74,6 +74,10 @@ export class FakeServer implements Transport {
     return { kind: 'ok', version: this.version, results: out }
   }
 
+  async getOps(since: number): Promise<{ version: number; ops: CommittedOp[] }> {
+    return { version: this.version, ops: this.log.filter((c) => c.seq > since) }
+  }
+
   /** Como si otro cliente enviara operaciones. */
   external(ops: Op[]): Promise<PostOutcome> {
     return this.postOps(this.version, ops)

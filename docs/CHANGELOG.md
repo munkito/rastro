@@ -7,6 +7,21 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 Plan interno de F2; decisiones en los ADR 0004 (el worker aplica los resultados) y 0005 (normalizadores
 en el núcleo).
 
+### B4 Interfaz (18/12/2026)
+
+- Menú contextual de transforms: clic derecho en una entidad, `Mayús+F10` o tecla de menú. Muestra los transforms aplicables
+  (también por herencia, con la marca «heredado»), agrupados por set con «Ejecutar los N», buscador, límite
+  12/50/256/1.000/10.000, clave de API, datos personales y cuota restante. Los rechazos de la API se explican en el menú.
+- Aviso de la fuente: se acepta una vez por usuario, transform y versión del texto, y queda en la auditoría.
+- Panel «Salida de transforms» (botón de la barra o `O`): estado, progreso, resultados, «de caché», errores, log y cancelar.
+  Un WebSocket por ejecución; los resultados llegan como operaciones del servidor (`engine.refresh()`) y las entidades
+  nuevas se resaltan 600 ms (sin resalte con movimiento reducido).
+- Administración (`/admin/transforms`, solo admin): activar o desactivar paquetes y transforms, ajustes, TTL de caché y
+  timeout; claves de API de la organización con cuotas. «Mis claves de API» en la cuenta. Rutas `/api/admin/transforms`,
+  `/api/admin/packages/{id}`, `/api/admin/transforms/{id}`, `/api/admin/api-keys` y `/api/me/api-keys`, todas auditadas
+  sin valores secretos. La parte de administración la implementó un subagente (Sonnet).
+- E2E `e2e/transforms.spec.ts`: cadena Domain → IPv4 → AS desde el menú, con procedencia en el detalle.
+
 ### B1 Núcleo (18/12/2026)
 
 - SDK: decorador `@transform` que valida la especificación al importar (id `paquete.fuente.accion`, entrada, salidas,

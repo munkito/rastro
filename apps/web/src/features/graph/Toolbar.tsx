@@ -1,4 +1,4 @@
-import { ClipboardPaste, Ellipsis, Keyboard, Link2, List, Maximize, Pin, PinOff, Redo2, SquareDashedMousePointer, Trash2, Undo2, ZoomIn, ZoomOut } from 'lucide-react'
+import { ClipboardPaste, Ellipsis, Keyboard, Link2, List, ListTree, Maximize, Pin, PinOff, Redo2, SquareDashedMousePointer, Trash2, Undo2, ZoomIn, ZoomOut } from 'lucide-react'
 import { useState } from 'react'
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -26,10 +26,14 @@ export function Toolbar({
   onList,
   onHelp,
   onPaste,
+  output = false,
+  onOutput,
 }: {
   api: () => CanvasApi | null
   list: boolean
   onList: () => void
+  output?: boolean
+  onOutput?: () => void
   onHelp: () => void
   onPaste: () => void
 }) {
@@ -115,6 +119,11 @@ export function Toolbar({
         <button type="button" aria-label={t('graph.toolbar.list')} title={t('graph.toolbar.list')} aria-pressed={list} onClick={run(onList)} className={cn(btn, list && 'bg-panel-2')}>
           <List {...ic} />
         </button>
+        {onOutput && (
+          <button type="button" aria-label={t('transforms.open_output')} title={t('transforms.open_output')} aria-pressed={output} onClick={run(onOutput)} className={cn(btn, output && 'bg-panel-2')}>
+            <ListTree {...ic} />
+          </button>
+        )}
         <Tool label={t('graph.toolbar.help')} onClick={run(onHelp)}>
           <Keyboard {...ic} />
         </Tool>

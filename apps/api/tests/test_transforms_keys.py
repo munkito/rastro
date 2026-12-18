@@ -125,7 +125,24 @@ async def test_el_listado_no_lleva_secretos(started_app: None) -> None:
                 "owner_user_id": None,
                 "daily_quota": 5,
                 "monthly_quota": None,
+                "created_at": listed[0]["created_at"],
                 "updated_at": listed[0]["updated_at"],
             }
         ]
         assert SECRET not in repr(listed)
+
+
+async def test_delete_key_borra_solo_la_del_ambito(started_app: None) -> None:
+    async with AsyncSession(get_engine(), expire_on_commit=False) as db:
+        uid = await admin_id(db)
+        await keys.store_key(db, OLD, source_id="dk", secret="org", created_by=uid)
+        await keys.store_key(
+            db, OLD, source_id="dk", secret="mine", created_by=uid, owner_user_id=uid
+        )
+        assert await keys.delete_key(db, source_id="dk", owner_user_id=uid) is True
+        assert await keys.delete_key(db, source_id="dk", owner_user_id=uid) is False
+        found = await keys.resolve_key(db, OLD, "dk", uid)
+        assert found is not None and found[1] == "org"
+        assert await keys.delete_key(db, source_id="dk") is True
+        assert await keys.resolve_key(db, OLD, "dk", uid) is None
+        await db.rollback()

@@ -22,6 +22,8 @@ export type ShortcutId =
   | 'openDetail'
   | 'nextLink'
   | 'prevLink'
+  | 'transforms'
+  | 'toggleOutput'
 
 /** `canvas`: solo con el foco en el lienzo (Intro sobre un botón no debe editar). */
 export type Scope = 'global' | 'canvas'
@@ -55,11 +57,13 @@ export const SHORTCUTS: readonly Shortcut[] = [
   { id: 'toggleList', single: true, combos: ['l'], scope: 'global', group: 'view' },
   { id: 'toggleDetail', single: true, combos: ['d'], scope: 'global', group: 'view' },
   { id: 'togglePalette', single: true, combos: ['b'], scope: 'global', group: 'view' },
+  { id: 'toggleOutput', single: true, combos: ['o'], scope: 'global', group: 'view' },
   // Teclado en el lienzo: flechas al vecino más cercano, Intro al detalle, [ y ] de enlace en enlace.
   { id: 'navigate', combos: ['arrowup', 'arrowdown', 'arrowleft', 'arrowright'], scope: 'canvas', group: 'navigate' },
   { id: 'openDetail', combos: ['enter'], scope: 'canvas', group: 'navigate' },
   { id: 'nextLink', combos: [']'], scope: 'canvas', group: 'navigate' },
   { id: 'prevLink', combos: ['['], scope: 'canvas', group: 'navigate' },
+  { id: 'transforms', combos: ['shift+f10', 'contextmenu'], scope: 'canvas', group: 'navigate' },
 ]
 
 const BY_COMBO = new Map<string, Shortcut>(SHORTCUTS.flatMap((s) => s.combos.map((c) => [c, s] as const)))

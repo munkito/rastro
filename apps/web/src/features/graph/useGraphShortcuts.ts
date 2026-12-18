@@ -16,6 +16,9 @@ export interface PageActions {
   openPaste(): void
   /** Abre el panel de detalle y le da el foco. */
   openDetail?(): void
+  /** Abre el menú de transforms de estas entidades en ese punto de la pantalla. */
+  openTransforms?(ids: string[], at: { x: number; y: number }): void
+  toggleOutput?(): void
 }
 
 /** Entidades a las que apunta la selección: las marcadas y los extremos de los enlaces marcados. */
@@ -65,6 +68,14 @@ export function buildActions(a: PageActions): Partial<Record<ShortcutId, (e: Pic
     openDetail: () => {
       if (st().anchor || st().selection.length || st().linkSel.length) a.openDetail?.()
     },
+    transforms: () => {
+      const ids = selectedEntityIds()
+      const { anchor } = st()
+      const target = ids.length ? ids : anchor ? [anchor] : []
+      const at = target.length ? a.api()?.clientOf?.(anchor && target.includes(anchor) ? anchor : target[0]!) : null
+      if (at) a.openTransforms?.(target, at)
+    },
+    toggleOutput: () => a.toggleOutput?.(),
     nextLink: () => void cycleLink(1),
     prevLink: () => void cycleLink(-1),
   }

@@ -1,4 +1,5 @@
 import { layerImage, TextureManager } from '@sigma/node-image'
+import { installUnboundedLabelGrid, LABEL_DENSITY, LABEL_GRID_CELL } from './labelGrid'
 import Sigma from 'sigma'
 import { extremityArrow, layerFill, sdfCircle } from 'sigma/rendering'
 import type Graph from 'graphology'
@@ -58,7 +59,7 @@ export function createSigma(
   },
 ): Sigma {
   const tm = new TextureManager({ size: { mode: 'force', value: 64 }, correctCentering: false })
-  return new Sigma(graph, container, {
+  const sigma = new Sigma(graph, container, {
     primitives: {
       edges: { extremities: [extremityArrow({ lengthRatio: 7, widthRatio: 5 })] },
       nodes: {
@@ -74,8 +75,8 @@ export function createSigma(
       autoRescale: false,
       renderLabels: true,
       // etiquetas: celdas grandes y poca densidad para que no se solapen (F1, revisión de frontend)
-      labelDensity: 0.35,
-      labelGridCellSize: 190,
+      labelDensity: LABEL_DENSITY,
+      labelGridCellSize: LABEL_GRID_CELL,
       labelRenderedSizeThreshold: 6,
       enableEdgeEvents: false,
       minNodeSize: 1.2,
@@ -89,4 +90,7 @@ export function createSigma(
       getNodeDragPosition: (n: string) => ({ x: graph.getNodeAttribute(n, 'x') as number, y: graph.getNodeAttribute(n, 'y') as number }),
     },
   } as ConstructorParameters<typeof Sigma>[2])
+  installUnboundedLabelGrid(sigma)
+  sigma.refresh()
+  return sigma
 }

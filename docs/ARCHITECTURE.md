@@ -114,7 +114,7 @@ El trabajo pesado (detección al pegar en lotes grandes y, en F3, los layouts) v
 ### 3.3 Paquetes de datos
 
 - `packages/schema`: JSON Schemas (`entity-type`, `package` y, en F2, `transform-manifest`) y `gen_ts.py`, que escribe `apps/web/src/lib/catalog.generated.ts` (`EntityTypeId`, `EntityType`) y falla en CI con `--check` si no está al día. Los YAML de los tipos no viven aquí, sino en el paquete que los define.
-- `plugins/core`: los tipos de entidad base (48 en F1, con iconos Lucide) y los transforms 1–6 en el MVP.
+- `plugins/core`: los tipos de entidad base (48 en F1, con iconos Lucide) y los transforms 1–6 del MVP: 14 transforms en `transforms/dns.py`, `rdap.py`, `crtsh.py`, `internetdb.py` y `ripestat.py`, con `_common.py` (GET con registro de la respuesta en bruto). Solo usan `rastro_sdk` y `ctx.http`; el DNS va por DNS sobre HTTPS para pasar por el cliente anti-SSRF. Sus pruebas (respx, sin red) están en `plugins/core/tests`.
 - `plugins/examples`: el servidor remoto de ejemplo (F6).
 
 ## 4. Despliegue

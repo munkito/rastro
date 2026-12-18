@@ -1,10 +1,42 @@
 id: core
 version: 1.0.0
 contract: 1
-name: Rastro core (tipos de entidad base)
+name: Rastro core (tipos de entidad base y transforms 1–6)
 author: Rastro
 license: MIT
 depends: []
-sources: []
+sources:
+  - id: dns
+    auth: none
+    docs_url: https://developers.cloudflare.com/1.1.1.1/encryption/dns-over-https/
+    license: Sin términos de uso; compromisos de privacidad del resolvedor
+    test_call: core.dns.domain_to_ipv4
+  - id: rdap
+    auth: none
+    docs_url: https://data.iana.org/rdap/
+    license: Términos de cada registro (ARIN, RIPE NCC…), uso técnico y no comercial
+    test_call: core.rdap.ip
+  - id: crtsh
+    auth: none
+    docs_url: https://crt.sh/
+    license: Sin términos publicados
+    test_call: core.crtsh.domain_to_subdomains
+  - id: internetdb
+    auth: none
+    docs_url: https://internetdb.shodan.io/
+    license: Gratis para uso no comercial
+    test_call: core.internetdb.ip
+  - id: ripestat
+    auth: none
+    docs_url: https://stat.ripe.net/docs/data_api
+    license: Términos de RIPEstat; sin redistribución ni uso comercial
+    quota: Registro a partir de 1.000 peticiones diarias; 8 simultáneas
+    test_call: core.ripestat.ip_to_as
+transforms:
+  - transforms/dns.py
+  - transforms/rdap.py
+  - transforms/crtsh.py
+  - transforms/internetdb.py
+  - transforms/ripestat.py
 disclaimer: null
 enabled_by_default: true

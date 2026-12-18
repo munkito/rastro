@@ -24,6 +24,16 @@ en el núcleo).
 - Migración 0005: `packages`, `transform_settings`, `api_keys`, `transform_runs`, `transform_jobs`,
   `transform_cache`, `evidence` y `cases.keep_evidence`.
 
+### B3 Transforms 1–6 (18/12/2026)
+
+- 14 transforms en el paquete `core` (F2-12): DNS por DNS sobre HTTPS (A, AAAA, MX, NS, TXT, CNAME, SOA y PTR, con
+  resolvedor configurable), RDAP de dominio y de IP con el bootstrap de IANA (`personal_data` y disclaimer con los
+  términos de los registros), subdominios por crt.sh, puertos, CVE y nombres de Shodan InternetDB, y AS y prefijos de
+  RIPEstat (`sourceapp=rastro`, aviso si la llamada está obsoleta).
+- Pruebas con respuestas grabadas (respx, sin red) de cada fuente y de la cadena Domain → IPv4 → AS de punta a punta
+  (API, worker, grafo y procedencia).
+- `docs/fuentes.md`: términos de ARIN, de la base de datos de RIPE y estado de crt.sh.
+
 ### B2 Ejecución, cola y WebSocket (18/12/2026)
 
 - `POST /api/graphs/{id}/runs`, `GET /api/runs/{id}`, `POST /api/runs/{id}/cancel` y `GET /api/transforms?type=…`

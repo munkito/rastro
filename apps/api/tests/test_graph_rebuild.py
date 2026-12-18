@@ -123,6 +123,8 @@ def _naive_replay(ops: list[dict[str, Any]]) -> tuple[dict[str, Any], dict[str, 
         for f in c["effects"]:
             if f["kind"] == "entity_upsert":
                 ents[f["entity"]["id"]] = f["entity"]
+            elif f["kind"] == "entity_move":
+                ents[f["id"]] = {**ents[f["id"]], "x": f["x"], "y": f["y"]}
             elif f["kind"] == "entity_delete":
                 del ents[f["id"]]
             elif f["kind"] == "link_upsert":

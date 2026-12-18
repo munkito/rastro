@@ -93,12 +93,14 @@ export class GraphEngine {
 
   async load(): Promise<void> {
     const s = await this.transport.getState()
+    performance.mark('rastro:state') // fases de la apertura: las lee e2e/bench-50k.mjs
     this.pending = []
     this.actions.clear()
     this.undoStack = []
     this.redoStack = []
     this.version = s.version
     this.model.load(s.entities, s.links)
+    performance.mark('rastro:model')
     this.emit()
   }
 
@@ -358,6 +360,12 @@ export class GraphEngine {
           const cur = m.entities.get(e.id)
           if (cur && (this.moves.isDirty(e.id) || this.dragging.has(e.id))) e = { ...e, x: cur.x, y: cur.y }
           m.setEntity(e)
+          break
+        }
+        case 'entity_move': {
+          const cur = m.entities.get(f.id)
+          // lo que se está arrastrando o aún no ha salido manda sobre la posición del servidor
+          if (cur && !this.moves.isDirty(f.id) && !this.dragging.has(f.id)) m.setEntity({ ...cur, x: f.x, y: f.y })
           break
         }
         case 'entity_delete':

@@ -20,7 +20,9 @@ import { PasteDialog } from './paste/PasteDialog'
 import { Palette } from './Palette'
 import { ShortcutHelp } from './ShortcutHelp'
 import { useGraphStore } from './store'
-import { httpTransport } from './sync/transport'
+import { prewarmSigma, releasePrewarmedSigma } from './sigmaConfig'
+import { httpTransport, prefetchState } from './sync/transport'
+import { useTheme } from '@/app/theme'
 import { Toolbar } from './Toolbar'
 import { useGraphShortcuts } from './useGraphShortcuts'
 import { DisclaimerDialog } from '@/features/transforms/DisclaimerDialog'
@@ -85,6 +87,8 @@ export function GraphPage() {
 
   const ready = Boolean(c.data && types && icons.data)
   const editable = c.data ? canEditCase(c.data, role) : false
+  // El estado se pide ya, a la vez que el caso y el catálogo, y no cuando estos llegan.
+  useEffect(() => prefetchState(graphId), [graphId])
   useEffect(() => {
     if (!ready) return
     void useGraphStore.getState().open({
@@ -93,7 +97,12 @@ export function GraphPage() {
       icons: icons.data!,
       readOnly: !editable,
     })
-    return () => useGraphStore.getState().close()
+    // mientras llega el estado, sigma prepara WebGL (≈ 1,5 s que ya no se suman al final)
+    prewarmSigma(useTheme.getState().theme, Object.values(icons.data!))
+    return () => {
+      useGraphStore.getState().close()
+      releasePrewarmedSigma()
+    }
   }, [ready, graphId, editable, types, icons.data])
 
   useGraphShortcuts(root, {

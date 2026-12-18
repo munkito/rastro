@@ -20,6 +20,10 @@ vi.mock('./Canvas', () => ({
   },
 }))
 
+// tampoco hay WebGL para adelantar sigma mientras llega el estado
+const warm = vi.hoisted(() => ({ prewarm: vi.fn(), release: vi.fn() }))
+vi.mock('./sigmaConfig', () => ({ prewarmSigma: warm.prewarm, releasePrewarmedSigma: warm.release }))
+
 const theCase = (my_role: CaseRole): Case => ({
   id: 'c1', name: 'Caso', description: null, purpose: 'x', legal_basis: 'consent', balancing_text: null,
   review_date: null, retention_until: '2999-01-01', status: 'open', tags: [], created_by: 'u1', created_at: '', my_role,
@@ -37,7 +41,18 @@ function backend(role: GlobalRole, myRole: CaseRole) {
     if (url === '/api/cases/c1/graphs') return json([{ id: 'g1', case_id: 'c1', name: 'Mi grafo', version: 0, created_at: '' }])
     if (url === '/api/catalog/entity-types') return json({ version: 'v1', types: TYPES })
     if (url.startsWith('/api/catalog/icons/')) return new Response('<svg stroke="currentColor"></svg>')
-    if (url === '/api/graphs/g1/state') return json(await server.getState())
+    if (url === '/api/graphs/g1/state') {
+      // el cliente pide el estado en filas (docs/api/F1.md §2)
+      if (!String(input).includes('format=columns')) return json({ detail: 'formato' }, 422)
+      const s = await server.getState()
+      const ef = Object.keys(s.entities[0] ?? { id: '' })
+      const lf = Object.keys(s.links[0] ?? { id: '' })
+      return json({
+        version: s.version, format: 'columns',
+        entity_fields: ef, entities: s.entities.map((e) => ef.map((k) => (e as unknown as Record<string, unknown>)[k])),
+        link_fields: lf, links: s.links.map((l) => lf.map((k) => (l as unknown as Record<string, unknown>)[k])),
+      })
+    }
     if (url === '/api/graphs/g1/ops' && init.method === 'POST') {
       const body = JSON.parse(String(init.body)) as { base_version: number; ops: never[] }
       const r = await server.postOps(body.base_version, body.ops)
@@ -73,6 +88,22 @@ describe('GraphPage', () => {
     expect(screen.getByRole('heading', { name: 'Mi grafo' })).toBeInTheDocument()
     expect(screen.getByText('1 entidad, 0 enlaces')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Deshacer' })).toBeDisabled()
+  })
+
+  it('pide el estado en filas sin esperar al caso y adelanta sigma mientras llega', async () => {
+    const { f } = backend('analyst', 'editor')
+    warm.prewarm.mockClear()
+    warm.release.mockClear()
+    const { unmount } = page()
+    const urls = () => f.mock.calls.map(([u]) => String(u))
+    // al montar, antes de que respondan el caso y el catálogo, ya se ha pedido el estado
+    expect(urls()).toContain('/api/graphs/g1/state?format=columns')
+    expect(warm.prewarm).not.toHaveBeenCalled()
+    await screen.findByTestId('canvas')
+    expect(urls().filter((u) => u.startsWith('/api/graphs/g1/state'))).toHaveLength(1)
+    expect(warm.prewarm).toHaveBeenCalledTimes(1)
+    unmount()
+    expect(warm.release).toHaveBeenCalled()
   })
 
   it('Intro sobre un tipo crea la entidad en el centro, la selecciona y la muestra en el detalle', async () => {

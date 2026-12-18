@@ -107,6 +107,7 @@ class GraphState:
         self.op_index = 0
         self.effects: list[Effect] = []
         self._up_e: dict[str, Effect] = {}
+        self._mv_e: dict[str, Effect] = {}
         self._up_l: dict[str, Effect] = {}
         self.batch_records: dict[tuple[str, str], list[dict[str, Any]]] = defaultdict(list)
 
@@ -116,6 +117,7 @@ class GraphState:
         self.op_index = op_index
         self.effects = []
         self._up_e = {}
+        self._mv_e = {}
         self._up_l = {}
 
     def resolve(self, ref: str) -> str:
@@ -196,6 +198,22 @@ class GraphState:
         else:
             fx = {"kind": "entity_upsert", "entity": new, "before": before}
             self._up_e[eid] = fx
+            self.effects.append(fx)
+
+    def move_entity(self, eid: str, x: float, y: float) -> None:
+        """Solo la posición: un `entity_move` con la de antes, no la entidad entera (F1.md §3.2).
+        Mover 50.000 entidades registra ≈ 5 MiB en vez de ≈ 45 MiB."""
+        cur = self.entities[eid]
+        new = {**cur, "x": x, "y": y}
+        self.entities[eid] = new
+        if eid in self._up_e:  # creada o cambiada en esta misma operación: va en su upsert
+            self._up_e[eid]["entity"] = new
+        elif eid in self._mv_e:
+            self._mv_e[eid].update(x=x, y=y)
+        else:
+            fx = {"kind": "entity_move", "id": eid, "x": x, "y": y}
+            fx["before"] = {"x": cur["x"], "y": cur["y"]}
+            self._mv_e[eid] = fx
             self.effects.append(fx)
 
     def drop_entity(self, eid: str) -> None:

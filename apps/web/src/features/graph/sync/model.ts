@@ -23,6 +23,7 @@ export class GraphModel {
     this.byNode.clear()
     for (const e of entities) this.entities.set(e.id, e)
     for (const l of links) this.indexLink(l)
+    performance.mark('rastro:index')
     this.listener?.reset()
   }
 

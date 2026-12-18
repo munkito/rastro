@@ -10,7 +10,7 @@ import uuid
 from collections.abc import Iterable
 from typing import Any, cast
 
-from sqlalchemy import Row, Table, Text, any_, bindparam, delete, func, or_, select
+from sqlalchemy import Row, Table, Text, any_, bindparam, delete, func, or_, select, text
 from sqlalchemy.dialects.postgresql import ARRAY, UUID, insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -183,21 +183,41 @@ def _link_values(graph_id: uuid.UUID, lk: Link) -> dict[str, Any]:
 
 def reduce_effects(
     effects: Iterable[Effect],
-) -> tuple[dict[str, Entity | None], dict[str, Link | None]]:
-    """Estado final de cada entidad y enlace tocado (`None`: borrado), en orden."""
+) -> tuple[dict[str, Entity | None], dict[str, Link | None], dict[str, tuple[float, float]]]:
+    """Estado final de cada entidad y enlace tocado (`None`: borrado), en orden, y la posición
+    final de las entidades que solo se movieron (`entity_move`), que no hace falta reescribir."""
     ents: dict[str, Entity | None] = {}
     links: dict[str, Link | None] = {}
+    moves: dict[str, tuple[float, float]] = {}
     for fx in effects:
         kind = fx["kind"]
         if kind == "entity_upsert":
             ents[fx["entity"]["id"]] = fx["entity"]
+            moves.pop(fx["entity"]["id"], None)
+        elif kind == "entity_move":
+            cur = ents.get(fx["id"])
+            if cur is not None:
+                ents[fx["id"]] = {**cur, "x": fx["x"], "y": fx["y"]}
+            else:
+                moves[fx["id"]] = (fx["x"], fx["y"])
         elif kind == "entity_delete":
             ents[fx["id"]] = None
+            moves.pop(fx["id"], None)
         elif kind == "link_upsert":
             links[fx["link"]["id"]] = fx["link"]
         elif kind == "link_delete":
             links[fx["id"]] = None
-    return ents, links
+    return ents, links, moves
+
+
+# Posiciones en una sola sentencia: tres arrays paralelos, sin una fila de parámetros por entidad.
+_MOVE_SQL = text(
+    """
+UPDATE entities e SET x = v.x, y = v.y
+FROM unnest(CAST(:ids AS uuid[]), CAST(:xs AS float8[]), CAST(:ys AS float8[])) AS v(id, x, y)
+WHERE e.id = v.id AND e.graph_id = :g
+"""
+)
 
 
 async def _upsert(db: AsyncSession, table: Any, rows: list[dict[str, Any]]) -> None:
@@ -214,7 +234,7 @@ async def _upsert(db: AsyncSession, table: Any, rows: list[dict[str, Any]]) -> N
 
 async def apply_effects(db: AsyncSession, graph_id: uuid.UUID, effects: Iterable[Effect]) -> None:
     """Escribe en `entities` y `links` el resultado de aplicar `effects` en orden."""
-    ents, links = reduce_effects(effects)
+    ents, links, moves = reduce_effects(effects)
     dead_links = _uuids(i for i, v in links.items() if v is None)
     dead_ents = _uuids(i for i, v in ents.items() if v is None)
     if dead_links:
@@ -223,3 +243,13 @@ async def apply_effects(db: AsyncSession, graph_id: uuid.UUID, effects: Iterable
         await db.execute(delete(E).where(E.c.graph_id == graph_id, _any(E.c.id, dead_ents)))
     await _upsert(db, E, [_entity_values(graph_id, e) for e in ents.values() if e is not None])
     await _upsert(db, L, [_link_values(graph_id, lk) for lk in links.values() if lk is not None])
+    if moves:
+        await db.execute(
+            _MOVE_SQL,
+            {
+                "ids": [uuid.UUID(i) for i in moves],
+                "xs": [p[0] for p in moves.values()],
+                "ys": [p[1] for p in moves.values()],
+                "g": graph_id,
+            },
+        )

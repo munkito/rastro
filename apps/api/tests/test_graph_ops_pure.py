@@ -311,12 +311,34 @@ def test_delete_missing_is_invalid() -> None:
 
 def test_move_keeps_updated_at() -> None:
     e = make_entity("rastro.Domain", "a.com")
-    [fx] = run(new_state([e]), ("move", {"positions": [{"id": e["id"], "x": 1, "y": 2}]}))
-    assert (fx[0]["entity"]["x"], fx[0]["entity"]["y"], fx[0]["entity"]["updated_at"]) == (
-        1.0,
-        2.0,
-        e["updated_at"],
+    st = new_state([e])
+    [fx] = run(st, ("move", {"positions": [{"id": e["id"], "x": 1, "y": 2}]}))
+    assert fx == [
+        {"kind": "entity_move", "id": e["id"], "x": 1.0, "y": 2.0, "before": {"x": 0.0, "y": 0.0}}
+    ]
+    assert st.entities[e["id"]] == {**e, "x": 1.0, "y": 2.0}  # sin tocar `updated_at`
+
+
+def test_move_twice_in_one_op_keeps_the_first_before() -> None:
+    e = make_entity("rastro.Domain", "a.com", x=5, y=6)
+    pos = [{"id": e["id"], "x": 1, "y": 2}, {"id": e["id"], "x": 3, "y": 4}]
+    [fx] = run(new_state([e]), ("move", {"positions": pos}))
+    assert fx == [
+        {"kind": "entity_move", "id": e["id"], "x": 3.0, "y": 4.0, "before": {"x": 5.0, "y": 6.0}}
+    ]
+
+
+def test_move_without_change_has_no_effect_and_later_ops_see_the_position() -> None:
+    a = make_entity("rastro.Domain", "a.com", x=5, y=6)
+    st = new_state([a])
+    same, moved, upd = run(
+        st,
+        ("move", {"positions": [{"id": a["id"], "x": 5, "y": 6}]}),
+        ("move", {"positions": [{"id": a["id"], "x": 7, "y": 8}]}),
+        ("update_entity", {"id": a["id"], "set": {"note": "n"}}),
     )
+    assert same == [] and [f["kind"] for f in moved] == ["entity_move"]
+    assert (upd[0]["entity"]["x"], upd[0]["entity"]["y"], upd[0]["before"]["x"]) == (7.0, 8.0, 7.0)
 
 
 def test_restore_recreates_and_rejects_existing() -> None:

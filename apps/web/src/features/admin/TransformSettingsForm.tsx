@@ -6,6 +6,7 @@ import { Alert } from '@/ui/Alert'
 import { Button } from '@/ui/Button'
 import { TextInput } from '@/ui/Field'
 import { errorText } from '@/lib/errors'
+import { useFocusFirstInvalid } from '@/lib/useFocusInvalid'
 import { Switch } from './Switch'
 import { patchTransform } from './transformsApi'
 import type { AdminTransform, SettingDecl, SettingValue } from './transformsApi'
@@ -14,7 +15,15 @@ const MAX_TTL = 30 * 24 * 3600
 
 const asText = (v: SettingValue | null | undefined) => (v === null || v === undefined ? '' : String(v))
 
-function intOrNull(raw: string, min: number, max: number): number | null | 'bad' {
+export const MAX_QUOTA = 1_000_000
+
+/** «max_pages» → «Max pages». */
+const humanize = (k: string) => {
+  const w = k.replace(/[_-]+/g, ' ').trim()
+  return w.charAt(0).toUpperCase() + w.slice(1)
+}
+
+export function intOrNull(raw: string, min: number, max: number): number | null | 'bad' {
   const s = raw.trim()
   if (s === '') return null
   const n = Number(s)
@@ -49,6 +58,8 @@ export function TransformSettingsForm({ tr, onDone }: { tr: AdminTransform; onDo
     },
   })
 
+  const { ref, request } = useFocusFirstInvalid()
+
   const submit = (e: FormEvent) => {
     e.preventDefault()
     const found: Record<string, string> = {}
@@ -66,14 +77,17 @@ export function TransformSettingsForm({ tr, onDone }: { tr: AdminTransform; onDo
     }
     const cacheTtl = intOrNull(ttl, 0, MAX_TTL)
     const to = intOrNull(timeout, 1, 300)
-    const d = intOrNull(daily, 1, 1_000_000)
-    const m = intOrNull(monthly, 1, 1_000_000)
-    if (cacheTtl === 'bad') found.ttl = t('admin.transforms.range', { min: 0, max: MAX_TTL })
+    const d = intOrNull(daily, 1, MAX_QUOTA)
+    const m = intOrNull(monthly, 1, MAX_QUOTA)
+    if (cacheTtl === 'bad') found.ttl = t('admin.transforms.range_ttl', { max: MAX_TTL })
     if (to === 'bad') found.timeout = t('admin.transforms.range', { min: 1, max: 300 })
-    if (d === 'bad') found.daily = t('admin.transforms.range', { min: 1, max: '1000000' })
-    if (m === 'bad') found.monthly = t('admin.transforms.range', { min: 1, max: '1000000' })
+    if (d === 'bad') found.daily = t('admin.transforms.range_quota', { max: MAX_QUOTA })
+    if (m === 'bad') found.monthly = t('admin.transforms.range_quota', { max: MAX_QUOTA })
     setErrs(found)
-    if (Object.keys(found).length > 0) return
+    if (Object.keys(found).length > 0) {
+      request()
+      return
+    }
     save.mutate({
       settings,
       cache_ttl: cacheTtl as number | null,
@@ -83,22 +97,24 @@ export function TransformSettingsForm({ tr, onDone }: { tr: AdminTransform; onDo
     })
   }
 
+  const label = (k: string) => t(`admin.transforms.setting.${k}`, { defaultValue: humanize(k) })
+
   return (
-    <form onSubmit={submit} noValidate aria-label={t('admin.transforms.settings_for', { name: tr.display_name })} className="grid gap-s3 sm:grid-cols-2">
+    <form ref={ref} onSubmit={submit} noValidate aria-label={t('admin.transforms.settings_for', { name: tr.display_name })} className="grid gap-s3 sm:grid-cols-2">
       {keys.map((k) => {
         const decl = tr.settings_schema[k] as SettingDecl
         const v = vals[k]
         if (decl.type === 'boolean') {
           return (
             <div key={k} className="sm:col-span-2">
-              <Switch label={k} checked={v === true} onChange={(c) => setVals({ ...vals, [k]: c })} />
+              <Switch label={label(k)} checked={v === true} onChange={(c) => setVals({ ...vals, [k]: c })} />
             </div>
           )
         }
         return (
           <TextInput
             key={k}
-            label={k}
+            label={label(k)}
             hint={decl.description}
             error={errs[`s:${k}`]}
             type={decl.type === 'string' ? 'text' : 'number'}
@@ -126,8 +142,22 @@ export function TransformSettingsForm({ tr, onDone }: { tr: AdminTransform; onDo
         value={timeout}
         onChange={(e) => setTimeoutValue(e.target.value)}
       />
-      <TextInput label={t('admin.transforms.daily_quota')} hint={t('admin.transforms.quota_hint')} error={errs.daily} type="number" value={daily} onChange={(e) => setDaily(e.target.value)} />
-      <TextInput label={t('admin.transforms.monthly_quota')} hint={t('admin.transforms.quota_hint')} error={errs.monthly} type="number" value={monthly} onChange={(e) => setMonthly(e.target.value)} />
+      <TextInput
+        label={t('admin.transforms.daily_quota')}
+        hint={t('admin.transforms.quota_hint')}
+        error={errs.daily}
+        type="number"
+        value={daily}
+        onChange={(e) => setDaily(e.target.value)}
+      />
+      <TextInput
+        label={t('admin.transforms.monthly_quota')}
+        hint={t('admin.transforms.quota_hint')}
+        error={errs.monthly}
+        type="number"
+        value={monthly}
+        onChange={(e) => setMonthly(e.target.value)}
+      />
       {save.error ? <Alert className="sm:col-span-2">{errorText(t, save.error)}</Alert> : null}
       <div className="flex gap-s2 sm:col-span-2">
         <Button type="submit" variant="primary" loading={save.isPending}>

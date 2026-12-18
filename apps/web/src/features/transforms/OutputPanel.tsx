@@ -1,5 +1,5 @@
-import { useState } from 'react'
-import { AlertTriangle, Ban, CheckCircle2, ChevronDown, ChevronRight, CircleDashed, Database, Info, Loader2, WifiOff, X, XCircle } from 'lucide-react'
+import { useEffect, useState } from 'react'
+import { AlertTriangle, Ban, Bug, CheckCircle2, ChevronDown, ChevronRight, CircleDashed, Database, Info, Loader2, WifiOff, X, XCircle } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/ui/Button'
@@ -16,7 +16,7 @@ const STATUS: Record<RunStatus, { Icon: LucideIcon; cls: string }> = {
   cancelled: { Icon: Ban, cls: 'text-ink-2' },
 }
 const LEVEL: Record<LogLine['level'], { Icon: LucideIcon; cls: string }> = {
-  debug: { Icon: Info, cls: 'text-ink-2' },
+  debug: { Icon: Bug, cls: 'text-ink-2' },
   info: { Icon: Info, cls: 'text-info' },
   warning: { Icon: AlertTriangle, cls: 'text-warn' },
   error: { Icon: XCircle, cls: 'text-err' },
@@ -26,9 +26,12 @@ const LEVEL: Record<LogLine['level'], { Icon: LucideIcon; cls: string }> = {
 export function OutputPanel({ onClose }: { onClose: () => void }) {
   const { t } = useTranslation()
   const runs = useRuns((s) => s.runs)
+  // se anuncia solo el estado de la última ejecución, no el log ni los recuentos
+  const last = runs[0]
+  const announce = last ? t('transforms.announce', { name: last.title, status: t(`transforms.status.${last.status}`), count: last.results }) : ''
   return (
     <section aria-labelledby="transforms-output-title" className="flex h-full flex-col">
-      <header className="flex h-9 shrink-0 items-center gap-s2 border-b border-line bg-panel-2 px-s3">
+      <header className="flex min-h-9 shrink-0 items-center gap-s2 border-b border-line bg-panel-2 px-s3">
         <h2 id="transforms-output-title" className="flex-1 text-14 font-semibold">
           {t('transforms.output')}
         </h2>
@@ -36,7 +39,10 @@ export function OutputPanel({ onClose }: { onClose: () => void }) {
           <X size={16} strokeWidth={1.75} aria-hidden />
         </button>
       </header>
-      <div aria-live="polite" className="min-h-0 flex-1 overflow-y-auto">
+      <p aria-live="polite" className="sr-only">
+        {announce}
+      </p>
+      <div className="min-h-0 flex-1 overflow-y-auto">
         {runs.length === 0 ? (
           <p className="p-s3 text-14 text-ink-2">{t('transforms.output_empty')}</p>
         ) : (
@@ -54,6 +60,11 @@ export function OutputPanel({ onClose }: { onClose: () => void }) {
 function RunRow({ r }: { r: RunView }) {
   const { t } = useTranslation()
   const [open, setOpen] = useState(r.logs.length > 0 && r.failed > 0)
+  const final = isFinal(r.status)
+  // al terminar con errores, el log se despliega solo
+  useEffect(() => {
+    if (final && r.failed > 0 && r.logs.length > 0) setOpen(true)
+  }, [final, r.failed, r.logs.length])
   const [cancelling, setCancelling] = useState(false)
   const { Icon, cls } = STATUS[r.status]
   const pct = r.total ? Math.round((100 * r.finished) / r.total) : 0
@@ -76,6 +87,7 @@ function RunRow({ r }: { r: RunView }) {
           <Button
             variant="ghost"
             loading={cancelling}
+            aria-label={`${t('transforms.cancel')}: ${r.title}`}
             onClick={async () => {
               setCancelling(true)
               try {
@@ -94,7 +106,7 @@ function RunRow({ r }: { r: RunView }) {
           </button>
         )}
       </div>
-      <div className="mt-s1 flex items-center gap-s3 pl-s6 text-13 text-ink-2">
+      <div className="mt-s1 flex min-w-0 flex-wrap items-center gap-x-s3 gap-y-s1 pl-s6 text-13 text-ink-2">
         <div
           role="progressbar"
           aria-label={t('transforms.progress_of', { name: r.title })}

@@ -104,7 +104,7 @@ export function GraphPage() {
     openHelp: () => setHelp(true),
     openPaste: () => !useGraphStore.getState().readOnly && setPaste(true),
     openTransforms,
-    toggleOutput: () => setOutput(!useRuns.getState().panelOpen),
+    toggleOutput: () => !useGraphStore.getState().readOnly && setOutput(!useRuns.getState().panelOpen),
     // Intro con una entidad activa: el detalle se abre (si estaba cerrado) y recibe el foco
     openDetail: () => {
       setRight(true)
@@ -162,6 +162,7 @@ export function GraphPage() {
             onPaste={() => setPaste(true)}
             output={output}
             onOutput={readOnly ? undefined : () => setOutput(!output)}
+            onTransforms={readOnly ? undefined : (at) => openTransforms(useGraphStore.getState().selection, at)}
           />
           <div className="relative flex min-h-0 flex-1">
             <aside

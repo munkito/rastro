@@ -21,6 +21,13 @@ en el núcleo).
   `/api/admin/packages/{id}`, `/api/admin/transforms/{id}`, `/api/admin/api-keys` y `/api/me/api-keys`, todas auditadas
   sin valores secretos. La parte de administración la implementó un subagente (Sonnet).
 - E2E `e2e/transforms.spec.ts`: cadena Domain → IPv4 → AS desde el menú, con procedencia en el detalle.
+- Revisión de frontend por un agente separado (Sonnet, criterios de `ui-ux-pro-max` e `impeccable` aplicados a mano contra
+  DESIGN_SYSTEM): 31 hallazgos, 0 P0 y 8 P1. Corregidos: foco visible y tabindex itinerante en el menú, `aria-disabled` en
+  vez de `disabled`, Escape y Tab cierran, objetivos de 44 px, error de carga con «Reintentar», cuota agotada marcada,
+  botón «Transforms de la selección» en la barra (vía táctil), panel sin desbordar a 375 px, anuncios `aria-live` acotados,
+  cancelar con nombre, icono propio por nivel de log; en administración, interruptor real con estado visible, bloqueo
+  por fila, validación de cuotas, etiquetas de ajustes legibles y «Set» como término único. Sin cambiar: el estado
+  `aria-pressed` de los botones de la barra sigue el patrón existente de «Lista» (`bg-panel-2`).
 - Corregido: lo que salía de la caché perdía el SHA-256 y la URL de la procedencia. La caché guarda ahora la huella
   de cada respuesta (nunca el cuerpo), con formato `{"results", "raws"}`; el formato anterior se sigue leyendo.
 

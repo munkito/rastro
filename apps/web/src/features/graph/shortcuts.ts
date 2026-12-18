@@ -99,6 +99,7 @@ export function formatCombo(combo: string, lang: string): string {
     arrowdown: ['↓', '↓'],
     arrowleft: ['←', '←'],
     arrowright: ['→', '→'],
+    contextmenu: ['Tecla de menú', 'Menu key'],
   }
   const i = lang === 'en' ? 1 : 0
   return combo

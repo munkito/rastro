@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Lock, ShieldAlert } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
@@ -13,6 +13,7 @@ import { listAdminTransforms, patchTransform, setPackage } from './transformsApi
 import type { AdminTransform } from './transformsApi'
 
 const QK = ['admin-transforms']
+const chip = 'inline-flex items-center gap-s1 rounded-sm border border-line px-s2 text-13'
 
 function groupBySet(items: AdminTransform[]): [string, AdminTransform[]][] {
   const map = new Map<string, AdminTransform[]>()
@@ -35,10 +36,27 @@ export function TransformsAdminPage() {
     onSettled: refresh,
   })
   const error = data.error ?? togglePkg.error ?? toggleTr.error
+  const errRef = useRef<HTMLDivElement>(null)
+  const toggleError = togglePkg.error ?? toggleTr.error
+  useEffect(() => {
+    if (toggleError) errRef.current?.focus()
+  }, [toggleError])
+  const busyPkg = togglePkg.isPending ? togglePkg.variables?.id : undefined
+  const busyTr = toggleTr.isPending ? toggleTr.variables?.id : undefined
 
   return (
     <Page title={t('admin.transforms.title')}>
-      {error ? <Alert className="mb-s4">{errorText(t, error)}</Alert> : null}
+      {error ? (
+        <div ref={errRef} tabIndex={-1} className="mb-s4 outline-none">
+          <Alert>{errorText(t, error)}</Alert>
+        </div>
+      ) : null}
+      {data.isLoading && (
+        <p role="status" aria-busy="true" className="mb-s4 text-14 text-ink-2">
+          {t('common.loading')}
+        </p>
+      )}
+      {data.data && data.data.packages.length === 0 && <p className="mb-s4 text-14 text-ink-2">{t('admin.transforms.empty')}</p>}
       {data.data && (
         <>
           <Panel title={t('admin.transforms.packages')}>
@@ -56,7 +74,7 @@ export function TransformsAdminPage() {
                       name: p.name,
                     })}
                     checked={p.enabled}
-                    disabled={togglePkg.isPending}
+                    busy={busyPkg === p.id}
                     onChange={(on) => togglePkg.mutate({ id: p.id, on })}
                   />
                 </li>
@@ -93,7 +111,7 @@ export function TransformsAdminPage() {
                             onToggle={(on) => toggleTr.mutate({ id: tr.id, on })}
                             onEdit={() => setEditing(editing === tr.id ? null : tr.id)}
                             onDone={() => setEditing(null)}
-                            busy={toggleTr.isPending}
+                            busy={busyTr === tr.id}
                           />
                         ))}
                       </tbody>
@@ -122,10 +140,11 @@ function TransformRow(p: { tr: AdminTransform; open: boolean; busy: boolean; onT
         </td>
         <td className={`${td} font-mono`}>{tr.source}</td>
         <td className={td}>
-          <span className="inline-flex items-center gap-s2">
+          <span className="inline-flex flex-wrap items-center gap-s2">
             {tr.requires_api_key && (
-              <span className="inline-flex items-center gap-s1 text-13">
+              <span className={chip}>
                 <Lock size={16} strokeWidth={1.75} aria-hidden />
+                <span aria-hidden>{t('admin.transforms.chip_key')}</span>
                 <span className="sr-only">
                   {t('admin.transforms.needs_key', {
                     source: tr.requires_api_key,
@@ -134,8 +153,9 @@ function TransformRow(p: { tr: AdminTransform; open: boolean; busy: boolean; onT
               </span>
             )}
             {tr.personal_data && (
-              <span className="inline-flex items-center gap-s1 text-13">
-                <ShieldAlert size={16} strokeWidth={1.75} aria-hidden />
+              <span className={chip}>
+                <ShieldAlert size={16} strokeWidth={1.75} className="text-warn" aria-hidden />
+                <span aria-hidden>{t('admin.transforms.chip_personal')}</span>
                 <span className="sr-only">{t('admin.transforms.personal_data')}</span>
               </span>
             )}
@@ -147,8 +167,9 @@ function TransformRow(p: { tr: AdminTransform; open: boolean; busy: boolean; onT
               name: tr.display_name,
             })}
             hideLabel
+            showState
             checked={tr.own_enabled}
-            disabled={p.busy}
+            busy={p.busy}
             onChange={p.onToggle}
           />
         </td>

@@ -19,7 +19,7 @@ describe('salida de transforms', () => {
 
   it('vacía explica cómo empezar', () => {
     renderApp(<OutputPanel onClose={() => {}} />)
-    expect(screen.getByText(/Haz clic derecho en una entidad/)).toBeInTheDocument()
+    expect(screen.getByText(/Selecciona una entidad y usa el botón «Transforms»/)).toBeInTheDocument()
   })
 
   it('muestra progreso, caché, errores y log, y cancela la que sigue en curso', async () => {
@@ -42,7 +42,7 @@ describe('salida de transforms', () => {
     expect(screen.getByText('3 resultados')).toBeInTheDocument()
     expect(screen.getByText('crt.sh respondió 502')).toBeInTheDocument() // con error, el log se abre solo
     expect(screen.getAllByRole('progressbar')[1]).toHaveAttribute('aria-valuenow', '2')
-    await u.click(screen.getByRole('button', { name: 'Cancelar ejecución' }))
+    await u.click(screen.getByRole('button', { name: 'Cancelar ejecución: RDAP del dominio' }))
     expect(String(fetch.mock.calls[0]![0])).toBe('/api/runs/r2/cancel')
     expect(useRuns.getState().runs[0]!.status).toBe('cancelled')
     await u.click(screen.getByRole('button', { name: 'Quitar A Direcciones IPv4 de la lista' }))

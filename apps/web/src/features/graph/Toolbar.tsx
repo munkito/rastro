@@ -1,4 +1,4 @@
-import { ClipboardPaste, Ellipsis, Keyboard, Link2, List, ListTree, Maximize, Pin, PinOff, Redo2, SquareDashedMousePointer, Trash2, Undo2, ZoomIn, ZoomOut } from 'lucide-react'
+import { ClipboardPaste, Ellipsis, Workflow, Keyboard, Link2, List, ListTree, Maximize, Pin, PinOff, Redo2, SquareDashedMousePointer, Trash2, Undo2, ZoomIn, ZoomOut } from 'lucide-react'
 import { useState } from 'react'
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -28,6 +28,7 @@ export function Toolbar({
   onPaste,
   output = false,
   onOutput,
+  onTransforms,
 }: {
   api: () => CanvasApi | null
   list: boolean
@@ -36,6 +37,8 @@ export function Toolbar({
   onOutput?: () => void
   onHelp: () => void
   onPaste: () => void
+  /** Abre el menú de transforms de la selección, anclado al botón (para táctil y descubrimiento). */
+  onTransforms?: (at: { x: number; y: number }) => void
 }) {
   const { t } = useTranslation()
   const s = useGraphStore()
@@ -119,6 +122,23 @@ export function Toolbar({
         <button type="button" aria-label={t('graph.toolbar.list')} title={t('graph.toolbar.list')} aria-pressed={list} onClick={run(onList)} className={cn(btn, list && 'bg-panel-2')}>
           <List {...ic} />
         </button>
+        {onTransforms && (
+          <button
+            type="button"
+            aria-label={t('transforms.open_menu')}
+            title={t('transforms.open_menu')}
+            aria-haspopup="dialog"
+            disabled={!hasSel}
+            onClick={(e) => {
+              const r = e.currentTarget.getBoundingClientRect()
+              setMore(false)
+              onTransforms({ x: r.left, y: r.bottom + 4 })
+            }}
+            className={btn}
+          >
+            <Workflow {...ic} />
+          </button>
+        )}
         {onOutput && (
           <button type="button" aria-label={t('transforms.open_output')} title={t('transforms.open_output')} aria-pressed={output} onClick={run(onOutput)} className={cn(btn, output && 'bg-panel-2')}>
             <ListTree {...ic} />

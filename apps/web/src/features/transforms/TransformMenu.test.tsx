@@ -125,4 +125,45 @@ describe('menú contextual de transforms', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(/base jurídica válida/)
     expect(useRuns.getState().menu).not.toBeNull()
   })
+
+  it('sin cuota hoy, el transform se marca y no se lanza', async () => {
+    const spent = { ...RDAP, disclaimer: null, quota: { daily: 4, monthly: null, used: { day: 4, month: 4 } } }
+    const fetch = mockFetch(() => ({ body: [spent] }))
+    const u = userEvent.setup()
+    renderApp(<TransformMenu />)
+    const item = await screen.findByRole('menuitem', { name: /RDAP del dominio/ })
+    expect(item).toHaveAttribute('aria-disabled', 'true')
+    expect(item).toHaveTextContent('Cuota de hoy agotada')
+    await u.click(item)
+    expect(fetch.mock.calls.some(([url]) => url === '/api/graphs/g1/runs')).toBe(false)
+  })
+
+  it('si la lista no carga, lo explica y deja reintentar', async () => {
+    let fail = true
+    mockFetch(() => (fail ? { status: 500, body: { detail: 'x' } } : { body: [A] }))
+    const u = userEvent.setup()
+    renderApp(<TransformMenu />)
+    expect(await screen.findByText(/No se pudo cargar la lista de transforms/)).toBeInTheDocument()
+    fail = false
+    await u.click(screen.getByRole('button', { name: 'Reintentar' }))
+    expect(await screen.findByRole('menuitem', { name: /A Direcciones/ })).toBeInTheDocument()
+  })
+
+  it('un solo elemento del menú es tabulable y Tab fuera lo cierra', async () => {
+    mockFetch(() => ({ body: [A, MX] }))
+    const u = userEvent.setup()
+    renderApp(
+      <>
+        <TransformMenu />
+        <button type="button">fuera</button>
+      </>,
+    )
+    await screen.findByRole('menuitem', { name: /A Direcciones/ })
+    const tabbable = screen.getAllByRole('menuitem').filter((el) => el.tabIndex === 0)
+    expect(tabbable).toHaveLength(1)
+    expect(screen.getByRole('searchbox')).toHaveFocus()
+    await u.tab({ shift: true }) // el menú va en un portal al final: hacia atrás se sale de él
+    expect(screen.getByRole('button', { name: 'fuera' })).toHaveFocus()
+    await waitFor(() => expect(useRuns.getState().menu).toBeNull())
+  })
 })

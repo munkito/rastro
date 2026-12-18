@@ -30,14 +30,16 @@ export function DisclaimerDialog() {
     }
   }
   return (
-    <Dialog open={pending !== null} title={t('transforms.disclaimer_title', { name: pending?.t.display_name ?? '' })} onClose={close}>
+    <Dialog open={pending !== null} title={t('transforms.disclaimer_title', { name: pending?.t.display_name ?? '' })} onClose={() => !busy && close()}>
       <div className="grid gap-s4">
         <p className="whitespace-pre-line text-14">{pending?.t.disclaimer}</p>
         {pending?.t.personal_data && <Alert kind="info">{t('transforms.personal_data_hint')}</Alert>}
         <p className="text-13 text-ink-2">{t('transforms.disclaimer_once')}</p>
         {error && <Alert>{error}</Alert>}
         <div className="flex justify-end gap-s2">
-          <Button onClick={close}>{t('common.cancel')}</Button>
+          <Button onClick={close} disabled={busy}>
+            {t('common.cancel')}
+          </Button>
           <Button variant="primary" loading={busy} onClick={() => void accept()}>
             {t('transforms.accept_run')}
           </Button>

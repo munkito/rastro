@@ -66,9 +66,9 @@ El cliente recorre las expresiones `regex_detect` del catálogo, ordenadas de m�
 ### 2.5 Ejecutar un transform (cadena Domain → IP → AS)
 1. Clic derecho, elegir transform y límite. El cliente llama a `POST /runs` con las entidades, el transform y los settings.
 2. La API comprueba permisos, `personal_data` frente a la base jurídica del caso, cuota y disclaimer aceptado. Crea `transform_runs` (estado `queued`), audita y encola un job arq por entidad.
-3. El worker consulta la caché por (transform, versión, valor normalizado, hash de settings). Si acierta, devuelve el resultado guardado y lo marca como `cached`.
+3. El worker consulta la caché (PostgreSQL, TTL 24 h por defecto) por (transform, versión, valor normalizado, hash de settings). Si acierta, devuelve el resultado guardado y lo marca como `cached`.
 4. Si no acierta, ejecuta el transform con su `TransformContext`. El cliente HTTP aplica la protección SSRF, el rate limit y los reintentos. `ctx.raw()` calcula el SHA-256 y, si el caso conserva evidencias, guarda la respuesta comprimida.
-5. El worker publica cada lote de resultados en el canal Redis `run:{run_id}`. La API los convierte en operaciones `add_entities` y `add_links` con autor `transform:{id}@{versión}` y `provenance`, aplica la fusión en el servidor, persiste y difunde por WebSocket.
+5. El worker aplica cada lote con el motor de operaciones (`add_entities` y `add_links`, autor `transform:{id}@{versión}`, fusión en el servidor) y escribe la `provenance` en la misma transacción. Después publica los efectos en el canal Redis `run:{run_id}` y la API los retransmite por WebSocket ([ADR 0004](adr/0004-el-worker-aplica-resultados.md)).
 6. El cliente inserta según llegan. El panel de salida muestra el progreso, los logs y los errores.
 7. Cancelar pone una marca en Redis. El transform la consulta (cancelación cooperativa) y, al vencer el timeout, el job se aborta.
 

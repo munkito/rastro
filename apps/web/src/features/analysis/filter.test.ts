@@ -103,4 +103,8 @@ describe('búsqueda en el grafo (F3a-06)', () => {
   it('un peso que no es un número se explica', () => {
     expect(compileFilter({ mode: 'and', conds: [{ kind: 'weight', min: NaN }] })).toEqual({ ok: false, error: { index: 0, code: 'number_invalid' } })
   })
+  it('fechas de procedencia al revés se entienden como el mismo intervalo', () => {
+    const c = compileFilter({ mode: 'and', conds: [{ kind: 'provDate', from: '2026-12-31', to: '2026-01-01' }] })
+    expect(c.ok && c.test({ id: 'a', type_id: 't', value: '', properties: {}, bookmark: null, weight: 0, provenance: [{ executed_at: '2026-06-01T10:00:00Z' }] })).toBe(true)
+  })
 })

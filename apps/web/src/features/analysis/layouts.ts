@@ -19,12 +19,16 @@ export type Positions = Map<string, { x: number; y: number }>
 
 /** Separación entre nodos vecinos en los layouts geométricos (unidades del grafo = px a zoom 1). */
 export const SPACING = 70
+/** Más allá de esto una coordenada se trata como rota (el lienzo no llega ni de lejos). */
+export const COORD_MAX = 1e7
 
 export function centroid(nodes: Iterable<{ x: number; y: number }>): { x: number; y: number } {
   let sx = 0
   let sy = 0
   let n = 0
   for (const p of nodes) {
+    // una coordenada rota (NaN, infinita o absurda) no arrastra a las demás
+    if (!Number.isFinite(p.x) || !Number.isFinite(p.y) || Math.abs(p.x) > COORD_MAX || Math.abs(p.y) > COORD_MAX) continue
     sx += p.x
     sy += p.y
     n++

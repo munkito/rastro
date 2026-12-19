@@ -80,6 +80,7 @@ const id = Object.fromEntries(state.entities.map((e) => [e.value, e.id]))
 const links = L.map(([a, b], i) => ({ tmp_id: `l${i}`, source_id: id[a], target_id: id[b] }))
 await ok(await req.post(`/api/graphs/${gid}/ops`, { headers: CSRF, data: { base_version: state.version, ops: [{ op_id: randomUUID(), type: 'add_links', payload: { links } }] } }), 'enlaces')
 
+const status = (p) => p.getByRole('group', { name: 'Estado del análisis' })
 const canvas = () => page.locator('[data-graph-canvas]')
 async function click(value, modifiers = []) {
   const b = await canvas().boundingBox()
@@ -107,7 +108,7 @@ await page.waitForTimeout(1500)
 // 1. Layout jerárquico (todo el grafo) y deshacer de una vez
 await page.getByRole('button', { name: 'Distribuir' }).click()
 await page.getByRole('menuitem', { name: 'Jerárquico' }).click()
-await page.getByText(/entidades colocadas/).waitFor({ timeout: 30000 })
+await status(page).getByText(/entidades colocadas/).waitFor({ timeout: 30000 })
 await fit()
 await shot('01-jerarquico.png')
 
@@ -116,14 +117,14 @@ await click('example.com')
 await page.getByRole('button', { name: 'Analizar' }).click()
 await shot('02-menu-analizar.png')
 await page.getByRole('menuitem', { name: 'Hijos' }).click()
-await page.getByText(/entidades seleccionadas/).waitFor()
+await status(page).getByText(/entidades seleccionadas/).waitFor()
 
 // 3. Camino más corto entre example.org y admin@example.com
 await click('example.org')
 await click('admin@example.com', ['Control'])
 await page.getByRole('button', { name: 'Analizar' }).click()
-await page.getByRole('menuitem', { name: 'Camino más corto entre las dos' }).click()
-await page.getByText(/Camino de \d+ saltos resaltado/).waitFor()
+await page.getByRole('menuitem', { name: 'Camino más corto entre las 2 seleccionadas' }).click()
+await status(page).getByText(/Camino de \d+ saltos resaltado/).waitFor()
 await shot('03-camino.png')
 await page.getByRole('button', { name: 'Quitar el resaltado' }).click()
 
@@ -145,7 +146,7 @@ await page.getByLabel('Tipo (condición 1)').selectOption({ label: 'Dirección I
   const opts = await page.getByLabel('Tipo (condición 1)').locator('option').allTextContents()
   await page.getByLabel('Tipo (condición 1)').selectOption({ label: opts.find((o) => /IPv4/.test(o)) })
 })
-await page.getByRole('button', { name: 'Ocultar el resto' }).click()
+await page.getByRole('button', { name: 'Aislar' }).click()
 await fit()
 await shot('06-aislado.png')
 await page.getByRole('button', { name: 'Mostrar todo' }).click()
@@ -153,7 +154,7 @@ await page.getByRole('button', { name: 'Mostrar todo' }).click()
 // 7. Orgánico y tema claro
 await page.getByRole('button', { name: 'Distribuir' }).click()
 await page.getByRole('menuitem', { name: 'Orgánico' }).click()
-await page.getByText(/entidades colocadas/).waitFor({ timeout: 30000 })
+await status(page).getByText(/entidades colocadas/).waitFor({ timeout: 30000 })
 await fit()
 await shot('07-organico.png')
 

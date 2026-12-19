@@ -624,12 +624,12 @@
       "parents": "Parents",
       "children": "Children",
       "neighbors": "Neighbors",
-      "hops": "Neighbors within N hops…",
-      "sameType": "All of the same type",
+      "hops": "Neighbors up to N hops…",
+      "sameType": "All entities of the same type",
       "invert": "Invert selection"
     },
     "path": {
-      "any": "Shortest path between the two",
+      "any": "Shortest path between the 2 selected",
       "directed": "Shortest path following direction"
     },
     "view": {
@@ -649,7 +649,9 @@
       "none": "No results",
       "prev": "Previous match",
       "next": "Next match",
-      "close": "Close search"
+      "close": "Close search",
+      "count_total_one": "1 match",
+      "count_total_other": "{{count}} matches"
     },
     "filter": {
       "open": "Filter…",
@@ -662,7 +664,7 @@
       "add": "Add condition",
       "mark": "Highlight",
       "select": "Select",
-      "isolate": "Hide the rest",
+      "isolate": "Isolate",
       "kind": {
         "type": "Type",
         "prop": "Property",
@@ -697,11 +699,12 @@
         "regex_invalid": "The regular expression is not valid.",
         "regex_long": "The regular expression is longer than 200 characters.",
         "number_invalid": "Enter a number.",
-        "date_invalid": "Enter a valid date."
+        "date_invalid": "Enter a valid date.",
+        "cond_invalid": "This condition is not valid."
       }
     },
     "hops": {
-      "title": "Neighbors within N hops",
+      "title": "Neighbors up to N hops",
       "label": "Hops (1 to 10)",
       "error": "Enter a whole number from 1 to {{max}}.",
       "apply": "Select"
@@ -735,7 +738,7 @@
       "orthogonal": "Orthogonal",
       "circular": "Circular",
       "block": "Blocks by type",
-      "direction": "Direction (hierarchical and orthogonal)",
+      "direction": "Direction",
       "dir_down": "Downwards",
       "dir_up": "Upwards",
       "dir_right": "Rightwards",
@@ -747,7 +750,17 @@
       "done_one": "1 entity placed. Ctrl+Z undoes it.",
       "done_other": "{{count}} entities placed. Ctrl+Z undoes it.",
       "error_too_big": "Too many entities for this layout: select part of the graph (up to 5,000).",
-      "error_failed": "The layout could not be computed."
-    }
+      "error_failed": "The layout could not be computed.",
+      "direction_hint": "Only for hierarchical and orthogonal"
+    },
+    "reason": {
+      "need_one": "Select at least one entity",
+      "need_two_one": "Select 2 entities (1 selected)",
+      "need_two_other": "Select 2 entities ({{count}} selected)",
+      "none_hidden": "Nothing is hidden",
+      "none_marked": "Nothing is highlighted",
+      "busy": "Wait for the current arrangement to finish"
+    },
+    "status_label": "Analysis status"
   }
 }

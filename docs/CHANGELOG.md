@@ -2,6 +2,38 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 
+## [F3a] — analizar el grafo (19/12/2026)
+
+Diseño en `docs/F3-DISEÑO.md`, plan interno de F3a, requisitos F3a-01..07 (REQUIREMENTS §5b) y contrato público en
+`docs/F3a-CONTRATO.md`. Todo en el cliente (`apps/web/src/features/analysis`): el servidor no cambia.
+
+- **Seleccionar por relación:** padres, hijos, vecinos, vecinos hasta N saltos (1 a 10), todas las del mismo tipo e invertir.
+- **Camino más corto** entre las 2 seleccionadas, con o sin dirección, resaltado en `--warn` (BFS; 50.000 entidades < 200 ms).
+- **Ocultar, aislar y mostrar todo** (`H`, `I`, `Mayús+H`) y **encuadrar la selección**: estado de la vista, sin operaciones.
+- **Búsqueda en el grafo** (`Ctrl+F`): sin mayúsculas ni acentos, cuenta y salta de una coincidencia a otra.
+- **Filtros** (`Ctrl+Mayús+F`): tipo, propiedad (=, ≠, contiene, regex acotada a 200 caracteres, >, <, entre), marcador,
+  peso, transform de origen y fecha de procedencia, con Y/O; resaltar, seleccionar o aislar.
+- **Distribuir:** orgánico (ForceAtlas2 con parar y reanudar), jerárquico y ortogonal (ELK, cuatro direcciones), circular y
+  en bloques por tipo, sobre lo visible o la selección; respeta las fijadas y se deshace de una vez (`move` en un solo
+  `submit`). Cálculo en un Web Worker; ELK (~1,5 MB) se descarga solo al usarlo.
+- **Arreglos encontrados al probar en la app real:** el jerárquico salía al revés (ELK cuenta la y hacia abajo y sigma
+  hacia arriba); elkjs se instalaba como `onmessage` del worker y lo dejaba mudo tras el primer layout por capas; Ctrl y
+  dos clics rápidos en nodos distintos sustituían la selección (afectaba a todo el lienzo, no solo a F3a); Intro justo
+  después de escribir en la búsqueda saltaba a los resultados de la búsqueda anterior.
+- **Pruebas:** 542 passed unitarias y de componentes en web (entre ellas 155 passed adversariales de un agente aparte, Sonnet,
+  escritas sin ver el código; 4 fallaron y se corrigieron en el código: «entre» con límites al revés, condición o layout
+  de tipo desconocido devolvían `undefined`, una coordenada NaN contaminaba las demás), 4 de tiempo que corren aparte
+  (`npm run test:perf`, también en CI y en `check_full.sh`) y 2 E2E (`e2e/analysis.spec.ts`). Capturas en
+  `docs/capturas/F3a/` (`e2e/capturas-f3a.mjs`).
+- **Revisión de frontend:** agente aparte (Sonnet) con las skills `ui-ux-pro-max` e `impeccable` contra DESIGN_SYSTEM.
+  Sin P0; los 8 P1 corregidos salvo uno decidido: menú dentro de la ventana, opciones no disponibles enfocables y con el
+  motivo, grupos en minúsculas normales con `role="group"`, foco devuelto al cerrar la búsqueda, región viva solo para lo
+  pasajero y `role="alert"` en errores, avisos agrupados (máximo tres) y sin solaparse con el aviso de la derecha, sin
+  aspa nativa en la búsqueda. El P1 «el resaltado no se ve en la coincidencia actual» se mantiene a propósito: la actual
+  se muestra seleccionada (azul) y el resto en `--warn`, como «buscar siguiente» (DESIGN_SYSTEM §15). De los P2 se
+  aplicaron dirección primero con marca, textos más claros, flechas que abren el menú, foco visible explícito, contador
+  «N coincidencias» y foco al campo con error; quedan `fieldset` en el diálogo de filtros y búsqueda por letra en el menú.
+
 ## Rendimiento: abrir el grafo de 50.000 entidades (18/12/2026)
 
 Decisiones en el ADR 0006; contrato F1 0.4 (`GET /state?format=columns` y el efecto `entity_move`, F1.md §9).

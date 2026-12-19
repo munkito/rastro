@@ -624,12 +624,12 @@
       "parents": "Padres",
       "children": "Hijos",
       "neighbors": "Vecinos",
-      "hops": "Vecinos a N saltos…",
-      "sameType": "Todas las del mismo tipo",
+      "hops": "Vecinos hasta N saltos…",
+      "sameType": "Todas las entidades del mismo tipo",
       "invert": "Invertir la selección"
     },
     "path": {
-      "any": "Camino más corto entre las dos",
+      "any": "Camino más corto entre las 2 seleccionadas",
       "directed": "Camino más corto siguiendo la dirección"
     },
     "view": {
@@ -649,7 +649,9 @@
       "none": "Sin resultados",
       "prev": "Coincidencia anterior",
       "next": "Coincidencia siguiente",
-      "close": "Cerrar la búsqueda"
+      "close": "Cerrar la búsqueda",
+      "count_total_one": "1 coincidencia",
+      "count_total_other": "{{count}} coincidencias"
     },
     "filter": {
       "open": "Filtrar…",
@@ -662,7 +664,7 @@
       "add": "Añadir condición",
       "mark": "Resaltar",
       "select": "Seleccionar",
-      "isolate": "Ocultar el resto",
+      "isolate": "Aislar",
       "kind": {
         "type": "Tipo",
         "prop": "Propiedad",
@@ -697,11 +699,12 @@
         "regex_invalid": "La expresión regular no es válida.",
         "regex_long": "La expresión regular pasa de 200 caracteres.",
         "number_invalid": "Escribe un número.",
-        "date_invalid": "Escribe una fecha válida."
+        "date_invalid": "Escribe una fecha válida.",
+        "cond_invalid": "Esta condición no es válida."
       }
     },
     "hops": {
-      "title": "Vecinos a N saltos",
+      "title": "Vecinos hasta N saltos",
       "label": "Saltos (de 1 a 10)",
       "error": "Escribe un número entero de 1 a {{max}}.",
       "apply": "Seleccionar"
@@ -735,7 +738,7 @@
       "orthogonal": "Ortogonal",
       "circular": "Circular",
       "block": "En bloques por tipo",
-      "direction": "Dirección (jerárquico y ortogonal)",
+      "direction": "Dirección",
       "dir_down": "Hacia abajo",
       "dir_up": "Hacia arriba",
       "dir_right": "Hacia la derecha",
@@ -747,7 +750,17 @@
       "done_one": "1 entidad colocada. Ctrl+Z lo deshace.",
       "done_other": "{{count}} entidades colocadas. Ctrl+Z lo deshace.",
       "error_too_big": "Demasiadas entidades para este layout: selecciona una parte (hasta 5.000).",
-      "error_failed": "No se pudo calcular el layout."
-    }
+      "error_failed": "No se pudo calcular el layout.",
+      "direction_hint": "Solo para jerárquico y ortogonal"
+    },
+    "reason": {
+      "need_one": "Selecciona al menos una entidad",
+      "need_two_one": "Selecciona 2 entidades (hay 1)",
+      "need_two_other": "Selecciona 2 entidades (hay {{count}})",
+      "none_hidden": "No hay nada oculto",
+      "none_marked": "No hay nada resaltado",
+      "busy": "Espera a que termine la distribución en curso"
+    },
+    "status_label": "Estado del análisis"
   }
 }

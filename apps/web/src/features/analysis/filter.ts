@@ -24,7 +24,7 @@ export interface Filter {
   mode: 'and' | 'or'
   conds: Cond[]
 }
-export type FilterError = { index: number; code: 'regex_invalid' | 'regex_long' | 'number_invalid' | 'date_invalid' }
+export type FilterError = { index: number; code: 'regex_invalid' | 'regex_long' | 'number_invalid' | 'date_invalid' | 'cond_invalid' }
 export type Compiled = { ok: true; test: (e: FilterEntity) => boolean } | { ok: false; error: FilterError }
 
 export const MAX_REGEX = 200
@@ -91,9 +91,12 @@ function compileProp(c: Extract<Cond, { kind: 'prop' }>, index: number): Compile
       }
     }
     case 'between': {
-      const from = day(c.value)
-      const to = day(c.value2)
-      if (from === null || to === null) return { ok: false, error: { index, code: 'date_invalid' } }
+      const a = day(c.value)
+      const b = day(c.value2)
+      if (a === null || b === null) return { ok: false, error: { index, code: 'date_invalid' } }
+      // límites al revés («del 31 al 1»): se entiende el mismo intervalo
+      const from = Math.min(a, b)
+      const to = Math.max(a, b)
       return {
         ok: true,
         test: (e) =>
@@ -129,9 +132,11 @@ function compileCond(c: Cond, index: number): Compiled {
       return { ok: true, test: (e) => provItems(e).some((p) => typeof p.transform_id === 'string' && set.has(p.transform_id)) }
     }
     case 'provDate': {
-      const from = c.from ? day(c.from) : -Infinity
-      const to = c.to ? day(c.to) : Infinity
-      if (from === null || to === null) return { ok: false, error: { index, code: 'date_invalid' } }
+      const d1 = c.from ? day(c.from) : -Infinity
+      const d2 = c.to ? day(c.to) : Infinity
+      if (d1 === null || d2 === null) return { ok: false, error: { index, code: 'date_invalid' } }
+      const from = Math.min(d1, d2)
+      const to = Math.max(d1, d2)
       return {
         ok: true,
         test: (e) =>
@@ -141,6 +146,9 @@ function compileCond(c: Cond, index: number): Compiled {
           }),
       }
     }
+    default:
+      // datos que no salen del diálogo (una vista guardada a mano, por ejemplo)
+      return { ok: false, error: { index, code: 'cond_invalid' } }
   }
 }
 

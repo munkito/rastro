@@ -84,6 +84,14 @@ Fuente: la especificación original (no publicada). Si algo de aquí contradice 
 | F3a-06 | Búsqueda en el grafo | Busca en valor y propiedades sin distinguir mayúsculas ni acentos. Resalta las coincidencias, las cuenta y permite ir a la siguiente y a la anterior |
 | F3a-07 | Layouts | Orgánico (con parar y reanudar), jerárquico (dirección configurable), ortogonal, circular y en bloque por tipo, sobre todo el grafo o la selección. Las fijadas no se mueven. El cálculo no bloquea la interfaz más de 100 ms seguidos, y el resultado se deshace de una vez |
 
+Decisiones de F3a tras las pruebas adversariales (19/12/2026), verificables:
+
+- **Relaciones.** El resultado no incluye las entidades de partida. Lo oculto no cuenta: ni sale en el resultado ni sirve de paso para vecinos o caminos.
+- **Camino.** Sin camino, se avisa y se quita el resaltado anterior. Con dirección, va de la primera seleccionada a la segunda.
+- **Aislar** sin nada seleccionado no hace nada (no oculta todo el grafo).
+- **Filtros.** «Entre» y «fecha de procedencia» con los límites al revés se entienden como el mismo intervalo. La regex distingue mayúsculas y acentos (es una expresión exacta); «contiene», «=» y «≠» no. Una condición que no sea de los tipos conocidos se rechaza con explicación.
+- **Layouts.** Una coordenada rota (NaN, infinita o de más de 10⁷) no desplaza el resto; un tipo de layout desconocido falla con error, no en silencio. Hacia abajo en jerárquico/ortogonal significa padre arriba en pantalla. Jerárquico y ortogonal admiten hasta 5.000 entidades libres; por encima se pide distribuir una parte.
+
 ## 6. Requisitos no funcionales (aplican al MVP)
 
 | Id | Requisito | Criterio de aceptación |

@@ -70,9 +70,11 @@ export const hideSelection = () => {
   useViewStore.getState().hide(sel)
   graph().select([])
 }
+/** Aislar sin nada seleccionado no hace nada (no se oculta todo el grafo por accidente). */
 export const isolateSelection = () => {
   const m = model()
-  if (m) useViewStore.getState().isolate(m.entities.keys(), graph().selection)
+  const sel = graph().selection
+  if (m && sel.length) useViewStore.getState().isolate(m.entities.keys(), sel)
 }
 export const showAll = () => useViewStore.getState().showAll()
 export const clearMark = () => useViewStore.getState().mark(null)

@@ -14,7 +14,11 @@ export default defineConfig({
     proxy: { '/api': { target: process.env.RASTRO_DEV_PROXY ?? 'http://localhost:8000', changeOrigin: true, secure: false, ws: true } },
   },
   test: {
-    exclude: ['e2e/**', 'node_modules/**'],
+    // las pruebas de tiempo van aparte y de una en una (`npm run test:perf`): con los demás ficheros en paralelo
+    // medirían la CPU compartida, no el código
+    ...(process.env.RASTRO_PERF === '1'
+      ? { include: ['src/**/*.perf.test.ts'], fileParallelism: false }
+      : { exclude: ['e2e/**', 'node_modules/**', 'src/**/*.perf.test.ts'] }),
     environment: 'jsdom',
     globals: true,
     setupFiles: ['./src/test/setup.ts'],

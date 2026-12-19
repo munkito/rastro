@@ -125,5 +125,7 @@ export async function computeLayout(req: LayoutRequest, onStep?: (done: number) 
       return layered(req.nodes, req.edges, req.direction ?? 'DOWN', false)
     case 'orthogonal':
       return layered(req.nodes, req.edges, req.direction ?? 'DOWN', true)
+    default:
+      throw new LayoutError('failed')
   }
 }

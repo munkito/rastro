@@ -1,5 +1,5 @@
 import { Plus, Trash2 } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/ui/Button'
 import { Dialog } from '@/ui/Dialog'
@@ -24,6 +24,11 @@ export function FilterDialog() {
   const catalog = useGraphStore((s) => s.types)
   const [draft, setDraft] = useState<Draft>({ mode: 'and', conds: [newCond()] })
   const [error, setError] = useState<FilterError | null>(null)
+  const form = useRef<HTMLFormElement>(null)
+  // con un error, el foco va al campo que lo tiene (WCAG 3.3.1)
+  useEffect(() => {
+    if (error) form.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus()
+  }, [error])
 
   // opciones a partir de lo que hay en el grafo (se recalculan al cambiar de grafo o al abrir)
   const { types, transforms } = useMemo(() => {
@@ -52,6 +57,7 @@ export function FilterDialog() {
   return (
     <Dialog open={open} title={t('analysis.filter.title')} onClose={() => set({ filter: false })}>
       <form
+        ref={form}
         className="grid gap-s4"
         onSubmit={(e) => {
           e.preventDefault()

@@ -2,7 +2,7 @@
 # Comprobación completa, obligatoria antes de cerrar cada fase (la CI de cada push es la ligera).
 #
 #   1. Calidad y pruebas unitarias: ruff, mypy, import-linter, tamaño de ficheros, contratos, pytest.
-#   2. Web: lint, tipos, vitest y build.
+#   2. Web: lint, tipos, vitest, pruebas de tiempo (de una en una) y build.
 #   3. Adversariales: API + worker + DoH de pruebas en este equipo, contra la BD y Redis de prueba
 #      (:55432 y :56379, ver CLAUDE.md), igual que .github/workflows/full.yml.
 #   4. E2E de Playwright contra la pila Docker en marcha (https://localhost), con el admin de .env.
@@ -26,7 +26,7 @@ uv run pytest -q packages plugins
 uv run pytest -q
 
 step "2. Web"
-(cd apps/web && npm run -s lint && npm run -s typecheck && npx vitest run && npm run -s build)
+(cd apps/web && npm run -s lint && npm run -s typecheck && npx vitest run && npm run -s test:perf && npm run -s build)
 
 step "3. Adversariales (API + worker + DoH local)"
 for port in 8000 8053; do

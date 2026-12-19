@@ -72,6 +72,14 @@ El cliente recorre las expresiones `regex_detect` del catálogo, ordenadas de m�
 6. El cliente inserta según llegan. El panel de salida muestra el progreso, los logs y los errores.
 7. Cancelar pone una marca en Redis y cancela los jobs aún en cola. El worker la vigila mientras corre el transform (cancelación cooperativa, `ctx.cancelled()`) y no aplica lo que devuelva. Al vencer el timeout, el job termina con error sin afectar a los demás del lote.
 
+### 2.6 Analizar el grafo (F3a)
+
+Todo ocurre en el navegador, sobre el modelo que ya tiene el cliente: el servidor no cambia.
+
+1. **Seleccionar, buscar, filtrar, camino.** Funciones puras sobre las entidades y enlaces cargados (BFS para el camino, índice de relaciones por dirección). El resultado es una selección nueva o un *resaltado* (estado de la vista, `useViewStore`).
+2. **Ocultar y aislar.** También estado de la vista: sigma lo aplica con los estados `isHidden`/`isMarked`. No crea operaciones, no se guarda y se pierde al recargar o cambiar de grafo.
+3. **Distribuir.** Se toma lo visible (o la selección de 2 o más) sin las fijadas, se calcula en un Web Worker y, al volver, las posiciones que cambian se envían como operaciones `move` de hasta 5.000 posiciones, todas en un mismo `submit`: un solo deshacer. Si el grafo cambió mientras tanto, se aplica sobre el estado actual (lo que ya no está se ignora).
+
 ## 3. Datos (PostgreSQL)
 
 | Tabla | Campos clave | Notas |

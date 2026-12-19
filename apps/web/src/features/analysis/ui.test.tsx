@@ -1,4 +1,4 @@
-import { act, render, screen, within } from '@testing-library/react'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useGraphStore } from '../graph/store'
@@ -16,6 +16,7 @@ import { useViewStore } from './viewStore'
 
 const L = (id: string, s: string, t: string): Link => ({ id, source_id: s, target_id: t, label: '', properties: {}, direction: 'forward', style: 'solid', thickness: 1, color: null, count: 1 })
 const st = () => useGraphStore.getState()
+const chips = () => within(screen.getByRole('group', { name: 'Estado del análisis' }))
 
 beforeEach(async () => {
   useViewStore.getState().reset()
@@ -36,9 +37,14 @@ describe('menú «Analizar»', () => {
     const btn = screen.getByRole('button', { name: 'Analizar' })
     await u.click(btn)
     const menu = screen.getByRole('menu', { name: 'Analizar' })
-    expect(within(menu).getByRole('menuitem', { name: 'Hijos' })).toBeDisabled()
-    expect(within(menu).getByRole('menuitem', { name: 'Camino más corto entre las dos' })).toBeDisabled()
-    expect(document.activeElement).toBe(within(menu).getByRole('menuitem', { name: 'Invertir la selección' }))
+    const hijos = within(menu).getByRole('menuitem', { name: 'Hijos' })
+    expect(hijos).toHaveAttribute('aria-disabled', 'true')
+    expect(hijos).toHaveAccessibleDescription('Selecciona al menos una entidad')
+    expect(within(menu).getByRole('menuitem', { name: 'Camino más corto entre las 2 seleccionadas' })).toHaveAccessibleDescription('Selecciona 2 entidades (hay 0)')
+    // las no disponibles se pueden enfocar (dicen por qué) y no hacen nada
+    expect(document.activeElement).toBe(within(menu).getByRole('menuitem', { name: 'Padres' }))
+    await u.click(hijos)
+    expect(screen.getByRole('menu')).toBeInTheDocument()
     await u.keyboard('{End}')
     expect(document.activeElement).toBe(within(menu).getByRole('menuitem', { name: /Filtrar/ }))
     await u.keyboard('{Escape}')
@@ -55,13 +61,13 @@ describe('menú «Analizar»', () => {
       </>,
     )
     await u.click(screen.getByRole('button', { name: 'Analizar' }))
-    await u.click(screen.getByRole('menuitem', { name: 'Camino más corto entre las dos' }))
+    await u.click(screen.getByRole('menuitem', { name: 'Camino más corto entre las 2 seleccionadas' }))
     expect(useViewStore.getState().marked?.links).toEqual(['ab', 'bc'])
-    expect(screen.getByText('Camino de 2 saltos resaltado.')).toBeInTheDocument()
+    expect(chips().getByText('Camino de 2 saltos resaltado.')).toBeInTheDocument()
     act(() => st().select(['a', 'd']))
     await u.click(screen.getByRole('button', { name: 'Analizar' }))
-    await u.click(screen.getByRole('menuitem', { name: 'Camino más corto entre las dos' }))
-    expect(screen.getByText('No hay camino entre esas dos entidades.')).toBeInTheDocument()
+    await u.click(screen.getByRole('menuitem', { name: 'Camino más corto entre las 2 seleccionadas' }))
+    expect(chips().getByText('No hay camino entre esas dos entidades.')).toBeInTheDocument()
   })
   it('ocultar y mostrar todo desde el menú y desde el aviso', async () => {
     const u = userEvent.setup()
@@ -74,7 +80,7 @@ describe('menú «Analizar»', () => {
     )
     await u.click(screen.getByRole('button', { name: 'Analizar' }))
     await u.click(screen.getByRole('menuitem', { name: 'Ocultar la selección' }))
-    expect(screen.getByText('1 entidad oculta')).toBeInTheDocument()
+    expect(chips().getByText('1 entidad oculta')).toBeInTheDocument()
     await u.click(screen.getByRole('button', { name: 'Mostrar todo' }))
     expect(useViewStore.getState().hidden.size).toBe(0)
   })
@@ -105,7 +111,7 @@ describe('búsqueda en el grafo', () => {
     render(<SearchBar go={go} />)
     await u.type(screen.getByRole('searchbox', { name: 'Buscar en el grafo' }), 'cafe')
     await act(() => vi.advanceTimersByTimeAsync(200))
-    expect(screen.getByRole('status')).toHaveTextContent('– de 1')
+    expect(screen.getByRole('status')).toHaveTextContent('1 coincidencia')
     await u.keyboard('{Enter}')
     expect(go).toHaveBeenCalledWith('c')
     expect(st().selection).toEqual(['c'])
@@ -114,6 +120,18 @@ describe('búsqueda en el grafo', () => {
     expect(usePanels.getState().search).toBe(false)
     expect(useViewStore.getState().marked).toBeNull()
     vi.useRealTimers()
+  })
+  it('Intro justo después de escribir va a lo nuevo, no a la búsqueda anterior', async () => {
+    const u = userEvent.setup()
+    const go = vi.fn()
+    usePanels.setState({ search: true })
+    render(<SearchBar go={go} />)
+    const box = screen.getByRole('searchbox', { name: 'Buscar en el grafo' })
+    await u.type(box, 'cafe')
+    await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('1 coincidencia'))
+    await u.clear(box)
+    await u.type(box, '192.0{Enter}')
+    expect(go).toHaveBeenLastCalledWith('d')
   })
 })
 

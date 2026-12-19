@@ -82,4 +82,5 @@ jobs:
       - run: npm run lint
       - run: npm run typecheck
       - run: npm run test
+      - run: npm run test:perf   # pruebas de tiempo, de una en una (no comparten CPU)
       - run: npm run build

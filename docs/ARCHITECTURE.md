@@ -108,11 +108,16 @@ apps/web/src/
     transforms/         # menú contextual, aviso de la fuente, panel de salida y estado de las ejecuciones
                         # (Zustand `useRuns`, un WebSocket por ejecución en /api/ws/runs/{id})
     admin/              # usuarios, auditoría y administración de transforms, paquetes y claves de API
+    analysis/           # F3a: relaciones y camino (BFS), filtros y búsqueda (funciones puras); estado de la vista
+                        # (Zustand `useViewStore`: oculto y resaltado, sin operaciones); layouts en un Web Worker
+                        # (`layout.worker.ts`: ForceAtlas2 por pasos con parar, ELK cargado bajo demanda, circular y
+                        # por tipo) aplicados como un único `engine.submit` de `move` (un deshacer); menús y paneles.
+                        # Contrato público en docs/F3a-CONTRATO.md
   ui/                   # tokens.css y componentes propios (estilo shadcn) según DESIGN_SYSTEM
   i18n/es.json, en.json
 ```
 
-El trabajo pesado (detección al pegar en lotes grandes y, en F3, los layouts) va en Web Workers.
+El trabajo pesado (detección al pegar en lotes grandes y los layouts de F3a) va en Web Workers. El worker de layouts es un módulo ES (`worker.format: 'es'` en Vite) para que ELK (~1,5 MB) quede en su propio trozo; escucha con `addEventListener` porque elkjs se instala como `onmessage` al cargarse.
 
 ### 3.3 Paquetes de datos
 

@@ -53,9 +53,7 @@ async def _check_totp(
     if pending:
         record(db, actor=user.username, action="auth.mfa_enable_failed", details={"ip": ip})
     else:
-        record(
-            db, actor=user.username, action="auth.login_failed", details={"ip": ip, "mfa": True}
-        )
+        record(db, actor=user.username, action="auth.login_failed", details={"ip": ip, "mfa": True})
     if attempt == ratelimit.TOTP_MAX_FAILURES:
         await ratelimit.totp_failed_lock(redis, uid)
         record(
@@ -159,7 +157,9 @@ async def mfa_enable(
 ) -> None:
     if not user.mfa_pending_secret:
         raise HTTPException(400, "invalid_totp")
-    await _check_totp(db, redis, user, body.totp, client_ip(request), pending=user.mfa_pending_secret)
+    await _check_totp(
+        db, redis, user, body.totp, client_ip(request), pending=user.mfa_pending_secret
+    )
     user.mfa_secret, user.mfa_pending_secret = user.mfa_pending_secret, None
     record(db, actor=user.username, action="auth.mfa_enabled")
     await db.commit()

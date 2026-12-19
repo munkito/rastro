@@ -1,12 +1,12 @@
 """Lanzar ejecuciones: permisos, aplicabilidad, base jurídica, disclaimer, clave, cuota y
 auditoría (F2-03, F2-05, F2-07, F2-10, F2-15)."""
 
+import uuid
 from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
 import pytest
-import uuid
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from rastro_api.db.base import get_engine

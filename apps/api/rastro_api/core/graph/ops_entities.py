@@ -2,7 +2,7 @@
 
 from typing import Any
 
-from rastro_api.core.graph.merge import merge, pick_target, reassign_links
+from rastro_api.core.graph.merge import merge, pick_target, reassign_links, union_by_id
 from rastro_api.core.graph.model import Entity
 from rastro_api.core.graph.state import GraphState
 from rastro_api.core.graph.typeinfo import TypeInfo, type_info
@@ -54,7 +54,7 @@ def build_entity(st: GraphState, item: dict[str, Any], loc: Loc, eid: str) -> En
         "created_at": st.now,
         "updated_at": st.now,
         # solo el worker la pone (`_provenance`): la API rechaza campos que no están en el esquema
-        "provenance": list(item.get("_provenance") or []),
+        "provenance": union_by_id([], item.get("_provenance") or []),
     }
 
 

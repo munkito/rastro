@@ -12,6 +12,7 @@ from typing import Any
 from rastro_api.core.graph.model import (
     MAX_NOTE_CHARS,
     MAX_OVERLAYS,
+    MAX_PROVENANCE_PER_OBJECT,
     NOTE_SEPARATOR,
     Entity,
     Link,
@@ -80,14 +81,14 @@ def merge_note(existing: str, incoming: str, author: str) -> str:
 
 
 def union_by_id(a: list[dict[str, Any]], b: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    """Procedencia acumulada sin duplicados, en orden de llegada."""
+    """Procedencia acumulada sin duplicados, en orden de llegada y con tope (las últimas)."""
     out = list(a)
     seen = {p["id"] for p in a}
     for p in b:
         if p["id"] not in seen:
             seen.add(p["id"])
             out.append(p)
-    return out
+    return out[-MAX_PROVENANCE_PER_OBJECT:]
 
 
 def _overlays(a: list[dict[str, Any]], b: list[dict[str, Any]]) -> list[dict[str, Any]]:

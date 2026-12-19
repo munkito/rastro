@@ -57,6 +57,11 @@ def ent(i: str, type_id: str, value: str, **kw: Any) -> dict[str, Any]:
     return {**base, **kw}
 
 
+def engine_shape(items: list[dict[str, Any]], prov: dict[str, Any]) -> list[dict[str, Any]]:
+    """El motor guarda en cada objeto los REGISTROS de procedencia (dicts con `id`), no ids."""
+    return [{**i, "provenance": [prov[p] for p in i.get("provenance") or []]} for i in items]
+
+
 def sample_graph(entities: list[dict[str, Any]] | None = None) -> ExportGraph:
     ents = entities or [
         ent(
@@ -102,7 +107,9 @@ def sample_graph(entities: list[dict[str, Any]] | None = None) -> ExportGraph:
             "value_property": "address",
         },
     }
-    return ExportGraph("Grafo 1", "Caso fraude", ents, links, prov, types)
+    return ExportGraph(
+        "Grafo 1", "Caso fraude", engine_shape(ents, prov), engine_shape(links, prov), prov, types
+    )
 
 
 def report(**kw: Any) -> ReportData:

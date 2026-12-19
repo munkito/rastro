@@ -28,6 +28,7 @@ MAX_LABEL_CHARS = 200
 MAX_PROPERTIES = 100
 MAX_PROPERTIES_BYTES = 64 * 1024
 MAX_COORD = 1e9
+MAX_PROVENANCE_PER_OBJECT = 1_000  # registros por entidad o enlace (como el esquema de restore)
 
 BOOKMARKS = ("red", "orange", "yellow", "green", "blue", "purple")
 DIRECTIONS = ("forward", "reverse", "both", "none")

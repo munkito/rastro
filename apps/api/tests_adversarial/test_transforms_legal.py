@@ -1,6 +1,6 @@
 """Base jurídica (F2-10) y disclaimer de transforms con datos personales (F2.md, SYSTEM_DESIGN §2.5)."""
 
-from datetime import date, timedelta
+from datetime import UTC, datetime, timedelta
 
 import pytest
 from helpers import add_member, audit_entries, iso
@@ -72,14 +72,16 @@ def test_very_old_review_date_is_403(tg, analyst):
 
 def test_review_due_today_is_not_expired(tg, analyst):
     """F2-10 (interpretación): una revisión con fecha de hoy aún no está vencida."""
-    set_case(analyst.api, tg, review_date=date.today().isoformat())
+    set_case(analyst.api, tg, review_date=datetime.now(UTC).date().isoformat())
     r = tg.launch(PD_T, disclaimer_accepted=True)
     assert r.status_code == 202, r.text
 
 
 def test_far_future_review_is_ok(tg, analyst):
     """F2-10: con la revisión vigente se acepta."""
-    set_case(analyst.api, tg, review_date=(date.today() + timedelta(days=3000)).isoformat())
+    set_case(
+        analyst.api, tg, review_date=(datetime.now(UTC).date() + timedelta(days=3000)).isoformat()
+    )
     assert tg.launch(PD_T, disclaimer_accepted=True).status_code == 202
 
 

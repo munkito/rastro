@@ -179,6 +179,14 @@ async def test_resolver_setting_is_admin_only_for_runs(admin: Client) -> None:
     }
 
 
+async def test_unknown_key_wins_over_admin_only(admin: Client) -> None:
+    """Una clave desconocida da 422 aunque venga después de una `admin_only`."""
+    _, gid, ids = await graph_with(admin, ("rastro.DNSName", "otra.ejemplo.com"))
+    bad = {"resolver": "https://x.example/dns", "extra": True}
+    r = await start(admin, gid, "core.dns.domain_to_ipv4", ids, settings=bad)
+    assert (r.status_code, r.json()["detail"]) == (422, "unknown_setting")
+
+
 async def test_admin_set_resolver_is_used_and_not_overridable(admin: Client) -> None:
     url = "https://doh.ejemplo.net/dns-query"
     r = await admin.put(

@@ -5,7 +5,7 @@ import re
 import secrets
 import threading
 import time
-from datetime import date, timedelta
+from datetime import UTC, datetime, timedelta
 
 import httpx
 import pyotp
@@ -40,7 +40,8 @@ def rand_password() -> str:
 
 
 def iso(days: int) -> str:
-    return (date.today() + timedelta(days=days)).isoformat()
+    # el servidor fecha en UTC: con la fecha local, cerca de medianoche «ayer» aún no ha vencido
+    return (datetime.now(UTC).date() + timedelta(days=days)).isoformat()
 
 
 def session_cookie(resp):

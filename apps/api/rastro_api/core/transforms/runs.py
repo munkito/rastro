@@ -95,9 +95,10 @@ def merge_settings(
     Un setting `admin_only` (por ejemplo, una URL que el worker visita) solo lo fija el admin:
     una petición de ejecución que lo traiga se rechaza y nunca pisa el valor del admin.
     """
-    for key in given:
+    for key in given:  # primero las desconocidas, sea cual sea el orden de las claves
         if key not in spec.settings:
             raise RunRejected(422, "unknown_setting", key)
+    for key in given:
         if spec.settings[key].get("admin_only") and not from_admin:
             raise RunRejected(403, "admin_only_setting", key)
     for key, value in given.items():

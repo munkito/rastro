@@ -14,6 +14,17 @@ Leídas el 18/12/2026.
 | Shodan InternetDB | Sin clave ni cuenta | No publica límites; los datos se actualizan una vez por semana | Gratis para uso **no comercial**; el comercial pide licencia enterprise. Compatible con el uso personal de Rastro | Sin requisitos | Activo | — | Implementado: `core.internetdb.ip` (1 petición/s) |
 | RIPEstat Data API | Sin clave | Sin límite de peticiones, pero pide registrarse si se hacen más de 1.000 al día de forma regular; máximo 8 peticiones simultáneas por IP | Uso para análisis de red, monitorización, depuración e investigación. Prohíbe redistribuir o reempaquetar los datos y el uso comercial sin permiso escrito. Los términos pueden cambiar sin aviso | Parámetro `sourceapp=rastro`, solo HTTPS, como mucho 8 peticiones a la vez y comprobar `data_call_status` de cada llamada | Activo; cada llamada puede quedar obsoleta | — | Implementado: `core.ripestat.ip_to_as` y `core.ripestat.as_to_netblocks` (4 peticiones/s) |
 
+## Transforms 7–12 (F6): condiciones comprobadas el 19/12/2026
+
+| Fuente | Acceso | Límites | Licencia y uso | Etiqueta que respetamos | Estado | Variable de entorno | Situación |
+|---|---|---|---|---|---|---|---|
+| Web del objetivo (`core.web.page`, `core.web.contacts`) | Sin clave; **activo**: contacta con el sitio | Los del sitio | Los del sitio; se respeta `robots.txt` | User-agent identificable, 2 MiB por página, 1 petición/s, `robots.txt` | Previsto en F6 | — | Contactos (`core.web.contacts`) con `personal_data=true` |
+| Wayback Machine CDX (Internet Archive) | Sin clave | Sin límite publicado; el cliente `wayback`, que sigue las indicaciones del Archive, usa ≈ 24 peticiones/min y espera ante 429 con `Retry-After` | Sin términos específicos de la API; uso respetuoso | 20/min, `Retry-After`, caché de 7 días, tope de filas por consulta | Previsto en F6 | — | `core.wayback.domain_to_urls` |
+| Análisis de texto y teléfono (`core.parse.phrase`, `core.phone.parse`) | Local | — | `phonenumbers` (Apache 2.0) | Sin peticiones | Previsto en F6 | — | Datos personales: `personal_data=true` |
+| VirusTotal API v3 (pública) | Clave gratuita del usuario | 4 peticiones/min y 500/día; 429 al agotarla; se reinicia a las 00:00 UTC | La API pública **no se puede usar en productos o servicios comerciales**; sí para uso personal o académico (uso de Rastro: personal, P8) | 4/min, cuota diaria de la clave 500 | Previsto en F6, desactivado sin clave | `VIRUSTOTAL_API_KEY` (vía `scripts/credenciales.py`) | `core.virustotal.*` |
+| AbuseIPDB API v2 (`/check`) | Clave gratuita del usuario | Cuenta gratuita: 1.000 comprobaciones y reportes al día; 429 con `Retry-After` y cabeceras `X-RateLimit-*` | Términos de AbuseIPDB | Cuota diaria de la clave 1.000, `Retry-After` | Previsto en F6, desactivado sin clave | `ABUSEIPDB_API_KEY` | `core.abuseipdb.ip` |
+| NVD CVE API 2.0 (NIST) | Sin clave; clave opcional | Sin clave: 5 peticiones en 30 s; con clave: 50 en 30 s (cabecera `apiKey`) | Datos públicos del Gobierno de EE. UU. | 5/30 s (o 50/30 s con clave), caché de 7 días | Previsto en F6 | `NVD_API_KEY` (opcional) | `core.nvd.cve` |
+
 ## Previstas: correo → filtraciones (F6b, aprobado el 19/12/2026)
 
 | Fuente | Acceso | Licencia y uso | Estado | Situación |
@@ -68,3 +79,7 @@ cada fuente al implementarla. «Activo» significa que contacta con el objetivo 
 - https://www.arin.net/resources/registry/whois/tou/
 - https://docs.db.ripe.net/RIPE-Database-Acceptable-Use-Policy/
 - https://docs.db.ripe.net/How-to-Query-the-RIPE-Database/Registration-Data-Access-Protocol/
+- VirusTotal, API pública y diferencias con la premium: https://docs.virustotal.com/reference/public-vs-premium-api y https://docs.virustotal.com/docs/api-overview
+- AbuseIPDB, documentación de la API v2: https://docs.abuseipdb.com/
+- NVD, primeros pasos y límites: https://nvd.nist.gov/developers/start-here
+- Wayback CDX server: https://github.com/internetarchive/wayback/blob/master/wayback-cdx-server/README.md y cliente `wayback`: https://wayback.readthedocs.io/en/latest/usage.html

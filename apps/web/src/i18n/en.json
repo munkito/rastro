@@ -721,8 +721,8 @@
     "hidden_one": "1 hidden entity",
     "hidden_other": "{{count}} hidden entities",
     "marked": {
-      "path_one": "Path highlighted",
-      "path_other": "Path highlighted",
+      "path_one": "1-hop path highlighted",
+      "path_other": "{{count}}-hop path highlighted",
       "search_one": "1 match highlighted",
       "search_other": "{{count}} matches highlighted",
       "filter_one": "1 entity highlighted",
@@ -761,6 +761,11 @@
       "none_marked": "Nothing is highlighted",
       "busy": "Wait for the current arrangement to finish"
     },
-    "status_label": "Analysis status"
+    "status_label": "Analysis status",
+    "path_steps": {
+      "show": "Show the hops",
+      "hide": "Hide the hops",
+      "label": "Path hops"
+    }
   }
 }

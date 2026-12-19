@@ -28,6 +28,7 @@ import { AnalysisStatus } from '@/features/analysis/AnalysisStatus'
 import { FilterDialog } from '@/features/analysis/FilterDialog'
 import { HopsDialog } from '@/features/analysis/HopsDialog'
 import { SearchBar } from '@/features/analysis/SearchBar'
+import { useLayoutStore } from '@/features/analysis/actions'
 import { usePanels } from '@/features/analysis/panels'
 import { useViewStore } from '@/features/analysis/viewStore'
 import { useGraphShortcuts } from './useGraphShortcuts'
@@ -102,6 +103,16 @@ export function GraphPage() {
     useViewStore.getState().reset()
     usePanels.getState().set({ search: false, filter: false, hops: false, note: null })
   }, [graphId])
+  // tras distribuir, encuadrar lo distribuido: si no, parte del grafo puede quedar fuera de la vista
+  useEffect(
+    () =>
+      useLayoutStore.subscribe((s, prev) => {
+        const last = s.last
+        if (!last || last === prev.last || !last.moved) return
+        requestAnimationFrame(() => (last.scope ? api.current?.focus(last.scope) : api.current?.fit()))
+      }),
+    [],
+  )
   useEffect(() => {
     if (!ready) return
     void useGraphStore.getState().open({

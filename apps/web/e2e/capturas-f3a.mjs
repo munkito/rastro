@@ -125,6 +125,7 @@ await click('admin@example.com', ['Control'])
 await page.getByRole('button', { name: 'Analizar' }).click()
 await page.getByRole('menuitem', { name: 'Camino más corto entre las 2 seleccionadas' }).click()
 await status(page).getByText(/Camino de \d+ saltos resaltado/).waitFor()
+await status(page).getByRole('button', { name: 'Ver los saltos' }).click()
 await shot('03-camino.png')
 await page.getByRole('button', { name: 'Quitar el resaltado' }).click()
 

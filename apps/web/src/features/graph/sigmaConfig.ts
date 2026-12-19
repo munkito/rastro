@@ -1,4 +1,5 @@
 import { layerImage, TextureManager } from '@sigma/node-image'
+import { useViewStore } from '@/features/analysis/viewStore'
 import { installUnboundedLabelGrid, LABEL_DENSITY, LABEL_GRID_CELL } from './labelGrid'
 import { CHAR_PX } from './paste/detect'
 import Sigma from 'sigma'
@@ -38,7 +39,8 @@ export function stylesFor(theme: ThemeName) {
       labelBackgroundPadding: 1,
       // oculto (ocultar, aislar, filtros de F3a): estado `isHidden`, solo de la vista
       visibility: { whenState: 'isHidden', then: 'hidden', else: 'visible' },
-      labelVisibility: { whenState: ['isHovered', 'isMarked'], then: 'visible', else: 'auto' },
+      // lo resaltado (F3a) no fuerza la etiqueta: pasa primero por la rejilla, que no deja que tape otro nodo
+      labelVisibility: { whenState: 'isHovered', then: 'visible', else: 'auto' },
       // seleccionado: aro de acento; marcado (camino, búsqueda, filtro): aro `--warn`; con bookmark: aro de su
       // color; si no, sin aro (atributo `ring`)
       backdropVisibility: {
@@ -168,6 +170,16 @@ export function createSigma(container: HTMLElement, graph: Graph, theme: ThemeNa
   return sigma
 }
 
+/** Los resaltados del análisis como conjunto, recalculado solo cuando cambia el resaltado. */
+const markedCache = new WeakMap<object, ReadonlySet<string>>()
+function markedSet(): ReadonlySet<string> | null {
+  const m = useViewStore.getState().marked
+  if (!m) return null
+  let set = markedCache.get(m)
+  if (!set) markedCache.set(m, (set = new Set(m.nodes)))
+  return set
+}
+
 function attach(sigma: GraphSigma, graph: Graph, opts: DragOptions): void {
   sigma.setSettings({
     enableNodeDrag: opts.draggable,
@@ -176,7 +188,11 @@ function attach(sigma: GraphSigma, graph: Graph, opts: DragOptions): void {
     getNodeDragPosition: (n: string) => ({ x: graph.getNodeAttribute(n, 'x') as number, y: graph.getNodeAttribute(n, 'y') as number }),
   } as Parameters<Sigma['setSettings']>[0])
   // ancho aproximado de la etiqueta en pantalla, para no pintar dos etiquetas que se pisan
-  installUnboundedLabelGrid(sigma, (key) => String(graph.getNodeAttribute(key, 'label') ?? '').length * CHAR_PX + 6)
+  installUnboundedLabelGrid(
+    sigma,
+    (key) => String(graph.getNodeAttribute(key, 'label') ?? '').length * CHAR_PX + 6,
+    markedSet,
+  )
   sigma.setGraph(graph)
   // sigma 4.1.2 no pasa el grafo nuevo de `setGraph` a su gestor de arrastre
   const drag = (sigma as unknown as { internals?: { dragManager?: { graph?: unknown } } }).internals?.dragManager

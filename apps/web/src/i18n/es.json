@@ -721,8 +721,8 @@
     "hidden_one": "1 entidad oculta",
     "hidden_other": "{{count}} entidades ocultas",
     "marked": {
-      "path_one": "Camino resaltado",
-      "path_other": "Camino resaltado",
+      "path_one": "Camino de 1 salto resaltado",
+      "path_other": "Camino de {{count}} saltos resaltado",
       "search_one": "1 coincidencia resaltada",
       "search_other": "{{count}} coincidencias resaltadas",
       "filter_one": "1 entidad resaltada",
@@ -761,6 +761,11 @@
       "none_marked": "No hay nada resaltado",
       "busy": "Espera a que termine la distribución en curso"
     },
-    "status_label": "Estado del análisis"
+    "status_label": "Estado del análisis",
+    "path_steps": {
+      "show": "Ver los saltos",
+      "hide": "Ocultar los saltos",
+      "label": "Saltos del camino"
+    }
   }
 }

@@ -19,6 +19,13 @@ export type Positions = Map<string, { x: number; y: number }>
 
 /** Separación entre nodos vecinos en los layouts geométricos (unidades del grafo = px a zoom 1). */
 export const SPACING = 70
+/** Caja de un nodo a zoom 1: el icono (30) a la izquierda y su etiqueta (Inter 12 px ≈ 7 px por carácter) a la derecha. */
+export const NODE_BOX = 30
+const LABEL_CHAR = 7
+const LABEL_MAX_CHARS = 48
+const LABEL_GAP = 10
+/** Ancho de icono + etiqueta, con tope para valores muy largos: lo que un vecino a la derecha no debe pisar. */
+export const boxWidth = (value: string) => NODE_BOX + LABEL_GAP + Math.min(value.length, LABEL_MAX_CHARS) * LABEL_CHAR
 /** Más allá de esto una coordenada se trata como rota (el lienzo no llega ni de lejos). */
 export const COORD_MAX = 1e7
 
@@ -57,7 +64,9 @@ export function circular(nodes: LayoutNode[]): Positions {
     out.set(ns[0]!.id, { x: ns[0]!.x, y: ns[0]!.y })
     return out
   }
-  const r = Math.max(SPACING * 2, (ns.length * SPACING) / (2 * Math.PI))
+  // arriba y abajo del círculo los vecinos quedan lado a lado: el arco entre dos es el ancho medio de icono + etiqueta
+  const step = Math.max(SPACING, ns.reduce((t, n) => t + boxWidth(n.value), 0) / ns.length)
+  const r = Math.max(SPACING * 2, (ns.length * step) / (2 * Math.PI))
   ns.forEach((n, i) => {
     const a = (2 * Math.PI * i) / ns.length + Math.PI / 2 // empieza arriba
     out.set(n.id, { x: r * Math.cos(a), y: r * Math.sin(a) })
@@ -75,23 +84,28 @@ export function blockByType(nodes: LayoutNode[]): Positions {
   }
   const out: Positions = new Map()
   if (!groups.size) return out
-  const blocks = [...groups.values()].map((g) => ({ g, side: Math.ceil(Math.sqrt(g.length)) }))
-  const total = blocks.reduce((s, b) => s + b.side * b.side, 0)
-  const rowWidth = Math.max(...blocks.map((b) => b.side), Math.ceil(Math.sqrt(total) * 1.5))
-  const GAP = 2 // celdas libres entre bloques
+  // columnas tan anchas como la etiqueta más larga del bloque, para que no se pisen en la fila
+  const blocks = [...groups.values()].map((g) => {
+    const side = Math.ceil(Math.sqrt(g.length))
+    const col = Math.max(SPACING, ...g.map((n) => boxWidth(n.value) + SPACING / 2))
+    return { g, side, col, width: side * col }
+  })
+  const area = blocks.reduce((s, b) => s + b.width * b.side * SPACING, 0)
+  const rowWidth = Math.max(...blocks.map((b) => b.width), Math.sqrt(area) * 1.5)
+  const GAP = 2 * SPACING // hueco entre bloques
   let cx = 0
   let cy = 0
   let rowH = 0
-  for (const { g, side } of blocks) {
-    if (cx > 0 && cx + side > rowWidth) {
+  for (const { g, side, col, width } of blocks) {
+    if (cx > 0 && cx + width > rowWidth) {
       cx = 0
       cy += rowH + GAP
       rowH = 0
     }
     // filas de arriba abajo en pantalla (en sigma la y crece hacia arriba)
-    g.forEach((n, i) => out.set(n.id, { x: (cx + (i % side)) * SPACING, y: -(cy + Math.floor(i / side)) * SPACING }))
-    cx += side + GAP
-    rowH = Math.max(rowH, side)
+    g.forEach((n, i) => out.set(n.id, { x: cx + (i % side) * col, y: -(cy + Math.floor(i / side) * SPACING) }))
+    cx += width + GAP
+    rowH = Math.max(rowH, side * SPACING)
   }
   return recenter(out, centroid(movable(nodes)))
 }

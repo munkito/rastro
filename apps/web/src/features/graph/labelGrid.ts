@@ -29,6 +29,9 @@ interface Viewport {
 
 /** Alto de una etiqueta en pantalla (Inter 12 px y su halo), para detectar solapes. */
 export const LABEL_HEIGHT_PX = 16
+/** Por encima de tantos nodos a la vista, los iconos no se tratan como obstáculos (coste por fotograma). */
+export const ICON_OBSTACLES_MAX = 5000
+const LABEL_PAD_PX = 3
 
 /** El mismo orden que sigma: más grande primero y, a igual tamaño, por clave. */
 const compare = (a: Candidate, b: Candidate) => (a.size !== b.size ? b.size - a.size : a.key > b.key ? 1 : -1)
@@ -50,7 +53,12 @@ export class UnboundedLabelGrid {
   cellSize = LABEL_GRID_CELL
   private cells = new Map<number, Cell>()
 
-  constructor(private readonly labelWidth?: (key: string) => number) {}
+  constructor(
+    private readonly labelWidth?: (key: string) => number,
+    /** Nodos que eligen primero y aunque su celda ya tenga etiqueta (los resaltados del análisis). */
+    /** Conjunto de los que eligen primero (los resaltados), leído una vez por cálculo; null si no hay. */
+    private readonly priority?: () => ReadonlySet<string> | null,
+  ) {}
 
   resizeAndClear(_dimensions: { width: number; height: number }, cellSize: number): void {
     this.cellSize = cellSize
@@ -76,8 +84,15 @@ export class UnboundedLabelGrid {
   getLabelsToDisplay(ratio: number, density: number, viewport?: Viewport): string[] {
     const perCell = Math.ceil(density / ratio / ratio)
     const picked: Candidate[] = []
+    const inView: Candidate[] = []
+    const first = this.priority?.() ?? null
     const take = (cell: Cell) => {
-      for (let i = 0; i < Math.min(perCell, cell.items.length); i++) picked.push(cell.items[i]!)
+      for (let i = 0; i < cell.items.length; i++) {
+        const it = cell.items[i]!
+        // por encima del tope no se usan como obstáculos: no hace falta acumularlos (50.000 por fotograma)
+        if (inView.length <= ICON_OBSTACLES_MAX) inView.push(it)
+        if (i < perCell || first?.has(it.key)) picked.push(it)
+      }
     }
     if (!viewport) for (const cell of this.cells.values()) take(cell)
     else {
@@ -95,21 +110,47 @@ export class UnboundedLabelGrid {
             if (cell) take(cell)
           }
     }
-    return this.labelWidth ? this.withoutOverlaps(picked, ratio, this.labelWidth) : picked.map((p) => p.key)
+    return this.labelWidth ? this.withoutOverlaps(picked, inView, ratio, this.labelWidth, first) : picked.map((p) => p.key)
   }
 
   /**
    * Elige de mayor a menor (el orden de sigma) y descarta la etiqueta cuyo rectángulo en pantalla
    * pisa otro ya elegido. Coordenadas de la cámara nula: un píxel de pantalla son `ratio` unidades.
    */
-  private withoutOverlaps(picked: Candidate[], ratio: number, width: (key: string) => number): string[] {
-    picked.sort(compare)
+  private withoutOverlaps(
+    picked: Candidate[],
+    inView: Candidate[],
+    ratio: number,
+    width: (key: string) => number,
+    first: ReadonlySet<string> | null,
+  ): string[] {
+    picked.sort(first ? (a, b) => Number(first.has(b.key)) - Number(first.has(a.key)) || compare(a, b) : compare)
     const h = LABEL_HEIGHT_PX * ratio
     const bucket = h * 8
-    const grid = new Map<number, { x0: number; x1: number; y0: number; y1: number }[]>()
+    const grid = new Map<number, { x0: number; x1: number; y0: number; y1: number; key?: string }[]>()
+    // lo resaltado manda: su etiqueta puede tapar el icono de un nodo normal, pero no el de otro resaltado
+    const wins = (p: Candidate, iconKey: string | undefined) => iconKey !== undefined && !!first?.has(p.key) && !first.has(iconKey)
+    const put = (rect: { x0: number; x1: number; y0: number; y1: number; key?: string }) => {
+      for (let by = Math.floor(rect.y0 / bucket); by <= Math.floor(rect.y1 / bucket); by++)
+        for (let bx = Math.floor(rect.x0 / bucket); bx <= Math.floor(rect.x1 / bucket); bx++) {
+          const k = cellKey(bx, by)
+          const list = grid.get(k)
+          if (list) list.push(rect)
+          else grid.set(k, [rect])
+        }
+    }
+    // los iconos de lo que está a la vista también son obstáculos: una etiqueta no tapa otro nodo
+    // (con muchísimos nodos a la vista el zoom ya es tan lejano que apenas hay etiquetas: se omite)
+    if (inView.length <= ICON_OBSTACLES_MAX)
+      for (const q of inView) {
+        const r = q.size * ratio
+        put({ x0: q.x - r, x1: q.x + r, y0: q.y - r, y1: q.y + r, key: q.key })
+      }
     const out: string[] = []
     for (const p of picked) {
-      const rect = { x0: p.x, x1: p.x + (p.size + width(p.key)) * ratio, y0: p.y - h / 2, y1: p.y + h / 2 }
+      // 3 px de aire alrededor: que una etiqueta no quede pegada a un icono vecino
+      const pad = LABEL_PAD_PX * ratio
+      const rect = { x0: p.x, x1: p.x + (p.size + width(p.key)) * ratio + pad, y0: p.y - h / 2 - pad, y1: p.y + h / 2 + pad }
       const bx0 = Math.floor(rect.x0 / bucket)
       const bx1 = Math.floor(rect.x1 / bucket)
       const by0 = Math.floor(rect.y0 / bucket)
@@ -118,19 +159,13 @@ export class UnboundedLabelGrid {
       for (let by = by0; by <= by1 && !clash; by++)
         for (let bx = bx0; bx <= bx1 && !clash; bx++)
           for (const q of grid.get(cellKey(bx, by)) ?? [])
-            if (rect.x0 < q.x1 && q.x0 < rect.x1 && rect.y0 < q.y1 && q.y0 < rect.y1) {
+            if (q.key !== p.key && !wins(p, q.key) && rect.x0 < q.x1 && q.x0 < rect.x1 && rect.y0 < q.y1 && q.y0 < rect.y1) {
               clash = true
               break
             }
       if (clash) continue
       out.push(p.key)
-      for (let by = by0; by <= by1; by++)
-        for (let bx = bx0; bx <= bx1; bx++) {
-          const k = cellKey(bx, by)
-          const list = grid.get(k)
-          if (list) list.push(rect)
-          else grid.set(k, [rect])
-        }
+      put(rect)
     }
     return out
   }
@@ -145,7 +180,7 @@ interface LabelRendererLike {
  * Pone `UnboundedLabelGrid` en el renderizador de etiquetas de sigma 4.1.2 y en cada
  * `resetLabelGrid` (sigma la recrea al vaciar el grafo, que es lo que hace la carga del estado).
  */
-export function installUnboundedLabelGrid(sigma: object, labelWidth?: (key: string) => number): void {
+export function installUnboundedLabelGrid(sigma: object, labelWidth?: (key: string) => number, priority?: () => ReadonlySet<string> | null): void {
   const renderer = (sigma as { labelRenderer?: LabelRendererLike }).labelRenderer
   // si una versión nueva de sigma cambia sus tripas, se nota aquí y no en etiquetas que faltan
   if (!renderer || !renderer.labelGrid || typeof renderer.resetLabelGrid !== 'function')
@@ -153,7 +188,7 @@ export function installUnboundedLabelGrid(sigma: object, labelWidth?: (key: stri
   const reset = renderer.resetLabelGrid.bind(renderer)
   renderer.resetLabelGrid = () => {
     reset()
-    renderer.labelGrid = new UnboundedLabelGrid(labelWidth)
+    renderer.labelGrid = new UnboundedLabelGrid(labelWidth, priority)
   }
-  renderer.labelGrid = new UnboundedLabelGrid(labelWidth)
+  renderer.labelGrid = new UnboundedLabelGrid(labelWidth, priority)
 }

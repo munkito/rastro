@@ -3,6 +3,7 @@ import { useEffect, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { clearMark, layout, showAll, useLayoutStore } from './actions'
 import { usePanels } from './panels'
+import { PathList, PathToggle, usePathSteps } from './PathSteps'
 import { useViewStore } from './viewStore'
 
 const AUTO_CLOSE_MS = 6000
@@ -46,6 +47,8 @@ export function AnalysisStatus() {
   const searching = usePanels((s) => s.search)
   const direction = usePanels((s) => s.direction)
   const set = usePanels((s) => s.set)
+  const steps = usePathSteps()
+  const pathShown = marked?.reason === 'path' && marked.nodes.length > 0
 
   useEffect(() => {
     if (!note) return
@@ -72,6 +75,9 @@ export function AnalysisStatus() {
   const done = !job && last ? t('analysis.layout.done', { count: last.moved }) : ''
   // con la búsqueda abierta, su contador ya dice lo resaltado
   const showMark = marked && !(searching && marked.reason === 'search')
+  // el aviso del camino o del filtro ya lo dice el de lo resaltado: no se repite en otro
+  const noteChip =
+    (note?.code === 'path' && marked?.reason === 'path') || (note?.code === 'filtered' && marked?.reason === 'filter') ? '' : noteText
   return (
     <>
       <p className="sr-only" aria-live="polite">
@@ -113,9 +119,10 @@ export function AnalysisStatus() {
             {showMark && (
               <span className="flex items-center gap-s1">
                 <span className="inline-block size-2 shrink-0 rounded-full bg-warn" aria-hidden />
-                {t(`analysis.marked.${marked.reason}`, { count: marked.nodes.length })}
+                {t(`analysis.marked.${marked.reason}`, { count: marked.reason === 'path' ? marked.links.length : marked.nodes.length })}
               </span>
             )}
+            {showMark && pathShown && <PathToggle open={steps.open} onToggle={steps.toggle} controls={steps.id} />}
             {showMark && hidden > 0 && <span aria-hidden className="text-ink-2">·</span>}
             {hidden > 0 && (
               <>
@@ -127,9 +134,10 @@ export function AnalysisStatus() {
             )}
           </Chip>
         )}
-        {noteText && (
+        {showMark && pathShown && steps.open && <PathList id={steps.id} nodes={marked.nodes} />}
+        {noteChip && (
           <Chip onClose={() => set({ note: null })} closeLabel={t('analysis.close')}>
-            <span>{noteText}</span>
+            <span>{noteChip}</span>
           </Chip>
         )}
       </div>

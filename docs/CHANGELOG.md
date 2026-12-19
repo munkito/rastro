@@ -2,6 +2,20 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 
+## F3a — arreglo de las distribuciones y las etiquetas (19/12/2026)
+
+Defectos vistos en la captura del camino sobre el jerárquico; revisión independiente (Sonnet, `ui-ux-pro-max` e
+`impeccable`): un P1 y cuatro P2, corregidos.
+
+- **Sin solapes en las distribuciones.** Jerárquico, ortogonal, en bloque y circular reservan sitio para el icono y su
+  etiqueta (≈ 7 unidades por carácter, hasta 48), no solo para el icono.
+- **Encuadre tras distribuir**, de todo o de la selección. El encuadre cuenta la etiqueta de la derecha.
+- **Etiquetas que no tapan nodos.** La rejilla de etiquetas trata los iconos a la vista como obstáculos (hasta 5.000) y
+  deja 3 px de aire. Lo resaltado elige primero y puede tapar un icono normal, pero no otro resaltado; ya no se fuerza
+  su etiqueta.
+- **Un solo aviso para el camino** («Camino de N saltos resaltado»), con «Ver los saltos»: la lista de sus entidades
+  como texto, que también sirve con teclado y lector de pantalla.
+
 ## [F3a] — terminada (19/12/2026): analizar el grafo
 
 Diseño en `docs/F3-DISEÑO.md`, plan interno de F3a, requisitos F3a-01..07 (REQUIREMENTS §5b) y contrato público en

@@ -4,7 +4,7 @@
  */
 import Graph from 'graphology'
 import forceAtlas2 from 'graphology-layout-forceatlas2'
-import { blockByType, centroid, circular, recenter, type LayoutEdge, type LayoutNode, type Positions } from './layouts'
+import { blockByType, boxWidth, centroid, circular, NODE_BOX, recenter, type LayoutEdge, type LayoutNode, type Positions } from './layouts'
 
 export type LayoutKind = 'organic' | 'hierarchical' | 'orthogonal' | 'circular' | 'block'
 export type Direction = 'DOWN' | 'UP' | 'RIGHT' | 'LEFT'
@@ -19,7 +19,6 @@ export const ELK_MAX_NODES = 5000
 /** ForceAtlas2 por pasos: entre paso y paso se atiende «Parar». */
 export const FA2_STEP = 20
 export const FA2_MAX_ITERATIONS = 600
-const NODE_BOX = 30
 
 export class LayoutError extends Error {
   constructor(readonly code: 'too_big' | 'failed') {
@@ -89,14 +88,14 @@ export async function layered(nodes: LayoutNode[], edges: LayoutEdge[], directio
     layoutOptions: {
       'elk.algorithm': 'layered',
       'elk.direction': direction,
-      'elk.spacing.nodeNode': '70',
+      'elk.spacing.nodeNode': '40',
       'elk.layered.spacing.nodeNodeBetweenLayers': '90',
       'elk.spacing.componentComponent': '80',
       'elk.edgeRouting': orthogonal ? 'ORTHOGONAL' : 'POLYLINE',
       'elk.layered.nodePlacement.strategy': orthogonal ? 'BRANDES_KOEPF' : 'NETWORK_SIMPLEX',
       'elk.layered.nodePlacement.bk.fixedAlignment': 'BALANCED',
     },
-    children: free.map((n) => ({ id: n.id, width: NODE_BOX, height: NODE_BOX })),
+    children: free.map((n) => ({ id: n.id, width: boxWidth(n.value), height: NODE_BOX })),
     edges: edges
       .filter((e) => e.source !== e.target && ids.has(e.source) && ids.has(e.target))
       .map((e, i) => ({ id: `e${i}`, sources: [e.source], targets: [e.target] })),
@@ -108,7 +107,8 @@ export async function layered(nodes: LayoutNode[], edges: LayoutEdge[], directio
     throw new LayoutError('failed')
   }
   const out: Positions = new Map()
-  // ELK cuenta la y hacia abajo y sigma hacia arriba: se invierte para que «hacia abajo» lo sea en pantalla
+  // ELK cuenta la y hacia abajo y sigma hacia arriba: se invierte para que «hacia abajo» lo sea en pantalla.
+  // El icono está en el extremo izquierdo de la caja (la etiqueta va a su derecha).
   for (const c of res.children ?? []) out.set(c.id, { x: (c.x ?? 0) + NODE_BOX / 2, y: -((c.y ?? 0) + NODE_BOX / 2) })
   return out.size ? recenter(out, centroid(free)) : out
 }

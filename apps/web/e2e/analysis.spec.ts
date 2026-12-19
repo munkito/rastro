@@ -66,7 +66,7 @@ test.describe('análisis del grafo F3a', () => {
     await expect.poll(async () => (await selection(page)).length).toBe(2)
     await page.getByRole('button', { name: 'Analizar' }).click()
     await page.getByRole('menuitem', { name: 'Camino más corto entre las 2 seleccionadas' }).click()
-    await expect(status(page).getByText('Camino de 4 saltos resaltado.')).toBeVisible()
+    await expect(status(page).getByText('Camino de 4 saltos resaltado')).toBeVisible()
     await page.getByRole('button', { name: 'Analizar' }).click()
     await page.getByRole('menuitem', { name: 'Camino más corto siguiendo la dirección' }).click()
     await expect(status(page).getByText('No hay camino entre esas dos entidades.')).toBeVisible()

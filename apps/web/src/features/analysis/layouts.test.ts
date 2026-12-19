@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { blockByType, centroid, changedPositions, circular, SPACING, type LayoutNode } from './layouts'
+import { blockByType, boxWidth, centroid, changedPositions, circular, SPACING, type LayoutNode } from './layouts'
 
 const N = (id: string, over: Partial<LayoutNode> = {}): LayoutNode => ({ id, x: 0, y: 0, type: 't', value: id, pinned: false, ...over })
 
@@ -48,5 +48,19 @@ describe('layouts geométricos (F3a-07)', () => {
       ['d', { x: NaN, y: 0 }],
     ])
     expect(changedPositions(ns, pos)).toEqual([{ id: 'a', x: 10, y: 0 }])
+  })
+  it('en bloque y en círculo, los vecinos de fila no pisan la etiqueta del anterior', () => {
+    const ns = Array.from({ length: 9 }, (_, i) => ({ id: `n${i}`, x: 0, y: 0, type: 'T', value: `servidor-${i}.ejemplo-largo.com`, pinned: false }))
+    const need = boxWidth(ns[0]!.value)
+    const b = blockByType(ns)
+    const rows = new Map<number, number[]>()
+    for (const p of b.values()) rows.set(Math.round(p.y), [...(rows.get(Math.round(p.y)) ?? []), p.x])
+    for (const xs of rows.values()) {
+      xs.sort((a, c) => a - c)
+      for (let i = 1; i < xs.length; i++) expect(xs[i]! - xs[i - 1]!).toBeGreaterThanOrEqual(need)
+    }
+    const c = [...circular(ns).values()]
+    const r = Math.hypot(c[0]!.x - c[1]!.x, c[0]!.y - c[1]!.y)
+    expect(r).toBeGreaterThanOrEqual(need * 0.95)
   })
 })

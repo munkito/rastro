@@ -12,6 +12,7 @@ import { NodeEditor } from './NodeEditor'
 import { OverlayView } from './OverlayView'
 import { createSigma, stylesFor, type GraphSigma } from './sigmaConfig'
 import { useViewStates } from '../analysis/useViewStates'
+import { boxWidth, NODE_BOX } from '@/features/analysis/layouts'
 import type { ThemeName } from './sigmaConfig'
 import { useGraphStore } from './store'
 import type { Pt } from './sync/spatial'
@@ -318,7 +319,8 @@ function bounds(sigma: GraphSigma, ids?: string[]): Box | null {
   const add = (a: Record<string, unknown>) => {
     b.x0 = Math.min(b.x0, a.x as number)
     b.y0 = Math.min(b.y0, a.y as number)
-    b.x1 = Math.max(b.x1, a.x as number)
+    // la etiqueta va a la derecha del icono: que no quede cortada al encuadrar
+    b.x1 = Math.max(b.x1, (a.x as number) + boxWidth(String(a.label ?? '')) - NODE_BOX / 2)
     b.y1 = Math.max(b.y1, a.y as number)
     n++
   }

@@ -108,7 +108,8 @@ export function applyFilter(f: Filter, action: FilterAction): { ok: true; count:
 export interface LayoutState {
   job: { kind: LayoutKind; done: number; stop: () => void } | null
   error: LayoutErrorCode | null
-  last: { kind: LayoutKind; moved: number } | null
+  /** `scope`: la selección sobre la que se aplicó, o null si fue todo lo visible (para encuadrarlo después). */
+  last: { kind: LayoutKind; moved: number; scope: string[] | null } | null
 }
 export const useLayoutStore = create<LayoutState>(() => ({ job: null, error: null, last: null }))
 
@@ -131,7 +132,7 @@ export async function layout(kind: LayoutKind, direction?: Direction): Promise<v
     const bodies = moveBodies(fresh, pos)
     const moved = bodies.reduce((s, b) => s + (b.type === 'move' ? b.payload.positions.length : 0), 0)
     if (bodies.length) graph().engine?.submit(bodies)
-    useLayoutStore.setState({ job: null, last: { kind, moved } })
+    useLayoutStore.setState({ job: null, last: { kind, moved, scope: sel } })
   } catch (e) {
     useLayoutStore.setState({ job: null, error: (e instanceof Error && e.message === 'too_big' ? 'too_big' : 'failed') as LayoutErrorCode })
   }

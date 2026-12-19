@@ -28,6 +28,15 @@ describe('layouts en el worker (F3a-07)', () => {
     expect(pos.get('a')!.y).toBeGreaterThan(pos.get('b')!.y)
     expect(pos.get('b')!.y).toBeGreaterThan(pos.get('c')!.y)
   })
+  it('jerárquico: hermanos con etiquetas largas no se pisan (icono + etiqueta a la derecha)', async () => {
+    const kids = Array.from({ length: 8 }, (_, i) => N(`hijo-con-nombre-largo-${i}@example.com`))
+    const nodes = [N('raiz'), ...kids]
+    const p = await computeLayout({ kind: 'hierarchical', direction: 'DOWN', nodes, edges: kids.map((k) => ({ source: 'raiz', target: k.id })) })
+    const xs = kids.map((k) => p.get(k.id)!.x).sort((a, b) => a - b)
+    // la etiqueta mide ~7 unidades por carácter a zoom 1: cada hermano empieza después de la etiqueta del anterior
+    const need = 30 + kids[0]!.value.length * 6
+    for (let i = 1; i < xs.length; i++) expect(xs[i]! - xs[i - 1]!).toBeGreaterThanOrEqual(need)
+  })
   it('ortogonal hacia la derecha: el padre queda a la izquierda', async () => {
     const pos = await computeLayout({ kind: 'orthogonal', nodes: [N('a'), N('b')], edges: [{ source: 'a', target: 'b' }], direction: 'RIGHT' })
     expect(pos.get('a')!.x).toBeLessThan(pos.get('b')!.x)

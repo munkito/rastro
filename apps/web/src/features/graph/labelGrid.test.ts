@@ -87,12 +87,34 @@ describe('UnboundedLabelGrid sin solapes', () => {
     return g
   }
 
-  it('dos etiquetas anchas a la misma altura en celdas vecinas: solo la primera', () => {
+  it('dos etiquetas anchas a la misma altura en celdas vecinas: solo una, la que no tapa el icono de la otra', () => {
     const g = grid(() => 200)
     g.add('a', 12, { x: 10, y: 50 })
     g.add('b', 12, { x: 130, y: 52 })
     g.organize()
-    expect(g.getLabelsToDisplay(1, 0.35, { x1: 0, y1: 0, x2: 800, y2: 600 })).toEqual(['a'])
+    // la de «a» se extendería sobre el icono de «b» (a 120 px): se queda la de «b», que no tapa a nadie
+    expect(g.getLabelsToDisplay(1, 0.35, { x1: 0, y1: 0, x2: 800, y2: 600 })).toEqual(['b'])
+  })
+
+  it('una etiqueta que taparía el icono de otro nodo no sale, aunque ese nodo no tenga etiqueta', () => {
+    const g = grid(() => 300)
+    g.add('ancha', 20, { x: 0, y: 100 })
+    g.add('vecino', 5, { x: 200, y: 100 })
+    g.add('lejos', 5, { x: 0, y: 400 })
+    g.organize()
+    const shown = g.getLabelsToDisplay(1, 0.35, { x1: -50, y1: 0, x2: 800, y2: 600 })
+    expect(shown).not.toContain('ancha')
+    expect(shown).toContain('lejos')
+  })
+
+  it('los nodos con prioridad (resaltados) eligen primero, aunque su celda ya tenga etiqueta', () => {
+    const g = new UnboundedLabelGrid(() => 80, () => new Set(['marcado']))
+    g.resizeAndClear({ width: 800, height: 600 }, 120)
+    g.add('grande', 30, { x: 10, y: 50 })
+    g.add('marcado', 5, { x: 40, y: 52 })
+    g.organize()
+    const shown = g.getLabelsToDisplay(1, 0.35, { x1: 0, y1: 0, x2: 800, y2: 600 })
+    expect(shown).toContain('marcado')
   })
 
   it('las mismas a distinta altura o con zoom cercano no se pisan y salen las dos', () => {
@@ -114,5 +136,24 @@ describe('UnboundedLabelGrid sin solapes', () => {
     g.add('nan', 12, { x: Number.NaN, y: 0 })
     g.organize()
     expect(g.getLabelsToDisplay(1, 0.35)).toEqual([])
+  })
+})
+
+describe('UnboundedLabelGrid con resaltados', () => {
+  it('la etiqueta de un resaltado puede tapar el icono de uno normal, pero no el de otro resaltado', () => {
+    const marked = new Set(['m1', 'm2'])
+    const g = new UnboundedLabelGrid(() => 300, () => marked)
+    g.resizeAndClear({ width: 800, height: 600 }, 120)
+    g.add('m1', 5, { x: 0, y: 100 })
+    g.add('normal', 5, { x: 150, y: 100 })
+    g.add('m3', 5, { x: 0, y: 300 })
+    g.add('m2', 5, { x: 150, y: 300 })
+    g.organize()
+    marked.add('m3')
+    const shown = g.getLabelsToDisplay(1, 0.35, { x1: -50, y1: 0, x2: 800, y2: 600 })
+    expect(shown).toContain('m1')
+    expect(shown).not.toContain('normal')
+    expect(shown).not.toContain('m3')
+    expect(shown).toContain('m2')
   })
 })

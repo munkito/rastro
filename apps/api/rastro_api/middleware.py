@@ -11,6 +11,7 @@ from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from rastro_api.core.graph.model import OPS_MAX_BODY_BYTES
 from rastro_api.core.jsonlimits import MAX_BODY_DEPTH, TOO_DEEP_DETAIL, DepthScanner, TooDeep
+from rastro_api.core.reports.image import REPORT_MAX_BODY_BYTES
 from rastro_api.schemas_prefs import PREFS_MAX_BYTES
 
 UNSAFE = {"POST", "PUT", "PATCH", "DELETE"}
@@ -34,6 +35,8 @@ BODY_LIMITS = (
     (re.compile(r"/api/graphs/[^/]+/prefs"), 2 * PREFS_MAX_BYTES),
     # la ruta corta al leer con el tope de la configuración (RASTRO_IMPORT_MAX_BYTES)
     (re.compile(r"/api/graphs/[^/]+/imports"), 1 << 40),
+    # el informe lleva la imagen del grafo en base64 (20 MiB como mucho, F4b-06)
+    (re.compile(r"/api/graphs/[^/]+/reports"), REPORT_MAX_BODY_BYTES),
 )
 
 

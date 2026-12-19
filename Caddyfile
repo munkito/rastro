@@ -15,9 +15,15 @@
 	request_body @imports {
 		max_size 50MiB
 	}
+	# POST /api/graphs/{id}/reports lleva la imagen del grafo en base64 (F4b-06; la API vuelve a contar).
+	@reports path_regexp ^/api/graphs/[^/]+/reports$
+	request_body @reports {
+		max_size 28MiB
+	}
 	@small_body {
 		not path_regexp ^/api/graphs/[^/]+/ops$
 		not path_regexp ^/api/graphs/[^/]+/imports$
+		not path_regexp ^/api/graphs/[^/]+/reports$
 	}
 	request_body @small_body {
 		max_size 2MB

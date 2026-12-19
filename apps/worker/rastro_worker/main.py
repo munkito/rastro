@@ -1,4 +1,5 @@
-"""Configuración de arq: el worker ejecuta transforms (ADR 0004) e importaciones (ADR 0011)."""
+"""Configuración de arq: el worker ejecuta transforms (ADR 0004), importaciones (ADR 0011) e
+informes (F4b)."""
 
 from typing import Any, ClassVar
 
@@ -6,6 +7,7 @@ from arq.connections import RedisSettings
 
 from rastro_api.core.catalog import load_catalog_service
 from rastro_api.core.formats.registry import load_format_registry
+from rastro_api.core.reports.registry import load_report_registry
 from rastro_api.core.secrets.crypto import load_master_key
 from rastro_api.core.transforms.queue import job_deserializer, job_serializer
 from rastro_api.core.transforms.registry import load_registry
@@ -14,6 +16,7 @@ from rastro_api.logging_setup import configure_logging, log
 from rastro_api.settings import get_settings
 from rastro_worker.execute import run_transform
 from rastro_worker.imports import run_import
+from rastro_worker.reports import run_report
 
 
 async def ping(ctx: dict[str, Any]) -> str:
@@ -28,6 +31,7 @@ async def startup(ctx: dict[str, Any]) -> None:
     ctx["catalog"] = load_catalog_service(settings.plugins_dir)
     ctx["registry"] = load_registry(ctx["catalog"], settings.plugins_dir)
     ctx["formats"] = load_format_registry(settings.plugins_dir)
+    ctx["reports"] = load_report_registry(settings.plugins_dir)
     ctx["allow"] = tuple(settings.egress_allow)
     # arq pone en ctx["redis"] su propio cliente: sirve también para publicar eventos
     log.info("worker.started", transforms=len(ctx["registry"]))
@@ -38,7 +42,7 @@ async def shutdown(ctx: dict[str, Any]) -> None:
 
 
 class WorkerSettings:
-    functions: ClassVar[list[Any]] = [ping, run_transform, run_import]
+    functions: ClassVar[list[Any]] = [ping, run_transform, run_import, run_report]
     on_startup = startup
     on_shutdown = shutdown
     redis_settings = RedisSettings.from_dsn(get_settings().redis_url)

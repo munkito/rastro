@@ -12,7 +12,8 @@ from rastro_sdk import transform
 from ._common import SourceError, clean_name, dedupe, get_json
 
 RESOLVER = "https://cloudflare-dns.com/dns-query"
-SETTINGS = {"resolver": {"type": "string", "default": RESOLVER}}
+# `admin_only`: el resolvedor es una URL que visita el worker; solo la fija el admin.
+SETTINGS = {"resolver": {"type": "string", "default": RESOLVER, "admin_only": True}}
 COMMON: dict[str, Any] = {
     "version": "1.0.0",
     "source": "DNS (Cloudflare 1.1.1.1 por defecto)",

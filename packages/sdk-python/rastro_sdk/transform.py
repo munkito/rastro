@@ -77,6 +77,8 @@ def _settings(raw: object) -> dict[str, dict[str, Any]]:
         bad_bool = isinstance(default, bool) and decl["type"] != "boolean"
         if "default" in decl and (not isinstance(default, kinds) or bad_bool):
             raise _fail("settings", f"{key}: el valor por defecto no es {decl['type']}")
+        if not isinstance(decl.get("admin_only", False), bool):
+            raise _fail("settings", f"{key}: admin_only debe ser booleano")
         out[str(key)] = dict(decl)
     return out
 

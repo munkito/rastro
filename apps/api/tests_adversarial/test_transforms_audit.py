@@ -113,7 +113,7 @@ def test_audit_filter_by_actor_and_case_isolated(tg, admin, make_tg, analyst2):
 
 def test_audit_never_contains_settings_secrets_or_cookies(tg, admin, analyst):
     """RNF-09 / F2-02: las entradas de ejecución no llevan cookies ni valores de claves."""
-    run = tg.ok(settings={"resolver": "https://canary-resolver.example/dns-query"})
+    run = tg.ok()
     text = json.dumps(runs_for(admin, tg, run["id"]))
     assert analyst.api.cookie not in text
     for k in ("secret", "api_key", "ciphertext", "password"):

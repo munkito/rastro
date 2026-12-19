@@ -178,7 +178,7 @@ async def set_transform(
     sent = body.model_fields_set
     if body.settings is not None:
         try:
-            merge_settings(spec, {}, body.settings)
+            merge_settings(spec, {}, body.settings, from_admin=True)
         except RunRejected as exc:
             raise HTTPException(422, f"{exc.code}: {exc.detail}") from None
     row = await db.get(TransformSettings, transform_id)

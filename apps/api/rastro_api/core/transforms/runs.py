@@ -79,13 +79,24 @@ async def accepted_disclaimers(db: AsyncSession, user: User) -> set[tuple[str, s
 
 
 def merge_settings(
-    spec: TransformSpec, admin: dict[str, Any], given: dict[str, Any]
+    spec: TransformSpec,
+    admin: dict[str, Any],
+    given: dict[str, Any],
+    *,
+    from_admin: bool = False,
 ) -> dict[str, Any]:
-    """Valores por defecto, después los del admin y por último los de la petición, con su tipo."""
-    for key, value in given.items():
-        decl = spec.settings.get(key)
-        if decl is None:
+    """Valores por defecto, después los del admin y por último los de la petición, con su tipo.
+
+    Un setting `admin_only` (por ejemplo, una URL que el worker visita) solo lo fija el admin:
+    una petición de ejecución que lo traiga se rechaza y nunca pisa el valor del admin.
+    """
+    for key in given:
+        if key not in spec.settings:
             raise RunRejected(422, "unknown_setting", key)
+        if spec.settings[key].get("admin_only") and not from_admin:
+            raise RunRejected(403, "admin_only_setting", key)
+    for key, value in given.items():
+        decl = spec.settings[key]
         kinds = SETTING_TYPES[decl["type"]]
         if not isinstance(value, kinds) or (isinstance(value, bool) and decl["type"] != "boolean"):
             raise RunRejected(422, "invalid_setting", key)

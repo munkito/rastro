@@ -58,6 +58,7 @@ def test_sin_campo_obligatorio_falla_con_su_nombre(missing: str) -> None:
         ("rate_limit", "0/s"),
         ("settings", {"x": {"type": "fecha"}}),
         ("settings", {"x": {"type": "integer", "default": "tres"}}),
+        ("settings", {"x": {"type": "string", "admin_only": "si"}}),
         ("input", ""),
         ("outputs", []),
         ("timeout", 0),

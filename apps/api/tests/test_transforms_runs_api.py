@@ -6,10 +6,11 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+import uuid
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from rastro_api.db.base import get_engine
-from rastro_api.db.transform_models import TransformSettings
+from rastro_api.db.transform_models import TransformRun, TransformSettings
 from rastro_api.main import app
 from tests.conftest import AuditReader, Client, MakeClient
 from tests.graph_api_helpers import add, new_graph, post_ok
@@ -154,3 +155,39 @@ async def test_cancelar(admin: Client) -> None:
     assert await app.state.redis.get(f"run:{run['id']}:cancel") == b"1"
     got = (await admin.get(f"/api/runs/{run['id']}")).json()
     assert got["status"] == "cancelled" and got["jobs"][0]["status"] == "cancelled"
+
+
+# --- F16: los settings que son URL los fija solo el admin ---------------------------------------
+
+
+async def _run_settings(run_id: str) -> dict[str, Any]:
+    async with AsyncSession(get_engine()) as db:
+        run = await db.get(TransformRun, uuid.UUID(run_id))
+        assert run is not None
+        return dict(run.settings)
+
+
+async def test_resolver_setting_is_admin_only_for_runs(admin: Client) -> None:
+    _, gid, ids = await graph_with(admin, ("rastro.DNSName", "www.ejemplo.com"))
+    bad = {"resolver": "http://127.0.0.1:1/x"}
+    r = await start(admin, gid, "core.dns.domain_to_ipv4", ids, settings=bad)
+    assert (r.status_code, r.json()["detail"]) == (403, "admin_only_setting")
+    r = await start(admin, gid, "core.dns.domain_to_ipv4", ids)
+    assert r.status_code == 202
+    assert await _run_settings(r.json()["id"]) == {
+        "resolver": "https://cloudflare-dns.com/dns-query"
+    }
+
+
+async def test_admin_set_resolver_is_used_and_not_overridable(admin: Client) -> None:
+    url = "https://doh.ejemplo.net/dns-query"
+    r = await admin.put(
+        "/api/admin/transforms/core.dns.domain_to_ipv4", json={"settings": {"resolver": url}}
+    )
+    assert r.status_code == 200, r.text
+    _, gid, ids = await graph_with(admin, ("rastro.DNSName", "www.ejemplo.com"))
+    r = await start(admin, gid, "core.dns.domain_to_ipv4", ids)
+    assert r.status_code == 202 and await _run_settings(r.json()["id"]) == {"resolver": url}
+    other = {"resolver": "http://10.0.0.1/"}
+    r = await start(admin, gid, "core.dns.domain_to_ipv4", ids, settings=other)
+    assert r.status_code == 403

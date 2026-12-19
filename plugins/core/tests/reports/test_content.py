@@ -38,8 +38,10 @@ def test_resumen_y_tabla_por_tipo() -> None:
         "93.184.216.34",
     ]
     [dom] = doms.rows
-    assert dom.properties == "ns: a.ns, b.ns; registrar: ACME"
+    assert dom.properties == "ns: a.ns, b.ns; registrar: ACME"  # sin fqdn: ya es el valor
     assert (dom.weight, dom.bookmark) == ("4", "rojo")
+    assert ips.rows[1].properties == "asn: 15133"  # sin address
+    assert doms.show_weight and not ips.show_weight  # todo 0: la columna sobra
 
 
 def test_notas_marcadores_y_procedencia() -> None:

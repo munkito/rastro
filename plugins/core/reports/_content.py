@@ -126,6 +126,11 @@ class Group:
     name: str
     rows: list[Row] = field(default_factory=list)
 
+    @property
+    def show_weight(self) -> bool:
+        """Sin peso en ninguna fila, la columna sobra."""
+        return any(r.weight not in ("", "0") for r in self.rows)
+
 
 @dataclass
 class ProvRow:
@@ -163,10 +168,12 @@ def _prop(v: Any) -> str:
     return clean_text(v, 500)
 
 
-def _props(props: Any) -> str:
+def _props(props: Any, main: Any = None) -> str:
+    """Las propiedades, sin la principal del tipo: esa ya es el valor de la fila."""
     if not isinstance(props, dict):
         return ""
-    return clean_text("; ".join(f"{k}: {_prop(props[k])}" for k in sorted(props, key=str)))
+    keys = sorted((k for k in props if k != main), key=str)
+    return clean_text("; ".join(f"{k}: {_prop(props[k])}" for k in keys))
 
 
 def when(value: Any, lang: str) -> str:
@@ -202,10 +209,16 @@ def build(report: ReportData) -> Content:
     prov: list[ProvRow] = []
     for e in ents:
         value = clean_text(e.get("value"))
-        name = type_name(e.get("type_id", ""))
+        tid = e.get("type_id", "")
+        name = type_name(tid)
         weight = e.get("weight") or 0
         groups.setdefault(name, Group(name)).rows.append(
-            Row(value, _props(e.get("properties")), str(weight), mark_name(e.get("bookmark")))
+            Row(
+                value,
+                _props(e.get("properties"), (g.types.get(tid) or {}).get("value_property")),
+                str(weight),
+                mark_name(e.get("bookmark")),
+            )
         )
         if note := clean_text(e.get("note")):
             notes.append((value, note))

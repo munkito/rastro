@@ -87,13 +87,14 @@ def _body(doc: Any, c: Content) -> None:
     doc.add_heading(t["table"], level=1)
     for g in c.groups:
         doc.add_heading(f"{g.name} ({len(g.rows)})", level=2)
-        rows = [[r.value, r.properties, r.weight, r.bookmark] for r in g.rows]
-        _table(
-            doc,
-            [t["value"], t["properties"], t["weight"], t["bookmark"]],
-            rows,
-            [5.5, 8.0, 1.5, 2.0],
-        )
+        if g.show_weight:
+            head = [t["value"], t["properties"], t["weight"], t["bookmark"]]
+            rows = [[r.value, r.properties, r.weight, r.bookmark] for r in g.rows]
+            _table(doc, head, rows, [5.5, 8.0, 1.5, 2.0])
+        else:
+            head = [t["value"], t["properties"], t["bookmark"]]
+            rows = [[r.value, r.properties, r.bookmark] for r in g.rows]
+            _table(doc, head, rows, [5.5, 9.5, 2.0])
     if not c.groups:
         _none(doc, c)
     doc.add_heading(t["notes"], level=1)

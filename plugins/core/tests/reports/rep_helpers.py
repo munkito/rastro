@@ -63,13 +63,18 @@ def sample_graph(entities: list[dict[str, Any]] | None = None) -> ExportGraph:
             "e1",
             "rastro.Domain",
             "ejemplo.com",
-            properties={"registrar": "ACME", "ns": ["a.ns", "b.ns"]},
+            properties={"fqdn": "ejemplo.com", "registrar": "ACME", "ns": ["a.ns", "b.ns"]},
             note="Dominio principal ñ",
             weight=4,
             bookmark="red",
             provenance=["p1"],
         ),
-        ent("e2", "rastro.IPv4Address", "93.184.216.34", properties={"asn": 15133}),
+        ent(
+            "e2",
+            "rastro.IPv4Address",
+            "93.184.216.34",
+            properties={"address": "93.184.216.34", "asn": 15133},
+        ),
         ent("e3", "rastro.IPv4Address", "10.0.0.1"),
     ]
     links = [{"id": "l1", "source_id": "e1", "target_id": "e2", "label": "resuelve a"}]
@@ -86,8 +91,16 @@ def sample_graph(entities: list[dict[str, Any]] | None = None) -> ExportGraph:
         }
     }
     types = {
-        "rastro.Domain": {"id": "rastro.Domain", "display_name": "Dominio"},
-        "rastro.IPv4Address": {"id": "rastro.IPv4Address", "display_name": "Dirección IPv4"},
+        "rastro.Domain": {
+            "id": "rastro.Domain",
+            "display_name": "Dominio",
+            "value_property": "fqdn",
+        },
+        "rastro.IPv4Address": {
+            "id": "rastro.IPv4Address",
+            "display_name": "Dirección IPv4",
+            "value_property": "address",
+        },
     }
     return ExportGraph("Grafo 1", "Caso fraude", ents, links, prov, types)
 

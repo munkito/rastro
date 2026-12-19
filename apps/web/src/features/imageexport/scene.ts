@@ -101,6 +101,15 @@ const cut = (s: string) => (s.length > MAX_LABEL ? `${s.slice(0, MAX_LABEL)}…`
 /** Ancho aproximado de una etiqueta a 12 px, para dejarle sitio a la derecha del nodo. */
 const labelWidth = (s: string) => (s ? 6 + s.length * 7 : 0)
 
+/**
+ * Fondo de la etiqueta, del color del lienzo: así ningún enlace la tacha. `textWidth` es el ancho medido
+ * (lienzo 2D) o, sin medida (SVG), una estimación holgada.
+ */
+export function labelPlate(n: SceneNode, k: number, textWidth?: number): { x: number; y: number; w: number; h: number } {
+  const w = textWidth ?? n.label.length * 7 * k
+  return { x: n.x + n.r + 3 * k, y: n.y - 8 * k, w: w + 3 * k, h: 16 * k }
+}
+
 function bbox(nodes: SceneNode[]) {
   let x0 = Infinity
   let y0 = Infinity

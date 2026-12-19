@@ -56,9 +56,11 @@ HTML = """<!DOCTYPE html>
 <h2>{{ t.table }}</h2>
 {% for g in c.groups %}<h3>{{ g.name }} ({{ g.rows|length }})</h3>
 <table><thead><tr><th style="width:32%">{{ t.value }}</th><th>{{ t.properties }}</th>
-<th style="width:12mm">{{ t.weight }}</th><th style="width:18mm">{{ t.bookmark }}</th></tr></thead>
+{% if g.show_weight %}<th style="width:12mm">{{ t.weight }}</th>{% endif %}
+<th style="width:18mm">{{ t.bookmark }}</th></tr></thead>
 <tbody>{% for r in g.rows %}<tr><td>{{ r.value }}</td><td>{{ r.properties }}</td>
-<td>{{ r.weight }}</td><td>{{ r.bookmark }}</td></tr>{% endfor %}</tbody></table>
+{% if g.show_weight %}<td>{{ r.weight }}</td>{% endif %}
+<td>{{ r.bookmark }}</td></tr>{% endfor %}</tbody></table>
 {% else %}<p class="muted">{{ t.none }}</p>{% endfor %}
 <h2>{{ t.notes }}</h2>
 {% if c.notes %}<table><thead><tr><th style="width:32%">{{ t.entity }}</th><th>{{ t.note }}</th>

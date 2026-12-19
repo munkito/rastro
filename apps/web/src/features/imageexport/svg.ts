@@ -1,4 +1,4 @@
-import { arrowHead, IMAGE_THEMES, LEGEND_LAYOUT, type Scene } from './scene'
+import { arrowHead, IMAGE_THEMES, labelPlate, LEGEND_LAYOUT, type Scene } from './scene'
 
 /** Fuera lo que el XML 1.0 no admite (controles, U+FFFE/FFFF y sustitutos sueltos). */
 // eslint-disable-next-line no-control-regex
@@ -56,7 +56,10 @@ export function sceneToSvg(s: Scene): string {
   }
   out.push(`</g><g data-labels="" fill="${t.label}" stroke="${t.halo}" stroke-width="${n2(3 * s.k)}" stroke-linejoin="round" paint-order="stroke" dominant-baseline="middle">`)
   for (const n of s.nodes) {
-    if (n.label) out.push(`<text x="${n2(n.x + n.r + 4 * s.k)}" y="${n2(n.y)}">${esc(n.label)}</text>`)
+    if (!n.label) continue
+    const p = labelPlate(n, s.k)
+    out.push(`<rect data-label-bg="" x="${n2(p.x)}" y="${n2(p.y)}" width="${n2(p.w)}" height="${n2(p.h)}" rx="${n2(3 * s.k)}" fill="${t.background}" stroke="none"/>`)
+    out.push(`<text x="${n2(n.x + n.r + 4 * s.k)}" y="${n2(n.y)}">${esc(n.label)}</text>`)
   }
   out.push('</g>')
   if (s.legend.length) {

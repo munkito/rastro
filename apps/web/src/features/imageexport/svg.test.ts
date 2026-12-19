@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { frame, type RawScene } from './scene'
+import { IMAGE_THEMES, frame, type RawScene } from './scene'
 import { sceneToSvg } from './svg'
 
 const node = (id: string, label: string, extra = {}) => ({ id, x: 10, y: 10, r: 8, color: '#3b82f6', label, icon: '', opacity: 1, ...extra })
@@ -26,6 +26,29 @@ describe('sceneToSvg', () => {
     expect(doc.getElementsByTagName('line')).toHaveLength(1)
     expect(doc.querySelectorAll('[data-arrow]')).toHaveLength(2)
     expect([...doc.getElementsByTagName('text')].map((t) => t.textContent)).toEqual(['a.com', 'b.com'])
+  })
+
+  it('las etiquetas van encima de los enlaces, sobre un fondo del color del lienzo', () => {
+    const svg = sceneToSvg(
+      build({
+        nodes: [node('a', 'Acme Ejemplo S.A.'), { ...node('b', 'b.com'), x: 300, y: 10 }],
+        edges: [{ source: 'a', target: 'b', color: '#888888', width: 1, head: true, tail: false }],
+      }, 'dark'),
+    )
+    const doc = ok(svg)
+    const groups = [...doc.documentElement.children].map((g) => [...g.attributes].map((a) => a.name).find((n) => n.startsWith('data-')))
+    expect(groups.indexOf('data-labels')).toBeGreaterThan(groups.indexOf('data-edges'))
+    const labels = doc.querySelector('[data-labels]')!
+    expect(labels.getAttribute('stroke')).toBe(IMAGE_THEMES.dark.halo)
+    const plates = labels.querySelectorAll('rect[data-label-bg]')
+    expect(plates).toHaveLength(2)
+    const text = labels.querySelectorAll('text')[0]!
+    const plate = plates[0]!
+    expect(plate.getAttribute('fill')).toBe(IMAGE_THEMES.dark.background)
+    expect(plate.compareDocumentPosition(text) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    const x = Number(text.getAttribute('x'))
+    expect(Number(plate.getAttribute('x'))).toBeLessThan(x)
+    expect(Number(plate.getAttribute('x')) + Number(plate.getAttribute('width'))).toBeGreaterThan(x + 'Acme Ejemplo S.A.'.length * 6)
   })
 
   it('escapa lo que trae el valor y no deja pasar etiquetas', () => {

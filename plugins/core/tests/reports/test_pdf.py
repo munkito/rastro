@@ -70,3 +70,8 @@ def test_no_lee_ficheros_ni_red() -> None:
     for url in ("file:///etc/passwd", "http://169.254.169.254/", "https://example.com/x.png"):
         with pytest.raises(ValueError):
             fetch(url)
+
+
+def test_peso_solo_en_tablas_con_peso() -> None:
+    text = text_of(SPEC.write(report()))
+    assert text.count("Peso") == 1  # la tabla de IPv4 (todo 0) va sin columna de peso

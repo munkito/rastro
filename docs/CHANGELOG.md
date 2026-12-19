@@ -32,6 +32,9 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
   es el DOMParser de jsdom, no el código (encuadre y SVG, ~0,5 s).
 - **E2E** (`e2e/f4b.spec.ts`): PNG sin mover la cámara, SVG con leyenda y escapado, PDF y Word descargados y
   auditados. Capturas en `docs/capturas/F4b/` (`e2e/capturas-f4b.mjs`), sin desplazamiento horizontal a 375 px.
+- **Tras revisar las capturas**: las etiquetas de la imagen van sobre una placa del color del
+  lienzo, encima de los enlaces (antes un enlace las tachaba); la tabla del informe no repite la propiedad principal
+  del tipo y omite la columna de peso cuando toda la tabla vale 0.
 - **`check_full.sh` en verde** (19/12/2026): unitarias 745 + API 1881, web 1203 + 13 de rendimiento, adversariales
   2439, E2E 32.
 - **Auditoría de seguridad:** pendiente de la aprobación del propietario (zona sensible: subida de un PNG y composición de

@@ -72,3 +72,8 @@ def test_valor_hostil_sale_como_texto(value: str) -> None:
     with zipfile.ZipFile(io.BytesIO(data)) as z:  # ningún fichero extra ni XML roto
         assert "word/document.xml" in z.namelist()
         assert b"<x/>" not in z.read("word/document.xml")
+
+
+def test_peso_solo_en_tablas_con_peso() -> None:
+    text = all_text(SPEC.write(report()))
+    assert text.count("Peso") == 1  # la tabla de IPv4 (todo 0) va sin columna de peso

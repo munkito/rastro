@@ -1,4 +1,4 @@
-import { arrowHead, IMAGE_THEMES, LEGEND_LAYOUT, type Scene } from './scene'
+import { arrowHead, IMAGE_THEMES, labelPlate, LEGEND_LAYOUT, type Scene } from './scene'
 import { safeColor, safeIcon } from './svg'
 
 function loadImage(src: string): Promise<HTMLImageElement | null> {
@@ -76,6 +76,12 @@ export async function sceneToPng(s: Scene): Promise<Blob> {
   for (const n of s.nodes) {
     if (!n.label) continue
     const x = n.x + n.r + 4 * s.k
+    const p = labelPlate(n, s.k, ctx.measureText(n.label).width)
+    ctx.fillStyle = t.background
+    ctx.beginPath()
+    ctx.roundRect(p.x, p.y, p.w, p.h, 3 * s.k)
+    ctx.fill()
+    ctx.fillStyle = t.label
     ctx.strokeText(n.label, x, n.y)
     ctx.fillText(n.label, x, n.y)
   }

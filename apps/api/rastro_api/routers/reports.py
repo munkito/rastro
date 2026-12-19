@@ -12,7 +12,7 @@ from rastro_api.core.audit.log import record
 from rastro_api.core.auth.deps import DB, CurrentUser
 from rastro_api.core.cases.access import load_case, load_graph, parse_id
 from rastro_api.core.reports import jobs
-from rastro_api.core.reports.image import REPORT_MAX_BODY_BYTES, BadImage, decode_png
+from rastro_api.core.reports.image import REPORT_MAX_BODY_BYTES, BadImage, decode_png_async
 from rastro_api.core.reports.registry import ReportRegistry
 from rastro_api.core.transforms.runs import legal_basis_ok
 from rastro_api.db.models import Graph
@@ -71,8 +71,14 @@ async def create(graph_id: str, request: Request, user: CurrentUser, db: DB) -> 
     case, _ = await load_case(db, user, str(graph.case_id))
     if not legal_basis_ok(case):
         raise HTTPException(403, "legal_basis_required")
+    if body.image_png:  # antes de descodificar: con un informe en marcha no se gasta CPU
+        try:
+            await jobs.ensure_idle(db, user)
+        except jobs.ReportRejected as exc:
+            await db.rollback()
+            return _rejected(exc)
     try:
-        image = decode_png(body.image_png) if body.image_png else None
+        image = await decode_png_async(body.image_png) if body.image_png else None
     except BadImage:
         return JSONResponse({"detail": "bad_image", "info": None}, status_code=422)
     try:

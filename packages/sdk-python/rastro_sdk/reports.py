@@ -19,7 +19,8 @@ SCOPES = ("graph", "selection")
 MAX_REPORT_ENTITIES = 2_000  # decisión del usuario: con más, una selección o CSV
 MAX_CELL = 2_000
 
-_CONTROL = re.compile(r"[\x00-\x08\x0b-\x1f\x7f]")
+# lo que XML 1.0 no admite: controles, sustitutos sueltos y los no-caracteres U+FFFE/U+FFFF
+_CONTROL = re.compile("[\x00-\x08\x0b-\x1f\x7f\ud800-\udfff\ufffe\uffff]")
 
 
 class ReportSpecError(ValueError):

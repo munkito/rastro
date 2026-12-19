@@ -2,8 +2,10 @@
 
 import base64
 import io
+import threading
 from typing import Any
 
+import pytest
 from docx import Document
 
 from rastro_api.main import app
@@ -21,6 +23,15 @@ def png_b64(w: int = 30, h: int = 20, fmt: str = "PNG") -> str:
 
     buf = io.BytesIO()
     Image.new("RGB", (w, h), (10, 20, 30)).save(buf, fmt)
+    return base64.b64encode(buf.getvalue()).decode()
+
+
+def flat_png_b64(w: int, h: int) -> str:
+    """Un PNG de 1 bit por píxel: pesa poco aunque tenga muchos píxeles."""
+    from PIL import Image
+
+    buf = io.BytesIO()
+    Image.new("1", (w, h), 0).save(buf, "PNG")
     return base64.b64encode(buf.getvalue()).decode()
 
 
@@ -99,6 +110,52 @@ async def test_imagen_mala_422(admin: Client) -> None:
         assert r.status_code == 422 and r.json()["detail"] == "bad_image", bad[:20]
     r = await admin.post(f"/api/graphs/{gid}/reports", json=body(image_png=png_b64(fmt="JPEG")))
     assert r.status_code == 422
+
+
+async def test_imagen_tope_de_pixeles_totales_422(admin: Client) -> None:
+    _, gid = await graph_with(admin, "a.com")
+    for w, h in ((8000, 8000), (4001, 4000), (6000, 3000)):  # F1: caben por lado, no en memoria
+        r = await admin.post(f"/api/graphs/{gid}/reports", json=body(image_png=flat_png_b64(w, h)))
+        assert r.status_code == 422 and r.json()["detail"] == "bad_image", (w, h)
+    r = await admin.post(
+        f"/api/graphs/{gid}/reports", json=body(image_png=flat_png_b64(4000, 4000))
+    )
+    assert r.status_code == 202, r.text
+
+
+async def test_imagen_se_descodifica_fuera_del_bucle(
+    admin: Client, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from rastro_api.core.reports import image
+
+    real, seen = image.clean_png, []
+
+    def spy(raw: bytes) -> bytes:
+        seen.append(threading.current_thread())
+        return real(raw)
+
+    monkeypatch.setattr(image, "clean_png", spy)
+    _, gid = await graph_with(admin, "a.com")
+    r = await admin.post(f"/api/graphs/{gid}/reports", json=body(image_png=png_b64()))
+    assert r.status_code == 202
+    assert seen and all(t is not threading.main_thread() for t in seen)  # F9
+
+
+async def test_con_informe_en_marcha_no_se_descodifica_la_imagen(
+    admin: Client, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from rastro_api.core.reports import image
+
+    _, gid = await graph_with(admin, "a.com")
+    first = await admin.post(f"/api/graphs/{gid}/reports", json=body())
+    assert first.status_code == 202  # queda en cola: sigue activo
+
+    def boom(raw: bytes) -> bytes:
+        raise AssertionError("no debía descodificar")
+
+    monkeypatch.setattr(image, "clean_png", boom)
+    r = await admin.post(f"/api/graphs/{gid}/reports", json=body(image_png=png_b64()))
+    assert r.status_code == 409 and r.json()["detail"] == "report_running"
 
 
 async def test_campos_desconocidos_o_invalidos_422(admin: Client) -> None:

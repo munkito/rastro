@@ -194,10 +194,10 @@ def test_over_8000_px_side(small_graph, analyst, w, h):
     assert_bad_image(post(analyst.api, small_graph, b64(raw)))
 
 
-def test_exactly_8000x8000_is_accepted(small_graph, analyst):
-    """F4b-06: 8.000 × 8.000 px es el máximo permitido: se acepta y el informe acaba en done."""
-    raw = png(8000, 8000, depth=1, color=0)
-    r = post(analyst.api, small_graph, b64(raw))
+def test_pixel_cap_16_mpx(small_graph, analyst):
+    """F1: 4.000 × 4.000 px (16 Mpx) es el máximo: se acepta; 8.000 × 8.000 da 422 bad_image."""
+    assert_bad_image(post(analyst.api, small_graph, b64(png(8000, 8000, depth=1, color=0))))
+    r = post(analyst.api, small_graph, b64(png(4000, 4000, depth=1, color=0)))
     done_or_fail(analyst.api, r)
 
 

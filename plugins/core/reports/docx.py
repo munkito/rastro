@@ -7,7 +7,7 @@ python-docx escapa el XML de cada texto; los caracteres de control ya llegan qui
 import io
 from typing import Any
 
-from rastro_sdk.reports import ReportData, report_writer
+from rastro_sdk.reports import ReportData, clean_text, report_writer
 
 from ._content import Content, build
 
@@ -135,7 +135,7 @@ def write(report: ReportData) -> bytes:
     c = build(report)
     doc = Document()
     doc.core_properties.title = c.title
-    doc.core_properties.author = report.author[:64]
+    doc.core_properties.author = clean_text(report.author, 64)
     _header_footer(doc, c)
     _body(doc, c)
     buf = io.BytesIO()

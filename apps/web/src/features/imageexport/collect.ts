@@ -15,7 +15,13 @@ export interface Collected {
  * Lee de sigma lo que se ve ahora (lo oculto, filtrado o plegado en una colección se queda fuera), con
  * sus posiciones en px: con la cámara del usuario («lo que se ve») o con la de reposo («grafo entero»).
  */
-export function collectFromSigma(sigma: GraphSigma, scope: ImageScope, typeOf: (id: string) => string | undefined): Collected {
+export function collectFromSigma(
+  sigma: GraphSigma,
+  scope: ImageScope,
+  typeOf: (id: string) => string | undefined,
+  /** Solo estas entidades (el informe de una selección no enseña el resto). */
+  only?: ReadonlySet<string>,
+): Collected {
   const g = sigma.getGraph()
   const override = scope === 'graph' ? { cameraState: REST } : undefined
   const ratio = scope === 'graph' ? 1 : sigma.getCamera().getState().ratio
@@ -24,7 +30,7 @@ export function collectFromSigma(sigma: GraphSigma, scope: ImageScope, typeOf: (
   const shown = new Set<string>()
   g.forEachNode((id, a) => {
     const d = sigma.getNodeDisplayData(id)
-    if (!d || d.visibility === 'hidden') return
+    if (!d || d.visibility === 'hidden' || (only && !only.has(id))) return
     const p = sigma.graphToViewport({ x: a.x as number, y: a.y as number }, override)
     shown.add(id)
     const ty = typeOf(id)

@@ -7,14 +7,14 @@ import { useImportExport } from './store'
 /** Aviso flotante de la exportación: preparando, descargado o el error (con cierre). */
 export function ExportStatus() {
   const { t } = useTranslation()
-  const { exporting, exportError, exportDone, set } = useImportExport()
+  const { exporting, exportLabel, exportError, exportDone, set } = useImportExport()
   if (!exporting && exportError == null && !exportDone) return null
   const dismiss = () => set({ exportError: null, exportDone: null })
   return (
     <div className="fixed bottom-s3 right-s3 z-30 flex max-w-[calc(100%-1.5rem)] items-start gap-s1 sm:max-w-sm" data-canvas-overlay>
       <div className="min-w-0 flex-1">
         {exporting ? (
-          <Alert kind="info">{t('importexport.export.preparing')}</Alert>
+          <Alert kind="info">{exportLabel ?? t('importexport.export.preparing')}</Alert>
         ) : exportError != null ? (
           <Alert>
             <p className="font-medium">{t('importexport.export.error')}</p>

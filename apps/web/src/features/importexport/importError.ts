@@ -27,8 +27,20 @@ export function importErrorText(t: TFunction, e: unknown): string {
 /** Texto claro para un fallo al exportar. */
 export function exportErrorText(t: TFunction, e: unknown): string {
   if (e instanceof ApiError) {
+    if (e.code === 'legal_basis_required') return t('report.e_legal_basis')
+    if (e.code === 'too_many_entities') {
+      const info = (e.data as { info?: { entities?: number; max?: number } } | undefined)?.info
+      return t('report.e_too_many', { count: info?.entities ?? 0, max: info?.max ?? 2000 })
+    }
+    if (e.code === 'report_running') return t('report.e_running')
+    if (e.code === 'bad_image') return t('report.e_image')
     if (e.status === 403) return t('importexport.export.e403')
     if (e.status === 503) return t('importexport.export.e503')
   }
+  // fallos del navegador o del worker que no son de la API
+  if (e instanceof Error && e.message === 'svg_too_big') return t('imageexport.svg_too_big_short')
+  if (e instanceof Error && e.message === 'no_canvas') return t('imageexport.no_canvas')
+  if (e instanceof Error && e.message === 'report_timeout') return t('report.e_timeout')
+  if (e instanceof Error && !(e instanceof ApiError) && e.message && !/^[a-z_]+$/.test(e.message)) return e.message
   return errorText(t, e)
 }

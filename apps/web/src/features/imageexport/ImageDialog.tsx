@@ -10,7 +10,7 @@ import { SVG_MAX_NODES, type ImageOptions } from './exportImage'
 
 const radio = 'size-5 shrink-0 accent-[var(--accent)]'
 
-function Choice<V extends string>({ legend, name, value, options, onChange }: { legend: string; name: string; value: V; options: { v: V; label: ReactNode; disabled?: boolean }[]; onChange: (v: V) => void }) {
+export function Choice<V extends string>({ legend, name, value, options, onChange }: { legend: string; name: string; value: V; options: { v: V; label: ReactNode; disabled?: boolean }[]; onChange: (v: V) => void }) {
   return (
     <fieldset className="flex flex-col gap-s2">
       <legend className="mb-s1 text-13 font-medium text-ink-2">{legend}</legend>

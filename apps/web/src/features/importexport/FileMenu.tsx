@@ -29,6 +29,7 @@ export function FileMenu({ graphId }: { graphId: string }) {
         { kind: 'item', key: 'rastro', label: t('importexport.export_rastro'), onSelect: () => set({ exportOpen: true }) },
         { kind: 'item', key: 'graphml', label: t('importexport.export_graphml'), onSelect: () => void runExport(graphId, 'core.graphml') },
         { kind: 'item', key: 'csv', label: t('importexport.export_csv'), onSelect: () => void runExport(graphId, 'core.csv') },
+        { kind: 'item', key: 'report', label: t('importexport.export_report'), onSelect: () => set({ reportOpen: true }) },
       ],
     })
   }

@@ -1028,7 +1028,8 @@
       "create_error": "The graph to import into could not be created."
     },
     "group_image": "Image",
-    "export_image": "Export image…"
+    "export_image": "Export image…",
+    "export_report": "Generate report…"
   },
   "imageexport": {
     "title": "Export image",
@@ -1046,6 +1047,34 @@
     "legend_type_one": "{{name}} · 1",
     "legend_type_other": "{{name}} · {{count}}",
     "audit_note": "Only what is visible is exported: hidden or filtered items are left out. The export is recorded in the audit log.",
-    "confirm": "Export"
+    "confirm": "Export",
+    "svg_too_big_short": "Too many visible entities for an SVG: choose PNG.",
+    "no_canvas": "The graph canvas is not open."
+  },
+  "report": {
+    "title": "Generate report",
+    "format": "Format",
+    "docx": "Word (DOCX)",
+    "scope": "Of what",
+    "scope_graph_one": "The whole graph (1 entity)",
+    "scope_graph_other": "The whole graph ({{count}} entities)",
+    "scope_selection_one": "The selection (1 entity, with the links between them)",
+    "scope_selection_other": "The selection ({{count}} entities, with the links between them)",
+    "scope_selection_none": "The selection (nothing is selected)",
+    "lang": "Report language",
+    "classification": "Marking on every page",
+    "class_none": "None",
+    "class_internal": "Internal use",
+    "class_confidential": "Confidential",
+    "image": "Include the graph image",
+    "note": "It is generated on the server (it may take up to a minute), can be downloaded only once and is recorded in the audit log.",
+    "too_many": "That is {{count}} entities and a report allows at most {{max}}. Select part of the graph or export it as CSV.",
+    "confirm": "Generate",
+    "preparing": "Generating the report…",
+    "e_legal_basis": "The case has no valid legal basis (it is closed or its review is overdue).",
+    "e_too_many": "That is {{count}} entities and a report allows at most {{max}}. Select part of the graph or export it as CSV.",
+    "e_running": "You are already generating another report. Wait for it to finish.",
+    "e_image": "The graph image is not valid. Try without the image.",
+    "e_timeout": "The report is taking too long. Try a smaller selection."
   }
 }

@@ -17,7 +17,7 @@ from sqlalchemy import (
     func,
 )
 from sqlalchemy.dialects.postgresql import JSONB, UUID
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.orm import Mapped, deferred, mapped_column
 
 from rastro_api.db.base import Base
 
@@ -46,7 +46,8 @@ class ImportJob(Base):
     filename: Mapped[str] = mapped_column(String(255), nullable=False)
     size: Mapped[int] = mapped_column(BigInteger, nullable=False)
     sha256: Mapped[str] = mapped_column(String(64), nullable=False)
-    data: Mapped[bytes | None] = mapped_column(LargeBinary)
+    # el fichero (hasta 50 MiB) no se trae en cada consulta: se pide con `undefer(ImportJob.data)`
+    data: Mapped[bytes | None] = deferred(mapped_column(LargeBinary))
     status: Mapped[str] = mapped_column(
         Enum(*IMPORT_STATUSES, name="import_status"), nullable=False
     )

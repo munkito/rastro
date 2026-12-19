@@ -4,11 +4,13 @@ import asyncio
 import hashlib
 import re
 import unicodedata
+from contextlib import nullcontext
 from typing import Annotated, Any
 
 from fastapi import APIRouter, HTTPException, Query, Request, Response
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict
+from sqlalchemy.orm import undefer
 
 from rastro_api.core.audit.log import record
 from rastro_api.core.auth.deps import DB, CurrentUser
@@ -16,7 +18,7 @@ from rastro_api.core.cases.access import ensure_can_write, load_case, load_graph
 from rastro_api.core.catalog import CatalogDep
 from rastro_api.core.formats.registry import FormatRegistry
 from rastro_api.core.imports import jobs
-from rastro_api.core.imports.export import gather
+from rastro_api.core.imports.export import EvidencesTooLarge, gather
 from rastro_api.core.transforms.runs import legal_basis_ok
 from rastro_api.db.import_models import ImportJob
 from rastro_api.db.models import Graph
@@ -25,6 +27,7 @@ from rastro_api.settings import get_settings
 router = APIRouter(tags=["imports"])
 EXPORT_ROLES = {"admin", "analyst"}
 EXPORT_TIMEOUT = 120.0
+_EVIDENCE_EXPORTS = asyncio.Semaphore(1)
 _CONTROL = re.compile(r"[\x00-\x1f\x7f]")
 _UNSAFE_NAME = re.compile(r"[^A-Za-z0-9._ -]+")
 
@@ -106,8 +109,15 @@ async def _enqueue(request: Request, job: ImportJob) -> None:
     await request.app.state.arq.enqueue_job(jobs.JOB_FUNCTION, str(job.id), _job_id=f"imp:{job.id}")
 
 
-async def _load_job(db: DB, user: CurrentUser, import_id: str, *, write: bool) -> ImportJob:
-    job = await db.get(ImportJob, parse_id(import_id), with_for_update=write)
+async def _load_job(
+    db: DB, user: CurrentUser, import_id: str, *, write: bool, with_data: bool = False
+) -> ImportJob:
+    job = await db.get(
+        ImportJob,
+        parse_id(import_id),
+        with_for_update=write,
+        options=[undefer(ImportJob.data)] if with_data else [],
+    )
     if job is None:
         raise HTTPException(404, "not_found")
     _, role = await load_graph(db, user, str(job.graph_id))  # 404 si no puede ver el caso
@@ -138,7 +148,7 @@ async def repreview(
     sheet: Annotated[str | None, Query(max_length=100)] = None,
 ) -> Any:
     """Otra hoja del mismo XLSX, sin volver a subirlo."""
-    job = await _load_job(db, user, import_id, write=True)
+    job = await _load_job(db, user, import_id, write=True, with_data=True)
     spec = formats(request).importers.get(job.format_id)
     if job.status != "awaiting_mapping" or spec is None or job.data is None:
         return JSONResponse({"detail": "not_awaiting_mapping"}, status_code=409)
@@ -201,9 +211,15 @@ async def export(
         raise HTTPException(404, "unknown_format")
     case, _ = await load_case(db, user, str(graph.case_id))
     with_ev = evidences and spec.id == "core.rastro"
-    eg = await gather(db, graph, case, catalog, with_evidences=with_ev, exported_by=user.username)
+    gate = _EVIDENCE_EXPORTS if with_ev else nullcontext()
     try:
-        body = await asyncio.wait_for(asyncio.to_thread(spec.write, eg), EXPORT_TIMEOUT)
+        async with gate:  # con evidencias, una a la vez: cada una llega a tener varias copias
+            eg = await gather(
+                db, graph, case, catalog, with_evidences=with_ev, exported_by=user.username
+            )
+            body = await asyncio.wait_for(asyncio.to_thread(spec.write, eg), EXPORT_TIMEOUT)
+    except EvidencesTooLarge:
+        raise HTTPException(413, "evidences_too_large") from None
     except TimeoutError:
         raise HTTPException(503, "export_timeout") from None
     sha = hashlib.sha256(body).hexdigest()

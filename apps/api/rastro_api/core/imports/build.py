@@ -18,6 +18,7 @@ from pydantic import ValidationError
 from rastro_api.core.graph.schemas import EntitySet, NewEntity, NewLink
 from rastro_api.core.graph.typeinfo import CatalogLike, type_info
 from rastro_api.core.graph.validate import Problem, check_properties, check_value
+from rastro_api.core.imports.provenance import clean_record
 from rastro_sdk.formats import ParsedEntity, ParsedGraph, ParsedLink
 
 UNKNOWN = "rastro.Unknown"
@@ -25,19 +26,6 @@ ORIGIN_PROP = "tipo_origen"
 GRID_STEP = 140.0
 MAX_SKIPPED_LISTED = 100
 _BAD_CHARS = re.compile(r"[^a-z0-9_]+")
-PROV_KEYS = (
-    "transform_id",
-    "transform_version",
-    "run_id",
-    "input_entity_id",
-    "parameters",
-    "executed_by",
-    "executed_at",
-    "source_name",
-    "source_url",
-    "raw_response_sha256",
-    "raw_response_ref",
-)
 
 
 _CONTROL = re.compile(r"[\x00-\x08\x0b-\x1f\x7f]")
@@ -97,10 +85,13 @@ def _renew(records: list[dict[str, Any]], built: Built) -> list[dict[str, Any]]:
     """La procedencia que trae el fichero, con ids nuevos (los originales pueden existir ya)."""
     out = []
     for rec in records:
-        if not isinstance(rec, dict) or not all(k in rec for k in PROV_KEYS):
-            built.warnings.append("Se ha descartado un registro de procedencia incompleto")
+        clean = clean_record(rec) if isinstance(rec, dict) else None
+        if clean is None:
+            built.warnings.append(
+                "Se ha descartado un registro de procedencia incompleto o no válido"
+            )
             continue
-        out.append({**{k: rec[k] for k in PROV_KEYS}, "id": str(uuid.uuid4())})
+        out.append({**clean, "id": str(uuid.uuid4())})
     return out
 
 

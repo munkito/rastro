@@ -7,6 +7,7 @@ from fastapi import APIRouter, HTTPException, Request, Response
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field, StrictBool, StrictInt, ValidationError
+from sqlalchemy.orm import undefer
 
 from rastro_api.core.audit.log import record
 from rastro_api.core.auth.deps import DB, CurrentUser
@@ -101,9 +102,16 @@ async def create(graph_id: str, request: Request, user: CurrentUser, db: DB) -> 
     return jobs.job_out(job)
 
 
-async def _own_job(db: DB, user: CurrentUser, report_id: str) -> ReportJob:
+async def _own_job(
+    db: DB, user: CurrentUser, report_id: str, *, with_file: bool = False
+) -> ReportJob:
     """Solo quien lo pidió (o un admin) lo ve, y solo si sigue teniendo acceso al caso."""
-    job = await db.get(ReportJob, parse_id(report_id), with_for_update=True)
+    job = await db.get(
+        ReportJob,
+        parse_id(report_id),
+        with_for_update=True,
+        options=[undefer(ReportJob.file)] if with_file else [],
+    )
     if job is None or (job.user_id != user.id and user.role != "admin"):
         raise HTTPException(404, "not_found")
     await load_graph(db, user, str(job.graph_id))
@@ -117,7 +125,7 @@ async def status(report_id: str, user: CurrentUser, db: DB) -> dict[str, Any]:
 
 @router.get("/api/reports/{report_id}/file")
 async def download(report_id: str, request: Request, user: CurrentUser, db: DB) -> Response:
-    job = await _own_job(db, user, report_id)
+    job = await _own_job(db, user, report_id, with_file=True)
     if job.status != "done":
         raise HTTPException(409, "not_ready")
     if job.file is None:

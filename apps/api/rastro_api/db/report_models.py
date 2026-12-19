@@ -6,6 +6,7 @@ from typing import Any
 
 from sqlalchemy import (
     BigInteger,
+    Boolean,
     DateTime,
     Enum,
     ForeignKey,
@@ -14,9 +15,10 @@ from sqlalchemy import (
     LargeBinary,
     String,
     func,
+    literal_column,
 )
 from sqlalchemy.dialects.postgresql import JSONB, UUID
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.orm import Mapped, column_property, deferred, mapped_column
 
 from rastro_api.db.base import Base
 
@@ -46,17 +48,22 @@ class ReportJob(Base):
     entity_ids: Mapped[list[str] | None] = mapped_column(JSONB)
     lang: Mapped[str] = mapped_column(String(5), nullable=False)
     classification: Mapped[str] = mapped_column(String(16), nullable=False)
-    image: Mapped[bytes | None] = mapped_column(LargeBinary)
+    # los blobs (imagen y fichero) no se traen en cada consulta: `undefer(...)` donde se usan
+    image: Mapped[bytes | None] = deferred(mapped_column(LargeBinary))
     status: Mapped[str] = mapped_column(
         Enum(*REPORT_STATUSES, name="report_status"), nullable=False
     )
     progress: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     entities: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     error: Mapped[str | None] = mapped_column(String(500))
-    file: Mapped[bytes | None] = mapped_column(LargeBinary)
+    file: Mapped[bytes | None] = deferred(mapped_column(LargeBinary))
     size: Mapped[int | None] = mapped_column(BigInteger)
     sha256: Mapped[str | None] = mapped_column(String(64))
     info: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False, default=dict)
     created_at: Mapped[datetime] = mapped_column(_TS, server_default=func.now(), nullable=False)
     finished_at: Mapped[datetime | None] = mapped_column(_TS)
     downloaded_at: Mapped[datetime | None] = mapped_column(_TS)
+    # «hay fichero» sin traerlo; sin cargar (informe recién creado) cuenta como «no»
+    has_file: Mapped[bool] = column_property(
+        literal_column("(report_jobs.file IS NOT NULL)", Boolean)
+    )

@@ -1,12 +1,13 @@
 """Reúne lo que necesita un exportador (`ExportGraph`) desde la BD (F4a-PLAN §1.3)."""
 
+import asyncio
 import json
 import uuid
 import zlib
 from datetime import UTC, datetime
 from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from rastro_api.core.catalog.service import CatalogService
@@ -18,7 +19,9 @@ from rastro_api.db.transform_models import Evidence
 from rastro_sdk.formats import ExportGraph
 
 RASTRO_VERSION = "0.1.0"
-MAX_EVIDENCE_BYTES = 200 * 1024 * 1024  # en total, ya descomprimidas
+# El API tiene 512 MiB: el .rastro duplica las evidencias (copia gzip, ZIP y cuerpo de respuesta).
+MAX_EVIDENCE_BYTES = 64 * 1024 * 1024  # en total, ya descomprimidas
+MAX_EVIDENCE_COMPRESSED = 48 * 1024 * 1024  # en total, tal como están en la BD
 
 
 def _record(p: Provenance) -> dict[str, Any]:
@@ -38,24 +41,43 @@ def _record(p: Provenance) -> dict[str, Any]:
     }
 
 
+class EvidencesTooLarge(Exception):
+    """Las evidencias del grafo no caben en el tope de una exportación."""
+
+
 def _gunzip(body: bytes, budget: int) -> bytes:
     d = zlib.decompressobj(16 + zlib.MAX_WBITS)
-    out = d.decompress(body, budget + 1)
+    try:
+        out = d.decompress(body, budget + 1)
+    except zlib.error:
+        raise ValueError("evidencia dañada") from None
     if len(out) > budget:
-        raise ValueError("evidencias demasiado grandes")
+        raise EvidencesTooLarge
     return out
 
 
 async def _evidences(db: AsyncSession, graph_id: uuid.UUID) -> dict[str, bytes]:
+    """Una evidencia por hash, leídas de una en una y con tope antes de traer ningún cuerpo."""
+    sizes = (
+        await db.execute(
+            select(Evidence.sha256, func.max(func.octet_length(Evidence.body_gz)))
+            .where(Evidence.graph_id == graph_id)
+            .group_by(Evidence.sha256)
+        )
+    ).all()
+    if sum(n for _, n in sizes) > MAX_EVIDENCE_COMPRESSED:
+        raise EvidencesTooLarge
     out: dict[str, bytes] = {}
     budget = MAX_EVIDENCE_BYTES
-    rows = await db.execute(
-        select(Evidence.sha256, Evidence.body_gz).where(Evidence.graph_id == graph_id)
-    )
-    for sha, body in rows:
-        if sha in out:
-            continue
-        out[sha] = data = _gunzip(body, budget)
+    for sha, _n in sizes:
+        body = await db.scalar(
+            select(Evidence.body_gz)
+            .where(Evidence.graph_id == graph_id, Evidence.sha256 == sha)
+            .limit(1)
+        )
+        assert body is not None
+        data = await asyncio.to_thread(_gunzip, body, budget)
+        out[sha] = data
         budget -= len(data)
     return out
 

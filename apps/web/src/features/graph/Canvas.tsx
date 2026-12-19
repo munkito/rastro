@@ -203,6 +203,8 @@ export function Canvas({
     const unprobe = installE2eHook(sigma)
     // Tras `resize` hay que pedir un dibujo: sin él el lienzo se queda en blanco al abrir la lista.
     const ro = new ResizeObserver(() => {
+      // al salir de la página (o al ocultarse) el contenedor se queda a 0: sigma lanzaría «Container has no width»
+      if (!el.isConnected || el.offsetWidth === 0 || el.offsetHeight === 0) return
       // si la vista seguía encuadrada (no se ha movido a mano), se vuelve a encuadrar al cambiar el ancho
       const c = sigma.getCamera().getState()
       const stillFitted = fitted !== null && c.x === fitted.x && c.y === fitted.y && c.ratio === fitted.ratio

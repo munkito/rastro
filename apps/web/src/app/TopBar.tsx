@@ -40,6 +40,9 @@ export function TopBar() {
         <NavLink to="/cases" className={link}>
           {t('nav.cases')}
         </NavLink>
+        <NavLink to="/search" className={link}>
+          {t('nav.search')}
+        </NavLink>
         {canSeeUsers(me?.role) && (
           <NavLink to="/users" className={link}>
             {t('nav.users')}

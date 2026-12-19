@@ -12,6 +12,7 @@ import { TransformsAdminPage } from '@/features/admin/TransformsAdminPage'
 import { CaseDetailPage } from '@/features/cases/CaseDetailPage'
 import { CaseFormPage } from '@/features/cases/CaseFormPage'
 import { CasesListPage } from '@/features/cases/CasesListPage'
+import { SearchPage } from '@/features/search/SearchPage'
 import { setUnauthorizedHandler } from '@/lib/api'
 import type { GlobalRole } from '@/lib/types'
 import { TopBar } from './TopBar'
@@ -95,6 +96,7 @@ export function App() {
         <Route path="/users" element={<Guard allow={canSeeUsers}><UsersPage /></Guard>} />
         <Route path="/admin/transforms" element={<Guard allow={canSeeUsers}><TransformsAdminPage /></Guard>} />
         <Route path="/audit" element={<Guard allow={canSeeAudit}><AuditPage /></Guard>} />
+        <Route path="/search" element={<SearchPage />} />
         <Route path="/account" element={<AccountPage />} />
       </Route>
       <Route path="*" element={<Navigate to="/cases" replace />} />

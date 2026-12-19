@@ -20,7 +20,8 @@
     "theme_light": "Cambiar a tema claro",
     "theme_dark": "Cambiar a tema oscuro",
     "logout": "Cerrar sesión",
-    "skip": "Saltar al contenido"
+    "skip": "Saltar al contenido",
+    "search": "Buscar"
   },
   "errors": {
     "invalid_credentials": "Usuario o contraseña incorrectos. Revísalos e inténtalo de nuevo.",
@@ -468,7 +469,8 @@
       "pasted_ignored_one": "{{count, number}} descartada",
       "pasted_ignored_other": "{{count, number}} descartadas",
       "pasted_repeated_one": "{{count, number}} repetida",
-      "pasted_repeated_other": "{{count, number}} repetidas"
+      "pasted_repeated_other": "{{count, number}} repetidas",
+      "entity_missing": "Esa entidad ya no está en este grafo: puede haberse borrado o fundido con otra."
     },
     "bookmark": {
       "none": "Sin marcador",
@@ -829,5 +831,21 @@
     "delete_confirm": "¿Borrar la vista «{{name}}»? No se puede deshacer.",
     "delete_ok": "Borrar",
     "group_short": "Grupo {{n}} · {{count}}"
+  },
+  "search": {
+    "title": "Buscar en todos los casos",
+    "label": "Valor que buscas",
+    "hint": "Busca en los casos abiertos de los que eres miembro. Al menos {{min}} caracteres. Cada búsqueda queda en la auditoría.",
+    "too_short": "Escribe al menos {{min}} caracteres",
+    "submit": "Buscar",
+    "empty": "Nada coincide con «{{q}}» en tus casos abiertos.",
+    "count_one": "1 resultado.",
+    "count_other": "{{count}} resultados.",
+    "truncated": "Hay más: afina la búsqueda para verlos.",
+    "rate_limited": "Has hecho muchas búsquedas seguidas. Espera un minuto y vuelve a pulsar «Buscar».",
+    "busy": "Buscando…",
+    "empty_hint": "Solo se busca en los casos abiertos. Prueba con una parte del valor o con otro formato.",
+    "result_label": "{{value}}, {{type}}, en {{case}} · {{graph}}",
+    "order": "Ordenados por parecido, dentro de cada grafo."
   }
 }

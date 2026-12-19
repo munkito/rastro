@@ -20,7 +20,8 @@
     "theme_light": "Switch to light theme",
     "theme_dark": "Switch to dark theme",
     "logout": "Sign out",
-    "skip": "Skip to content"
+    "skip": "Skip to content",
+    "search": "Search"
   },
   "errors": {
     "invalid_credentials": "Wrong username or password. Check them and try again.",
@@ -468,7 +469,8 @@
       "pasted_ignored_one": "{{count, number}} discarded",
       "pasted_ignored_other": "{{count, number}} discarded",
       "pasted_repeated_one": "{{count, number}} repeated",
-      "pasted_repeated_other": "{{count, number}} repeated"
+      "pasted_repeated_other": "{{count, number}} repeated",
+      "entity_missing": "That entity is no longer in this graph: it may have been deleted or merged into another."
     },
     "bookmark": {
       "none": "No bookmark",
@@ -829,5 +831,21 @@
     "delete_confirm": "Delete the view «{{name}}»? This cannot be undone.",
     "delete_ok": "Delete",
     "group_short": "Group {{n}} · {{count}}"
+  },
+  "search": {
+    "title": "Search all cases",
+    "label": "Value to search for",
+    "hint": "Searches the open cases you are a member of. At least {{min}} characters. Every search is recorded in the audit log.",
+    "too_short": "Type at least {{min}} characters",
+    "submit": "Search",
+    "empty": "Nothing matches «{{q}}» in your open cases.",
+    "count_one": "1 result.",
+    "count_other": "{{count}} results.",
+    "truncated": "There are more: refine the search to see them.",
+    "rate_limited": "You have searched many times in a row. Wait a minute and press «Search» again.",
+    "busy": "Searching…",
+    "empty_hint": "Only open cases are searched. Try part of the value or another format.",
+    "result_label": "{{value}}, {{type}}, in {{case}} · {{graph}}",
+    "order": "Sorted by similarity, within each graph."
   }
 }

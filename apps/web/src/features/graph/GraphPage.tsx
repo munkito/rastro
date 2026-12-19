@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { ArrowLeft, PanelLeft, PanelRight } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import { Link, useParams } from 'react-router-dom'
+import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { useMe } from '@/features/auth/useAuth'
 import { getCase, listGraphs } from '@/features/cases/api'
 import { canEditCase } from '@/features/cases/permissions'
@@ -66,6 +66,18 @@ export function GraphPage() {
   const phase = useGraphStore((s) => s.phase)
   const readOnly = useGraphStore((s) => s.readOnly)
   const api = useRef<CanvasApi | null>(null)
+  // desde «Buscar» (F3b-02): ?entity=<id> la selecciona y la centra al abrir, una sola vez
+  const [params, setParams] = useSearchParams()
+  const wanted = params.get('entity')
+  useEffect(() => {
+    if (phase !== 'ready' || !wanted) return
+    const st = useGraphStore.getState()
+    if (st.graph?.hasNode(wanted)) {
+      st.select([wanted])
+      requestAnimationFrame(() => api.current?.focus([wanted]))
+    } else st.flash({ code: 'entity_missing' })
+    setParams((p) => (p.delete('entity'), p), { replace: true })
+  }, [phase, wanted, setParams])
   const [left, setLeftOpen] = useState(() => window.innerWidth >= WIDE)
   const [right, setRightOpen] = useState(() => window.innerWidth >= WIDE)
   // por debajo de WIDE son hojas que se tapan entre sí: abrir una cierra la otra

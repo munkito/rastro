@@ -138,5 +138,19 @@ await page.getByRole('button', { name: 'Cambiar a tema oscuro' }).click()
 await viewBy('Intermediación')
 await shot('04-intermediacion-oscuro.png')
 
+// 5. «Buscar» en todos los casos (vuelve al tema claro)
+await page.getByRole('button', { name: 'Cambiar a tema claro' }).click()
+await page.getByRole('link', { name: 'Buscar' }).click()
+await page.getByLabel('Valor que buscas').fill('api.example')
+await page.getByRole('button', { name: 'Buscar' }).click()
+await page.getByRole('link', { name: /api\.example\.com/ }).first().waitFor()
+await shot('05-buscar.png')
+
+// 6. El resultado abre su grafo con la entidad seleccionada y centrada
+await page.getByRole('link', { name: /api\.example\.com/ }).first().click()
+await page.getByRole('toolbar').waitFor()
+await page.waitForTimeout(1500)
+await shot('06-buscar-abre-entidad.png')
+
 console.log(errors.length ? `ERRORES:\n${errors.join('\n')}` : 'sin errores en la página')
 await browser.close()

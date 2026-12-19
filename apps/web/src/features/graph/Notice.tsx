@@ -33,7 +33,7 @@ export function NoticeToast() {
   const { t } = useTranslation()
   const n = useGraphStore((s) => s.notice)
   const dismiss = useGraphStore((s) => s.dismissNotice)
-  const info = n?.code === 'pasted' || n?.code === 'pinned'
+  const info = n?.code === 'pasted' || n?.code === 'pinned' || n?.code === 'entity_missing'
   useEffect(() => {
     if (!n || !info) return
     const h = setTimeout(dismiss, AUTO_CLOSE_MS)
@@ -55,7 +55,9 @@ export function NoticeToast() {
               : t('graph.notice.pasted_none')
             : n.code === 'pinned'
               ? t('graph.notice.pinned')
-              : t('graph.notice.dropped')
+              : n.code === 'entity_missing'
+                ? t('graph.notice.entity_missing')
+                : t('graph.notice.dropped')
   return (
     <div className="absolute bottom-s4 right-s4 z-30 flex max-w-sm items-start gap-s1 shadow-float">
       <Alert kind={n.code === 'pasted' && n.created + n.merged > 0 ? 'ok' : info ? 'info' : 'error'} className="min-w-0">

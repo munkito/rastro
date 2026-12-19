@@ -24,6 +24,7 @@ export type StoreNotice =
   | Notice
   | { code: 'pasted'; created: number; merged: number; duplicates: number; ignored: number }
   | { code: 'pinned' }
+  | { code: 'entity_missing' }
 
 /** Cuántas entidades caben en una operación `add_entities` (docs/api/F1.md §3.1). */
 export const PASTE_CHUNK = 5000

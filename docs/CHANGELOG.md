@@ -7,6 +7,13 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 - **B2 y B3, servidor** (0939ac8). Vistas guardadas por grafo y usuario (`graph_prefs`, migración 0007) y búsqueda
   global auditada con límite de 30 por minuto (`docs/api/F3b.md`). Las implementó un agente (Sonnet) con 61 pruebas;
   revisadas y pasadas de nuevo aquí.
+- **B3, página «Buscar»** (`apps/web/src/features/search`): busca al enviar en todos los casos abiertos del usuario,
+  agrupa por caso y grafo y abre la entidad seleccionada y centrada en su grafo (`?entity=`). Revisada por un agente
+  separado (Sonnet, con ui-ux-pro-max e impeccable): sin P1; corregidos los P2 y P3 (repetir búsqueda tras un 429,
+  ayuda fuera de la fila, «Buscando…», aviso si la entidad ya no está, coincidencia subrayada, nombre accesible con
+  caso y grafo, campo sincronizado con Atrás).
+- **Corregido:** al salir del grafo justo después de cambiar el tema, sigma lanzaba «Container has no width» desde el
+  `ResizeObserver` del lienzo; ahora no redimensiona un contenedor sin tamaño.
 - **B4, «Ver por»** en `apps/web/src/features/viewlets`:
   - tamaño y color según una métrica (sobre lo visible) o una vista propia con una propiedad numérica, con leyenda;
   - se recuerda por grafo y usuario en `graph_prefs` (B2 conectado en pantalla);

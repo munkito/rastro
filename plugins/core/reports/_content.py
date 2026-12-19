@@ -169,7 +169,6 @@ def _props(props: Any) -> str:
     return clean_text("; ".join(f"{k}: {_prop(props[k])}" for k in sorted(props, key=str)))
 
 
-
 def when(value: Any, lang: str) -> str:
     """Fecha ISO en UTC y a minutos («19/12/2026 20:09 UTC»); si no lo es, limpia y tal cual."""
     text = clean_text(value, 40)

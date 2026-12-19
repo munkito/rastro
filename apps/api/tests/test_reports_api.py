@@ -117,7 +117,9 @@ async def test_imagen_tope_de_pixeles_totales_422(admin: Client) -> None:
     for w, h in ((8000, 8000), (4001, 4000), (6000, 3000)):  # F1: caben por lado, no en memoria
         r = await admin.post(f"/api/graphs/{gid}/reports", json=body(image_png=flat_png_b64(w, h)))
         assert r.status_code == 422 and r.json()["detail"] == "bad_image", (w, h)
-    r = await admin.post(f"/api/graphs/{gid}/reports", json=body(image_png=flat_png_b64(4000, 4000)))
+    r = await admin.post(
+        f"/api/graphs/{gid}/reports", json=body(image_png=flat_png_b64(4000, 4000))
+    )
     assert r.status_code == 202, r.text
 
 

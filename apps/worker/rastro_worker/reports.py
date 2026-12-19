@@ -4,7 +4,6 @@ Vuelve a comprobar la base jurídica y el tope al ejecutar: entre el pedido y la
 puede haberse cerrado o el grafo, crecido.
 """
 
-import asyncio
 import hashlib
 import uuid
 from datetime import UTC, datetime
@@ -19,6 +18,7 @@ from rastro_api.db.base import get_engine
 from rastro_api.db.models import Case, Graph
 from rastro_api.db.report_models import ReportJob
 from rastro_api.logging_setup import log
+from rastro_worker.report_render import render_report
 
 WRITE_TIMEOUT = 300.0
 
@@ -65,7 +65,7 @@ async def run_report(ctx: dict[str, Any], report_id: str) -> str:
         await _finish(job_id, "error", error="El formato del informe ya no está instalado")
         return "error"
     try:
-        body: bytes = await asyncio.wait_for(asyncio.to_thread(spec.write, data), WRITE_TIMEOUT)
+        body = await render_report(spec.id, data, WRITE_TIMEOUT)
     except TimeoutError:
         await _finish(job_id, "error", error="El informe tarda demasiado en generarse")
         return "error"

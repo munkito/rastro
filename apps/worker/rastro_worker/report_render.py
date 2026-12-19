@@ -1,0 +1,56 @@
+"""Compone un informe en un proceso aparte que se mata al agotarse el tiempo (F3).
+
+`asyncio.wait_for` sobre un hilo solo suelta la espera: el hilo seguía renderizando, con su memoria
+y la GIL, y el usuario podía pedir otro. Aquí el trabajo es un proceso: al vencer el plazo, o si
+la tarea se cancela, se mata y se espera a que muera antes de volver.
+"""
+
+import asyncio
+import pickle
+import sys
+from collections.abc import Sequence
+
+from rastro_sdk.reports import ReportData
+
+MAX_OUTPUT = 256 * 1024 * 1024  # el informe ya hecho; más sería un fallo del plugin
+# a la vez en todo el worker: cada render pesa cientos de MB y el contenedor tiene 1 GB
+MAX_CONCURRENT = 2
+_SLOTS = asyncio.Semaphore(MAX_CONCURRENT)
+
+
+class RenderFailed(Exception):
+    """El proceso hijo terminó con error (código distinto de 0 o salida desmedida)."""
+
+
+def child_argv(format_id: str) -> list[str]:
+    return [sys.executable, "-m", "rastro_worker.report_child", format_id]
+
+
+async def _reap(proc: asyncio.subprocess.Process) -> None:
+    if proc.returncode is None:
+        proc.kill()
+    await proc.wait()
+
+
+async def render_report(
+    format_id: str,
+    data: ReportData,
+    timeout: float,  # noqa: ASYNC109 - el plazo es parte del contrato
+    argv: Sequence[str] | None = None,
+) -> bytes:
+    """El fichero del informe. `TimeoutError` si pasa de `timeout` s (el hijo ya está muerto)."""
+    payload = pickle.dumps(data, protocol=pickle.HIGHEST_PROTOCOL)
+    async with _SLOTS:
+        proc = await asyncio.create_subprocess_exec(
+            *(argv or child_argv(format_id)),
+            stdin=asyncio.subprocess.PIPE,
+            stdout=asyncio.subprocess.PIPE,
+            stderr=asyncio.subprocess.DEVNULL,
+        )
+        try:
+            out, _ = await asyncio.wait_for(proc.communicate(payload), timeout)
+        finally:  # plazo vencido, cancelación o error: no queda ningún hijo vivo
+            await asyncio.shield(_reap(proc))
+    if proc.returncode != 0 or len(out) > MAX_OUTPUT:
+        raise RenderFailed(f"exit {proc.returncode}")
+    return out

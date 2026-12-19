@@ -181,3 +181,35 @@ async def test_exportar_csv_neutraliza_formulas(admin: Client) -> None:
     r = await admin.get(f"/api/graphs/{gid}/export", params={"format": "core.csv"})
     text = zipfile.ZipFile(io.BytesIO(r.content)).read("entities.csv").decode("utf-8-sig")
     assert "'=HYPERLINK(1)" in text
+
+
+async def test_nombre_con_control_422(admin: Client) -> None:
+    _, gid = await new_graph(admin)
+    assert (await upload(admin, gid, b"a\n1\n", "x\x00.csv")).status_code == 422
+    assert (await upload(admin, gid, b"a\n1\n", "x\n.csv")).status_code == 422
+
+
+async def test_base_juridica_tambien_al_empezar_y_al_ejecutar(admin: Client) -> None:
+    cid, gid = await new_graph(admin)
+    job = (await upload(admin, gid, CSV.encode(), "datos.csv")).json()["import"]
+    await admin.patch(f"/api/cases/{cid}", json={"status": "closed"})
+    r = await admin.post(f"/api/imports/{job['id']}/start", json={"mapping": MAPPING})
+    assert r.status_code == 403 and r.json()["detail"] == "legal_basis_required"
+    await admin.patch(f"/api/cases/{cid}", json={"status": "open"})
+    assert (
+        await admin.post(f"/api/imports/{job['id']}/start", json={"mapping": MAPPING})
+    ).status_code == 202
+    await admin.patch(f"/api/cases/{cid}", json={"status": "closed"})
+    assert await run_import(ctx(), job["id"]) == "error"
+    assert (await state(admin, gid))["entities"] == []
+
+
+async def test_lector_del_caso_no_exporta_aunque_sea_analista(
+    admin: Client, make_user: MakeClient
+) -> None:
+    c = await make_user("lec")
+    cid, gid = await new_graph(admin)
+    users = {u["username"]: u["id"] for u in (await admin.get("/api/users")).json()}
+    await admin.put(f"/api/cases/{cid}/members/{users['lec']}", json={"role": "viewer"})
+    r = await c.get(f"/api/graphs/{gid}/export", params={"format": "core.graphml"})
+    assert r.status_code == 403

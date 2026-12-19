@@ -37,6 +37,7 @@ export function LinksEditor({
         {t('importexport.map.links')}
       </h3>
       {links.length === 0 && <p className="text-13 text-ink-2">{t('importexport.map.links_none')}</p>}
+      {entities.length < 2 && <p className="text-13 text-ink-2">{t('importexport.map.links_need')}</p>}
       <ul className="flex flex-col gap-s2">
         {links.map((l, i) => (
           <li key={i} className="flex flex-col gap-s1 rounded-md border border-line p-s2 sm:flex-row sm:items-center">

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useQuery } from '@tanstack/react-query'
 import { Alert } from '@/ui/Alert'
@@ -28,12 +29,15 @@ export function TableMapping({
   busy,
   onSheet,
   onStart,
+  children,
 }: {
   preview: ImportPreview
   types: EntityType[]
   busy: boolean
   onSheet: (sheet: string) => void
   onStart: (m: Mapping) => void
+  /** Acciones extra junto a «Importar» (p. ej. «Cancelar»). */
+  children?: ReactNode
 }) {
   const { t } = useTranslation()
   const width = preview.columns.length
@@ -137,10 +141,11 @@ export function TableMapping({
           </ul>
         </Alert>
       )}
-      <div>
+      <div className="flex flex-wrap gap-s2">
         <Button variant="primary" size="lg" loading={busy} onClick={submit}>
           {busy ? t('importexport.map.working') : t('importexport.map.start')}
         </Button>
+        {children}
       </div>
     </div>
   )

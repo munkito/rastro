@@ -46,6 +46,9 @@ def parse(src: ImportSource) -> ParsedGraph:
     mapping = src.mapping
     if not isinstance(mapping, dict):
         raise _bad("falta el mapeo")
+    _known(mapping, ROOT_KEYS, "el mapeo")
+    if not isinstance(mapping.get("sheet"), str | None):
+        raise _bad("sheet debe ser texto")
     table = _read(src)
     width = _width(table.rows)
     header = mapping.get("header", True)
@@ -87,6 +90,18 @@ def parse(src: ImportSource) -> ParsedGraph:
     return out
 
 
+ROOT_KEYS = {"header", "sheet", "columns", "links"}
+COLUMN_KEYS = {"index", "role", "type_id", "of", "name"}
+LINK_KEYS = {"source", "target", "label"}
+
+
+def _known(obj: dict[str, Any], allowed: set[str], where: str) -> None:
+    """Un campo que no se conoce es un error, no algo que se ignora en silencio."""
+    extra = sorted(str(k) for k in obj if k not in allowed)
+    if extra:
+        raise _bad(f"campos desconocidos en {where}: {', '.join(extra)[:120]}")
+
+
 def _is_index(v: Any, width: int) -> bool:
     return isinstance(v, int) and not isinstance(v, bool) and 0 <= v < width
 
@@ -103,6 +118,7 @@ def _validate(
     for c in cols:
         if not isinstance(c, dict) or not _is_index(c.get("index"), width):
             raise _bad(f"índice de columna fuera de rango: {c!r}"[:200])
+        _known(c, COLUMN_KEYS, f"la columna {c['index']}")
         if c["index"] in seen:
             raise _bad(f"la columna {c['index']} está repetida")
         if c.get("role") not in ("entity", "property", "ignore"):
@@ -121,7 +137,11 @@ def _validate(
                 raise _bad(f"la columna {c['index']} necesita name")
     for ln in links:
         ends = (ln.get("source"), ln.get("target")) if isinstance(ln, dict) else ()
-        if len(ends) != 2 or any(seen.get(e, {}).get("role") != "entity" for e in ends):
+        if isinstance(ln, dict):
+            _known(ln, LINK_KEYS, "un enlace")
+        if len(ends) != 2 or any(
+            not _is_index(e, width) or seen.get(e, {}).get("role") != "entity" for e in ends
+        ):
             raise _bad("los extremos de un enlace deben ser columnas de entidad")
         if not isinstance(ln.get("label", ""), str):
             raise _bad("la etiqueta de un enlace debe ser texto")

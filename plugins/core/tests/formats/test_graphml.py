@@ -4,7 +4,7 @@ import io
 
 import networkx as nx
 import pytest
-from fmt_helpers import FIXTURES, exporter, importer, sample_graph, src
+from fmt_helpers import FIXTURES, ent, exporter, graph_with, importer, sample_graph, src
 
 from rastro_sdk.formats import ExportGraph
 from rastro_sdk.safe_io import FormatError
@@ -109,3 +109,15 @@ def test_xml_roto_y_raiz_incorrecta() -> None:
     with pytest.raises(FormatError) as exc:
         P(src(b"<otra/>", "x.graphml"))
     assert exc.value.code == "not_graphml"
+
+
+def test_tabulador_y_retorno_iniciales_vuelven_exactos() -> None:
+    from rastro_sdk.safe_io import parse_xml
+
+    vals = ["\tTAB", "\rCR", "a\r\nb", " espacio "]
+    g = graph_with([ent(f"e{i}", v, note=v) for i, v in enumerate(vals)])
+    raw = W(g)
+    parse_xml(raw)
+    parsed = P(src(raw, "x.graphml"))
+    assert [e.value for e in parsed.entities] == vals
+    assert [e.note for e in parsed.entities] == vals

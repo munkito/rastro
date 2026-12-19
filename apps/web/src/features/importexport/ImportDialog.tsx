@@ -130,9 +130,13 @@ export function ImportDialog({
             {!types ? (
               <p role="status">{t('common.loading')}</p>
             ) : table ? (
-              <TableMapping key={preview.sheet ?? ''} preview={preview} types={types} busy={stage === 'starting'} onSheet={(s) => void changeSheet(s)} onStart={(m) => void start(m)} />
+              <TableMapping key={preview.sheet ?? ''} preview={preview} types={types} busy={stage === 'starting'} onSheet={(s) => void changeSheet(s)} onStart={(m) => void start(m)}>
+                <Button disabled={busy} onClick={close}>{t('common.cancel')}</Button>
+              </TableMapping>
             ) : (
-              <MtgxMapping preview={preview} types={types} busy={stage === 'starting'} onStart={(m) => void start(m)} />
+              <MtgxMapping preview={preview} types={types} busy={stage === 'starting'} onStart={(m) => void start(m)}>
+                <Button disabled={busy} onClick={close}>{t('common.cancel')}</Button>
+              </MtgxMapping>
             )}
           </>
         )}
@@ -141,7 +145,6 @@ export function ImportDialog({
         {stage === 'finished' && job && <SummaryView job={job} undoable={undoable} />}
 
         <div className="flex flex-wrap gap-s2">
-          {stage === 'mapping' && <Button onClick={close}>{t('common.cancel')}</Button>}
           {stage === 'finished' && (
             <>
               {job?.status === 'done' && openHref && (

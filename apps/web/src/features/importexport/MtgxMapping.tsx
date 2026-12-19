@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/ui/Button'
 import type { EntityType } from '@/lib/catalog.generated'
@@ -12,11 +13,14 @@ export function MtgxMapping({
   types,
   busy,
   onStart,
+  children,
 }: {
   preview: ImportPreview
   types: EntityType[]
   busy: boolean
   onStart: (m: Mapping) => void
+  /** Acciones extra junto a «Importar» (p. ej. «Cancelar»). */
+  children?: ReactNode
 }) {
   const { t } = useTranslation()
   const [map, setMap] = useState(() => initialTypeMap(preview.types_found, preview.suggested.types))
@@ -39,10 +43,11 @@ export function MtgxMapping({
           </li>
         ))}
       </ul>
-      <div>
+      <div className="flex flex-wrap gap-s2">
         <Button variant="primary" size="lg" loading={busy} onClick={() => onStart(buildMtgxMapping(map))}>
           {t('importexport.map.start')}
         </Button>
+        {children}
       </div>
     </div>
   )

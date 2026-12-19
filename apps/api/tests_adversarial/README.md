@@ -40,6 +40,11 @@ uv run --with pytest --with httpx --with pyotp --with anyio pytest apps/api/test
 | `test_search.py` | F3b-02: `GET /api/search`: longitud de `q` (2/3/200/201 tras recortar), NUL, `%` `_` `\\` literales, inyección, valor/propiedades, forma y orden de resultados, Unicode |
 | `test_search_scope.py` | F3b-02: solo casos abiertos y miembro (admin incluido), caso cerrado/archivado/borrado, fugas entre usuarios, tope de 50 y `truncated` |
 | `test_search_audit.py` | F3b-02: `search.global` por búsqueda (q, results, cases), 429 en la 31.ª, límite por usuario, atómico bajo concurrencia |
+| `test_imports_perms.py` | F4a: permisos de subir y exportar (viewer, auditor, case-viewer, ajeno 404, sin sesión, sin CSRF), IDOR de `/api/imports/{id}` (status, start, cancel, preview), base jurídica (cerrado, revisión vencida, cierre entre subir y empezar) y plantillas (aislamiento, límite 50, malformadas) |
+| `test_imports_hostile.py` | F4a-06: ZIP bomba, rutas `..`/absolutas/`\\`, symlink, 10.001 ficheros, cifrado; DTD, XXE y billion laughs en GraphML, `.mtgx` y `.xlsx`; CSV con 1.001 columnas, celda de 32.769, NUL y BOM raros; `.rastro` con hash cambiado, versión desconocida, JSON profundo, tipos desconocidos |
+| `test_imports_limits.py` | F4a-06: 50 MiB exactos vs +1 (413), chunked, `Content-Length` mentiroso, vacío, nombres de fichero, 5 subidas simultáneas (una 201), start dos veces, start tras cancelar, cancelar en marcha, auditoría `graph.import` |
+| `test_imports_mapping.py` | F4a-04: 40 mapeos malformados en `start`, cuerpos no JSON, 64 KiB, tipo desconocido, filas inválidas (tope 100), fusión, cupo de 100.000 entidades, hojas XLSX |
+| `test_imports_export.py` | F4a-01/02/03/07: neutralización de fórmulas CSV, ida y vuelta `.rastro`/CSV/GraphML, cabeceras y `Content-Disposition` hostil, SHA-256, auditoría `graph.export`/`graph.import`, rango `seq_from..seq_to` |
 | `test_ratelimit.py` | Límite por par (usuario, IP) y por IP (se ejecutan siempre al final) |
 
 ## Pruebas de transforms (F2)
@@ -72,3 +77,11 @@ uv run --with pytest --with httpx --with pyotp --with anyio --with websockets \
 - Las pruebas TOTP usan la ventana siguiente para evitar el código ya gastado al activar el MFA; si hace falta esperan al cambio de ventana (hasta 30 s).
 - Antes de cada pasada completa conviene vaciar la base de Redis de pruebas (`redis-cli -n 2 flushdb`).
 - Algunas aserciones son de interpretación estricta del contrato y pueden ser hallazgos menores: degradar al último owner (409), `setup` de MFA con MFA activo, valores de `X-Rastro-CSRF` distintos de «1».
+
+## Pruebas de importar y exportar (F4a)
+
+Escritas solo desde `docs/REQUIREMENTS.md` (F4a-01…07), `docs/api/F4a.md` y el plan interno de F4a §1.4–1.5. Fabrican ellas mismas los ficheros hostiles (`import_helpers.py`) y sondean `GET /api/imports/{id}` (el worker debe estar en marcha). Usan la IP del contenedor de la API como en F2 (`RASTRO_TEST_BASE_URL`). Necesitan 30-60 s por fichero (la de 50 MiB y la de 250 MiB descomprimidos son las más lentas).
+
+```bash
+uv run --with pytest --with httpx --with pyotp --with anyio pytest apps/api/tests_adversarial/test_imports_*.py -q
+```

@@ -33,7 +33,7 @@ export function TypePicker({
       <input
         type="search"
         aria-label={searchLabel}
-        placeholder={t('importexport.map.type_choose')}
+        placeholder={t('importexport.map.type_filter')}
         value={q}
         onChange={(e) => setQ(e.target.value)}
         className={`${ctl} sm:max-w-40`}

@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+import math
 import zipfile
 import zlib
 from typing import Any
@@ -63,9 +64,10 @@ def to_float(value: Any) -> float | None:
     if value is None or isinstance(value, bool) or value == "":
         return None
     try:
-        return float(value)
+        num = float(value)
     except (TypeError, ValueError):
         raise ValueError(f"número no válido: {str(value)[:40]!r}") from None
+    return num if math.isfinite(num) else None  # NaN o infinito: como si no viniera
 
 
 def to_int(value: Any, default: int = 0) -> int:

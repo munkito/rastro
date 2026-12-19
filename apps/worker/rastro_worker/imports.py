@@ -19,6 +19,7 @@ from rastro_api.core.graph.ops import InvalidOps, QuotaExceeded, VersionConflict
 from rastro_api.core.imports import jobs
 from rastro_api.core.imports.apply import apply_import, free_space
 from rastro_api.core.imports.build import TooMany, build
+from rastro_api.core.transforms.runs import legal_basis_ok
 from rastro_api.db.base import get_engine
 from rastro_api.db.graph_models import Entity, Link
 from rastro_api.db.import_models import ImportJob
@@ -35,6 +36,10 @@ SLOT_KEY = "imports:slots"
 
 
 class Cancelled(Exception):
+    pass
+
+
+class NoLegalBasis(Exception):
     pass
 
 
@@ -134,6 +139,9 @@ async def _run(ctx: dict[str, Any], job_id: uuid.UUID) -> str:
     except Cancelled:
         await _finish(job_id, "cancelled")
         return "cancelled"
+    except NoLegalBasis:
+        await _finish(job_id, "error", error="El caso ya no tiene base jurídica válida")
+        return "error"
     except TooMany as exc:
         await _finish(job_id, "error", error=f"Demasiado para un grafo: {exc}")
         return "error"
@@ -155,6 +163,8 @@ async def _apply(
         case = await db.get(Case, graph.case_id) if graph else None
         if graph is None or case is None:
             raise Cancelled
+        if not legal_basis_ok(case):  # el caso pudo cerrarse entre empezar y ejecutar
+            raise NoLegalBasis
         n_ent = await db.scalar(
             select(func.count()).select_from(Entity).where(Entity.graph_id == graph.id)
         )

@@ -2,12 +2,10 @@
 
 import csv
 import io
-from typing import Any
 
 import pytest
-from fmt_helpers import exporter, importer, make_zip, read_zip, sample_graph, src
+from fmt_helpers import ent, exporter, graph_with, importer, make_zip, read_zip, sample_graph, src
 
-from rastro_sdk.formats import ExportGraph
 from rastro_sdk.safe_io import FormatError
 
 W = exporter("core.csv").write
@@ -80,15 +78,6 @@ def test_cabeceras_y_filas() -> None:
         "#00ff00",
         "3",
     ]
-
-
-def graph_with(entities: list[dict[str, Any]]) -> ExportGraph:
-    g = sample_graph()
-    return ExportGraph(**{**g.__dict__, "entities": entities, "links": []})
-
-
-def ent(i: str, value: str, **kw: Any) -> dict[str, Any]:
-    return {"id": i, "type_id": "rastro.Phrase", "value": value, "properties": {}, **kw}
 
 
 def test_formulas_se_neutralizan_y_vuelven() -> None:

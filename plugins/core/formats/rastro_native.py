@@ -25,7 +25,7 @@ from rastro_sdk.formats import (
 )
 from rastro_sdk.safe_io import DEFAULT_LIMITS, FormatError, open_zip
 
-from ._common import dumps, gunzip_bounded, plain, put, sha256_hex
+from ._common import dumps, gunzip_bounded, plain, put, sha256_hex, to_float
 
 GRAPH_FORMAT = "rastro-graph"
 MANIFEST_FORMAT = "rastro"
@@ -156,7 +156,7 @@ def _entity(raw: Any, prov: dict[str, Any], missing: list[str], row: int) -> Par
 
 
 def _num(v: Any) -> float | None:
-    return None if v is None or isinstance(v, bool) else float(v)
+    return to_float(v)
 
 
 def _records(raw: dict[str, Any], prov: dict[str, Any], missing: list[str]) -> list[dict[str, Any]]:

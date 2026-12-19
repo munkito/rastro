@@ -69,7 +69,9 @@ def _declare(
     for i, (name, kind) in enumerate([*fixed, *((f"p:{n}", k) for n, k in props.items())]):
         ids[name] = f"{prefix}{i}"
         ET.SubElement(
-            root, "key", {"id": ids[name], "for": scope, "attr.name": name, "attr.type": kind}
+            root,
+            "key",
+            {"id": ids[name], "for": scope, "attr.name": _CTRL.sub("", name), "attr.type": kind},
         )
     return ids
 
@@ -133,7 +135,8 @@ def write(graph: ExportGraph) -> bytes:
         for name, val in (ln.get("properties") or {}).items():
             _add(edge, ek[f"p:{name}"], val, eprops[str(name)])
     ET.indent(root)
-    return ET.tostring(root, encoding="utf-8", xml_declaration=True)
+    # XML convierte un retorno de carro suelto en salto de línea al leer: va como referencia
+    return ET.tostring(root, encoding="utf-8", xml_declaration=True).replace(b"\r", b"&#13;")
 
 
 # --- Importar --------------------------------------------------------------------------------
@@ -167,8 +170,11 @@ def _read_data(
         if _local(d.tag) != "data":
             continue
         name, kind = keys.get(d.get("key", ""), ("", "string"))
-        text = (d.text or "").strip()
-        if name and text:
+        raw = d.text or ""
+        # el texto se conserva tal cual (un tabulador inicial es parte del valor); solo los
+        # números y booleanos se recortan, y lo que es solo espacio (gráficos de yEd) no cuenta
+        text = raw if kind == "string" else raw.strip()
+        if name and raw.strip():
             named[name] = (text, kind)
         for sub in d.iter():
             tag = _local(sub.tag)
@@ -257,10 +263,18 @@ def parse(src: ImportSource) -> ParsedGraph:
         "directed",
     )
     edges: list[ET.Element] = []
+    seen_ids: set[str] = set()
     for el in root.iter():
         tag = _local(el.tag)
         if tag == "node":
-            out.entities.append(_node(el, keys, len(out.entities) + 1))
+            ent = _node(el, keys, len(out.entities) + len(out.skipped) + 1)
+            if ent.ref in seen_ids:
+                out.skipped.append(
+                    Skipped(ent.row, f"Nodo {ent.row}: id repetido {ent.ref[:80]!r}")
+                )
+            else:
+                seen_ids.add(ent.ref)
+                out.entities.append(ent)
         elif tag == "edge":
             edges.append(el)
     refs = {e.ref for e in out.entities}

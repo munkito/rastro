@@ -16,6 +16,8 @@ import io
 import re
 import stat
 import zipfile
+import zlib
+from collections.abc import Iterator
 from dataclasses import dataclass, field
 from datetime import date, datetime, time
 from typing import Any
@@ -94,9 +96,10 @@ class SafeZip:
                         raise FormatError(
                             "zip_bomb", "El ZIP se expande demasiado al descomprimirlo"
                         )
-        except (zipfile.BadZipFile, EOFError, ValueError) as exc:
-            if isinstance(exc, FormatError):
-                raise
+        except FormatError:
+            raise
+        # deflate roto (zlib.error), versión de cabecera rara (NotImplementedError), CRC, etc.
+        except (zipfile.BadZipFile, EOFError, ValueError, zlib.error, NotImplementedError, OSError):
             raise FormatError("zip_invalid", "El ZIP está dañado") from None
         return out.getvalue()
 
@@ -104,13 +107,22 @@ class SafeZip:
 def open_zip(data: bytes, limits: Limits = DEFAULT_LIMITS) -> SafeZip:
     try:
         zf = zipfile.ZipFile(io.BytesIO(data))
-    except (zipfile.BadZipFile, ValueError):
+    except (zipfile.BadZipFile, ValueError, NotImplementedError, OSError, EOFError):
         raise FormatError("zip_invalid", "No es un ZIP válido") from None
     infos = zf.infolist()
     if len(infos) > limits.zip_max_files:
         raise FormatError("zip_too_many", f"El ZIP tiene más de {limits.zip_max_files} ficheros")
+    seen: set[str] = set()
     for info in infos:
+        _check_name(
+            info.orig_filename
+        )  # zipfile corta el nombre en el NUL; el original lo conserva
         _check_name(info.filename)
+        if info.filename in seen:  # la segunda tapaba a la primera: así se esconde contenido
+            raise FormatError(
+                "zip_duplicate", f"Nombre repetido en el ZIP: {info.filename[:200]!r}"
+            )
+        seen.add(info.filename)
         mode = info.external_attr >> 16
         if stat.S_ISLNK(mode):
             raise FormatError("zip_link", f"El ZIP contiene un enlace: {info.filename[:200]!r}")
@@ -129,6 +141,8 @@ def parse_xml(data: bytes) -> Element:
         raise FormatError("xml_forbidden", "El XML declara DTD o entidades") from None
     except ParseError as exc:
         raise FormatError("xml_invalid", f"XML mal formado ({exc})") from None
+    except (ValueError, LookupError):  # codificación declarada que expat no admite o no existe
+        raise FormatError("xml_invalid", "El XML declara una codificación no admitida") from None
 
 
 # --- Tablas ----------------------------------------------------------------------------------
@@ -145,11 +159,24 @@ class Table:
 
 def _decode(data: bytes) -> tuple[str, str]:
     if data.startswith(codecs.BOM_UTF8):
-        return data[3:].decode("utf-8", errors="strict"), "utf-8"
+        try:
+            return data[3:].decode("utf-8"), "utf-8"
+        except UnicodeDecodeError:
+            raise FormatError("csv_invalid", "Dice ser UTF-8 (BOM) pero no lo es") from None
     try:
         return data.decode("utf-8"), "utf-8"
     except UnicodeDecodeError:
         return data.decode("latin-1"), "latin-1"
+
+
+def _lines(text: str) -> Iterator[str]:
+    """Líneas con su fin, sin copiar el texto entero (StringIO lo cuadruplica en memoria)."""
+    start, size = 0, len(text)
+    while start < size:
+        end = text.find("\n", start)
+        end = size if end < 0 else end + 1
+        yield text[start:end]
+        start = end
 
 
 def _sniff(text: str) -> str:
@@ -181,7 +208,7 @@ def read_csv(data: bytes, limits: Limits = DEFAULT_LIMITS, *, max_rows: int | No
     csv.field_size_limit(limits.max_cell + 1)
     rows: list[list[str]] = []
     try:
-        for n, row in enumerate(csv.reader(io.StringIO(text, newline=""), delimiter=delimiter), 1):
+        for n, row in enumerate(csv.reader(_lines(text), delimiter=delimiter), 1):
             if max_rows is not None and len(rows) >= max_rows:
                 return Table(rows, True, delimiter, encoding)
             _check_row(row, n, limits)
@@ -237,6 +264,8 @@ def read_xlsx(
         raise FormatError("xlsx_invalid", "No es un XLSX válido") from None
     try:
         names = list(wb.sheetnames)
+        if not names:
+            raise FormatError("xlsx_invalid", "El libro no tiene hojas")
         if sheet is not None and sheet not in names:
             raise FormatError("sheet_missing", f"No hay ninguna hoja {sheet!r}")
         ws = wb[sheet or names[0]]
@@ -257,6 +286,10 @@ def read_xlsx(
         while rows and not rows[-1]:
             rows.pop()
         return Table(rows, False, sheets=names)
+    except FormatError:
+        raise
+    except Exception:  # openpyxl al recorrer una hoja dañada
+        raise FormatError("xlsx_invalid", "La hoja está dañada") from None
     finally:
         wb.close()
 

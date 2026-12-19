@@ -6,7 +6,8 @@ ella). Un grafo o importación sin acceso al caso, o con un id que no es UUID, d
 
 ## `GET /api/graphs/{graph_id}/export?format=<id>&evidences=0|1` → 200
 
-Descarga el grafo. Solo `analyst` y `admin` con acceso al caso (`viewer` y `auditor`: 403). `format` es el id de un
+Descarga el grafo. Solo `analyst` y `admin` con acceso al caso; un `analyst` que en ese caso es solo lector
+(`viewer`) tampoco exporta datos (403), igual que los roles globales `viewer` y `auditor`. `format` es el id de un
 exportador: `core.rastro`, `core.graphml` o `core.csv` (404 `unknown_format` si no existe). `evidences=1` solo
 cuenta en `core.rastro`. Cabeceras: `Content-Disposition: attachment; filename="<grafo>.<ext>"` (nombre en ASCII),
 `X-Rastro-SHA256` y `X-Content-Type-Options: nosniff`. Se audita como `graph.export` (formato, entidades, enlaces,
@@ -15,8 +16,10 @@ evidencias, bytes y SHA-256). Más de 120 s generando: 503 `export_timeout`.
 ## `POST /api/graphs/{graph_id}/imports?filename=<nombre>[&format=<id>][&sheet=<hoja>]` → 201
 
 Cuerpo: el fichero en crudo (`application/octet-stream`). Exige poder escribir en el grafo y base jurídica válida en
-el caso (403 `legal_basis_required`). El formato sale de `format` o de la extensión de `filename` (415
-`unsupported_format`). Más de `RASTRO_IMPORT_MAX_BYTES` (50 MiB): 413 `file_too_large`, cortado al leer. Fichero
+el caso (403 `legal_basis_required`), que se vuelve a comprobar al empezar y en el worker. El formato sale de
+`format` (id de importador: `core.rastro`, `core.graphml`, `core.csv_pair` para el ZIP de dos CSV, `core.table`,
+`core.mtgx`) o de la extensión de `filename` (415 `unsupported_format`). Un `filename`, `format` o `sheet` con
+caracteres de control da 422 (`bad_filename`, `bad_sheet`). Más de `RASTRO_IMPORT_MAX_BYTES` (50 MiB): 413 `file_too_large`, cortado al leer. Fichero
 vacío: 422 `empty_file`. Otra importación activa en el grafo: 409 `import_running` (`info` = su id). Si la vista
 previa no puede leer el fichero: 422 con el código del formato (`zip_bomb`, `xml_forbidden`, `too_many_columns`…).
 
@@ -44,7 +47,8 @@ Otra hoja del mismo XLSX, sin volver a subirlo. Solo en `awaiting_mapping` (409 
   {"index": 3, "role": "ignore"}], "links": [{"source": 0, "target": 1, "label": "resuelve"}]}`.
 - `.mtgx`: `{"types": {"<tipo del fichero>": "rastro.<Tipo>"}}`.
 
-Un mapeo inválido deja la importación en `error` con el motivo.
+Un mapeo inválido, también con campos desconocidos o de tipo equivocado, deja la importación en `error` con el
+motivo.
 
 ## `GET /api/imports/{id}` → 200
 

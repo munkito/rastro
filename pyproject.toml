@@ -44,6 +44,7 @@ known-first-party = ["rastro_api", "rastro_worker", "rastro_sdk", "tests"]
 "scripts/**" = ["S603", "S607"]
 # Pruebas de caja negra escritas aparte: líneas largas en docstrings y datos de ataque.
 "**/tests_adversarial/**" = ["S", "E501", "B007", "B017", "SIM", "RUF001", "RUF002", "RUF003", "RUF012", "RUF005", "RUF059"]
+"**/tests/**/adversarial/**" = ["S", "E501", "B007", "B017", "SIM", "RUF001", "RUF002", "RUF003", "RUF012", "RUF005", "RUF059"]
 
 [tool.mypy]
 python_version = "3.12"

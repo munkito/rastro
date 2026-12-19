@@ -19,11 +19,13 @@ from rastro_api.core.imports import jobs
 from rastro_api.core.imports.export import gather
 from rastro_api.core.transforms.runs import legal_basis_ok
 from rastro_api.db.import_models import ImportJob
+from rastro_api.db.models import Graph
 from rastro_api.settings import get_settings
 
 router = APIRouter(tags=["imports"])
 EXPORT_ROLES = {"admin", "analyst"}
 EXPORT_TIMEOUT = 120.0
+_CONTROL = re.compile(r"[\x00-\x1f\x7f]")
 _UNSAFE_NAME = re.compile(r"[^A-Za-z0-9._ -]+")
 
 
@@ -51,6 +53,13 @@ async def read_capped(request: Request, limit: int) -> bytes:
     return b"".join(chunks)
 
 
+async def _legal_basis(db: DB, user: CurrentUser, case_id: Any) -> None:
+    """Importar es tratar datos: como un transform, pide caso abierto y revisión sin vencer."""
+    case, _ = await load_case(db, user, str(case_id))
+    if not legal_basis_ok(case):
+        raise HTTPException(403, "legal_basis_required")
+
+
 def _options(sheet: str | None) -> dict[str, Any]:
     return {"sheet": sheet[:100]} if sheet else {}
 
@@ -65,11 +74,13 @@ async def upload(
     format: Annotated[str | None, Query(max_length=64)] = None,
     sheet: Annotated[str | None, Query(max_length=100)] = None,
 ) -> Any:
+    if _CONTROL.search(filename) or (format and _CONTROL.search(format)):
+        raise HTTPException(422, "bad_filename")
+    if sheet and _CONTROL.search(sheet):
+        raise HTTPException(422, "bad_sheet")
     graph, role = await load_graph(db, user, graph_id)
     ensure_can_write(user, role)
-    case, _ = await load_case(db, user, str(graph.case_id))
-    if not legal_basis_ok(case):
-        raise HTTPException(403, "legal_basis_required")
+    await _legal_basis(db, user, graph.case_id)
     data = await read_capped(request, get_settings().import_max_bytes)
     try:
         job, preview = await jobs.create(
@@ -143,6 +154,8 @@ async def repreview(
 @router.post("/api/imports/{import_id}/start", status_code=202)
 async def start(import_id: str, body: StartIn, request: Request, user: CurrentUser, db: DB) -> Any:
     job = await _load_job(db, user, import_id, write=True)
+    graph = await db.get(Graph, job.graph_id)
+    await _legal_basis(db, user, graph.case_id if graph else None)
     try:
         await jobs.start(db, job, body.mapping)
     except jobs.ImportRejected as exc:
@@ -178,8 +191,9 @@ async def export(
     format: Annotated[str, Query(max_length=64)],
     evidences: bool = False,
 ) -> Response:
-    graph, _ = await load_graph(db, user, graph_id)
-    if user.role not in EXPORT_ROLES:
+    graph, case_role = await load_graph(db, user, graph_id)
+    # datos completos: analista o admin, y que en el caso no sea solo lector
+    if user.role not in EXPORT_ROLES or (user.role != "admin" and case_role == "viewer"):
         raise HTTPException(403, "forbidden")
     spec = formats(request).exporters.get(format)
     if spec is None:

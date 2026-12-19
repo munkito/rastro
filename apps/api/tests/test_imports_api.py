@@ -204,12 +204,13 @@ async def test_base_juridica_tambien_al_empezar_y_al_ejecutar(admin: Client) -> 
     assert (await state(admin, gid))["entities"] == []
 
 
-async def test_lector_del_caso_no_exporta_aunque_sea_analista(
+async def test_analista_exporta_aunque_en_el_caso_sea_lector(
     admin: Client, make_user: MakeClient
 ) -> None:
     c = await make_user("lec")
     cid, gid = await new_graph(admin)
     users = {u["username"]: u["id"] for u in (await admin.get("/api/users")).json()}
     await admin.put(f"/api/cases/{cid}/members/{users['lec']}", json={"role": "viewer"})
+    # decisión tomada (19/12/2026): manda el rol global; exportar queda auditado
     r = await c.get(f"/api/graphs/{gid}/export", params={"format": "core.graphml"})
-    assert r.status_code == 403
+    assert r.status_code == 200

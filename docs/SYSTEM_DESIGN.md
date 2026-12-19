@@ -94,7 +94,9 @@ Exportar (`GET /api/graphs/{id}/export`) genera el fichero en un hilo de la API 
 (`graph.export`, con SHA-256). Importar: el navegador sube el fichero en crudo, la API lo guarda en `import_jobs` y,
 si pide mapeo (CSV/XLSX, `.mtgx`), devuelve la vista previa; con el mapeo, el worker (`run_import`) lo analiza con el
 plugin del formato, valida y aplica todo con `submit_ops` en una transacción, y lo audita (`graph.import`). El
-navegador consulta el estado y apila en deshacer la inversa de las operaciones que ocupó. Exige base jurídica
+navegador consulta el estado, coloca las entidades nuevas (layout orgánico solo de ellas, a la derecha de lo que
+había y con las etiquetas separadas; sus movimientos no entran en deshacer, modo `quiet` del motor), encuadra todo y
+apila en deshacer la inversa de las operaciones que ocupó. Exige base jurídica
 válida en el caso, como un transform. Contrato en `docs/api/F4a.md`; decisiones en ADR 0010 y 0011.
 
 ## 3. Datos (PostgreSQL)

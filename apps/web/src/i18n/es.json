@@ -1016,6 +1016,7 @@
       "skipped_list": "Primeros elementos saltados",
       "skipped_row": "Fila {{row}}: {{reason}}",
       "skipped_norow": "{{reason}}",
+      "invalid_value": "«{{value}}» no es válido como {{type}}",
       "more": "Y {{count}} más.",
       "warnings": "Avisos",
       "undo_hint": "Un solo «Deshacer» la quita entera y devuelve el grafo a como estaba.",

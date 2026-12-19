@@ -120,7 +120,7 @@ export const useLayoutStore = create<LayoutState>(() => ({ job: null, error: nul
  * «N colocadas» sale después, y la leyenda puede abrirse luego; si no, el siguiente «Ver todo» se aleja más de
  * lo previsto y alguna etiqueta deja de caber.
  */
-function canvasView(): { width: number; height: number } {
+export function canvasView(): { width: number; height: number } {
   const r = document.querySelector('[data-graph-canvas]')?.getBoundingClientRect()
   let h = LEGEND_MAX_PX
   for (const el of document.querySelectorAll('[data-canvas-overlay]')) h = Math.max(h, el.getBoundingClientRect().height)

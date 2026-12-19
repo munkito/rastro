@@ -103,6 +103,8 @@ async function download(page: Page, item: string, then?: () => Promise<void>) {
   return { file, name: dl.suggestedFilename(), data: readFileSync(file) }
 }
 
+type Probe = { __rastro: { labels(): string[]; allScreen(): Record<string, unknown> } }
+
 test.describe('F4a: importar y exportar', () => {
   let caseId = ''
   let graphId = ''
@@ -145,7 +147,7 @@ test.describe('F4a: importar y exportar', () => {
     // solo la IP inválida; el enlace de esa fila va como aviso, no cuenta dos veces
     await expect(sum('Elementos saltados')).toHaveText('1')
     await expect(dlg.getByText(/Enlaces que no entran porque se saltó uno de sus extremos: 1/)).toBeVisible()
-    await expect(dlg.getByText(/Fila 5: '999\.999\.1\.1'/)).toBeVisible()
+    await expect(dlg.getByText('Fila 5: «999.999.1.1» no es válido como Dirección IPv4')).toBeVisible()
     await expect(dlg.getByText(/Un solo «Deshacer»/)).toBeVisible()
 
     const st = await api.state(graphId)
@@ -157,12 +159,28 @@ test.describe('F4a: importar y exportar', () => {
     await dlg.getByRole('button', { name: 'Cerrar', exact: true }).click()
     await expect(dlg).toBeHidden()
     await expect(page.getByRole('status').filter({ hasText: /entidades/ }).first()).toBeVisible()
+    // colocado y encuadrado: se leen todas las etiquetas y cada dominio queda junto a su IP
+    const missing = () =>
+      page.evaluate(() => {
+        const p = (window as unknown as Probe).__rastro
+        const shown = new Set(p.labels())
+        return Object.keys(p.allScreen()).filter((k) => !shown.has(k))
+      })
+    await expect.poll(missing, { message: 'etiquetas sin dibujar tras importar', timeout: 6000 }).toEqual([])
+    const placed = await api.state(graphId)
+    const at = new Map(placed.entities.map((e) => [e.id, e]))
+    const dist = (a: string, b: string) => Math.hypot(at.get(a)!.x - at.get(b)!.x, at.get(a)!.y - at.get(b)!.y)
+    const all = placed.entities.flatMap((a) => placed.entities.filter((b) => a.id < b.id).map((b) => dist(a.id, b.id)))
+    const mean = all.reduce((x, y) => x + y, 0) / all.length
+    for (const l of placed.links) expect(dist(l.source_id, l.target_id), 'dominio junto a su IP').toBeLessThan(mean * 0.6)
     // un solo «Deshacer» quita toda la importación
     const undo = page.getByRole('button', { name: 'Deshacer', exact: true })
     await expect(undo).toBeEnabled()
     await undo.click()
     await expect.poll(async () => (await api.state(graphId)).entities.length).toBe(0)
     await expect.poll(async () => (await api.state(graphId)).links.length).toBe(0)
+    // la colocación no dejó un paso propio en deshacer
+    await expect(undo).toBeDisabled()
   })
 
   test('exportar .rastro (ZIP con manifiesto) y volver a importarlo en un grafo nuevo', async ({ page, api }) => {

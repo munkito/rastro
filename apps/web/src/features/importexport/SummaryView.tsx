@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next'
 import { Alert } from '@/ui/Alert'
-import type { ImportJob, ImportSummary } from './types'
+import { typeName, useCatalog } from '../graph/catalog'
+import type { ImportJob, ImportSummary, SkippedRow } from './types'
 
 const SHOWN = 20
 
@@ -16,7 +17,15 @@ const COUNTS: { key: keyof ImportSummary; only?: boolean }[] = [
 
 /** Resultado de una importación: contadores, filas saltadas con su motivo, avisos o el error. */
 export function SummaryView({ job, undoable }: { job: ImportJob; undoable: boolean }) {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
+  const catalog = useCatalog().data
+  /** El motivo en el idioma de la interfaz si el servidor dio su código; si no, el texto del servidor. */
+  const why = (r: SkippedRow): string => {
+    if (r.code !== 'invalid_value') return r.reason
+    // sin catálogo (o un tipo que no conoce) se nombra por su id, pero en el idioma de la interfaz
+    const type = catalog?.types.find((x) => x.id === r.type_id)
+    return t('importexport.summary.invalid_value', { value: r.value ?? '', type: type ? typeName(type, i18n.language) : (r.type_id ?? '') })
+  }
   if (job.status === 'cancelled') return <Alert kind="info">{t('importexport.summary.cancelled')}</Alert>
   if (job.status === 'error')
     return (
@@ -55,8 +64,8 @@ export function SummaryView({ job, undoable }: { job: ImportJob; undoable: boole
             {skipped.slice(0, SHOWN).map((r, i) => (
               <li key={i} className="break-words">
                 {r.row == null
-                  ? t('importexport.summary.skipped_norow', { reason: r.reason })
-                  : t('importexport.summary.skipped_row', { row: r.row, reason: r.reason })}
+                  ? t('importexport.summary.skipped_norow', { reason: why(r) })
+                  : t('importexport.summary.skipped_row', { row: r.row, reason: why(r) })}
               </li>
             ))}
           </ul>

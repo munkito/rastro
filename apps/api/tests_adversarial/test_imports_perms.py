@@ -207,12 +207,12 @@ def test_export_roles(g, gcase, analyst, make_user):
     assert g.api.get(p, params=q, cookie=None).status_code == 401
 
 
-def test_export_case_viewer_member_is_403(g, gcase, analyst, make_user):
-    """F4a-01 (interpretación: exportar es lectura masiva; un viewer del caso no debería poder): 403."""
+def test_export_case_viewer_member_who_is_global_analyst_can_export(g, gcase, analyst, make_user):
+    """F4a-01 (decisión del usuario, 19/12/2026): manda el rol global; un analyst lector del caso exporta."""
     u = make_user("analyst")
     add_member(analyst.api, gcase["id"], u.id, "viewer")
     r = u.api.get(f"/api/graphs/{g.gid}/export", params={"format": "core.graphml"})
-    assert r.status_code == 403, r.status_code
+    assert r.status_code == 200, r.status_code
 
 
 def test_export_unknown_format_and_bad_params(g):

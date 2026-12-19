@@ -52,6 +52,14 @@ def test_valor_invalido_se_salta_con_su_fila() -> None:
     out = run(parsed)
     assert [e["value"] for e in out.entities] == ["10.0.0.1"]
     assert out.skipped_count == 1 and out.skipped[0]["row"] == 7
+    # el motivo dice qué tipo esperaba, y la web lo traduce con el código y el tipo
+    assert out.skipped[0] == {
+        "row": 7,
+        "reason": "«no es una ip» no es válido como Dirección IPv4",
+        "code": "invalid_value",
+        "type_id": "rastro.IPv4Address",
+        "value": "no es una ip",
+    }
 
 
 def test_tipo_desconocido_entra_como_unknown() -> None:

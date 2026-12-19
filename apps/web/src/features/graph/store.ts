@@ -57,6 +57,8 @@ export interface GraphStore {
   notice: (StoreNotice & { n: number }) | null
   /** Petición al lienzo de encuadrar estas entidades (un pegado que se apartó fuera de la vista). */
   focusRequest: { ids: string[]; n: number } | null
+  /** Petición al lienzo de encuadrar todo (tras colocar lo importado); cuenta cada petición. */
+  fitRequest: number
   /** Entidades recién llegadas de un transform: el lienzo las resalta 600 ms (DESIGN_SYSTEM §6). */
   pulse: { ids: string[]; n: number } | null
   /** Trae del servidor lo que aplicó un transform (ADR 0004) y resalta lo nuevo. */
@@ -139,6 +141,7 @@ export const useGraphStore = create<GraphStore>((set, get) => {
     linkSel: [],
     anchor: null,
     focusRequest: null,
+    fitRequest: 0,
     pulse: null,
     selectMode: false,
     rev: 0,

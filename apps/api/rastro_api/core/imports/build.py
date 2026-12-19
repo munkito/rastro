@@ -55,10 +55,11 @@ class Built:
     warnings: list[str] = field(default_factory=list)
     unknown_types: dict[str, int] = field(default_factory=dict)
 
-    def skip(self, row: int | None, reason: str) -> None:
+    def skip(self, row: int | None, reason: str, **detail: str) -> None:
+        """`detail` (código, tipo, valor) deja a la web traducir `reason`, que va en español."""
         self.skipped_count += 1
         if len(self.skipped) < MAX_SKIPPED_LISTED:
-            self.skipped.append({"row": row, "reason": reason})
+            self.skipped.append({"row": row, "reason": reason, **detail})
 
 
 def prop_name(raw: str, taken: set[str]) -> str:
@@ -137,7 +138,18 @@ def _entity(
         built.skip(e.row, f"{e.value[:80]!r}: {_first_error(exc)}")
         return None
     except Problem as exc:
-        built.skip(e.row, f"{e.value[:80]!r}: {exc.msg}")
+        shown = e.value[:80]
+        name = (catalog.get(type_id) or {}).get("display_name")
+        if exc.kind == "invalid_value" and exc.loc == ("value",) and name:
+            built.skip(
+                e.row,
+                f"«{shown}» no es válido como {name}",
+                code="invalid_value",
+                type_id=type_id,
+                value=shown,
+            )
+        else:
+            built.skip(e.row, f"{shown!r}: {exc.msg}")
         return None
     item: dict[str, Any] = {
         "tmp_id": tmp,

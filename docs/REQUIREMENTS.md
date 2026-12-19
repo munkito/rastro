@@ -105,13 +105,14 @@ Decisiones de F3a tras las pruebas adversariales (19/12/2026), verificables:
 
 | ID | Requisito | Criterio de aceptación |
 |---|---|---|
-| F4a-01 | Exportar `.rastro` | Lo pueden `analyst` y `admin` con acceso al caso (`viewer` y `auditor`, y un `analyst` que en el caso es lector, 403; sin acceso, 404). Exportar, importar en un grafo vacío y volver a exportar da las mismas entidades, enlaces, notas, pesos, marcadores, posiciones y `count`. Sin evidencias salvo que se marque la casilla. Cada exportación queda auditada con su SHA-256 |
+| F4a-01 | Exportar `.rastro` | Lo pueden `analyst` y `admin` con acceso al caso (manda el rol global: un `analyst` que en el caso es lector también exporta; `viewer` y `auditor`, 403; sin acceso, 404). Exportar, importar en un grafo vacío y volver a exportar da las mismas entidades, enlaces, notas, pesos, marcadores, posiciones y `count`. Sin evidencias salvo que se marque la casilla. Cada exportación queda auditada con su SHA-256 |
 | F4a-02 | GraphML | Lo exportado lo lee `networkx.read_graphml` con los mismos nodos, enlaces y atributos. Se importan GraphML de Gephi y yEd |
 | F4a-03 | CSV | Exportar da `entities.csv` y `links.csv` en UTF-8 con BOM; toda celda que empiece por `=`, `+`, `-`, `@`, tabulador, retorno o apóstrofo lleva un apóstrofo delante, y al importar se quita uno |
 | F4a-04 | Asistente CSV/XLSX | Detecta separador (`,`, `;`, tabulador) y codificación (UTF-8, Latin-1); hoja a elegir; cada columna es entidad de un tipo, propiedad de otra columna o se ignora; enlaces entre columnas. Las filas con valores que no validan se saltan y se cuentan con su fila y motivo. Plantillas por usuario (50) |
 | F4a-05 | `.mtgx` | Los tipos se cambian según una tabla editable en el asistente; los desconocidos entran como `rastro.Unknown` con sus propiedades |
 | F4a-06 | Importar con seguridad | Exige escribir en el grafo y base jurídica válida al subir, al empezar y al ejecutar (403 o `error`). Más de 50 MiB, 413. Una importación activa por grafo (409). ZIP bomba, rutas con `..`, enlaces, XML con DTD o entidades y hojas de más de 1.000 columnas o 200.000 filas dan un error claro, nunca memoria agotada. Entra entera o nada; cancelar en marcha no deja nada. Auditada (`graph.import`) |
-| F4a-07 | Deshacer una importación | Un solo «Deshacer» la quita entera y las entidades que se fusionaron vuelven a como estaban |
+| F4a-07 | Deshacer una importación | Un solo «Deshacer» la quita entera (también su colocación) y las entidades que se fusionaron vuelven a como estaban |
+| F4a-08 | Lo importado se lee | En el grafo abierto, lo nuevo se coloca junto a su par enlazado, sin tapar lo que había, y se encuadra: con ≤ 50 entidades se leen todas las etiquetas, sin solapes. Un valor saltado dice qué tipo esperaba |
 
 ## 5d. F6c — Detalle por tipo y consulta manual (aprobado el 19/12/2026, tras F6b)
 

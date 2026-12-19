@@ -27,7 +27,8 @@ export interface EngineOptions {
   onChange?: () => void
 }
 
-type Mode = 'do' | 'undo' | 'redo'
+/** `quiet`: se aplica y se sincroniza, pero no entra en deshacer (la colocación de lo importado, que ya deshace la importación). */
+type Mode = 'do' | 'undo' | 'redo' | 'quiet'
 interface PendingOp {
   op: Op
   action: number
@@ -140,7 +141,7 @@ export class GraphEngine {
     }
     if (added.length !== bodies.length) {
       for (let i = added.length - 1; i >= 0; i--) undoPatch(this.model, added[i]!.patch!)
-      this.notice({ code: mode === 'do' ? 'dropped' : 'undo_failed' })
+      if (mode !== 'quiet') this.notice({ code: mode === 'do' ? 'dropped' : 'undo_failed' })
       return false
     }
     if (mode === 'do') this.redoStack = []
@@ -384,7 +385,7 @@ export class GraphEngine {
     const rec = this.actions.get(action)
     this.pending = this.pending.filter((p) => p.action !== action)
     this.actions.delete(action)
-    if (rec && rec.mode !== 'do') this.notice({ code: 'undo_failed' })
+    if (rec && (rec.mode === 'undo' || rec.mode === 'redo')) this.notice({ code: 'undo_failed' })
   }
 
   private applyEffects(effects: Effect[], map: Map<string, string>): void {
@@ -431,7 +432,7 @@ export class GraphEngine {
     this.actions.delete(p.action)
     const inverse: OpBody[] = []
     for (let i = rec.effects.length - 1; i >= 0; i--) inverse.push(...invertEffects(rec.effects[i]!))
-    if (!inverse.length) return
+    if (!inverse.length || rec.mode === 'quiet') return
     if (rec.mode === 'undo') this.redoStack.push(inverse)
     else this.undoStack.push(inverse)
   }

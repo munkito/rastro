@@ -22,9 +22,18 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
     hojas; CSV con BOM falso; un CSV con una celda de 50 MiB ya no cuadruplica la memoria;
   - coordenadas NaN o infinitas, ids repetidos en GraphML, caracteres de control en las claves, tabulador y retorno
     iniciales que GraphML perdía; el mapeo de tablas rechaza campos desconocidos;
-  - nombre de fichero con caracteres de control (daba 500; ahora 422), base jurídica comprobada también al empezar y
-    en el worker, y un `analyst` que en el caso es lector no exporta datos (cambio de criterio, apuntado en
-    REQUIREMENTS F4a-01).
+  - nombre de fichero con caracteres de control (daba 500; ahora 422) y base jurídica comprobada también al empezar
+    y en el worker.
+- Se probó que un `analyst` que en el caso es
+  lector no exportara; el propietario lo descartó: manda el rol global (`analyst` y `admin` exportan datos, el `viewer` solo
+  imagen en F4b, todo auditado). REQUIREMENTS F4a-01, `api/F4a.md` y las pruebas, también las adversariales, al día.
+- **Revisión de las capturas** (coordinación): lo importado se coloca con un layout orgánico solo de lo nuevo, a la
+  derecha de lo que había y con las etiquetas separadas, y se encuadra todo (F4a-08; modo `quiet` del motor: el mismo
+  «Deshacer» lo quita); un valor saltado nombra su tipo en es/en; un enlace de una entidad saltada va como aviso y
+  no cuenta dos veces.
+  Revisión de diseño por otro agente (Sonnet, ui-ux-pro-max e impeccable): 6 hallazgos corregidos (la importación
+  se apila en deshacer antes de colocar, una colocación fallida no avisa, el encuadre es animado y respeta
+  `prefers-reduced-motion`, comillas «» y “”, y el motivo se traduce aunque falte el catálogo).
 
 ## [F3b] — terminada (19/12/2026): escalar
 

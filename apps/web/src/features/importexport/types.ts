@@ -3,8 +3,12 @@
 export type ImportStatus = 'awaiting_mapping' | 'queued' | 'running' | 'done' | 'error' | 'cancelled'
 
 export interface SkippedRow {
-  row: number
+  row: number | null
+  /** En español; la web lo traduce cuando trae `code` (y el tipo y el valor). */
   reason: string
+  code?: 'invalid_value'
+  type_id?: string
+  value?: string
 }
 
 export interface ImportSummary {

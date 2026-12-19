@@ -97,7 +97,8 @@ export function Canvas({
       void sigma.getCamera().animate({ x: mid.x, y: mid.y, ratio }, { duration })
     }
     let fitted: { x: number; y: number; ratio: number } | null = null
-    const fit = () => {
+    /** `duration` > 0: con transición (lo pedido desde fuera, como tras importar); si no, al instante. */
+    const fit = (duration = 0) => {
       const pts: Placed[] = []
       // lo que no se ve (oculto, dentro de una colección) no cuenta para encuadrar
       sigma.getGraph().forEachNode((id, a) => {
@@ -111,8 +112,14 @@ export function Canvas({
       const inset = statusInset(el)
       const f = fitBox(pts, { width: dims.width, height: Math.max(dims.height - inset, dims.height / 2) })
       const mid = sigma.graphToFramedGraph({ x: f.cx, y: f.cy - (inset / 2) * f.ratio })
-      sigma.getCamera().setState({ x: mid.x, y: mid.y, ratio: f.ratio, angle: 0 })
-      fitted = sigma.getCamera().getState()
+      const to = { x: mid.x, y: mid.y, ratio: f.ratio, angle: 0 }
+      if (duration > 0) {
+        fitted = { x: to.x, y: to.y, ratio: to.ratio }
+        void sigma.getCamera().animate(to, { duration })
+      } else {
+        sigma.getCamera().setState(to)
+        fitted = sigma.getCamera().getState()
+      }
     }
     // Con el grafo vacío sigma no tiene con qué normalizar y `viewportToGraph` es degenerado:
     // se resuelve a mano (1 px = 1 unidad, origen en el centro, y hacia arriba, cámara a escala 1).
@@ -195,6 +202,10 @@ export function Canvas({
     const unfocus = useGraphStore.subscribe((s, prev) => {
       if (s.focusRequest && s.focusRequest !== prev.focusRequest) focus(s.focusRequest.ids.filter((id) => graph.hasNode(id)))
     })
+    const unfit = useGraphStore.subscribe((s, prev) => {
+      if (s.fitRequest === prev.fitRequest) return
+      fit(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 0 : 300)
+    })
     // resultados nuevos de un transform: resaltado de 600 ms (sin él con movimiento reducido)
     const timers = new Set<ReturnType<typeof setTimeout>>()
     const unpulse = useGraphStore.subscribe((s, prev) => {
@@ -228,6 +239,7 @@ export function Canvas({
     force((n) => n + 1)
     return () => {
       unfocus()
+      unfit()
       unpulse()
       timers.forEach(clearTimeout)
       unbind()

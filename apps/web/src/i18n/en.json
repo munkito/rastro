@@ -1016,6 +1016,7 @@
       "skipped_list": "First skipped items",
       "skipped_row": "Row {{row}}: {{reason}}",
       "skipped_norow": "{{reason}}",
+      "invalid_value": "“{{value}}” is not a valid {{type}}",
       "more": "And {{count}} more.",
       "warnings": "Warnings",
       "undo_hint": "A single “Undo” removes it all and returns the graph to how it was.",

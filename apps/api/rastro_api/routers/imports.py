@@ -191,9 +191,10 @@ async def export(
     format: Annotated[str, Query(max_length=64)],
     evidences: bool = False,
 ) -> Response:
-    graph, case_role = await load_graph(db, user, graph_id)
-    # datos completos: analista o admin, y que en el caso no sea solo lector
-    if user.role not in EXPORT_ROLES or (user.role != "admin" and case_role == "viewer"):
+    graph, _case_role = await load_graph(db, user, graph_id)
+    # datos completos: manda el rol global (analista o admin), aunque en el caso sea lector
+    # (decisión del usuario, 19/12/2026); con acceso al caso, que ya comprueba load_graph
+    if user.role not in EXPORT_ROLES:
         raise HTTPException(403, "forbidden")
     spec = formats(request).exporters.get(format)
     if spec is None:

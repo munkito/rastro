@@ -6,8 +6,9 @@ ella). Un grafo o importación sin acceso al caso, o con un id que no es UUID, d
 
 ## `GET /api/graphs/{graph_id}/export?format=<id>&evidences=0|1` → 200
 
-Descarga el grafo. Solo `analyst` y `admin` con acceso al caso; un `analyst` que en ese caso es solo lector
-(`viewer`) tampoco exporta datos (403), igual que los roles globales `viewer` y `auditor`. `format` es el id de un
+Descarga el grafo. Solo `analyst` y `admin` con acceso al caso; manda el rol global, así que un `analyst` que en
+ese caso es solo lector (`viewer`) también exporta (decisión del usuario, 19/12/2026). Los roles globales `viewer` y
+`auditor` reciben 403. `format` es el id de un
 exportador: `core.rastro`, `core.graphml` o `core.csv` (404 `unknown_format` si no existe). `evidences=1` solo
 cuenta en `core.rastro`. Cabeceras: `Content-Disposition: attachment; filename="<grafo>.<ext>"` (nombre en ASCII),
 `X-Rastro-SHA256` y `X-Content-Type-Options: nosniff`. Se audita como `graph.export` (formato, entidades, enlaces,
@@ -54,7 +55,9 @@ motivo.
 
 El mismo objeto `import`. En `running`, `progress` (0–100) es el del worker. Al acabar (`done`), `summary` trae
 `entities_created`, `entities_merged`, `links_created`, `links_merged`, `skipped_count`, `skipped` (100 como mucho,
-`{"row", "reason"}`), `warnings`, `evidences_kept` y `evidences_dropped`; `seq_from` y `seq_to` son las operaciones
+`{"row", "reason"}`, con `code: "invalid_value"`, `type_id` y `value` cuando el valor no vale para su tipo, para
+que la web traduzca el motivo; `row` es `null` si no viene de una fila), `warnings` (un enlace cuyo extremo se
+saltó va como aviso agregado, no cuenta como saltado), `evidences_kept` y `evidences_dropped`; `seq_from` y `seq_to` son las operaciones
 que ocupó, para deshacerla entera. `error` trae el motivo si falló.
 
 ## `POST /api/imports/{id}/cancel` → 202

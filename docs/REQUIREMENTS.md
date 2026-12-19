@@ -114,6 +114,17 @@ Decisiones de F3a tras las pruebas adversariales (19/12/2026), verificables:
 | F4a-07 | Deshacer una importación | Un solo «Deshacer» la quita entera (también su colocación) y las entidades que se fusionaron vuelven a como estaban |
 | F4a-08 | Lo importado se lee | En el grafo abierto, lo nuevo se coloca junto a su par enlazado, sin tapar lo que había, y se encuadra: con ≤ 50 entidades se leen todas las etiquetas, sin solapes. Un valor saltado dice qué tipo esperaba |
 
+## 5c-ter. F4b — Imagen e informes (aprobado el 19/12/2026, plan en F4b-PLAN.md)
+
+| ID | Requisito | Criterio de aceptación |
+|---|---|---|
+| F4b-01 | Imagen PNG | Del grafo entero (sin mover la cámara del usuario) o de lo que se ve, a 2× y como mucho 8.000 px por lado. Sale solo lo visible: lo oculto o filtrado no aparece. Leyenda opcional |
+| F4b-02 | Imagen SVG | SVG válido (se analiza con un parser XML) con posiciones, colores, iconos, etiquetas y flechas; todo valor sale escapado. Con más de 5.000 entidades visibles se ofrece PNG en su lugar |
+| F4b-03 | Quién saca imagen | Quien puede ver el grafo (también `viewer` y `auditor`). Cada imagen queda auditada (`graph.export_image`: formato, alcance y entidades); si el registro falla, no se descarga |
+| F4b-04 | Informe PDF y DOCX | Portada (caso, finalidad, base jurídica, revisión, autor y fecha), resumen por tipo, imagen, tabla de entidades con propiedades, notas, marcadores y anexo de procedencia (fuente, transform y versión, fecha, quién, URL y SHA-256 de la respuesta, sin extractos). Del grafo o de una selección (lo elegido y los enlaces entre ello). En español o inglés. Marca de clasificación en cada página («Ninguna», «Uso interno», «Confidencial»; por defecto «Confidencial»). Sin nombre de organización |
+| F4b-05 | Quién saca informe | `analyst` y `admin` con acceso al caso (manda el rol global, como F4a-01); `viewer` y `auditor`, 403; sin acceso, 404. Exige base jurídica válida. Como mucho 2.000 entidades (más: 422 con un mensaje que propone una selección o CSV). Una generación a la vez por usuario. Se descarga una vez, durante 24 h. Auditado (`graph.report`, con SHA-256) |
+| F4b-06 | Informe seguro | Un valor con HTML, CSS, `file://` o una URL interna sale como texto y no se resuelve (sin red ni disco al componer). Un carácter de control no rompe el documento. El PNG que manda el navegador: como mucho 20 MiB y 8.000 × 8.000 px, validado y recodificado; si no, 422 |
+
 ## 5d. F6c — Detalle por tipo y consulta manual (aprobado el 19/12/2026, tras F6b)
 
 | Id | Requisito | Criterio de aceptación |

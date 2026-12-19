@@ -62,6 +62,16 @@ def test_valor_invalido_se_salta_con_su_fila() -> None:
     }
 
 
+def test_valor_con_caracteres_de_control_se_muestra_sin_ellos() -> None:
+    """Postgres no guarda NUL en JSONB: el valor que se enseña en el resumen va sin controles."""
+    out = run(
+        ParsedGraph(entities=[ParsedEntity("a", "rastro.Domain", "ex\x00am\x1bple.com", row=2)])
+    )
+    [skip] = out.skipped
+    assert skip["value"] == "ex�am�ple.com"
+    assert "\x00" not in skip["reason"] and "\x1b" not in skip["reason"]
+
+
 def test_tipo_desconocido_entra_como_unknown() -> None:
     out = run(ParsedGraph(entities=[ParsedEntity("a", "maltego.Rara", "x", {"k": 1})]))
     [e] = out.entities

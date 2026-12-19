@@ -182,3 +182,45 @@ def test_csv_hostil_es_error_de_formato() -> None:
     bomb = xlsx({"H": [["a"]]})
     with pytest.raises(FormatError):
         parse(bomb[:50], {"columns": [col(index=0)]}, "x.xlsx")
+
+
+# --- Auditoría de F4a (F2): el mapeo no multiplica el trabajo ni crea entidades sin tope ---------
+
+
+def test_tope_de_entidades_al_leer(monkeypatch: pytest.MonkeyPatch) -> None:
+    import rastro_sdk.formats as formats
+
+    monkeypatch.setattr(formats, "MAX_PARSED_ENTITIES", 4)
+    rows = b"a,b\n" + b"".join(f"x{i}.example,y{i}.example\n".encode() for i in range(3))
+    mapping = {
+        "header": True,
+        "columns": [
+            {"index": 0, "role": "entity", "type_id": "rastro.Domain"},
+            {"index": 1, "role": "entity", "type_id": "rastro.Domain"},
+        ],
+        "links": [],
+    }
+    with pytest.raises(FormatError) as exc:
+        parse(rows, mapping)
+    assert exc.value.code == "too_many_items"
+
+
+def test_tope_de_enlaces_al_leer(monkeypatch: pytest.MonkeyPatch) -> None:
+    import rastro_sdk.formats as formats
+
+    monkeypatch.setattr(formats, "MAX_PARSED_LINKS", 1)
+    with pytest.raises(FormatError) as exc:
+        parse(CSV, MAPPING)
+    assert exc.value.code == "too_many_items"
+
+
+def test_muchas_columnas_de_propiedad_van_a_su_entidad() -> None:
+    """500 entidades y 500 propiedades por fila: cada propiedad va a la suya."""
+    n = 500
+    head = ",".join(f"c{i}" for i in range(2 * n)).encode()
+    row = ",".join([f"d{i}.example" for i in range(n)] + [f"p{i}" for i in range(n)]).encode()
+    cols = [{"index": i, "role": "entity", "type_id": "rastro.Domain"} for i in range(n)]
+    cols += [{"index": n + i, "role": "property", "of": i, "name": f"p{i}"} for i in range(n)]
+    out = parse(head + b"\n" + row + b"\n", {"header": True, "columns": cols, "links": []})
+    assert len(out.entities) == n
+    assert all(e.properties == {f"p{i}": f"p{i}"} for i, e in enumerate(out.entities))

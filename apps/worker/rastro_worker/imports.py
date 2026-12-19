@@ -151,7 +151,16 @@ async def _run(ctx: dict[str, Any], job_id: uuid.UUID) -> str:
             job_id, "error", error="El grafo no admite la importación (cupo o datos no válidos)"
         )
         return "error"
-    await _finish(job_id, "done", summary=summary)
+    try:
+        await _finish(job_id, "done", summary=summary)
+    except Exception:  # sin esto, la importación quedaría «en curso» para siempre
+        log.exception("import.finish_failed", import_id=str(job_id))
+        await _finish(
+            job_id,
+            "error",
+            error="Los datos entraron, pero no se pudo guardar el resumen de la importación",
+        )
+        return "error"
     return "done"
 
 

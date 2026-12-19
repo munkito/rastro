@@ -2,6 +2,7 @@
 
 from typing import Any
 
+from rastro_sdk import formats
 from rastro_sdk.formats import (
     ImportSource,
     ParsedEntity,
@@ -18,6 +19,10 @@ MAX_MAPPING = 1000
 
 def _bad(msg: str) -> FormatError:
     return FormatError("bad_mapping", f"Mapeo no válido: {msg}")
+
+
+def _too_many(msg: str) -> FormatError:
+    return FormatError("too_many_items", f"El fichero da {msg}: divídelo en varias importaciones")
 
 
 def _sheet(src: ImportSource) -> str | None:
@@ -55,6 +60,12 @@ def parse(src: ImportSource) -> ParsedGraph:
     if not isinstance(header, bool):
         raise _bad("header debe ser verdadero o falso")
     ents, links = _validate(mapping, width)
+    # las propiedades de cada entidad, agrupadas una vez: por fila cuesta lo que tiene de columnas
+    props_of: dict[int, list[tuple[str, int]]] = {}
+    for c in mapping["columns"]:
+        if c["role"] == "property":
+            props_of.setdefault(c["of"], []).append((c["name"], c["index"]))
+    max_ents, max_links = formats.MAX_PARSED_ENTITIES, formats.MAX_PARSED_LINKS
     out = ParsedGraph()
     first = 2 if header else 1
     for n, row in enumerate(table.rows[1:] if header else table.rows, first):
@@ -64,11 +75,9 @@ def parse(src: ImportSource) -> ParsedGraph:
             if not cells[idx]:
                 continue
             made.add(idx)
-            props = {
-                c["name"]: cells[c["index"]]
-                for c in mapping["columns"]
-                if c["role"] == "property" and c["of"] == idx and cells[c["index"]]
-            }
+            if len(out.entities) >= max_ents:
+                raise _too_many(f"más de {max_ents} entidades")
+            props = {name: cells[i] for name, i in props_of.get(idx, ()) if cells[i]}
             out.entities.append(
                 ParsedEntity(
                     ref=f"r{n}c{idx}",
@@ -80,6 +89,8 @@ def parse(src: ImportSource) -> ParsedGraph:
             )
         for ln in links:
             if ln["source"] in made and ln["target"] in made:
+                if len(out.links) >= max_links:
+                    raise _too_many(f"más de {max_links} enlaces")
                 out.links.append(
                     ParsedLink(
                         source=f"r{n}c{ln['source']}",

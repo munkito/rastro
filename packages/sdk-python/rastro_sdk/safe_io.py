@@ -236,12 +236,16 @@ def _cell(v: Any) -> str:
 
 
 def _xml_members_safe(z: SafeZip) -> None:
+    """Todas las partes, con cualquier nombre: openpyxl las busca por [Content_Types].xml, así
+    que una `xl/ss.bin` puede ser las cadenas compartidas. Cada una pasa por los topes de
+    descompresión de `SafeZip` (y entre todas, por el total), y la que parezca XML no puede
+    declarar DTD ni entidades."""
     for name in z.names():
-        if not name.endswith((".xml", ".rels", ".vml")):
-            continue
         body = z.read(name)
-        if body[:2] in (codecs.BOM_UTF16_LE, codecs.BOM_UTF16_BE) or re.search(
-            rb"<!(DOCTYPE|ENTITY)", body, re.IGNORECASE
+        head = body[:512].lstrip()
+        looks_xml = name.endswith((".xml", ".rels", ".vml")) or head.startswith(b"<")
+        if body[:2] in (codecs.BOM_UTF16_LE, codecs.BOM_UTF16_BE) or (
+            looks_xml and re.search(rb"<!(DOCTYPE|ENTITY)", body, re.IGNORECASE)
         ):
             raise FormatError("xml_forbidden", f"{name}: el XML declara DTD o entidades")
 

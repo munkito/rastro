@@ -214,3 +214,41 @@ async def test_analista_exporta_aunque_en_el_caso_sea_lector(
     # decisión tomada (19/12/2026): manda el rol global; exportar queda auditado
     r = await c.get(f"/api/graphs/{gid}/export", params={"format": "core.graphml"})
     assert r.status_code == 200
+
+
+async def test_valor_con_nul_acaba_y_se_cuenta_como_saltado(admin: Client) -> None:
+    """Regresión: el resumen guardaba el valor con NUL y Postgres no lo admite en JSONB."""
+    _, gid = await new_graph(admin)
+    r = await upload(admin, gid, b"a,b\nex\x00ample.com,1\n", "raro.csv")
+    iid = r.json()["import"]["id"]
+    mapping = {
+        "header": True,
+        "columns": [{"index": 0, "role": "entity", "type_id": "rastro.Domain"}],
+    }
+    assert (
+        await admin.post(f"/api/imports/{iid}/start", json={"mapping": mapping})
+    ).status_code == 202
+    assert await run_import(ctx(), iid) == "done"
+    job = (await admin.get(f"/api/imports/{iid}")).json()
+    assert job["status"] == "done" and job["summary"]["skipped_count"] == 1
+
+
+async def test_si_no_se_puede_guardar_el_final_queda_en_error(
+    admin: Client, monkeypatch: Any
+) -> None:
+    """Un fallo al guardar el resumen no deja la importación «en curso» para siempre."""
+    import rastro_worker.imports as worker
+
+    async def bad_apply(*_: Any) -> dict[str, Any]:
+        return {"skipped": [{"reason": "\x00"}]}
+
+    monkeypatch.setattr(worker, "_apply", bad_apply)
+    _, gid = await new_graph(admin)
+    r = await upload(admin, gid, CSV.encode("latin-1"), "datos.csv")
+    iid = r.json()["import"]["id"]
+    assert (
+        await admin.post(f"/api/imports/{iid}/start", json={"mapping": MAPPING})
+    ).status_code == 202
+    assert await run_import(ctx(), iid) == "error"
+    job = (await admin.get(f"/api/imports/{iid}")).json()
+    assert job["status"] == "error" and job["error"]

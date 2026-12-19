@@ -2,7 +2,23 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 
-## [F4a] — en cierre (19/12/2026): importar y exportar datos
+## [F4a] — terminada (19/12/2026): importar y exportar datos
+
+- **Auditoría de seguridad** (19/12/2026; `2d161ce..464c2f3`, claude-security, esfuerzo
+  medio, 7 investigadores y panel; informe fuera de git en `CLAUDE-SECURITY-20261219-180442/`): 2 hallazgos
+  verificados, los dos corregidos con TDD:
+  - **Medio (CWE-409):** un XLSX podía esconder una bomba ZIP en una parte que no acaba en `.xml` (openpyxl la
+    busca por `[Content_Types].xml`); ahora los topes de descompresión y el veto a DTD valen para todas las partes.
+  - **Bajo (CWE-407):** el mapeo de tablas recorría todas las columnas por cada celda y no tenía tope de
+    entidades; ahora agrupa las propiedades una vez y para en `MAX_PARSED_ENTITIES`/`MAX_PARSED_LINKS`.
+  - Pendiente, apuntado en F8: el tope de 5 min del worker no puede parar el hilo del análisis (iría en un
+    proceso que se pueda matar); con los topes de arriba el trabajo ya está acotado.
+- **Rojo de `check_full.sh` al cerrar, corregido con TDD:** desde 464c2f3 el resumen de una fila saltada traía el
+  valor tal cual, y un valor con NUL no cabe en el JSONB de Postgres: la importación se quedaba «en curso». El valor
+  que se enseña va ahora sin caracteres de control, y si el resumen no se puede guardar el worker la pasa a error
+  (no se queda colgada).
+- **`check_full.sh` en verde** (19/12/2026): unitarias 708 + API 1831, web 899 + 11 de rendimiento, adversariales 2168,
+  E2E 30 (el de RIPEstat en directo falló una vez por la red y pasó al repetirlo).
 
 - **Decisiones del usuario (19/12/2026):** F4 en dos mitades (F4a datos, F4b imagen e informes); exportan datos
   `analyst` y `admin`, todo auditado; el `.rastro` va sin evidencias salvo casilla, con aviso de datos personales.

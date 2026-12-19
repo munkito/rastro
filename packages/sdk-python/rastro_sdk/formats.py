@@ -24,6 +24,13 @@ class FormatSpecError(ValueError):
     """Especificación de formato inválida. El mensaje nombra el campo."""
 
 
+# Tope de lo que un importador saca de un fichero: lo mismo que admite una importación (la API
+# vuelve a comprobarlo contra lo que le queda al grafo). Un importador que pueda multiplicar
+# elementos (una celda, una entidad) para al pasarlo, en vez de llenar la memoria antes.
+MAX_PARSED_ENTITIES = 100_000
+MAX_PARSED_LINKS = 200_000
+
+
 @dataclass(frozen=True)
 class ImportSource:
     data: bytes

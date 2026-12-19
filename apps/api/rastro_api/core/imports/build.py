@@ -40,6 +40,9 @@ PROV_KEYS = (
 )
 
 
+_CONTROL = re.compile(r"[\x00-\x08\x0b-\x1f\x7f]")
+
+
 class TooMany(Exception):
     def __init__(self, entities: int, links: int) -> None:
         super().__init__(f"{entities} entidades y {links} enlaces")
@@ -138,7 +141,8 @@ def _entity(
         built.skip(e.row, f"{e.value[:80]!r}: {_first_error(exc)}")
         return None
     except Problem as exc:
-        shown = e.value[:80]
+        # lo que se enseña va sin controles: Postgres no guarda NUL en JSONB y el resto no se ve
+        shown = _CONTROL.sub("\ufffd", e.value[:80])
         name = (catalog.get(type_id) or {}).get("display_name")
         if exc.kind == "invalid_value" and exc.loc == ("value",) and name:
             built.skip(

@@ -41,7 +41,7 @@ def job_out(job: ReportJob) -> dict[str, Any]:
         "entities": job.entities,
         "error": job.error,
         "size": job.size,
-        "available": job.file is not None,
+        "available": job.__dict__.get("has_file", False),  # recién creado: aún sin fichero
         "created_at": job.created_at.isoformat() if job.created_at else None,
     }
 

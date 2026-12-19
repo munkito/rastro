@@ -11,6 +11,7 @@ from datetime import UTC, datetime
 from typing import Any
 
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import undefer
 
 from rastro_api.core.reports import jobs
 from rastro_api.core.reports.gather import report_data
@@ -41,7 +42,9 @@ async def _finish(
 async def run_report(ctx: dict[str, Any], report_id: str) -> str:
     job_id = uuid.UUID(report_id)
     async with AsyncSession(get_engine(), expire_on_commit=False) as db:
-        job = await db.get(ReportJob, job_id, with_for_update=True)
+        job = await db.get(
+            ReportJob, job_id, with_for_update=True, options=[undefer(ReportJob.image)]
+        )
         if job is None or job.status != "queued":
             return "skipped"
         job.status = "running"

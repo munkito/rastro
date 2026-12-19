@@ -1,6 +1,7 @@
 # F3 — Escala y análisis: diseño para aprobar
 
-- Estado: **propuesta, pendiente de aprobación del usuario** (19/12/2026). No hay código de F3.
+- Estado: **aprobado por el usuario** (19/12/2026), con F3 dividida en F3a y F3b y la intermediación por muestreo.
+  Plan interno de F3a.
 - Fuentes: PROMPT §4.3 a §4.8, REQUIREMENTS RNF-04 y §F3, PLAN (fila F3), deudas del CHANGELOG de F1 y el PR #1
   (ADR 0006, efecto `entity_move`), ya fusionado en `main`.
 
@@ -65,8 +66,9 @@ Pueden entrar en F3b si sobra margen; si no, van a F4 o F7.
 
 - **ForceAtlas2 sobre 50k en el navegador.** Es lento en convergencia: se hace por pasos y con parar y reanudar, y
   se mide en el benchmark.
-- **Louvain e intermediación son caras** en 50k, sobre todo la intermediación exacta. Para grafos grandes se usaría
-  una intermediación aproximada por muestreo, avisando en la interfaz.
+- **Louvain e intermediación son caras** en 50k, sobre todo la intermediación exacta. **Decidido (19/12/2026):** la
+  intermediación se calcula por muestreo de k fuentes (Brandes con muestreo) y la interfaz dice que es aproximada; la
+  exacta solo sobre una selección pequeña, si es barata (F3b).
 
 ## Criterios de terminado
 

@@ -72,6 +72,18 @@ Fuente: la especificación original (no publicada). Si algo de aquí contradice 
 | F2-14 | Página de administración mínima | Lista los transforms instalados, permite activarlos y desactivarlos, editar settings globales y gestionar API keys (de la organización o del usuario) |
 | F2-15 | Auditoría de ejecuciones | Cada ejecución registra usuario, caso, transform, versión y entidad de entrada |
 
+## 5b. F3a — Analizar (aprobado el 19/12/2026, ver F3-DISEÑO.md)
+
+| Id | Requisito | Criterio de aceptación |
+|---|---|---|
+| F3a-01 | Selección por relación | Desde la selección: padres, hijos, vecinos y vecinos a N saltos (1 a 10), todos del mismo tipo e invertir. Padres e hijos siguen la dirección del enlace; `both` y `none` valen en los dos sentidos. Sin repetir entidades |
+| F3a-02 | Camino más corto | Entre dos entidades seleccionadas, resalta un camino de menos saltos (enlaces y entidades). Se puede respetar la dirección o no. Sin camino, se dice. Con 50.000 entidades responde en menos de 200 ms |
+| F3a-03 | Ocultar, mostrar y aislar | Ocultar la selección, mostrar todo y aislar (ocultar lo demás). Solo cambia la vista: no crea operaciones ni se guarda |
+| F3a-04 | Zoom a la selección | Encuadra lo seleccionado con margen |
+| F3a-05 | Filtros | Por tipo, propiedad (=, ≠, contiene, regex, >, <, entre fechas), bookmark, peso, transform de origen y fecha de procedencia, combinables con Y/O. El resultado se puede resaltar, seleccionar u ocultar el resto. Una regex inválida o de más de 200 caracteres se explica y no se aplica |
+| F3a-06 | Búsqueda en el grafo | Busca en valor y propiedades sin distinguir mayúsculas ni acentos. Resalta las coincidencias, las cuenta y permite ir a la siguiente y a la anterior |
+| F3a-07 | Layouts | Orgánico (con parar y reanudar), jerárquico (dirección configurable), ortogonal, circular y en bloque por tipo, sobre todo el grafo o la selección. Las fijadas no se mueven. El cálculo no bloquea la interfaz más de 100 ms seguidos, y el resultado se deshace de una vez |
+
 ## 6. Requisitos no funcionales (aplican al MVP)
 
 | Id | Requisito | Criterio de aceptación |

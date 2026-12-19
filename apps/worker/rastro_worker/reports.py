@@ -4,6 +4,7 @@ Vuelve a comprobar la base jurídica y el tope al ejecutar: entre el pedido y la
 puede haberse cerrado o el grafo, crecido.
 """
 
+import asyncio
 import hashlib
 import uuid
 from datetime import UTC, datetime
@@ -22,6 +23,7 @@ from rastro_api.logging_setup import log
 from rastro_worker.report_render import render_report
 
 WRITE_TIMEOUT = 300.0
+INTERRUPTED = "El trabajo se interrumpió (tiempo máximo o reinicio del worker)"
 
 
 async def _finish(
@@ -39,7 +41,25 @@ async def _finish(
         await db.commit()
 
 
+async def _abort_running(job_id: uuid.UUID) -> None:
+    async with AsyncSession(get_engine()) as db:
+        job = await db.get(ReportJob, job_id)
+        running = job is not None and job.status == "running"
+    if running:
+        await _finish(job_id, "error", error=INTERRUPTED)
+
+
 async def run_report(ctx: dict[str, Any], report_id: str) -> str:
+    """arq cancela con `CancelledError` (tiempo máximo o apagado): el informe pasa a error, no
+    se queda «en curso» bloqueando al usuario hasta que caduque."""
+    try:
+        return await _run_report(ctx, report_id)
+    except asyncio.CancelledError:
+        await asyncio.shield(_abort_running(uuid.UUID(report_id)))
+        raise
+
+
+async def _run_report(ctx: dict[str, Any], report_id: str) -> str:
     job_id = uuid.UUID(report_id)
     async with AsyncSession(get_engine(), expire_on_commit=False) as db:
         job = await db.get(

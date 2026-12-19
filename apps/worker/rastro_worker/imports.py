@@ -34,6 +34,7 @@ PARSE_TIMEOUT = 300.0
 MAX_PARALLEL = 2
 MAX_IMPORT_ENTITIES = 100_000
 MAX_IMPORT_LINKS = 200_000
+INTERRUPTED = "El trabajo se interrumpió (tiempo máximo o reinicio del worker)"
 SLOT_KEY = "imports:slots"
 SLOT_TTL = int(PARSE_TIMEOUT) * 4
 
@@ -101,6 +102,14 @@ async def _still_queued(job_id: uuid.UUID) -> bool:
         return job is not None and job.status == "queued"
 
 
+async def _abort_running(job_id: uuid.UUID) -> None:
+    async with AsyncSession(get_engine()) as db:
+        job = await db.get(ImportJob, job_id)
+        running = job is not None and job.status == "running"
+    if running:
+        await _finish(job_id, "error", error=INTERRUPTED)
+
+
 async def run_import(ctx: dict[str, Any], import_id: str) -> str:
     redis = ctx["redis"]
     job_id = uuid.UUID(import_id)
@@ -114,6 +123,9 @@ async def run_import(ctx: dict[str, Any], import_id: str) -> str:
         return "deferred"
     try:
         return await _run(ctx, job_id)
+    except asyncio.CancelledError:  # tiempo máximo de arq o apagado: no se queda «en curso»
+        await asyncio.shield(_abort_running(job_id))
+        raise
     finally:
         await redis.zrem(SLOT_KEY, import_id)
 

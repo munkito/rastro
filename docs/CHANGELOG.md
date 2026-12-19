@@ -35,10 +35,15 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 - **Tras revisar las capturas**: las etiquetas de la imagen van sobre una placa del color del
   lienzo, encima de los enlaces (antes un enlace las tachaba); la tabla del informe no repite la propiedad principal
   del tipo y omite la columna de peso cuando toda la tabla vale 0.
-- **`check_full.sh` en verde** (19/12/2026): unitarias 745 + API 1881, web 1203 + 13 de rendimiento, adversariales
-  2439, E2E 32.
-- **Auditoría de seguridad:** pendiente de la aprobación del propietario (zona sensible: subida de un PNG y composición de
-  documentos con datos de terceros).
+- **`check_full.sh` en verde** (19/12/2026, tras la auditoría, en `8f81d69`): unitarias 747 + API 1883, web 1204 + 13 de
+  rendimiento, adversariales 2439, E2E 32.
+- **Decisiones del usuario (19/12/2026, 22:54):** seguir con las fases siguientes sin esperar confirmación
+  (F6 → F5 → F7 → F6b-1 → F6b-2 → F6b-3 → F6c → F8 → F9) y auditorías de seguridad aprobadas de antemano para todas
+  las fases (claude-security, esfuerzo medio, sobre los cambios de cada fase).
+- **Auditoría de seguridad** (19/12/2026; `f1e2a35..8f81d69`, 12 commits y 96 ficheros,
+  claude-security, esfuerzo medio, 5 investigadores; informe fuera de git en `CLAUDE-SECURITY-20261219-213309/`):
+  **0 hallazgos**, estado «verified». La revisión tardó 77 s: se apoya en las 648 pruebas adversariales de F4b, que ya
+  habían encontrado y corregido 32 fallos.
 
 ## [F4a] — terminada (19/12/2026): importar y exportar datos
 

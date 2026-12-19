@@ -61,6 +61,8 @@ def apply_effects(entities: dict, links: dict, effects: list) -> None:
         k = e["kind"]
         if k == "entity_upsert":
             entities[e["entity"]["id"]] = copy.deepcopy(e["entity"])
+        elif k == "entity_move":
+            entities[e["id"]] = {**entities[e["id"]], "x": e["x"], "y": e["y"]}
         elif k == "entity_delete":
             entities.pop(e["id"], None)
         elif k == "link_upsert":

@@ -1,4 +1,6 @@
 import { ApiError, api } from '@/lib/api'
+import { fromColumns } from './columns'
+import type { ColumnsState } from './columns'
 import type { CommittedOp, GraphState, Op, OpResult, PostOutcome, Transport } from './types'
 
 interface Detail {
@@ -24,10 +26,40 @@ function invalidIndex(data: unknown): { index: number; message: string; code?: s
 
 const PAGE = 1000
 
+/** `GET /state` pedido por adelantado (`prefetchState`), a la espera de que lo recoja la carga. */
+const early = new Map<string, { at: number; state: Promise<GraphState> }>()
+/** Un estado adelantado más viejo que esto no se usa: se vuelve a pedir. */
+const EARLY_TTL_MS = 30_000
+
+/**
+ * Pide el estado del grafo antes de que el motor lo necesite (al entrar en la página, en paralelo con
+ * el caso y el catálogo). La primera `getState` de `httpTransport(graphId)` lo recoge. Devuelve la
+ * limpieza: lo descarta si nadie lo recogió.
+ */
+export function prefetchState(graphId: string): () => void {
+  const state = fetchState(graphId)
+  state.catch(() => undefined) // el error lo verá quien lo recoja
+  const entry = { at: Date.now(), state }
+  early.set(graphId, entry)
+  return () => {
+    if (early.get(graphId) === entry) early.delete(graphId)
+  }
+}
+
+/** El estado en filas (`format=columns`): la mitad de JSON que generar, enviar y leer (F1.md §2). */
+const fetchState = (graphId: string) =>
+  api<ColumnsState>(`/graphs/${graphId}/state`, { query: { format: 'columns' } }).then(fromColumns)
+
+function takeEarly(graphId: string): Promise<GraphState> | null {
+  const e = early.get(graphId)
+  early.delete(graphId)
+  return e && Date.now() - e.at < EARLY_TTL_MS ? e.state : null
+}
+
 /** Transporte HTTP de docs/api/F1.md §2 y §3. */
 export function httpTransport(graphId: string): Transport {
   return {
-    getState: () => api<GraphState>(`/graphs/${graphId}/state`),
+    getState: () => takeEarly(graphId) ?? fetchState(graphId),
     async getOps(since: number) {
       const ops: CommittedOp[] = []
       let version = since

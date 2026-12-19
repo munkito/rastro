@@ -20,7 +20,9 @@ import { PasteDialog } from './paste/PasteDialog'
 import { Palette } from './Palette'
 import { ShortcutHelp } from './ShortcutHelp'
 import { useGraphStore } from './store'
-import { httpTransport } from './sync/transport'
+import { prewarmSigma, releasePrewarmedSigma } from './sigmaConfig'
+import { httpTransport, prefetchState } from './sync/transport'
+import { useTheme } from '@/app/theme'
 import { Toolbar } from './Toolbar'
 import { useGraphShortcuts } from './useGraphShortcuts'
 import { DisclaimerDialog } from '@/features/transforms/DisclaimerDialog'
@@ -38,7 +40,8 @@ const WIDE = 1200
 export function GraphPage() {
   const { caseId = '', graphId = '' } = useParams()
   const { t } = useTranslation()
-  const role = useMe().data?.role
+  const me = useMe()
+  const role = me.data?.role
   const c = useQuery({ queryKey: ['case', caseId], queryFn: () => getCase(caseId) })
   const graphs = useQuery({ queryKey: ['graphs', caseId], queryFn: () => listGraphs(caseId) })
   const cat = useCatalog()
@@ -83,8 +86,11 @@ export function GraphPage() {
   const name = graphs.data?.find((g) => g.id === graphId)?.name ?? t('graph.canvas')
   useDocumentTitle(name)
 
-  const ready = Boolean(c.data && types && icons.data)
+  // sin el rol, `editable` podría cambiar después y volver a abrir el grafo (perdiendo el adelanto)
+  const ready = Boolean(c.data && types && icons.data && (me.data || me.isError))
   const editable = c.data ? canEditCase(c.data, role) : false
+  // El estado se pide ya, a la vez que el caso y el catálogo, y no cuando estos llegan.
+  useEffect(() => prefetchState(graphId), [graphId])
   useEffect(() => {
     if (!ready) return
     void useGraphStore.getState().open({
@@ -93,7 +99,12 @@ export function GraphPage() {
       icons: icons.data!,
       readOnly: !editable,
     })
-    return () => useGraphStore.getState().close()
+    // mientras llega el estado, sigma prepara WebGL (≈ 1,5 s que ya no se suman al final)
+    prewarmSigma(useTheme.getState().theme, Object.values(icons.data!))
+    return () => {
+      useGraphStore.getState().close()
+      releasePrewarmedSigma()
+    }
   }, [ready, graphId, editable, types, icons.data])
 
   useGraphShortcuts(root, {
@@ -113,6 +124,10 @@ export function GraphPage() {
   })
 
   const failed = c.error ?? cat.error ?? (phase === 'error' ? new Error('load') : null)
+  // si la carga falla no habrá lienzo que use la instancia adelantada
+  useEffect(() => {
+    if (phase === 'error') releasePrewarmedSigma()
+  }, [phase])
   const create = (typeId: string) => {
     const p = api.current?.center() ?? { x: 0, y: 0 }
     const j = () => (Math.random() - 0.5) * 60
@@ -151,7 +166,9 @@ export function GraphPage() {
       {failed ? (
         <Alert className="m-s4">{c.error || cat.error ? errorText(t, failed) : t('graph.load_error')}</Alert>
       ) : phase !== 'ready' ? (
-        <p className="p-s6">{t('graph.loading')}</p>
+        <p className="p-s6" role="status" aria-live="polite">
+          {t('graph.loading')}
+        </p>
       ) : (
         <>
           <Toolbar

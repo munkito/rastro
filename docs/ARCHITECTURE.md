@@ -197,7 +197,7 @@ Volúmenes: `pgdata` y `evidence`. Límites de memoria pensados para el PC de re
 | `store.py` | Carga desde la BD y `apply_effects`, **único camino de escritura** de `entities` y `links` |
 | `oplog.py` | `graph_ops` (append-only), `entity_history` y lectura de operaciones en JSON hecho por PostgreSQL |
 | `ops.py` | Motor: bloqueo `FOR UPDATE`, versión (409), idempotencia por `op_id`, ejecución con recargas, cuotas y escritura |
-| `read.py` | `GET /state` en una sola sentencia SQL que construye el JSON |
+| `read.py` | `GET /state` en una sola sentencia SQL que construye el JSON, en objetos o en filas (`format=columns`, el del cliente web; ADR 0006) |
 | `schemas.py` | Pydantic de `POST /ops` (unión discriminada por `type`) |
 
 Flujo de `POST /ops`: el router (`routers/graph_ops.py`) comprueba RBAC, lee el cuerpo con límite y valida el esquema; `ops.submit_ops` bloquea el grafo, decide 409 o idempotencia, carga lo necesario, ejecuta el lote en memoria (si falta algo, lo carga y repite: el lote es determinista), comprueba cuotas y escribe con `apply_effects`, `graph_ops` y `entity_history`; el router audita `graph.ops` y confirma.

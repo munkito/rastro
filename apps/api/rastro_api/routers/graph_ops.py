@@ -21,7 +21,7 @@ from rastro_api.core.graph.ops import (
     VersionConflict,
     submit_ops,
 )
-from rastro_api.core.graph.read import state_json
+from rastro_api.core.graph.read import StateFormat, state_json
 from rastro_api.core.graph.schemas import MAX_VERSION, OpsIn
 from rastro_api.core.jsonlimits import TOO_DEEP_DETAIL
 from rastro_api.schemas import _has_nul
@@ -31,9 +31,14 @@ JSON = "application/json"
 
 
 @router.get("/api/graphs/{graph_id}/state")
-async def get_state(graph_id: str, user: CurrentUser, db: DB) -> Response:
+async def get_state(
+    graph_id: str,
+    user: CurrentUser,
+    db: DB,
+    format: Annotated[StateFormat, Query()] = "objects",
+) -> Response:
     graph, _ = await load_graph(db, user, graph_id)
-    body = await state_json(db, graph.id)
+    body = await state_json(db, graph.id, format)
     if body is None:
         raise HTTPException(404, "not_found")
     return Response(body, media_type=JSON)

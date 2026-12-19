@@ -45,6 +45,8 @@ export interface Link {
 
 export type Effect =
   | { kind: 'entity_upsert'; entity: Entity; before: Entity | null }
+  /** Solo cambia la posición (operación `move`): sin la entidad entera, que pesaría ≈ 8 veces más. */
+  | { kind: 'entity_move'; id: string; x: number; y: number; before: { x: number; y: number } }
   | { kind: 'entity_delete'; id: string; before: Entity }
   | { kind: 'link_upsert'; link: Link; before: Link | null }
   | { kind: 'link_delete'; id: string; before: Link }

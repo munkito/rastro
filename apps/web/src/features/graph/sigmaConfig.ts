@@ -3,7 +3,7 @@ import { installUnboundedLabelGrid, LABEL_DENSITY, LABEL_GRID_CELL } from './lab
 import { CHAR_PX } from './paste/detect'
 import Sigma from 'sigma'
 import { extremityArrow, layerFill, sdfCircle } from 'sigma/rendering'
-import type Graph from 'graphology'
+import Graph from 'graphology'
 
 /**
  * Configuración de sigma 4 según ADR 0003 (versiones fijas, sin funciones en `styles`, LOD
@@ -49,18 +49,21 @@ export function stylesFor(theme: ThemeName) {
   } as const
 }
 
-export function createSigma(
-  container: HTMLElement,
-  graph: Graph,
-  theme: ThemeName,
-  opts: {
-    draggable: boolean
-    draggedNodes: (node: string) => string[]
-    setPosition: (node: string, p: { x: number; y: number }) => void
-  },
-): Sigma {
+interface DragOptions {
+  draggable: boolean
+  draggedNodes: (node: string) => string[]
+  setPosition: (node: string, p: { x: number; y: number }) => void
+}
+
+/**
+ * Sigma sobre un grafo vacío: compila los shaders y prepara WebGL, que no dependen de los datos.
+ * `images`: los iconos que usará el grafo. Si entran en el atlas antes de que llegue el grafo, sigma
+ * no tiene que reprocesarlo entero cuando terminan de cargarse (≈ 0,5 s con 50.000 nodos).
+ */
+function buildSigma(container: HTMLElement, empty: Graph, theme: ThemeName, images: readonly string[]): Sigma {
   const tm = new TextureManager({ size: { mode: 'force', value: 64 }, correctCentering: false })
-  const sigma = new Sigma(graph, container, {
+  for (const src of new Set(images)) if (src) void tm.registerImage(src)
+  return new Sigma(empty, container, {
     primitives: {
       edges: { extremities: [extremityArrow({ lengthRatio: 7, widthRatio: 5 })] },
       nodes: {
@@ -85,14 +88,78 @@ export function createSigma(
       maxCameraRatio: 20,
       zoomToSizeRatioFunction: (r: number) => Math.sqrt(r),
       itemSizesReference: 'screen',
-      enableNodeDrag: opts.draggable,
-      getDraggedNodes: opts.draggedNodes,
-      setNodeDragPosition: opts.setPosition,
-      getNodeDragPosition: (n: string) => ({ x: graph.getNodeAttribute(n, 'x') as number, y: graph.getNodeAttribute(n, 'y') as number }),
+      enableNodeDrag: false,
     },
   } as ConstructorParameters<typeof Sigma>[2])
+}
+
+/** Instancia creada mientras se descarga el estado (`prewarmSigma`), a la espera de su lienzo. */
+let warm: { sigma: Sigma; box: HTMLDivElement; theme: ThemeName } | null = null
+
+/**
+ * Crear sigma cuesta ≈ 1,5 s aunque el grafo esté vacío (shaders, texturas, atlas de etiquetas). Se
+ * adelanta mientras llega `GET /state`, en un contenedor fuera de la pantalla que `createSigma`
+ * mueve después a su sitio (el contexto WebGL sobrevive al cambio de padre). Sin WebGL no hace nada.
+ */
+export function prewarmSigma(theme: ThemeName, images: readonly string[]): void {
+  if (warm) return
+  const box = document.createElement('div')
+  box.style.cssText = 'position:fixed;left:-10000px;top:0;width:800px;height:600px;visibility:hidden'
+  document.body.appendChild(box)
+  try {
+    warm = { sigma: buildSigma(box, newEmptyGraph(), theme, images), box, theme }
+  } catch {
+    box.remove()
+  }
+}
+
+/** Descarta la instancia adelantada si nadie la usó (p. ej. se salió antes de terminar la carga). */
+export function releasePrewarmedSigma(): void {
+  warm?.sigma.kill()
+  warm?.box.remove()
+  warm = null
+}
+
+const newEmptyGraph = () => new Graph({ type: 'directed', multi: true })
+
+export function createSigma(container: HTMLElement, graph: Graph, theme: ThemeName, opts: DragOptions): Sigma {
+  let sigma: Sigma
+  if (warm) {
+    const w = warm
+    warm = null
+    // propiedades sueltas: `cssText` borraría el cursor que sigma pone en su contenedor
+    Object.assign(w.box.style, { position: 'absolute', inset: '0', left: '0', top: '0', width: '', height: '', visibility: '' })
+    container.appendChild(w.box)
+    sigma = w.sigma
+    sigma.once('kill', () => w.box.remove())
+    sigma.resize(true)
+    if (w.theme !== theme) sigma.setStyles(stylesFor(theme))
+  } else {
+    // Sobre un grafo vacío y el de verdad después de poner la rejilla de etiquetas: así los 150.000
+    // elementos se procesan una sola vez (antes, el constructor y el `refresh` de la rejilla nueva).
+    sigma = buildSigma(container, graph.emptyCopy(), theme, [])
+  }
+  try {
+    attach(sigma, graph, opts)
+  } catch (err) {
+    sigma.kill() // sin esto el contexto WebGL queda vivo
+    throw err
+  }
+  return sigma
+}
+
+function attach(sigma: Sigma, graph: Graph, opts: DragOptions): void {
+  sigma.setSettings({
+    enableNodeDrag: opts.draggable,
+    getDraggedNodes: opts.draggedNodes,
+    setNodeDragPosition: opts.setPosition,
+    getNodeDragPosition: (n: string) => ({ x: graph.getNodeAttribute(n, 'x') as number, y: graph.getNodeAttribute(n, 'y') as number }),
+  } as Parameters<Sigma['setSettings']>[0])
   // ancho aproximado de la etiqueta en pantalla, para no pintar dos etiquetas que se pisan
   installUnboundedLabelGrid(sigma, (key) => String(graph.getNodeAttribute(key, 'label') ?? '').length * CHAR_PX + 6)
-  sigma.refresh()
-  return sigma
+  sigma.setGraph(graph)
+  // sigma 4.1.2 no pasa el grafo nuevo de `setGraph` a su gestor de arrastre
+  const drag = (sigma as unknown as { internals?: { dragManager?: { graph?: unknown } } }).internals?.dragManager
+  if (drag && 'graph' in drag) drag.graph = graph
+  else console.warn('sigma: no se encuentra el gestor de arrastre; arrastrar puede usar un grafo viejo')
 }

@@ -41,4 +41,4 @@ def move(st: GraphState, payload: dict[str, Any]) -> None:
             raise Problem(("payload", "positions", j, "id"), "La entidad no existe", "not_found")
         x, y = float(pos["x"]), float(pos["y"])
         if (cur["x"], cur["y"]) != (x, y):
-            st.put_entity({**cur, "x": x, "y": y}, cur)
+            st.move_entity(eid, x, y)

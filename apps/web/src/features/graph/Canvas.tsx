@@ -12,6 +12,7 @@ import type { Dir } from './navigate'
 import { NodeEditor } from './NodeEditor'
 import { OverlayView } from './OverlayView'
 import { createSigma, stylesFor } from './sigmaConfig'
+import type { ThemeName } from './sigmaConfig'
 import { useGraphStore } from './store'
 import type { Pt } from './sync/spatial'
 
@@ -56,6 +57,8 @@ export function Canvas({
   const wrap = useRef<HTMLDivElement>(null)
   const box = useRef<HTMLDivElement>(null)
   const sigmaRef = useRef<Sigma | null>(null)
+  /** Tema con el que están los estilos de sigma ahora. */
+  const applied = useRef<ThemeName | null>(null)
   const lit = useRef<string[]>([])
   const litEdges = useRef<string[]>([])
   const [overlay, setOverlay] = useState<Overlay>(null)
@@ -66,7 +69,9 @@ export function Canvas({
   useEffect(() => {
     const el = box.current
     if (!el) return
-    const sigma = createSigma(el, graph, useTheme.getState().theme, {
+    performance.mark('rastro:canvas') // fases de la apertura: las lee e2e/bench-50k.mjs
+    applied.current = useTheme.getState().theme
+    const sigma = createSigma(el, graph, applied.current, {
       draggable: !readOnly,
       draggedNodes: (n) => {
         const sel = useGraphStore.getState().selection.filter((id) => graph.hasNode(id))
@@ -76,6 +81,7 @@ export function Canvas({
       setPosition: (n, p) => void useGraphStore.getState().moveNode(n, p.x, p.y),
     })
     sigmaRef.current = sigma
+    performance.mark('rastro:sigma')
     const frame = (b: Box, duration: number) => {
       const { width, height } = sigma.getDimensions()
       const mid = sigma.graphToFramedGraph({ x: (b.x0 + b.x1) / 2, y: (b.y0 + b.y1) / 2 })
@@ -205,9 +211,12 @@ export function Canvas({
     }
   }, [graph, readOnly, apiRef])
 
-  // Tema: un solo setStyles al cambiar, nunca durante un zoom (ADR 0003).
+  // Tema: un solo setStyles al cambiar, nunca durante un zoom (ADR 0003). Al montar, sigma ya se
+  // creó con el tema actual: repetirlo reprocesaría los 150.000 elementos (≈ 1 s con 50.000 nodos).
   useEffect(() => {
-    sigmaRef.current?.setStyles(stylesFor(theme))
+    if (!sigmaRef.current || applied.current === theme) return
+    applied.current = theme
+    sigmaRef.current.setStyles(stylesFor(theme))
   }, [theme])
 
   // Selección: solo se tocan los nodos que cambian.

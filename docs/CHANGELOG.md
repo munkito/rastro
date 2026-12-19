@@ -2,6 +2,30 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 
+## Rendimiento: abrir el grafo de 50.000 entidades (18/12/2026)
+
+Decisiones en el ADR 0006; contrato F1 0.4 (`GET /state?format=columns` y el efecto `entity_move`, F1.md §9).
+
+- **Apertura más rápida.** `GET /state` se pide nada más entrar (sin esperar al caso ni al catálogo) y en formato de
+  filas (30 MiB en vez de 53 MiB sin comprimir). Sigma prepara WebGL y los iconos mientras llega el estado y procesa
+  el grafo una sola vez (antes, dos, más un `setStyles` del tema y un refresco al cargar los iconos).
+- **Mover sin inflar el registro.** Mover emite `entity_move` (id, x, y y la posición de antes) en vez de la entidad
+  entera, y deshacer un movimiento es una sola operación `move`. Las operaciones antiguas se reproducen igual.
+- **Banco** `apps/web/e2e/bench-50k.mjs` (apertura y movimiento) y marcas `performance.mark('rastro:…')` por fase.
+- **Pruebas:** 58 adversariales nuevas (`tests_adversarial/test_graph_state_move.py`, sin fallos de la implementación)
+  y la revisión de frontend arregló un salto del nodo arrastrado al llegar la confirmación de un movimiento anterior,
+  un contexto WebGL que podía quedar vivo si fallaba el montaje y el aviso de carga sin `role="status"`.
+
+Medición A/B, mediana de 5 aperturas, misma máquina y misma carga:
+
+| Medida | Antes | Después |
+|---|---|---|
+| Hasta el primer dibujo completo | 5,18 s | 2,71 s |
+| Hilo principal libre | 6,40 s | 2,66 s |
+| `GET /state` (servidor + descarga) | 1,09 + 0,38 s | 0,68 + 0,31 s |
+| Mover 50.000 entidades | 8,2 s, respuesta 44,9 MiB | 3,7 s, respuesta 8,1 MiB |
+| `effects` de ese movimiento en `graph_ops` | 48,4 MiB (5,5 MiB en disco) | 8,7 MiB (3,4 MiB en disco) |
+
 ## [F2] — terminada (18/12/2026): transforms
 
 Plan interno de F2; decisiones en los ADR 0004 (el worker aplica los resultados) y 0005 (normalizadores

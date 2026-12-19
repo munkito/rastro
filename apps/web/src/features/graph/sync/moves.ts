@@ -31,6 +31,10 @@ export class MoveBatcher {
     return this.dirty.has(id)
   }
 
+  ids(): string[] {
+    return [...this.dirty.keys()]
+  }
+
   move(id: string, x: number, y: number): void {
     this.dirty.set(id, { x, y, at: this.t.now() })
     const old = this.timers.get(id)

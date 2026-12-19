@@ -14,6 +14,17 @@ const ENTITY_FIELDS = [
 ] as const
 const LINK_FIELDS = ['label', 'direction', 'style', 'thickness', 'color', 'properties'] as const
 
+/** Igualdad de valores JSON (los de `effects`), sin depender del orden de las claves. */
+function same(a: unknown, b: unknown): boolean {
+  if (a === b) return true
+  if (typeof a !== 'object' || typeof b !== 'object' || a === null || b === null) return false
+  if (Array.isArray(a) !== Array.isArray(b)) return false
+  const ka = Object.keys(a)
+  const kb = Object.keys(b)
+  if (ka.length !== kb.length) return false
+  return ka.every((k) => Object.prototype.hasOwnProperty.call(b, k) && same((a as Record<string, unknown>)[k], (b as Record<string, unknown>)[k]))
+}
+
 const pick = <T extends object>(o: T, keys: readonly string[]): Partial<T> =>
   Object.fromEntries(keys.map((k) => [k, (o as Record<string, unknown>)[k]])) as Partial<T>
 
@@ -44,11 +55,18 @@ export function invertEffects(effects: Effect[]): OpBody[] {
       case 'entity_upsert':
         if (!f.before) delE.push(f.entity.id)
         else {
-          updates.push(opUpdateEntity(f.before.id, pick(f.before, ENTITY_FIELDS)))
+          // solo si cambió algo más que la posición: si no, deshacer un arrastre de 50.000 nodos
+          // mandaba 50.000 `update_entity` vacíos (y el servidor los registraba)
+          if (ENTITY_FIELDS.some((k) => !same(f.before![k], f.entity[k]))) {
+            updates.push(opUpdateEntity(f.before.id, pick(f.before, ENTITY_FIELDS)))
+          }
           if (f.before.x !== f.entity.x || f.before.y !== f.entity.y) {
             moves.push({ id: f.before.id, x: f.before.x, y: f.before.y })
           }
         }
+        break
+      case 'entity_move':
+        moves.push({ id: f.id, x: f.before.x, y: f.before.y })
         break
       case 'entity_delete':
         resE.push(clean(f.before))

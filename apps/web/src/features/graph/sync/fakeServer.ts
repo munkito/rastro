@@ -195,12 +195,23 @@ export class FakeServer implements Transport {
         upL({ ...l, ...op.payload.set }, l)
         return fx
       }
-      case 'move':
+      case 'move': {
+        // como el servidor: un `entity_move` por entidad, con la posición de antes de la operación
+        const moved = new Map<string, Extract<Effect, { kind: 'entity_move' }>>()
         for (const p of op.payload.positions) {
           const e = need(p.id)
-          up({ ...e, x: p.x, y: p.y }, e)
+          if (e.x === p.x && e.y === p.y) continue
+          this.entities.set(e.id, { ...e, x: p.x, y: p.y })
+          const m = moved.get(e.id)
+          if (m) Object.assign(m, { x: p.x, y: p.y })
+          else {
+            const f = { kind: 'entity_move' as const, id: e.id, x: p.x, y: p.y, before: { x: e.x, y: e.y } }
+            moved.set(e.id, f)
+            fx.push(f)
+          }
         }
         return fx
+      }
       case 'restore':
         for (const e of op.payload.entities) {
           if (this.entities.has(e.id)) throw new Invalid('exists')

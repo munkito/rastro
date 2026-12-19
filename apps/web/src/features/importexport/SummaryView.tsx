@@ -54,7 +54,9 @@ export function SummaryView({ job, undoable }: { job: ImportJob; undoable: boole
           <ul className="max-h-40 list-disc overflow-y-auto pl-s4 text-13">
             {skipped.slice(0, SHOWN).map((r, i) => (
               <li key={i} className="break-words">
-                {t('importexport.summary.skipped_row', { row: r.row, reason: r.reason })}
+                {r.row == null
+                  ? t('importexport.summary.skipped_norow', { reason: r.reason })
+                  : t('importexport.summary.skipped_row', { row: r.row, reason: r.reason })}
               </li>
             ))}
           </ul>

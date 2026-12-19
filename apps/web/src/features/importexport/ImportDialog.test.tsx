@@ -173,7 +173,7 @@ describe('mapeo, progreso y resumen', () => {
     const dl = screen.getByText('Entidades nuevas').closest('dl')!
     expect(within(dl).getByText('Entidades nuevas').nextSibling).toHaveTextContent('3')
     expect(within(dl).getByText('Entidades fusionadas con las que ya había').nextSibling).toHaveTextContent('1')
-    expect(within(dl).getByText('Filas saltadas').nextSibling).toHaveTextContent('2')
+    expect(within(dl).getByText('Elementos saltados').nextSibling).toHaveTextContent('2')
     expect(within(dl).getByText('Evidencias descartadas').nextSibling).toHaveTextContent('4')
     expect(within(dl).queryByText('Evidencias guardadas')).not.toBeInTheDocument()
     expect(screen.getByText('Fila 4: valor no válido')).toBeInTheDocument()

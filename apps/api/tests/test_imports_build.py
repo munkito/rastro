@@ -87,7 +87,8 @@ def test_enlaces_entre_refs_y_extremo_que_falta() -> None:
     out = run(parsed)
     [lk] = out.links
     assert (lk["source_id"], lk["target_id"], lk["_count"], lk["_manual"]) == ("e0", "e1", 3, False)
-    assert out.skipped_count == 2  # la entidad mala y su enlace
+    assert out.skipped_count == 1  # la entidad mala; su enlace va como aviso, no cuenta dos veces
+    assert out.warnings == ["1 enlaces no entran porque se saltó uno de sus extremos"]
 
 
 @pytest.mark.parametrize(
@@ -169,3 +170,16 @@ def test_saltadas_del_formato_y_tope_de_lista() -> None:
     parsed = ParsedGraph(skipped=[Skipped(i, "mal") for i in range(1, 151)])
     out = run(parsed)
     assert out.skipped_count == 150 and len(out.skipped) == 100
+
+
+def test_enlace_de_entidad_saltada_no_cuenta_dos_veces() -> None:
+    pg = ParsedGraph(
+        entities=[
+            ParsedEntity(ref="a", type_id="rastro.Domain", value="ok.example", row=2),
+            ParsedEntity(ref="b", type_id="rastro.IPv4Address", value="no-es-ip", row=2),
+        ],
+        links=[ParsedLink(source="a", target="b"), ParsedLink(source="a", target="zz")],
+    )
+    built = run(pg)
+    assert built.skipped_count == 2  # la IP inválida y el enlace a una referencia inexistente
+    assert any("1 enlaces no entran" in w for w in built.warnings)

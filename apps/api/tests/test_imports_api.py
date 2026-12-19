@@ -60,8 +60,8 @@ async def test_csv_con_asistente_fusiona_y_cuenta_lo_saltado(
     assert job["status"] == "done" and job["progress"] == 100
     s = job["summary"]
     assert (s["entities_created"], s["entities_merged"]) == (3, 1)  # ejemplo.com dos veces
-    assert s["skipped_count"] == 3  # en la fila 4: dominio, IP y su enlace
-    assert {x["row"] for x in s["skipped"]} == {4, None}
+    assert s["skipped_count"] == 2  # en la fila 4: dominio e IP; su enlace va como aviso
+    assert {x["row"] for x in s["skipped"]} == {4}
     st = await state(admin, gid)
     dom = next(e for e in st["entities"] if e["type_id"] == "rastro.Domain")
     assert dom["properties"]["registrar"] == "ACME" and len(dom["provenance"]) == 2

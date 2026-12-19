@@ -2,6 +2,30 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 
+## [F4a] — en cierre (19/12/2026): importar y exportar datos
+
+- **Decisiones del usuario (19/12/2026):** F4 en dos mitades (F4a datos, F4b imagen e informes); exportan datos
+  `analyst` y `admin`, todo auditado; el `.rastro` va sin evidencias salvo casilla, con aviso de datos personales.
+- **B1** (`a4e5859`): contrato de formatos en el SDK (`@importer`, `@exporter`) y lectores seguros `safe_io`
+  (ZIP, XML con defusedxml, CSV, XLSX, neutralizar fórmulas). ADR 0010.
+- **B2** (`e985c10`, agente Sonnet; revisado por mí): `.rastro`, GraphML, par de CSV, asistente CSV/XLSX y `.mtgx`
+  como plugins de `core`. Un apóstrofo inicial también se protege, para que la ida y vuelta CSV sea exacta.
+- **B3** (`4397603`): subida en crudo con tope de 50 MiB contado al leer (Caddy, igual), vista previa, `run_import`
+  en el worker en una transacción, cancelación, plantillas, exportación auditada con SHA-256; migración 0008,
+  ADR 0011, contrato `docs/api/F4a.md`. Importar exige base jurídica válida, como un transform.
+- **B4** (`d16ce8b`, agente Sonnet): menú Archivo, asistente de mapeo con plantillas, progreso y resumen, deshacer
+  la importación entera, «Importar en un grafo nuevo». Revisión de diseño por otro agente (Sonnet, con
+  ui-ux-pro-max e impeccable): 3 hallazgos leves corregidos.
+- **Pruebas adversariales** (`39002c8`): dos agentes Sonnet a ciegas, 694 pruebas (262 contra la API en marcha y 432
+  contra lectores y formatos). Encontraron 30 fallos, todos corregidos en el código:
+  - ZIP con deflate roto o versión rara, nombres repetidos o con NUL; XML con codificación no admitida; XLSX sin
+    hojas; CSV con BOM falso; un CSV con una celda de 50 MiB ya no cuadruplica la memoria;
+  - coordenadas NaN o infinitas, ids repetidos en GraphML, caracteres de control en las claves, tabulador y retorno
+    iniciales que GraphML perdía; el mapeo de tablas rechaza campos desconocidos;
+  - nombre de fichero con caracteres de control (daba 500; ahora 422), base jurídica comprobada también al empezar y
+    en el worker, y un `analyst` que en el caso es lector no exporta datos (cambio de criterio, apuntado en
+    REQUIREMENTS F4a-01).
+
 ## [F3b] — terminada (19/12/2026): escalar
 
 - **Auditoría de seguridad de F2 y F3b** (19/12/2026, aprobada por el usuario). Claude Security, revisión de los

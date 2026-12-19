@@ -98,6 +98,16 @@ describe('gestos del lienzo (revisión de frontend F1)', () => {
     expect(edit).toHaveBeenCalledWith('a')
   })
 
+  it('Ctrl y dos clics rápidos en nodos distintos suman a la selección (no la sustituyen)', () => {
+    const { sigma, handlers } = fakeSigma()
+    bindInteractions(sigma, () => undefined)
+    const select = vi.spyOn(useGraphStore.getState(), 'select').mockImplementation(() => undefined)
+    handlers.clickNode!({ node: 'a', event: { original: {} } })
+    handlers.doubleClickNode!({ node: 'b', event: { original: { ctrlKey: true }, preventSigmaDefault: vi.fn() } })
+    expect(select).toHaveBeenLastCalledWith(['b'], 'toggle')
+    select.mockRestore()
+  })
+
   it('en modo selección arrastrar el fondo dibuja el rectángulo sin Mayús; fuera de él no', () => {
     const { sigma, handlers } = fakeSigma()
     const overlays: Overlay[] = []

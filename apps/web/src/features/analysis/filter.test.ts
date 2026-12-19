@@ -100,4 +100,7 @@ describe('búsqueda en el grafo (F3a-06)', () => {
   it('norm quita acentos y mayúsculas', () => {
     expect(norm('ÁÉÍÓÚÑ')).toBe('aeioun')
   })
+  it('un peso que no es un número se explica', () => {
+    expect(compileFilter({ mode: 'and', conds: [{ kind: 'weight', min: NaN }] })).toEqual({ ok: false, error: { index: 0, code: 'number_invalid' } })
+  })
 })

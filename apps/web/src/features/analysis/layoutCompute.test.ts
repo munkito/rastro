@@ -22,11 +22,11 @@ describe('layouts en el worker (F3a-07)', () => {
     for (const p of pos.values()) expect(Number.isFinite(p.x)).toBe(true)
     expect(new Set([...pos.values()].map((p) => `${Math.round(p.x)},${Math.round(p.y)}`)).size).toBe(10)
   })
-  it('jerárquico hacia abajo: el padre queda por encima del hijo', async () => {
+  it('jerárquico hacia abajo: el padre queda por encima del hijo (en sigma la y crece hacia arriba)', async () => {
     const ns = [N('a'), N('b'), N('c')]
     const pos = await computeLayout({ kind: 'hierarchical', nodes: ns, edges: [{ source: 'a', target: 'b' }, { source: 'b', target: 'c' }], direction: 'DOWN' })
-    expect(pos.get('a')!.y).toBeLessThan(pos.get('b')!.y)
-    expect(pos.get('b')!.y).toBeLessThan(pos.get('c')!.y)
+    expect(pos.get('a')!.y).toBeGreaterThan(pos.get('b')!.y)
+    expect(pos.get('b')!.y).toBeGreaterThan(pos.get('c')!.y)
   })
   it('ortogonal hacia la derecha: el padre queda a la izquierda', async () => {
     const pos = await computeLayout({ kind: 'orthogonal', nodes: [N('a'), N('b')], edges: [{ source: 'a', target: 'b' }], direction: 'RIGHT' })

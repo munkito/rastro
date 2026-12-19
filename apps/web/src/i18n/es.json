@@ -572,7 +572,8 @@
         "edit": "Edición",
         "view": "Vista",
         "help": "Ayuda",
-        "navigate": "Teclado en el lienzo"
+        "navigate": "Teclado en el lienzo",
+        "analysis": "Análisis"
       },
       "help": "Mostrar esta ayuda",
       "selectAll": "Seleccionar todo",
@@ -594,8 +595,13 @@
       "prevLink": "Seleccionar el enlace anterior de la entidad activa",
       "transforms": "Abrir el menú de transforms de la selección",
       "toggleOutput": "Abrir o cerrar la salida de transforms",
-      "single_label": "Atajos de una sola tecla (P, F, L, D, B, O, Mayús+F)",
-      "single_help": "Solo actúan con el foco en el lienzo o en la página del grafo, nunca al escribir. Desactívalos si usas dictado por voz o un teclado adaptado; los atajos con Ctrl siguen funcionando. El ajuste se guarda en este navegador."
+      "single_label": "Atajos de una sola tecla (P, F, L, D, B, O, H, I, Mayús+F, Mayús+H)",
+      "single_help": "Solo actúan con el foco en el lienzo o en la página del grafo, nunca al escribir. Desactívalos si usas dictado por voz o un teclado adaptado; los atajos con Ctrl siguen funcionando. El ajuste se guarda en este navegador.",
+      "search": "Buscar en el grafo",
+      "filter": "Filtrar el grafo",
+      "hide": "Ocultar la selección",
+      "isolate": "Aislar la selección",
+      "showAll": "Mostrar todo lo oculto"
     },
     "count": {
       "entities_one": "{{count, number}} entidad",
@@ -604,5 +610,144 @@
       "links_other": "{{count, number}} enlaces"
     },
     "skip": "Saltar al lienzo"
+  },
+  "analysis": {
+    "menu": "Analizar",
+    "close": "Cerrar el aviso",
+    "group": {
+      "select": "Seleccionar",
+      "path": "Camino",
+      "view": "Vista",
+      "find": "Buscar y filtrar"
+    },
+    "select": {
+      "parents": "Padres",
+      "children": "Hijos",
+      "neighbors": "Vecinos",
+      "hops": "Vecinos a N saltos…",
+      "sameType": "Todas las del mismo tipo",
+      "invert": "Invertir la selección"
+    },
+    "path": {
+      "any": "Camino más corto entre las dos",
+      "directed": "Camino más corto siguiendo la dirección"
+    },
+    "view": {
+      "hide": "Ocultar la selección",
+      "isolate": "Aislar la selección",
+      "show_all_one": "Mostrar todo (1 oculta)",
+      "show_all_other": "Mostrar todo ({{count}} ocultas)",
+      "show_all_short": "Mostrar todo",
+      "focus": "Encuadrar la selección",
+      "clear_mark": "Quitar el resaltado"
+    },
+    "search": {
+      "open": "Buscar en el grafo…",
+      "label": "Buscar en el grafo",
+      "placeholder": "Valor o propiedad",
+      "count": "{{at}} de {{count}}",
+      "none": "Sin resultados",
+      "prev": "Coincidencia anterior",
+      "next": "Coincidencia siguiente",
+      "close": "Cerrar la búsqueda"
+    },
+    "filter": {
+      "open": "Filtrar…",
+      "title": "Filtrar el grafo",
+      "mode": "Cumplir",
+      "mode_and": "Todas las condiciones (Y)",
+      "mode_or": "Alguna condición (O)",
+      "cond": "Condición {{n}}",
+      "remove": "Quitar la condición {{n}}",
+      "add": "Añadir condición",
+      "mark": "Resaltar",
+      "select": "Seleccionar",
+      "isolate": "Ocultar el resto",
+      "kind": {
+        "type": "Tipo",
+        "prop": "Propiedad",
+        "bookmark": "Marcador",
+        "weight": "Peso",
+        "transform": "Transform de origen",
+        "provDate": "Fecha de procedencia"
+      },
+      "type": "Tipo (condición {{n}})",
+      "bookmark": "Marcador (condición {{n}})",
+      "transform": "Transform (condición {{n}})",
+      "no_transforms": "Ninguna entidad de este grafo viene de un transform.",
+      "min": "Peso mínimo (condición {{n}})",
+      "max": "Peso máximo (condición {{n}})",
+      "from": "Desde (condición {{n}})",
+      "to": "Hasta (condición {{n}})",
+      "prop": "Propiedad (condición {{n}})",
+      "prop_hint": "«value» es el valor de la entidad",
+      "op": "Comparación (condición {{n}})",
+      "value": "Valor (condición {{n}})",
+      "value2": "Hasta (condición {{n}})",
+      "ops": {
+        "contains": "contiene",
+        "eq": "es igual a",
+        "ne": "es distinto de",
+        "regex": "cumple la expresión regular",
+        "gt": "es mayor que",
+        "lt": "es menor que",
+        "between": "está entre"
+      },
+      "error": {
+        "regex_invalid": "La expresión regular no es válida.",
+        "regex_long": "La expresión regular pasa de 200 caracteres.",
+        "number_invalid": "Escribe un número.",
+        "date_invalid": "Escribe una fecha válida."
+      }
+    },
+    "hops": {
+      "title": "Vecinos a N saltos",
+      "label": "Saltos (de 1 a 10)",
+      "error": "Escribe un número entero de 1 a {{max}}.",
+      "apply": "Seleccionar"
+    },
+    "note": {
+      "path_one": "Camino de 1 salto resaltado.",
+      "path_other": "Camino de {{count}} saltos resaltado.",
+      "no_path": "No hay camino entre esas dos entidades.",
+      "selected_one": "1 entidad seleccionada.",
+      "selected_other": "{{count}} entidades seleccionadas.",
+      "filtered_one": "1 entidad cumple el filtro.",
+      "filtered_other": "{{count}} entidades cumplen el filtro."
+    },
+    "hidden_one": "1 entidad oculta",
+    "hidden_other": "{{count}} entidades ocultas",
+    "marked": {
+      "path_one": "Camino resaltado",
+      "path_other": "Camino resaltado",
+      "search_one": "1 coincidencia resaltada",
+      "search_other": "{{count}} coincidencias resaltadas",
+      "filter_one": "1 entidad resaltada",
+      "filter_other": "{{count}} entidades resaltadas"
+    },
+    "layout": {
+      "menu": "Distribuir",
+      "scope_all": "Todo lo visible",
+      "scope_selection_one": "La selección (1)",
+      "scope_selection_other": "La selección ({{count}})",
+      "organic": "Orgánico",
+      "hierarchical": "Jerárquico",
+      "orthogonal": "Ortogonal",
+      "circular": "Circular",
+      "block": "En bloques por tipo",
+      "direction": "Dirección (jerárquico y ortogonal)",
+      "dir_down": "Hacia abajo",
+      "dir_up": "Hacia arriba",
+      "dir_right": "Hacia la derecha",
+      "dir_left": "Hacia la izquierda",
+      "running": "Distribuyendo: {{kind}}",
+      "progress": "Avance",
+      "stop": "Parar",
+      "resume": "Reanudar",
+      "done_one": "1 entidad colocada. Ctrl+Z lo deshace.",
+      "done_other": "{{count}} entidades colocadas. Ctrl+Z lo deshace.",
+      "error_too_big": "Demasiadas entidades para este layout: selecciona una parte (hasta 5.000).",
+      "error_failed": "No se pudo calcular el layout."
+    }
   }
 }

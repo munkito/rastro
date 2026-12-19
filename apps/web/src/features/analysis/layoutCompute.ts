@@ -4,7 +4,6 @@
  */
 import Graph from 'graphology'
 import forceAtlas2 from 'graphology-layout-forceatlas2'
-import ELK from 'elkjs/lib/elk.bundled.js'
 import { blockByType, centroid, circular, recenter, type LayoutEdge, type LayoutNode, type Positions } from './layouts'
 
 export type LayoutKind = 'organic' | 'hierarchical' | 'orthogonal' | 'circular' | 'block'
@@ -62,7 +61,7 @@ export async function organic(nodes: LayoutNode[], edges: LayoutEdge[], onStep: 
   return out.size ? recenter(out, before) : out
 }
 
-/** Factor para que la distancia media al vecino más cercano sea de unos 70 (muestreado). */
+/** Factor para que la distancia media al vecino más cercano sea de unos 90 (muestreado). */
 function spread(pos: Positions): number {
   const ps = [...pos.values()]
   if (ps.length < 2) return 1
@@ -74,7 +73,7 @@ function spread(pos: Positions): number {
     sum += best
   }
   const mean = sum / sample.length
-  return mean > 0 && Number.isFinite(mean) ? 70 / mean : 1
+  return mean > 0 && Number.isFinite(mean) ? 90 / mean : 1
 }
 
 /** Jerárquico (capas) u ortogonal (capas con aristas en ángulo recto y nodos alineados). */
@@ -82,13 +81,15 @@ export async function layered(nodes: LayoutNode[], edges: LayoutEdge[], directio
   const free = nodes.filter((n) => !n.pinned)
   if (free.length > ELK_MAX_NODES) throw new LayoutError('too_big')
   const ids = new Set(free.map((n) => n.id))
+  // ELK pesa ~1,5 MB: solo se carga si se pide un layout por capas
+  const { default: ELK } = await import('elkjs/lib/elk.bundled.js')
   const elk = new ELK()
   const graph = {
     id: 'root',
     layoutOptions: {
       'elk.algorithm': 'layered',
       'elk.direction': direction,
-      'elk.spacing.nodeNode': '40',
+      'elk.spacing.nodeNode': '70',
       'elk.layered.spacing.nodeNodeBetweenLayers': '90',
       'elk.spacing.componentComponent': '80',
       'elk.edgeRouting': orthogonal ? 'ORTHOGONAL' : 'POLYLINE',
@@ -107,7 +108,8 @@ export async function layered(nodes: LayoutNode[], edges: LayoutEdge[], directio
     throw new LayoutError('failed')
   }
   const out: Positions = new Map()
-  for (const c of res.children ?? []) out.set(c.id, { x: (c.x ?? 0) + NODE_BOX / 2, y: (c.y ?? 0) + NODE_BOX / 2 })
+  // ELK cuenta la y hacia abajo y sigma hacia arriba: se invierte para que «hacia abajo» lo sea en pantalla
+  for (const c of res.children ?? []) out.set(c.id, { x: (c.x ?? 0) + NODE_BOX / 2, y: -((c.y ?? 0) + NODE_BOX / 2) })
   return out.size ? recenter(out, centroid(free)) : out
 }
 

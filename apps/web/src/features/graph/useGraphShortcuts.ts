@@ -6,6 +6,8 @@ import { singleKeyEnabled } from './shortcutSettings'
 import { eventCombo, inCanvas, isTypingTarget, shortcutFor } from './shortcuts'
 import type { ShortcutId } from './shortcuts'
 import { useGraphStore } from './store'
+import { hideSelection, isolateSelection, showAll } from '../analysis/actions'
+import { usePanels } from '../analysis/panels'
 
 export interface PageActions {
   api: () => CanvasApi | null
@@ -76,6 +78,11 @@ export function buildActions(a: PageActions): Partial<Record<ShortcutId, (e: Pic
       if (at) a.openTransforms?.(target, at)
     },
     toggleOutput: () => a.toggleOutput?.(),
+    search: () => usePanels.getState().set({ search: true }),
+    filter: () => usePanels.getState().set({ filter: true }),
+    hide: () => st().selection.length && hideSelection(),
+    isolate: () => st().selection.length && isolateSelection(),
+    showAll,
     nextLink: () => void cycleLink(1),
     prevLink: () => void cycleLink(-1),
   }

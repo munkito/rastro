@@ -5,7 +5,7 @@ import { useSingleKey } from './shortcutSettings'
 import { formatCombo, SHORTCUTS } from './shortcuts'
 import type { Shortcut } from './shortcuts'
 
-const GROUPS: Shortcut['group'][] = ['selection', 'edit', 'view', 'navigate', 'help']
+const GROUPS: Shortcut['group'][] = ['selection', 'edit', 'view', 'analysis', 'navigate', 'help']
 
 /** Ayuda de atajos (`?`): sale del registro, así que no puede quedarse desfasada. */
 export function ShortcutHelp({ open, onClose }: { open: boolean; onClose: () => void }) {

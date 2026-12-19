@@ -162,10 +162,14 @@ export function bindInteractions(sigma: GraphSigma, setOverlay: (o: Overlay) => 
       if (link) store.getState().selectLinks([link], additive ? 'toggle' : 'replace')
       else if (!additive) store.getState().select([])
     },
-    doubleClickNode: ({ node, event }: { node: string; event: { preventSigmaDefault(): void } }) => {
+    doubleClickNode: ({ node, event }: { node: string; event: { original?: MouseEvent | TouchEvent; preventSigmaDefault(): void } }) => {
       event.preventSigmaDefault()
       if (node === lastClicked) store.getState().startEdit(node)
-      else store.getState().select([node])
+      else {
+        // dos clics rápidos en nodos distintos: es un clic más, y con Ctrl suma a la selección
+        const o = event.original as MouseEvent | undefined
+        store.getState().select([node], o?.ctrlKey || o?.metaKey ? 'toggle' : 'replace')
+      }
       lastClicked = null
     },
     // Sigma cuenta el soltar de un arrastre como un clic más: un clic y un arrastre seguidos sumarían

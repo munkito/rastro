@@ -572,7 +572,8 @@
         "edit": "Editing",
         "view": "View",
         "help": "Help",
-        "navigate": "Keyboard on the canvas"
+        "navigate": "Keyboard on the canvas",
+        "analysis": "Analysis"
       },
       "help": "Show this help",
       "selectAll": "Select all",
@@ -594,8 +595,13 @@
       "prevLink": "Select the previous link of the active entity",
       "transforms": "Open the transforms menu for the selection",
       "toggleOutput": "Open or close the transform output",
-      "single_label": "Single-key shortcuts (P, F, L, D, B, O, Shift+F)",
-      "single_help": "They only act when the focus is on the canvas or the graph page, never while typing. Turn them off if you use voice dictation or an adapted keyboard; Ctrl shortcuts keep working. The setting is saved in this browser."
+      "single_label": "Single-key shortcuts (P, F, L, D, B, O, H, I, Shift+F, Shift+H)",
+      "single_help": "They only act when the focus is on the canvas or the graph page, never while typing. Turn them off if you use voice dictation or an adapted keyboard; Ctrl shortcuts keep working. The setting is saved in this browser.",
+      "search": "Search the graph",
+      "filter": "Filter the graph",
+      "hide": "Hide selection",
+      "isolate": "Isolate selection",
+      "showAll": "Show everything hidden"
     },
     "count": {
       "entities_one": "{{count, number}} entity",
@@ -604,5 +610,144 @@
       "links_other": "{{count, number}} links"
     },
     "skip": "Skip to the canvas"
+  },
+  "analysis": {
+    "menu": "Analyze",
+    "close": "Dismiss",
+    "group": {
+      "select": "Select",
+      "path": "Path",
+      "view": "View",
+      "find": "Search and filter"
+    },
+    "select": {
+      "parents": "Parents",
+      "children": "Children",
+      "neighbors": "Neighbors",
+      "hops": "Neighbors within N hops…",
+      "sameType": "All of the same type",
+      "invert": "Invert selection"
+    },
+    "path": {
+      "any": "Shortest path between the two",
+      "directed": "Shortest path following direction"
+    },
+    "view": {
+      "hide": "Hide selection",
+      "isolate": "Isolate selection",
+      "show_all_one": "Show all (1 hidden)",
+      "show_all_other": "Show all ({{count}} hidden)",
+      "show_all_short": "Show all",
+      "focus": "Frame selection",
+      "clear_mark": "Clear highlight"
+    },
+    "search": {
+      "open": "Search the graph…",
+      "label": "Search the graph",
+      "placeholder": "Value or property",
+      "count": "{{at}} of {{count}}",
+      "none": "No results",
+      "prev": "Previous match",
+      "next": "Next match",
+      "close": "Close search"
+    },
+    "filter": {
+      "open": "Filter…",
+      "title": "Filter the graph",
+      "mode": "Match",
+      "mode_and": "All conditions (AND)",
+      "mode_or": "Any condition (OR)",
+      "cond": "Condition {{n}}",
+      "remove": "Remove condition {{n}}",
+      "add": "Add condition",
+      "mark": "Highlight",
+      "select": "Select",
+      "isolate": "Hide the rest",
+      "kind": {
+        "type": "Type",
+        "prop": "Property",
+        "bookmark": "Bookmark",
+        "weight": "Weight",
+        "transform": "Source transform",
+        "provDate": "Provenance date"
+      },
+      "type": "Type (condition {{n}})",
+      "bookmark": "Bookmark (condition {{n}})",
+      "transform": "Transform (condition {{n}})",
+      "no_transforms": "No entity in this graph comes from a transform.",
+      "min": "Minimum weight (condition {{n}})",
+      "max": "Maximum weight (condition {{n}})",
+      "from": "From (condition {{n}})",
+      "to": "To (condition {{n}})",
+      "prop": "Property (condition {{n}})",
+      "prop_hint": "“value” is the entity's value",
+      "op": "Comparison (condition {{n}})",
+      "value": "Value (condition {{n}})",
+      "value2": "To (condition {{n}})",
+      "ops": {
+        "contains": "contains",
+        "eq": "equals",
+        "ne": "is not",
+        "regex": "matches the regular expression",
+        "gt": "is greater than",
+        "lt": "is less than",
+        "between": "is between"
+      },
+      "error": {
+        "regex_invalid": "The regular expression is not valid.",
+        "regex_long": "The regular expression is longer than 200 characters.",
+        "number_invalid": "Enter a number.",
+        "date_invalid": "Enter a valid date."
+      }
+    },
+    "hops": {
+      "title": "Neighbors within N hops",
+      "label": "Hops (1 to 10)",
+      "error": "Enter a whole number from 1 to {{max}}.",
+      "apply": "Select"
+    },
+    "note": {
+      "path_one": "1-hop path highlighted.",
+      "path_other": "{{count}}-hop path highlighted.",
+      "no_path": "There is no path between those two entities.",
+      "selected_one": "1 entity selected.",
+      "selected_other": "{{count}} entities selected.",
+      "filtered_one": "1 entity matches the filter.",
+      "filtered_other": "{{count}} entities match the filter."
+    },
+    "hidden_one": "1 hidden entity",
+    "hidden_other": "{{count}} hidden entities",
+    "marked": {
+      "path_one": "Path highlighted",
+      "path_other": "Path highlighted",
+      "search_one": "1 match highlighted",
+      "search_other": "{{count}} matches highlighted",
+      "filter_one": "1 entity highlighted",
+      "filter_other": "{{count}} entities highlighted"
+    },
+    "layout": {
+      "menu": "Arrange",
+      "scope_all": "Everything visible",
+      "scope_selection_one": "Selection (1)",
+      "scope_selection_other": "Selection ({{count}})",
+      "organic": "Organic",
+      "hierarchical": "Hierarchical",
+      "orthogonal": "Orthogonal",
+      "circular": "Circular",
+      "block": "Blocks by type",
+      "direction": "Direction (hierarchical and orthogonal)",
+      "dir_down": "Downwards",
+      "dir_up": "Upwards",
+      "dir_right": "Rightwards",
+      "dir_left": "Leftwards",
+      "running": "Arranging: {{kind}}",
+      "progress": "Progress",
+      "stop": "Stop",
+      "resume": "Resume",
+      "done_one": "1 entity placed. Ctrl+Z undoes it.",
+      "done_other": "{{count}} entities placed. Ctrl+Z undoes it.",
+      "error_too_big": "Too many entities for this layout: select part of the graph (up to 5,000).",
+      "error_failed": "The layout could not be computed."
+    }
   }
 }

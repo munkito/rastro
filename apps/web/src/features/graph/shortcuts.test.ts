@@ -56,7 +56,7 @@ describe('registro de atajos', () => {
 
   it('los atajos de una tecla con alcance global se marcan para poder desactivarlos (WCAG 2.1.4)', () => {
     const single = SHORTCUTS.filter((s) => s.single).map((s) => s.combos.join())
-    expect(single.sort()).toEqual(['b', 'd', 'f', 'l', 'o', 'p', 'shift+f'])
+    expect(single.sort()).toEqual(['b', 'd', 'f', 'h', 'i', 'l', 'o', 'p', 'shift+f', 'shift+h'])
     // los del lienzo solo actúan con el foco en él: exentos; los que llevan Ctrl, también
     for (const s of SHORTCUTS.filter((x) => x.scope === 'canvas' || x.combos.every((c) => c.startsWith('mod')))) expect(s.single, s.id).toBeFalsy()
     expect(SHORTCUTS.find((s) => s.id === 'help')?.single).toBeFalsy()

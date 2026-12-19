@@ -122,6 +122,7 @@ function compileCond(c: Cond, index: number): Compiled {
       return { ok: true, test: (e) => set.has(e.bookmark ?? null) }
     }
     case 'weight':
+      if ([c.min, c.max].some((x) => x !== undefined && !Number.isFinite(x))) return { ok: false, error: { index, code: 'number_invalid' } }
       return { ok: true, test: (e) => (c.min === undefined || e.weight >= c.min) && (c.max === undefined || e.weight <= c.max) }
     case 'transform': {
       const set = new Set(c.ids)

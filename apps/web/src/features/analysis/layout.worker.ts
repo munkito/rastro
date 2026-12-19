@@ -10,7 +10,12 @@ const stopped = new Set<number>()
 // deja pasar los mensajes («Parar») entre paso y paso de ForceAtlas2
 const tick = () => new Promise<void>((r) => setTimeout(r, 0))
 
-self.onmessage = async (ev: MessageEvent<{ type: 'run'; id: number; req: LayoutRequest } | { type: 'stop'; id: number }>) => {
+/**
+ * Con `addEventListener`, no con `onmessage`: elkjs (`elk.bundled.js`), al cargarse dentro de un
+ * worker, se instala como `self.onmessage` y contestaría a nuestros mensajes. Tras cada cálculo se
+ * quita lo que haya puesto (ver `release`).
+ */
+self.addEventListener('message', async (ev: MessageEvent<{ type: 'run'; id: number; req: LayoutRequest } | { type: 'stop'; id: number }>) => {
   const m = ev.data
   if (m.type === 'stop') {
     stopped.add(m.id)
@@ -27,5 +32,12 @@ self.onmessage = async (ev: MessageEvent<{ type: 'run'; id: number; req: LayoutR
     self.postMessage({ type: 'error', id: m.id, code: e instanceof LayoutError ? e.code : 'failed' })
   } finally {
     stopped.delete(m.id)
+    release()
   }
+})
+
+/** Quita el `onmessage` que deja elkjs al cargarse, para que solo responda este worker. */
+function release() {
+  self.onmessage = null
 }
+release()

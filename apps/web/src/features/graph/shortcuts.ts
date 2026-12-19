@@ -24,6 +24,11 @@ export type ShortcutId =
   | 'prevLink'
   | 'transforms'
   | 'toggleOutput'
+  | 'search'
+  | 'filter'
+  | 'hide'
+  | 'isolate'
+  | 'showAll'
 
 /** `canvas`: solo con el foco en el lienzo (Intro sobre un botón no debe editar). */
 export type Scope = 'global' | 'canvas'
@@ -33,7 +38,7 @@ export interface Shortcut {
   combos: readonly string[]
   scope: Scope
   /** Clave i18n: `graph.shortcuts.<id>`. */
-  group: 'selection' | 'edit' | 'view' | 'navigate' | 'help'
+  group: 'selection' | 'edit' | 'view' | 'analysis' | 'navigate' | 'help'
   /**
    * Atajo de una sola tecla con alcance global (WCAG 2.1.4): se puede desactivar en la ayuda `?`.
    * Los de alcance `canvas` solo actúan con el foco en el lienzo y quedan exentos.
@@ -58,6 +63,12 @@ export const SHORTCUTS: readonly Shortcut[] = [
   { id: 'toggleDetail', single: true, combos: ['d'], scope: 'global', group: 'view' },
   { id: 'togglePalette', single: true, combos: ['b'], scope: 'global', group: 'view' },
   { id: 'toggleOutput', single: true, combos: ['o'], scope: 'global', group: 'view' },
+  // Análisis (F3a): buscar y filtrar con Ctrl; ocultar, aislar y mostrar todo con una tecla.
+  { id: 'search', combos: ['mod+f'], scope: 'global', group: 'analysis' },
+  { id: 'filter', combos: ['mod+shift+f'], scope: 'global', group: 'analysis' },
+  { id: 'hide', single: true, combos: ['h'], scope: 'global', group: 'analysis' },
+  { id: 'isolate', single: true, combos: ['i'], scope: 'global', group: 'analysis' },
+  { id: 'showAll', single: true, combos: ['shift+h'], scope: 'global', group: 'analysis' },
   // Teclado en el lienzo: flechas al vecino más cercano, Intro al detalle, [ y ] de enlace en enlace.
   { id: 'navigate', combos: ['arrowup', 'arrowdown', 'arrowleft', 'arrowright'], scope: 'canvas', group: 'navigate' },
   { id: 'openDetail', combos: ['enter'], scope: 'canvas', group: 'navigate' },

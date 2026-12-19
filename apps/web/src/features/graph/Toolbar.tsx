@@ -6,6 +6,8 @@ import { cn } from '@/ui/cn'
 import { countSummary } from './counts'
 import { useGraphStore } from './store'
 import type { CanvasApi } from './Canvas'
+import { AnalysisMenu, LayoutMenu } from '../analysis/AnalysisMenu'
+import { selectedEntityIds } from './useGraphShortcuts'
 
 const btn =
   'inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-md text-ink hover:bg-panel-2 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-transparent pointer-fine:h-8 pointer-fine:min-h-0 pointer-fine:min-w-8'
@@ -79,6 +81,8 @@ export function Toolbar({
       <Tool label={t('graph.toolbar.zoom_fit')} onClick={() => api()?.fit()}>
         <Maximize {...ic} />
       </Tool>
+      <AnalysisMenu onFocusSelection={() => api()?.focus(selectedEntityIds())} />
+      <LayoutMenu />
       <button
         type="button"
         aria-label={t('graph.toolbar.more')}

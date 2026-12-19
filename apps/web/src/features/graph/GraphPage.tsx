@@ -24,6 +24,12 @@ import { prewarmSigma, releasePrewarmedSigma } from './sigmaConfig'
 import { httpTransport, prefetchState } from './sync/transport'
 import { useTheme } from '@/app/theme'
 import { Toolbar } from './Toolbar'
+import { AnalysisStatus } from '@/features/analysis/AnalysisStatus'
+import { FilterDialog } from '@/features/analysis/FilterDialog'
+import { HopsDialog } from '@/features/analysis/HopsDialog'
+import { SearchBar } from '@/features/analysis/SearchBar'
+import { usePanels } from '@/features/analysis/panels'
+import { useViewStore } from '@/features/analysis/viewStore'
 import { useGraphShortcuts } from './useGraphShortcuts'
 import { DisclaimerDialog } from '@/features/transforms/DisclaimerDialog'
 import { OutputPanel } from '@/features/transforms/OutputPanel'
@@ -91,6 +97,11 @@ export function GraphPage() {
   const editable = c.data ? canEditCase(c.data, role) : false
   // El estado se pide ya, a la vez que el caso y el catálogo, y no cuando estos llegan.
   useEffect(() => prefetchState(graphId), [graphId])
+  // lo oculto, lo marcado y los paneles de análisis son de la vista de este grafo (F3a-03)
+  useEffect(() => {
+    useViewStore.getState().reset()
+    usePanels.getState().set({ search: false, filter: false, hops: false, note: null })
+  }, [graphId])
   useEffect(() => {
     if (!ready) return
     void useGraphStore.getState().open({
@@ -194,6 +205,8 @@ export function GraphPage() {
             </aside>
             <div className="relative min-w-0 flex-1">
               <Canvas apiRef={api} onNodeMenu={openTransforms} />
+              <SearchBar go={(id) => api.current?.reveal(id)} />
+              <AnalysisStatus />
               <NoticeToast />
             </div>
             <aside
@@ -220,6 +233,8 @@ export function GraphPage() {
             </div>
           )}
           <TransformMenu />
+          <FilterDialog />
+          <HopsDialog />
           <DisclaimerDialog />
           <PasteDialog open={paste} onClose={() => setPaste(false)} center={() => api.current?.center() ?? { x: 0, y: 0 }} />
         </>

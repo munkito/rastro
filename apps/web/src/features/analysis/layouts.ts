@@ -55,7 +55,7 @@ export function circular(nodes: LayoutNode[]): Positions {
   }
   const r = Math.max(SPACING * 2, (ns.length * SPACING) / (2 * Math.PI))
   ns.forEach((n, i) => {
-    const a = (2 * Math.PI * i) / ns.length - Math.PI / 2
+    const a = (2 * Math.PI * i) / ns.length + Math.PI / 2 // empieza arriba
     out.set(n.id, { x: r * Math.cos(a), y: r * Math.sin(a) })
   })
   return recenter(out, centroid(ns))
@@ -84,7 +84,8 @@ export function blockByType(nodes: LayoutNode[]): Positions {
       cy += rowH + GAP
       rowH = 0
     }
-    g.forEach((n, i) => out.set(n.id, { x: (cx + (i % side)) * SPACING, y: (cy + Math.floor(i / side)) * SPACING }))
+    // filas de arriba abajo en pantalla (en sigma la y crece hacia arriba)
+    g.forEach((n, i) => out.set(n.id, { x: (cx + (i % side)) * SPACING, y: -(cy + Math.floor(i / side)) * SPACING }))
     cx += side + GAP
     rowH = Math.max(rowH, side)
   }

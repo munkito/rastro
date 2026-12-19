@@ -4,6 +4,19 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 
 ## [F3b] — terminada (19/12/2026): escalar
 
+- **Tras el cierre: etiquetas que faltaban con la leyenda de «Ver por».** En la captura `02-comunidades.png` un
+  correo salía sin etiqueta. Causa: la distribución se calculaba para el lienzo sin leyenda y, al abrirla, «Ver todo»
+  alejaba más; además no contaba los iconos agrandados por «Ver por». La prueba anterior (`labelFit.test.ts`) solo
+  miraba la cuenta del layout, no lo que dibuja sigma. Corregido:
+  - las distribuciones reservan siempre la franja de la leyenda (alto máximo 176 px, con desplazamiento dentro);
+  - el layout cuenta el tamaño de cada icono, el aire de 3 px de la rejilla de etiquetas y deja 7 px entre cajas;
+  - la rejilla de etiquetas mide el icono como lo dibuja sigma al alejar;
+  - jerárquico y ortogonal en AUTO eligen la dirección después de separar, no antes.
+  - Pruebas nuevas: `e2e/labels.spec.ts` (5 distribuciones, con la leyenda de Comunidades y con PageRank; 30 de 30
+    en verde, antes fallaba) y `labelFitCapture.test.ts` (el grafo de la captura con 8 órdenes de id).
+  - Quitado `RASTRO_BENCH=0`: el banco de fps corre siempre en `check_full.sh`. 100.000 entidades queda al límite
+    (30–32 fps en el peor tramo): riesgo apuntado para F8.
+
 - **B7, cierre.**
   - **Pruebas adversariales de caja negra.** Las escribieron dos agentes (Sonnet) que veían el contrato y no el código.
     - API (`tests_adversarial/test_prefs*.py` y `test_search*.py`): 288 casos.

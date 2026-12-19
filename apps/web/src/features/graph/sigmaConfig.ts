@@ -1,6 +1,6 @@
 import { layerImage, TextureManager } from '@sigma/node-image'
 import { useViewStore } from '@/features/analysis/viewStore'
-import { installUnboundedLabelGrid, LABEL_DENSITY, LABEL_GRID_CELL } from './labelGrid'
+import { installUnboundedLabelGrid, LABEL_DENSITY, LABEL_GRID_CELL, zoomToSizeRatio } from './labelGrid'
 import { CHAR_PX } from './paste/detect'
 import Sigma from 'sigma'
 import { extremityArrow, layerFill, sdfCircle, sdfSquare } from 'sigma/rendering'
@@ -61,7 +61,11 @@ export function stylesFor(theme: ThemeName) {
     edges: {
       // enlace seleccionado: acento; con color propio: ese color; si no, el neutro del tema
       visibility: { whenState: 'isHidden', then: 'hidden', else: { whenState: 'isCollapsed', then: 'hidden', else: 'visible' } },
-      color: { whenState: 'isHighlighted', then: c.accent, else: { whenState: 'isMarked', then: c.mark, else: { attribute: 'color', defaultValue: c.edge } } },
+      color: {
+        whenState: 'isHighlighted',
+        then: c.accent,
+        else: { whenState: 'isMarked', then: c.mark, else: { attribute: 'color', defaultValue: c.edge } },
+      },
       size: { whenState: 'isMarked', then: 3, else: { attribute: 'size', defaultValue: 1 } },
       head: { attribute: 'head', defaultValue: 'none' },
       tail: { attribute: 'tail', defaultValue: 'none' },
@@ -111,7 +115,7 @@ function buildSigma(container: HTMLElement, empty: Graph, theme: ThemeName, imag
       minNodeSize: 1.2,
       minCameraRatio: 0.02,
       maxCameraRatio: 20,
-      zoomToSizeRatioFunction: (r: number) => Math.sqrt(r),
+      zoomToSizeRatioFunction: zoomToSizeRatio,
       itemSizesReference: 'screen',
       enableNodeDrag: false,
     },
@@ -204,11 +208,7 @@ function attach(sigma: GraphSigma, graph: Graph, opts: DragOptions): void {
   labelThreshold()
   for (const ev of ['nodeAdded', 'nodeDropped', 'cleared'] as const) graph.on(ev, labelThreshold)
   // ancho aproximado de la etiqueta en pantalla, para no pintar dos etiquetas que se pisan
-  installUnboundedLabelGrid(
-    sigma,
-    (key) => String(graph.getNodeAttribute(key, 'label') ?? '').length * CHAR_PX + 6,
-    markedSet,
-  )
+  installUnboundedLabelGrid(sigma, (key) => String(graph.getNodeAttribute(key, 'label') ?? '').length * CHAR_PX + 6, markedSet)
   sigma.setGraph(graph)
   // sigma 4.1.2 no pasa el grafo nuevo de `setGraph` a su gestor de arrastre
   const drag = (sigma as unknown as { internals?: { dragManager?: { graph?: unknown } } }).internals?.dragManager

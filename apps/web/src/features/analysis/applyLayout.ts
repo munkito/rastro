@@ -1,3 +1,4 @@
+import { styleFactor } from '../graph/mirror'
 import type { GraphModel } from '../graph/sync/model'
 import type { OpBody } from '../graph/sync/types'
 import { changedPositions, type LayoutEdge, type LayoutNode, type Positions } from './layouts'
@@ -9,16 +10,21 @@ export const MOVES_PER_OP = 5000
  * Entrada de un layout: todas las entidades visibles o solo `ids`, y los enlaces entre ellas.
  * Las ocultas no se distribuyen (no se ven, y moverlas a ciegas sorprende).
  */
-export function layoutInput(model: GraphModel, ids: readonly string[] | null, hidden: ReadonlySet<string>): { nodes: LayoutNode[]; edges: LayoutEdge[] } {
+export function layoutInput(
+  model: GraphModel,
+  ids: readonly string[] | null,
+  hidden: ReadonlySet<string>,
+): { nodes: LayoutNode[]; edges: LayoutEdge[] } {
   const pick = ids ? new Set(ids) : null
   const nodes: LayoutNode[] = []
   for (const e of model.entities.values()) {
     if (hidden.has(e.id) || (pick && !pick.has(e.id))) continue
-    nodes.push({ id: e.id, x: e.x, y: e.y, type: e.type_id, value: e.value, pinned: e.pinned })
+    nodes.push({ id: e.id, x: e.x, y: e.y, type: e.type_id, value: e.value, pinned: e.pinned, scale: styleFactor(e.id) })
   }
   const inside = new Set(nodes.map((n) => n.id))
   const edges: LayoutEdge[] = []
-  for (const l of model.links.values()) if (inside.has(l.source_id) && inside.has(l.target_id)) edges.push({ source: l.source_id, target: l.target_id })
+  for (const l of model.links.values())
+    if (inside.has(l.source_id) && inside.has(l.target_id)) edges.push({ source: l.source_id, target: l.target_id })
   return { nodes, edges }
 }
 

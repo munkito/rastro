@@ -119,3 +119,30 @@ describe('separateLabels', () => {
     ).toBeGreaterThan(0)
   })
 })
+
+describe('labelClashes cuenta lo mismo que la rejilla de etiquetas del lienzo', () => {
+  // la rejilla (graph/labelGrid.ts) deja 3 px de aire alrededor de cada etiqueta: 16 + 3 + 3 = 22 px entre filas
+  it('dos etiquetas a 21 px en vertical chocan; a 23 px, no', () => {
+    const at = (dy: number) => [
+      { x: 0, y: 0, label: 'www.example.com' },
+      { x: 0, y: -dy, label: 'dev.example.com' },
+    ]
+    expect(labelClashes(at(21), 1)).toBeGreaterThan(0)
+    expect(labelClashes(at(23), 1)).toBe(0)
+  })
+
+  it('un icono agrandado por «Ver por» tapa la etiqueta de al lado', () => {
+    const ps = [
+      { x: 0, y: 0, label: 'a.example.com', scale: 2.5 },
+      { x: 0, y: -26, label: 'b.example.com' },
+    ]
+    expect(labelClashes(ps, 1)).toBeGreaterThan(0)
+    expect(labelClashes(ps.map((p) => ({ ...p, scale: 1 })), 1)).toBe(0)
+  })
+
+  it('separar con iconos agrandados deja cero choques', () => {
+    const ps = Array.from({ length: 12 }, (_, i) => ({ x: 0, y: -i * 20, label: `host-${i}.example.com`, scale: i % 3 === 0 ? 2.5 : 0.6 }))
+    separateLabels(ps, { width: 840, height: 520 })
+    expect(labelClashes(ps, fitRatio(ps, { width: 840, height: 520 }))).toBe(0)
+  })
+})

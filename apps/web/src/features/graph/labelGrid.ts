@@ -29,6 +29,11 @@ interface Viewport {
 
 /** Alto de una etiqueta en pantalla (Inter 12 px y su halo), para detectar solapes. */
 export const LABEL_HEIGHT_PX = 16
+
+/** Cómo encoge sigma el icono al alejar (`zoomToSizeRatioFunction`); la rejilla y sigma usan la misma. */
+export const zoomToSizeRatio = (ratio: number) => Math.sqrt(ratio)
+/** Radio del icono en pantalla a la escala `ratio`, como lo dibuja sigma (`itemSizesReference: 'screen'`). */
+const renderedPx = (size: number, ratio: number) => size / zoomToSizeRatio(ratio)
 /** Por encima de tantos nodos a la vista, los iconos no se tratan como obstáculos (coste por fotograma). */
 export const ICON_OBSTACLES_MAX = 5000
 const LABEL_PAD_PX = 3
@@ -162,14 +167,19 @@ export class UnboundedLabelGrid {
     // (con muchísimos nodos a la vista el zoom ya es tan lejano que apenas hay etiquetas: se omite)
     if (inView.length <= ICON_OBSTACLES_MAX)
       for (const q of inView) {
-        const r = q.size * ratio
+        const r = renderedPx(q.size, ratio) * ratio
         put({ x0: q.x - r, x1: q.x + r, y0: q.y - r, y1: q.y + r, key: q.key })
       }
     const out: string[] = []
     for (const p of picked) {
       // 3 px de aire alrededor: que una etiqueta no quede pegada a un icono vecino
       const pad = LABEL_PAD_PX * ratio
-      const rect = { x0: p.x, x1: p.x + (p.size + width(p.key)) * ratio + pad, y0: p.y - h / 2 - pad, y1: p.y + h / 2 + pad }
+      const rect = {
+        x0: p.x,
+        x1: p.x + (renderedPx(p.size, ratio) + width(p.key)) * ratio + pad,
+        y0: p.y - h / 2 - pad,
+        y1: p.y + h / 2 + pad,
+      }
       const bx0 = Math.floor(rect.x0 / bucket)
       const bx1 = Math.floor(rect.x1 / bucket)
       const by0 = Math.floor(rect.y0 / bucket)

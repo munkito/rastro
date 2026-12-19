@@ -22,7 +22,7 @@ export function ViewletLegend() {
     <section
       data-canvas-overlay
       aria-label={t('viewlet.legend', { name: title })}
-      className="absolute bottom-s4 right-s4 z-20 grid w-[min(18rem,calc(100%-2rem))] gap-s2 rounded-md border border-line bg-panel p-s3 text-13 text-ink shadow-float"
+      className="absolute bottom-s4 right-s4 z-20 grid max-h-[176px] w-[min(18rem,calc(100%-2rem))] overflow-y-auto gap-s2 rounded-md border border-line bg-panel p-s3 text-13 text-ink shadow-float"
     >
       <div className="flex min-w-0 items-center justify-between gap-s2">
         <h3 className="min-w-0 break-words font-medium">{title}</h3>

@@ -10,6 +10,8 @@ export interface LayoutNode {
   type: string
   value: string
   pinned: boolean
+  /** Factor del icono («Ver por» con tamaño); 1 o ausente sin él. */
+  scale?: number
 }
 export interface LayoutEdge {
   source: string
@@ -54,7 +56,8 @@ export function recenter(pos: Positions, to: { x: number; y: number }): Position
 }
 
 const movable = (nodes: LayoutNode[]) => nodes.filter((n) => !n.pinned)
-const byTypeValue = (a: LayoutNode, b: LayoutNode) => a.type.localeCompare(b.type) || a.value.localeCompare(b.value) || a.id.localeCompare(b.id)
+const byTypeValue = (a: LayoutNode, b: LayoutNode) =>
+  a.type.localeCompare(b.type) || a.value.localeCompare(b.value) || a.id.localeCompare(b.id)
 
 export function circular(nodes: LayoutNode[]): Positions {
   const ns = movable(nodes).sort(byTypeValue)

@@ -14,6 +14,8 @@ export const LABEL_HEIGHT_PX = 16
 /** Radio del icono a zoom 1 (`NODE_SIZE` de mirror.ts) y hueco hasta su etiqueta. */
 export const ICON_RADIUS_PX = 12
 export const LABEL_GAP_PX = 4
+/** Aire alrededor de cada etiqueta en la rejilla del lienzo (`LABEL_PAD_PX` de graph/labelGrid.ts): se cuenta igual. */
+export const LABEL_AIR_PX = 3
 
 export interface View {
   width: number
@@ -23,11 +25,13 @@ export interface Placed {
   x: number
   y: number
   label: string
+  /** Factor de tamaño del icono («Ver por» con tamaño); 1 si no hay. */
+  scale?: number
 }
 
 export const labelPx = (label: string) => Math.min(label.length, LABEL_MAX_CHARS) * LABEL_CHAR_PX
 /** Radio del icono en pantalla a la escala `r` (sigma lo encoge con √r al alejar). */
-export const iconPx = (r: number) => ICON_RADIUS_PX / Math.sqrt(r)
+export const iconPx = (r: number, scale = 1) => (ICON_RADIUS_PX * scale) / Math.sqrt(r)
 
 /** La escala que elige el lienzo para un recuadro (unidades del grafo por píxel). */
 export function ratioFor(width: number, height: number, view: View): number {
@@ -51,8 +55,8 @@ export function fitBox(points: Iterable<Placed>, view: View): { ratio: number; c
   let box = { x0: 0, x1: 0, y0: 0, y1: 0 }
   for (let pass = 0; pass < 4; pass++) {
     box = { x0: Infinity, x1: -Infinity, y0: Infinity, y1: -Infinity }
-    const ic = iconPx(r) * r
     for (const p of ps) {
+      const ic = iconPx(r, p.scale) * r
       box.x0 = Math.min(box.x0, p.x - ic)
       box.x1 = Math.max(box.x1, p.x + ic + (LABEL_GAP_PX + labelPx(p.label)) * r)
       box.y0 = Math.min(box.y0, p.y - Math.max(ic, (LABEL_HEIGHT_PX / 2) * r))
@@ -73,7 +77,7 @@ export interface Movable extends Placed {
 }
 
 /** Aire alrededor de cada caja (icono + etiqueta) al separar, en píxeles de pantalla. */
-const SEPARATION_PAD_PX = 6
+const SEPARATION_PAD_PX = 7
 /** Por encima, separar cuesta demasiado y a ese zoom apenas caben etiquetas: se deja como está. */
 export const SEPARATE_MAX_NODES = 2000
 
@@ -156,7 +160,7 @@ function compactToView(ps: Movable[], view: View, r: number): void {
   const ys = free.map((p) => p.y)
   const w = Math.max(...xs) - Math.min(...xs)
   const h = Math.max(...ys) - Math.min(...ys)
-  const maxLabel = Math.max(...free.map((p) => labelPx(p.label))) + ICON_RADIUS_PX * 2
+  const maxLabel = Math.max(...free.map((p) => labelPx(p.label) + ICON_RADIUS_PX * 2 * (p.scale ?? 1)))
   const s = Math.min(
     w > 0 ? (Math.max(view.width / FIT_MARGIN - maxLabel, 1) * r) / w : Infinity,
     h > 0 ? ((view.height / FIT_MARGIN - LABEL_HEIGHT_PX) * r) / h : Infinity,
@@ -174,18 +178,17 @@ function compactToView(ps: Movable[], view: View, r: number): void {
 const cellId = (bx: number, by: number) => (bx + 1048576) * 2097152 + (by + 1048576)
 
 export function removeOverlaps(ps: Movable[], r: number, budget = { left: Infinity }): void {
-  const ic = iconPx(r) * r
   const pad = SEPARATION_PAD_PX * r
-  const half = Math.max(ic, (LABEL_HEIGHT_PX / 2) * r) + pad / 2
-  const left = ic + pad / 2
-  const right = (i: number) => ic + (LABEL_GAP_PX + labelPx(ps[i]!.label)) * r + pad / 2
-  const rights = ps.map((_, i) => right(i))
-  const B = Math.max(...rights) + left
+  const ics = ps.map((p) => iconPx(r, p.scale) * r)
+  const halves = ics.map((ic) => Math.max(ic, (LABEL_HEIGHT_PX / 2) * r) + pad / 2)
+  const lefts = ics.map((ic) => ic + pad / 2)
+  const rights = ps.map((p, i) => ics[i]! + (LABEL_GAP_PX + labelPx(p.label)) * r + pad / 2)
+  const B = Math.max(...rights) + Math.max(...lefts)
   for (let it = 0; it < 500 && budget.left > 0; it++) {
     budget.left -= ps.length
     const grid = new Map<number, number[]>()
     ps.forEach((p, i) => {
-      for (let bx = Math.floor((p.x - left) / B); bx <= Math.floor((p.x + rights[i]!) / B); bx++) {
+      for (let bx = Math.floor((p.x - lefts[i]!) / B); bx <= Math.floor((p.x + rights[i]!) / B); bx++) {
         const k = cellId(bx, Math.floor(p.y / B))
         const l = grid.get(k)
         if (l) l.push(i)
@@ -196,14 +199,14 @@ export function removeOverlaps(ps: Movable[], r: number, budget = { left: Infini
     const seen = new Set<number>()
     for (let i = 0; i < ps.length; i++) {
       const a = ps[i]!
-      for (let bx = Math.floor((a.x - left) / B); bx <= Math.floor((a.x + rights[i]!) / B); bx++)
+      for (let bx = Math.floor((a.x - lefts[i]!) / B); bx <= Math.floor((a.x + rights[i]!) / B); bx++)
         for (let by = Math.floor(a.y / B) - 1; by <= Math.floor(a.y / B) + 1; by++)
           for (const j of grid.get(cellId(bx, by)) ?? []) {
             if (j <= i || seen.has(i * ps.length + j)) continue
             seen.add(i * ps.length + j)
             const b = ps[j]!
-            const ox = Math.min(a.x + rights[i]!, b.x + rights[j]!) - Math.max(a.x - left, b.x - left)
-            const oy = 2 * half - Math.abs(a.y - b.y)
+            const ox = Math.min(a.x + rights[i]!, b.x + rights[j]!) - Math.max(a.x - lefts[i]!, b.x - lefts[j]!)
+            const oy = halves[i]! + halves[j]! - Math.abs(a.y - b.y)
             // un poco más de lo justo: sin ello, tres que se empujan entre sí pueden no acabar nunca
             const kick = 1.1
             if (ox <= 0 || oy <= 0 || (a.pinned && b.pinned)) continue
@@ -216,8 +219,8 @@ export function removeOverlaps(ps: Movable[], r: number, budget = { left: Infini
               a.y += s * oy * wa * kick
               b.y -= s * oy * wb * kick
             } else {
-              const ca = a.x + (rights[i]! - left) / 2
-              const cb = b.x + (rights[j]! - left) / 2
+              const ca = a.x + (rights[i]! - lefts[i]!) / 2
+              const cb = b.x + (rights[j]! - lefts[j]!) / 2
               const s = ca < cb || (ca === cb && i < j) ? -1 : 1
               a.x += s * ox * wa * kick
               b.x -= s * ox * wb * kick
@@ -242,11 +245,11 @@ interface Rect {
  * Rejilla por cubetas: lineal en la práctica.
  */
 export function labelClashes(points: Placed[], r: number): number {
-  const ic = iconPx(r)
   const B = 64
   const grid = new Map<string, Rect[]>()
   const rects: Rect[] = []
   points.forEach((p, i) => {
+    const ic = iconPx(r, p.scale)
     const sx = p.x / r
     const sy = -p.y / r
     rects.push({
@@ -256,12 +259,13 @@ export function labelClashes(points: Placed[], r: number): number {
       y1: sy + ic,
       owner: i,
     })
+    // con el aire de la rejilla: si aquí no chocan pero allí sí, el lienzo quita la etiqueta
     const lx = sx + ic + LABEL_GAP_PX
     rects.push({
       x0: lx,
-      x1: lx + labelPx(p.label),
-      y0: sy - LABEL_HEIGHT_PX / 2,
-      y1: sy + LABEL_HEIGHT_PX / 2,
+      x1: lx + labelPx(p.label) + LABEL_AIR_PX,
+      y0: sy - LABEL_HEIGHT_PX / 2 - LABEL_AIR_PX,
+      y1: sy + LABEL_HEIGHT_PX / 2 + LABEL_AIR_PX,
       owner: -1 - i,
     })
   })

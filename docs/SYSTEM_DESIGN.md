@@ -78,7 +78,7 @@ Todo ocurre en el navegador, sobre el modelo que ya tiene el cliente: el servido
 
 1. **Seleccionar, buscar, filtrar, camino.** Funciones puras sobre las entidades y enlaces cargados (BFS para el camino, índice de relaciones por dirección). El resultado es una selección nueva o un *resaltado* (estado de la vista, `useViewStore`).
 2. **Ocultar y aislar.** También estado de la vista: sigma lo aplica con los estados `isHidden`/`isMarked`. No crea operaciones, no se guarda y se pierde al recargar o cambiar de grafo.
-3. **Distribuir.** Se toma lo visible (o la selección de 2 o más) sin las fijadas, se calcula en un Web Worker con el tamaño del lienzo (la distribución separa los nodos para que al encuadrar se lean todas las etiquetas) y, al volver, las posiciones que cambian se envían como operaciones `move` de hasta 5.000 posiciones, todas en un mismo `submit`: un solo deshacer. Si el grafo cambió mientras tanto, se aplica sobre el estado actual (lo que ya no está se ignora).
+3. **Distribuir.** Se toma lo visible (o la selección de 2 o más) sin las fijadas, se calcula en un Web Worker con el tamaño del lienzo (la distribución separa los nodos para que al encuadrar se lean todas las etiquetas: cuenta el tamaño de icono de «Ver por» y deja libre abajo la franja de la leyenda más alta, abierta o no; en las de capas se prueban las dos direcciones ya separadas y gana la que deja leer más) y, al volver, las posiciones que cambian se envían como operaciones `move` de hasta 5.000 posiciones, todas en un mismo `submit`: un solo deshacer. Si el grafo cambió mientras tanto, se aplica sobre el estado actual (lo que ya no está se ignora).
 
 ### 2.7 Búsqueda global (F3b)
 

@@ -19,6 +19,12 @@ export interface NodeStyle {
 }
 let styleSource: ((id: string) => NodeStyle | undefined) | null = null
 /** Quien pinta por métrica o propiedad registra aquí su estilo; `null` vuelve al aspecto del tipo. */
+/** Factor de tamaño que «Ver por» da ahora a una entidad (1 sin «Ver por»): las distribuciones lo cuentan. */
+export function styleFactor(id: string): number {
+  const f = styleSource?.(id)?.factor
+  return typeof f === 'number' && Number.isFinite(f) && f > 0 ? f : 1
+}
+
 export function setStyleSource(fn: ((id: string) => NodeStyle | undefined) | null): void {
   styleSource = fn
 }

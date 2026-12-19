@@ -10,6 +10,7 @@ import type { Direction, LayoutKind } from './layoutCompute'
 import { buildIndex, children, invert, neighbors, parents, sameType, shortestPath } from './relations'
 import { runLayout, type LayoutErrorCode } from './runLayout'
 import { useViewStore } from './viewStore'
+import { LEGEND_MAX_PX } from '../viewlets/legendSize'
 
 const graph = () => useGraphStore.getState()
 const model = () => graph().engine?.model ?? null
@@ -113,13 +114,20 @@ export interface LayoutState {
 }
 export const useLayoutStore = create<LayoutState>(() => ({ job: null, error: null, last: null }))
 
-/** Tamaño útil del lienzo (sin la franja de los avisos), para que la distribución deje sitio a las etiquetas. */
+/**
+ * Tamaño útil del lienzo, para que la distribución deje sitio a las etiquetas. Se descuenta la franja de abajo
+ * que «Ver todo» deja a lo que flota (avisos, leyenda), y siempre al menos la de la leyenda más alta: el aviso
+ * «N colocadas» sale después, y la leyenda puede abrirse luego; si no, el siguiente «Ver todo» se aleja más de
+ * lo previsto y alguna etiqueta deja de caber.
+ */
 function canvasView(): { width: number; height: number } {
   const r = document.querySelector('[data-graph-canvas]')?.getBoundingClientRect()
-  let h = 0
+  let h = LEGEND_MAX_PX
   for (const el of document.querySelectorAll('[data-canvas-overlay]')) h = Math.max(h, el.getBoundingClientRect().height)
-  const inset = h > 0 ? h + 24 : 0
-  return r && r.width > 0 && r.height > 0 ? { width: r.width, height: Math.max(r.height - inset, r.height / 2) } : { width: 1200, height: 800 }
+  const inset = h + 24
+  return r && r.width > 0 && r.height > 0
+    ? { width: r.width, height: Math.max(r.height - inset, r.height / 2) }
+    : { width: 1200, height: 800 }
 }
 
 /** Distribuye la selección (si hay 2 o más) o todo lo visible. Un layout a la vez. */

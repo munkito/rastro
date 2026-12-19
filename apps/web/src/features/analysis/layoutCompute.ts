@@ -4,7 +4,7 @@
  */
 import Graph from 'graphology'
 import forceAtlas2 from 'graphology-layout-forceatlas2'
-import { fitRatio, separateLabels, type View } from './labelFit'
+import { fitRatio, labelClashes, separateLabels, type View } from './labelFit'
 import { blockByType, boxWidth, centroid, circular, NODE_BOX, recenter, type LayoutEdge, type LayoutNode, type Positions } from './layouts'
 
 export type LayoutKind = 'organic' | 'hierarchical' | 'orthogonal' | 'circular' | 'block'
@@ -43,7 +43,11 @@ function toGraph(nodes: LayoutNode[], edges: LayoutEdge[]): Graph {
  * ForceAtlas2 desde las posiciones actuales (así «reanudar» sigue donde se paró). `onStep` recibe
  * el avance (0..1) y devuelve false para parar: el resultado es el del último paso.
  */
-export async function organic(nodes: LayoutNode[], edges: LayoutEdge[], onStep: (done: number) => boolean | Promise<boolean> = () => true): Promise<Positions> {
+export async function organic(
+  nodes: LayoutNode[],
+  edges: LayoutEdge[],
+  onStep: (done: number) => boolean | Promise<boolean> = () => true,
+): Promise<Positions> {
   const g = toGraph(nodes, edges)
   const out: Positions = new Map()
   if (g.order < 2) return out
@@ -82,19 +86,34 @@ function spread(pos: Positions): number {
 }
 
 /** Jerárquico (capas) u ortogonal (capas con aristas en ángulo recto y nodos alineados). */
-export async function layered(nodes: LayoutNode[], edges: LayoutEdge[], direction: Direction, orthogonal: boolean, view?: View): Promise<Positions> {
+export async function layered(
+  nodes: LayoutNode[],
+  edges: LayoutEdge[],
+  direction: Direction,
+  orthogonal: boolean,
+  view?: View,
+): Promise<Positions> {
   if (direction !== 'AUTO') return layeredOnce(nodes, edges, direction, orthogonal)
   const down = await layeredOnce(nodes, edges, 'DOWN', orthogonal)
   // ELK dos veces solo en grafos pequeños, que es donde las etiquetas pueden caber todas
   if (!view || down.size < 2 || down.size > AUTO_TRY_BOTH_MAX) return down
   const right = await layeredOnce(nodes, edges, 'RIGHT', orthogonal)
   const labels = new Map(nodes.map((n) => [n.id, n.value]))
-  const ratio = (pos: Positions) => fitRatio([...pos].map(([id, p]) => ({ ...p, label: labels.get(id) ?? '' })), view)
+  const ratio = (pos: Positions) =>
+    fitRatio(
+      [...pos].map(([id, p]) => ({ ...p, label: labels.get(id) ?? '' })),
+      view,
+    )
   // a menor escala de encuadre, más grande se ve y más etiquetas caben; a igualdad, hacia abajo
   return ratio(right) < ratio(down) * 0.9 ? right : down
 }
 
-async function layeredOnce(nodes: LayoutNode[], edges: LayoutEdge[], direction: Exclude<Direction, 'AUTO'>, orthogonal: boolean): Promise<Positions> {
+async function layeredOnce(
+  nodes: LayoutNode[],
+  edges: LayoutEdge[],
+  direction: Exclude<Direction, 'AUTO'>,
+  orthogonal: boolean,
+): Promise<Positions> {
   const free = nodes.filter((n) => !n.pinned)
   if (free.length > ELK_MAX_NODES) throw new LayoutError('too_big')
   const ids = new Set(free.map((n) => n.id))
@@ -132,15 +151,38 @@ async function layeredOnce(nodes: LayoutNode[], edges: LayoutEdge[], direction: 
 }
 
 export async function computeLayout(req: LayoutRequest, onStep?: (done: number) => boolean | Promise<boolean>): Promise<Positions> {
+  if (req.view && (req.kind === 'hierarchical' || req.kind === 'orthogonal') && (req.direction ?? 'AUTO') === 'AUTO')
+    return bestLayered(req, req.view)
   const pos = await rawLayout(req, onStep)
   return req.view ? withRoomForLabels(pos, req.nodes, req.view, req.kind === 'organic' || req.kind === 'circular') : pos
+}
+
+/**
+ * Por capas en AUTO: hacia abajo y hacia la derecha, cada uno ya separado para sus etiquetas, y gana el que deja
+ * leer más; a igualdad, el que se ve más grande (y hacia abajo si apenas cambia). Elegir antes de separar no
+ * basta: una columna que parece caber puede no dejar sitio a las etiquetas al encuadrar.
+ */
+async function bestLayered(req: LayoutRequest, view: View): Promise<Positions> {
+  const orthogonal = req.kind === 'orthogonal'
+  const down = withRoomForLabels(await layeredOnce(req.nodes, req.edges, 'DOWN', orthogonal), req.nodes, view, false)
+  if (down.size < 2 || down.size > AUTO_TRY_BOTH_MAX) return down
+  const right = withRoomForLabels(await layeredOnce(req.nodes, req.edges, 'RIGHT', orthogonal), req.nodes, view, false)
+  const score = (pos: Positions) => {
+    const pts = req.nodes.map((n) => ({ ...(pos.get(n.id) ?? n), label: n.value, scale: n.scale }))
+    const r = fitRatio(pts, view)
+    return { clashes: labelClashes(pts, r), r }
+  }
+  const d = score(down)
+  const r = score(right)
+  if (r.clashes !== d.clashes) return r.clashes < d.clashes ? right : down
+  return r.r < d.r * 0.9 ? right : down
 }
 
 /** Separa lo que haga falta para que todas las etiquetas se lean al encuadrar (los fijados cuentan, quietos). */
 function withRoomForLabels(pos: Positions, nodes: LayoutNode[], view: View, compact: boolean): Positions {
   const ps = nodes.map((n) => {
     const p = pos.get(n.id)
-    return { id: n.id, x: p?.x ?? n.x, y: p?.y ?? n.y, label: n.value, pinned: n.pinned || !p }
+    return { id: n.id, x: p?.x ?? n.x, y: p?.y ?? n.y, label: n.value, pinned: n.pinned || !p, scale: n.scale }
   })
   separateLabels(ps, view, compact)
   const out: Positions = new Map()

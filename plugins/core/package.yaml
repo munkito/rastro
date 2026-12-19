@@ -44,5 +44,8 @@ formats:
   - formats/csv_pair.py
   - formats/table.py
   - formats/mtgx.py
+reports:
+  - reports/pdf.py
+  - reports/docx.py
 disclaimer: null
 enabled_by_default: true

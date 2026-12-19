@@ -321,11 +321,11 @@ def test_unknown_setting_is_422(tg, settings):
 
 @pytest.mark.parametrize("value", [123, True, None, [], {"a": 1}, 1.5, ["https://x"]])
 def test_wrong_type_setting_is_invalid_setting(tg, value):
-    """F2-14: `resolver` es texto; otro tipo es 422 invalid_setting."""
+    """F16: `resolver` solo lo fija el admin; la petición con él, sea del tipo que sea, es 403."""
     r = tg.launch(settings={"resolver": value})
     no_server_error(r)
-    assert r.status_code == 422, r.text
-    assert detail(r) in ("invalid_setting", "unknown_setting") or isinstance(detail(r), list)
+    assert r.status_code in (403, 422), r.text
+    assert detail(r) in ("admin_only_setting", "invalid_setting") or isinstance(detail(r), list)
 
 
 @pytest.mark.parametrize("settings", [[], "resolver", 5, None, [{"resolver": "x"}]])
@@ -337,10 +337,10 @@ def test_settings_not_an_object_is_422(tg, settings):
 
 
 def test_huge_setting_value_is_rejected_without_crash(tg):
-    """RNF-01: un setting de 2 MB no tumba la API (413, 422 o 202 con valor recortado)."""
+    """RNF-01: un setting de 2 MB no tumba la API (403, 413 o 422)."""
     r = post_json_fresh(tg, tg.body(settings={"resolver": "https://a.example/" + "a" * 2_000_000}))
     no_server_error(r)
-    assert r.status_code in (202, 413, 422), r.text
+    assert r.status_code in (403, 413, 422), r.text
 
 
 def test_setting_on_transform_without_settings_is_unknown(tg):

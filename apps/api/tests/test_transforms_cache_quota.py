@@ -12,18 +12,20 @@ from rastro_api.db.transform_models import TransformCache
 from rastro_api.main import app
 from rastro_sdk import OutEntity
 
+CASE = "caso-1"
 OUT = [OutEntity("rastro.IPv4Address", "192.0.2.1", link_label="A", properties={"ttl": 300})]
 
 
 def test_la_clave_depende_de_todo_y_no_del_orden_de_los_settings() -> None:
-    base = cache.cache_key("core.dns.a", "1.0.0", "ejemplo.com", {"a": 1, "b": "x"})
-    assert base == cache.cache_key("core.dns.a", "1.0.0", "ejemplo.com", {"b": "x", "a": 1})
+    base = cache.cache_key("core.dns.a", "1.0.0", "ejemplo.com", {"a": 1, "b": "x"}, CASE)
+    assert base == cache.cache_key("core.dns.a", "1.0.0", "ejemplo.com", {"b": "x", "a": 1}, CASE)
     assert len(base) == 64
     for other in [
-        cache.cache_key("core.dns.b", "1.0.0", "ejemplo.com", {"a": 1, "b": "x"}),
-        cache.cache_key("core.dns.a", "1.0.1", "ejemplo.com", {"a": 1, "b": "x"}),
-        cache.cache_key("core.dns.a", "1.0.0", "ejemplo.org", {"a": 1, "b": "x"}),
-        cache.cache_key("core.dns.a", "1.0.0", "ejemplo.com", {"a": 2, "b": "x"}),
+        cache.cache_key("core.dns.b", "1.0.0", "ejemplo.com", {"a": 1, "b": "x"}, CASE),
+        cache.cache_key("core.dns.a", "1.0.1", "ejemplo.com", {"a": 1, "b": "x"}, CASE),
+        cache.cache_key("core.dns.a", "1.0.0", "ejemplo.org", {"a": 1, "b": "x"}, CASE),
+        cache.cache_key("core.dns.a", "1.0.0", "ejemplo.com", {"a": 2, "b": "x"}, CASE),
+        cache.cache_key("core.dns.a", "1.0.0", "ejemplo.com", {"a": 1, "b": "x"}, "otro-caso"),
     ]:
         assert other != base
 

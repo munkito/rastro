@@ -34,17 +34,26 @@ async def _new_session(redis: RedisDep, user: User) -> str:
     return await sessions.create(redis, user.id, s.session_ttl_seconds, s.session_max_age_seconds)
 
 
-async def _check_totp(db: DB, redis: RedisDep, user: User, code: str, ip: str) -> None:
-    """Paso TOTP del login con su propio límite: 5 fallos bloquean este paso 15 min."""
+async def _check_totp(
+    db: DB, redis: RedisDep, user: User, code: str, ip: str, *, pending: str | None = None
+) -> None:
+    """Paso TOTP con su propio límite: 5 fallos bloquean este paso 15 min.
+
+    Lo usan el login (MFA activo) y la activación de MFA (`pending`: secreto pendiente, cifrado);
+    comparten contador y auditoría de bloqueo.
+    """
     uid = str(user.id)
     attempt = await ratelimit.totp_attempt(redis, uid)
     if attempt > ratelimit.TOTP_MAX_FAILURES:
         raise HTTPException(429, "rate_limited")
-    secret = decrypt(master_key(), user.mfa_secret or "", aad=uid.encode())
+    secret = decrypt(master_key(), pending or user.mfa_secret or "", aad=uid.encode())
     if await totp.verify_once(redis, uid, secret, code):
         await ratelimit.totp_success(redis, uid)
         return
-    record(db, actor=user.username, action="auth.login_failed", details={"ip": ip, "mfa": True})
+    if pending:
+        record(db, actor=user.username, action="auth.mfa_enable_failed", details={"ip": ip})
+    else:
+        record(db, actor=user.username, action="auth.login_failed", details={"ip": ip, "mfa": True})
     if attempt == ratelimit.TOTP_MAX_FAILURES:
         await ratelimit.totp_failed_lock(redis, uid)
         record(
@@ -54,7 +63,7 @@ async def _check_totp(db: DB, redis: RedisDep, user: User, code: str, ip: str) -
             details={"ip": ip, "failures": attempt, "locked_seconds": ratelimit.TOTP_LOCK_SECONDS},
         )
     await db.commit()
-    raise HTTPException(401, "invalid_totp")
+    raise HTTPException(400 if pending else 401, "invalid_totp")
 
 
 @router.post("/login", response_model=UserOut)
@@ -148,9 +157,9 @@ async def mfa_enable(
 ) -> None:
     if not user.mfa_pending_secret:
         raise HTTPException(400, "invalid_totp")
-    secret = decrypt(master_key(), user.mfa_pending_secret, aad=str(user.id).encode())
-    if not await totp.verify_once(redis, str(user.id), secret, body.totp):
-        raise HTTPException(400, "invalid_totp")
+    await _check_totp(
+        db, redis, user, body.totp, client_ip(request), pending=user.mfa_pending_secret
+    )
     user.mfa_secret, user.mfa_pending_secret = user.mfa_pending_secret, None
     record(db, actor=user.username, action="auth.mfa_enabled")
     await db.commit()

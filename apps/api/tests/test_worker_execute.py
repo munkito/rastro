@@ -87,9 +87,10 @@ async def test_aplica_publica_y_termina(admin: Client, reg: TransformRegistry) -
 
 
 async def test_la_segunda_vez_sale_de_la_cache(admin: Client, reg: TransformRegistry) -> None:
-    _, run = await launch(admin, "demo.x.dns_to_ip", ("rastro.DNSName", "www.ejemplo.com"))
+    gid2, run = await launch(admin, "demo.x.dns_to_ip", ("rastro.DNSName", "www.ejemplo.com"))
     await run_transform(ctx(reg), run["jobs"][0]["id"])
-    gid2, run2 = await launch(admin, "demo.x.dns_to_ip", ("rastro.DNSName", "www.ejemplo.com"))
+    ids = [run["jobs"][0]["input_entity_id"]]
+    run2 = (await start(admin, gid2, "demo.x.dns_to_ip", ids)).json()  # mismo caso
     await run_transform(ctx(reg), run2["jobs"][0]["id"])
     job = (await admin.get(f"/api/runs/{run2['id']}")).json()["jobs"][0]
     assert job["cached"] is True and job["results"] == 2
@@ -99,6 +100,16 @@ async def test_la_segunda_vez_sale_de_la_cache(admin: Client, reg: TransformRegi
     prov = ip["provenance"][0]
     assert len(prov["raw_response_sha256"]) == 64
     assert prov["source_url"] == "https://dns.example/www.ejemplo.com"
+
+
+async def test_la_cache_no_cruza_casos(admin: Client, reg: TransformRegistry) -> None:
+    """F17 y F19: lo que un caso siembra en la caché no sirve a otro ni delata su consulta."""
+    _, run_a = await launch(admin, "demo.x.dns_to_ip", ("rastro.DNSName", "WWW.Ejemplo.com"))
+    await run_transform(ctx(reg), run_a["jobs"][0]["id"])
+    _, run_b = await launch(admin, "demo.x.dns_to_ip", ("rastro.DNSName", "www.ejemplo.com"))
+    await run_transform(ctx(reg), run_b["jobs"][0]["id"])
+    job = (await admin.get(f"/api/runs/{run_b['id']}")).json()["jobs"][0]
+    assert job["cached"] is False and job["results"] == 2
 
 
 async def test_el_limite_recorta(admin: Client, reg: TransformRegistry) -> None:

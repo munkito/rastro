@@ -26,7 +26,7 @@ Medición A/B, mediana de 5 aperturas, misma máquina y misma carga:
 | Mover 50.000 entidades | 8,2 s, respuesta 44,9 MiB | 3,7 s, respuesta 8,1 MiB |
 | `effects` de ese movimiento en `graph_ops` | 48,4 MiB (5,5 MiB en disco) | 8,7 MiB (3,4 MiB en disco) |
 
-## [F2] — en curso: transforms
+## [F2] — terminada (18/12/2026): transforms
 
 Plan interno de F2; decisiones en los ADR 0004 (el worker aplica los resultados) y 0005 (normalizadores
 en el núcleo).
@@ -53,6 +53,11 @@ Tres agentes separados, sin ver la implementación, escribieron pruebas a partir
 Verificación con capturas (`docs/capturas/F2/`, script `apps/web/e2e/capturas-f2.mjs`) y 15/15 E2E. Arreglado lo que
 mostraron: un resultado podía caer encima de una entidad existente (el anillo de resultados ahora salta los huecos a
 menos de 110 px de otra entidad y sigue en el anillo siguiente); la propiedad `name` se muestra como «Nombre».
+
+**Auditoría de seguridad aplazada** por decisión del usuario (18/12/2026). La norma pide hacerla al cerrar la fase,
+porque F2 toca peticiones salientes, claves y datos personales. Riesgo aceptado: lo cubierto hasta ahora son las
+pruebas adversariales (SSRF, secretos, permisos, WebSocket), sin revisión independiente del código. Queda pendiente
+sobre `2651e4f..HEAD`, antes de cualquier despliegue.
 
 ### B4 Interfaz (18/12/2026)
 

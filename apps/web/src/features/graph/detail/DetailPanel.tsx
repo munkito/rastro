@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { useGraphStore } from '../store'
 import { EntityDetail } from './EntityDetail'
 import { LinkDetail } from './LinkDetail'
+import { CollectionList } from '../../collections/CollectionList'
 import { MultiSummary } from './MultiSummary'
 
 /**
@@ -37,6 +38,7 @@ export function DetailPanel({ onClose }: { onClose?: () => void }) {
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto p-s3">
         {total === 0 && <p className="text-ink-2">{t('graph.detail.empty')}</p>}
+        {total === 0 && <CollectionList />}
         {oneEntity && <EntityDetail key={oneEntity.id} entity={oneEntity} />}
         {oneLink && <LinkDetail key={oneLink.id} link={oneLink} />}
         {total > 1 && <MultiSummary />}

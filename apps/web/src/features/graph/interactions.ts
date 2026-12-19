@@ -1,13 +1,12 @@
+import { isCollectionId } from '../collections/layer'
+import { openCollection, useCollections } from '../collections/store'
 import type { GraphSigma } from './sigmaConfig'
 import { selectInPolygon } from './selectArea'
 import { useGraphStore } from './store'
 import { SpatialGrid } from './sync/spatial'
 import type { Pt } from './sync/spatial'
 
-export type Overlay =
-  | { kind: 'rect' | 'link'; x0: number; y0: number; x1: number; y1: number }
-  | { kind: 'lasso'; pts: Pt[] }
-  | null
+export type Overlay = { kind: 'rect' | 'link'; x0: number; y0: number; x1: number; y1: number } | { kind: 'lasso'; pts: Pt[] } | null
 
 const CLICK_SLOP = 3
 const CAPTURE = { capture: true } as const
@@ -81,13 +80,13 @@ export function bindInteractions(sigma: GraphSigma, setOverlay: (o: Overlay) => 
       },
       (p) => {
         swallowClick()
-        const poly =
-          kind === 'rect'
-            ? [start, { x: p.x, y: start.y }, p, { x: start.x, y: p.y }]
-            : pts
+        const poly = kind === 'rect' ? [start, { x: p.x, y: start.y }, p, { x: start.x, y: p.y }] : pts
         const small = kind === 'rect' && Math.abs(p.x - start.x) < CLICK_SLOP && Math.abs(p.y - start.y) < CLICK_SLOP
         if (small || poly.length < 3) return
-        store.getState().select(selectInPolygon(graph, poly.map(toGraph)), additive ? 'add' : 'replace')
+        // lo que está dentro de una colección no se selecciona por área: la abriría sin querer
+        const inCol = useCollections.getState().applied.members
+        const ids = selectInPolygon(graph, poly.map(toGraph)).filter((id) => !isCollectionId(id) && !inCol.has(id))
+        store.getState().select(ids, additive ? 'add' : 'replace')
       },
     )
   }
@@ -102,8 +101,10 @@ export function bindInteractions(sigma: GraphSigma, setOverlay: (o: Overlay) => 
     const near = new SpatialGrid(pts).queryRect(g.x - r, g.y - r, g.x + r, g.y + r)
     let best: string | null = null
     let bestD = Infinity
+    const inCol = useCollections.getState().applied.members
     for (const id of near) {
-      if (id === except) continue
+      // una colección no es una entidad: no se enlaza; sus miembros no se ven
+      if (id === except || isCollectionId(id) || inCol.has(id)) continue
       const a = graph.getNodeAttributes(id)
       const d = Math.hypot((a.x as number) - g.x, (a.y as number) - g.y)
       if (d < bestD && d <= r) [best, bestD] = [id, d]
@@ -149,6 +150,11 @@ export function bindInteractions(sigma: GraphSigma, setOverlay: (o: Overlay) => 
   const handlers = {
     clickNode: ({ node, event }: { node: string; event: { original: MouseEvent | TouchEvent } }) => {
       if (performance.now() < suppressUntil) return
+      if (isCollectionId(node)) {
+        lastClicked = null
+        store.getState().select([])
+        return openCollection(node)
+      }
       lastClicked = node
       const o = event.original as MouseEvent
       store.getState().select([node], o.ctrlKey || o.metaKey ? 'toggle' : 'replace')
@@ -164,6 +170,7 @@ export function bindInteractions(sigma: GraphSigma, setOverlay: (o: Overlay) => 
     },
     doubleClickNode: ({ node, event }: { node: string; event: { original?: MouseEvent | TouchEvent; preventSigmaDefault(): void } }) => {
       event.preventSigmaDefault()
+      if (isCollectionId(node)) return void openCollection(node)
       if (node === lastClicked) store.getState().startEdit(node)
       else {
         // dos clics rápidos en nodos distintos: es un clic más, y con Ctrl suma a la selección
@@ -185,7 +192,14 @@ export function bindInteractions(sigma: GraphSigma, setOverlay: (o: Overlay) => 
       if (!area) return
       startArea(o.altKey ? 'lasso' : 'rect', rel(o), o.ctrlKey || o.metaKey)
     },
-    nodeDragStart: (p: { node: string; allDraggedNodes: string[]; event: { original: MouseEvent | TouchEvent }; preventSigmaDefault(): void }) => {
+    nodeDragStart: (p: {
+      node: string
+      allDraggedNodes: string[]
+      event: { original: MouseEvent | TouchEvent }
+      preventSigmaDefault(): void
+    }) => {
+      // la colección se coloca sola en el centro de sus miembros: no se arrastra
+      if (isCollectionId(p.node)) return void p.preventSigmaDefault()
       if ((p.event.original as MouseEvent).shiftKey) {
         p.preventSigmaDefault()
         startLink(p.node)

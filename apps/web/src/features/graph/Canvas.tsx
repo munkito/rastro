@@ -12,6 +12,9 @@ import { NodeEditor } from './NodeEditor'
 import { OverlayView } from './OverlayView'
 import { createSigma, stylesFor, type GraphSigma } from './sigmaConfig'
 import { useViewStates } from '../analysis/useViewStates'
+import { isCollectionId } from '../collections/layer'
+import { openCollection } from '../collections/store'
+import { useCollectionStates } from '../collections/useCollectionStates'
 import { boxWidth, NODE_BOX } from '@/features/analysis/layouts'
 import { fitBox, type Placed } from '@/features/analysis/labelFit'
 import type { ThemeName } from './sigmaConfig'
@@ -76,6 +79,7 @@ export function Canvas({
     const sigma = createSigma(el, graph, applied.current, {
       draggable: !readOnly,
       draggedNodes: (n) => {
+        if (isCollectionId(n)) return []
         const sel = useGraphStore.getState().selection.filter((id) => graph.hasNode(id))
         return sel.includes(n) ? sel : [n]
       },
@@ -95,7 +99,11 @@ export function Canvas({
     let fitted: { x: number; y: number; ratio: number } | null = null
     const fit = () => {
       const pts: Placed[] = []
-      sigma.getGraph().forEachNode((_, a) => pts.push({ x: a.x as number, y: a.y as number, label: String(a.label ?? '') }))
+      // lo que no se ve (oculto, dentro de una colección) no cuenta para encuadrar
+      sigma.getGraph().forEachNode((id, a) => {
+        const s = sigma.getNodeState(id)
+        if (!s.isHidden && !s.isCollapsed) pts.push({ x: a.x as number, y: a.y as number, label: String(a.label ?? '') })
+      })
       if (!pts.length) return void sigma.getCamera().setState(HOME)
       // la misma cuenta que usan las distribuciones para dejar sitio a las etiquetas, sin contar la franja
       // de abajo que ocupan los avisos del análisis (si no, tapan nodos del propio camino)
@@ -132,7 +140,10 @@ export function Canvas({
     }
     const neighbor = (from: string | null, dir: Dir): string | null => {
       const { width, height } = sigma.getDimensions()
-      const origin = from && graph.hasNode(from) ? sigma.graphToViewport({ x: graph.getNodeAttribute(from, 'x') as number, y: graph.getNodeAttribute(from, 'y') as number }) : null
+      const origin =
+        from && graph.hasNode(from)
+          ? sigma.graphToViewport({ x: graph.getNodeAttribute(from, 'x') as number, y: graph.getNodeAttribute(from, 'y') as number })
+          : null
       return nearestInDirection(screenPoints(), origin && from ? { id: from, ...origin } : null, dir, { x: width / 2, y: height / 2 })
     }
     const reveal = (id: string) => {
@@ -161,6 +172,7 @@ export function Canvas({
     // clic derecho en una entidad: si no estaba seleccionada, pasa a ser la selección
     sigma.on('rightClickNode', ({ node, event }) => {
       event.preventSigmaDefault()
+      if (isCollectionId(node)) return void openCollection(node)
       const st = useGraphStore.getState()
       const ids = st.selection.includes(node) ? st.selection : [node]
       if (!st.selection.includes(node)) st.select([node])
@@ -238,6 +250,7 @@ export function Canvas({
 
   // Oculto y marcado de F3a: estados `isHidden` e `isMarked`.
   useViewStates(sigmaRef, graph)
+  useCollectionStates(sigmaRef, graph)
 
   // Selección: solo se tocan los nodos que cambian.
   useEffect(() => {
@@ -351,6 +364,10 @@ function bounds(sigma: GraphSigma, ids?: string[]): Box | null {
   }
   if (ids) {
     for (const id of ids) if (g.hasNode(id)) add(g.getNodeAttributes(id))
-  } else g.forEachNode((_, a) => add(a))
+  } else
+    g.forEachNode((id, a) => {
+      const s = sigma.getNodeState(id)
+      if (!s.isHidden && !s.isCollapsed) add(a)
+    })
   return n ? b : null
 }

@@ -28,6 +28,9 @@ import { AnalysisStatus } from '@/features/analysis/AnalysisStatus'
 import { FilterDialog } from '@/features/analysis/FilterDialog'
 import { HopsDialog } from '@/features/analysis/HopsDialog'
 import { useViewlets } from '@/features/viewlets/useViewlets'
+import { CollectionPanel } from '@/features/collections/CollectionPanel'
+import { useCollections } from '@/features/collections/store'
+import { useCollectionsSync } from '@/features/collections/useCollections'
 import { DeleteViewDialog, ViewDialog } from '@/features/viewlets/ViewDialog'
 import { ViewletLegend } from '@/features/viewlets/ViewletLegend'
 import { SearchBar } from '@/features/analysis/SearchBar'
@@ -50,6 +53,8 @@ const WIDE = 1200
 export function GraphPage() {
   const { caseId = '', graphId = '' } = useParams()
   useViewlets(graphId)
+  useCollectionsSync(graphId)
+  const collectionOpen = useCollections((s) => s.open !== null)
   const { t } = useTranslation()
   const me = useMe()
   const role = me.data?.role
@@ -91,6 +96,12 @@ export function GraphPage() {
     setRightOpen(v)
     if (v && window.innerWidth < WIDE) setLeftOpen(false)
   }
+  // abrir una colección (clic en su nodo) muestra su panel también cuando el detalle está plegado
+  useEffect(() => {
+    if (!collectionOpen) return
+    setRightOpen(true)
+    if (window.innerWidth < WIDE) setLeftOpen(false)
+  }, [collectionOpen])
   const [list, setList] = useState(false)
   const [help, setHelp] = useState(false)
   const [paste, setPaste] = useState(false)
@@ -247,7 +258,7 @@ export function GraphPage() {
                 !right && 'min-[1200px]:hidden',
               )}
             >
-              <DetailPanel onClose={() => setRight(false)} />
+              {collectionOpen ? <CollectionPanel /> : <DetailPanel onClose={() => setRight(false)} />}
             </aside>
           </div>
           {list && (

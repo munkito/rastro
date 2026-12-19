@@ -25,6 +25,7 @@ export type StoreNotice =
   | { code: 'pasted'; created: number; merged: number; duplicates: number; ignored: number }
   | { code: 'pinned' }
   | { code: 'entity_missing' }
+  | { code: 'collection_opened'; count: number }
 
 /** Cuántas entidades caben en una operación `add_entities` (docs/api/F1.md §3.1). */
 export const PASTE_CHUNK = 5000
@@ -205,7 +206,9 @@ export const useGraphStore = create<GraphStore>((set, get) => {
       set({ phase: 'idle', engine: null, selection: [], linkSel: [], anchor: null, editing: null, canUndo: false, canRedo: false, pending: 0, focusRequest: null, pulse: null })
     },
 
-    select(ids, mode = 'replace') {
+    select(rawIds, mode = 'replace') {
+      // un nodo de colección (F3b-B5) no es una entidad: no se selecciona
+      const ids = rawIds.filter((id) => !id.startsWith('col:'))
       const cur = get().selection
       const anchor = ids.length ? ids[ids.length - 1]! : mode === 'replace' ? null : get().anchor
       if (mode === 'replace') return set({ selection: [...new Set(ids)], linkSel: [], anchor })

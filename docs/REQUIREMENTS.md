@@ -98,6 +98,7 @@ Decisiones de F3a tras las pruebas adversariales (19/12/2026), verificables:
 |---|---|---|
 | F3b-01 | Vistas guardadas | Filtros, vistas, viewlet y colecciones se guardan por grafo y usuario (`docs/api/F3b.md`). Nadie lee ni escribe las de otro; sin acceso al caso, 404; más de 64 KiB, 413 |
 | F3b-02 | Búsqueda global | Solo en casos abiertos de los que el usuario es miembro (también admin). Cada búsqueda auditada. 30 por minuto y usuario; la 31.ª, 429. `%` y `_` no son comodines |
+| F3b-05 | Colecciones | Las entidades del mismo tipo con exactamente los mismos vecinos, desde el umbral (25; de 5 a 500), se ven como un solo nodo cuadrado «N × Tipo» con enlaces agregados. Las fijadas, seleccionadas y ocultas no se agrupan. Desagrupar del todo o en parte se recuerda por grafo y usuario. Seleccionar un miembro lo saca y lo dice. Es solo vista: no crea operaciones |
 | F3b-03 | «Ver por» (viewlets) | Tamaño y color según grado, peso, PageRank, intermediación o comunidades, calculados sobre lo visible (ocultar cambia el resultado), o según una propiedad numérica en una vista propia. Quitarlo devuelve el aspecto del tipo. Se recuerda por grafo y usuario. Colores con contraste ≥ 3:1 en los dos temas; las comunidades no dependen solo del color |
 
 ## 5d. F6c — Detalle por tipo y consulta manual (aprobado el 19/12/2026, tras F6b)

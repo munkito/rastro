@@ -470,7 +470,9 @@
       "pasted_ignored_other": "{{count, number}} discarded",
       "pasted_repeated_one": "{{count, number}} repeated",
       "pasted_repeated_other": "{{count, number}} repeated",
-      "entity_missing": "That entity is no longer in this graph: it may have been deleted or merged into another."
+      "entity_missing": "That entity is no longer in this graph: it may have been deleted or merged into another.",
+      "collection_opened_one": "The selection was inside a collection: it has been taken out to show it.",
+      "collection_opened_other": "{{count}} selected entities were inside collections: they have been taken out to show them."
     },
     "bookmark": {
       "none": "No bookmark",
@@ -703,7 +705,14 @@
         "number_invalid": "Enter a number.",
         "date_invalid": "Enter a valid date.",
         "cond_invalid": "This condition is not valid."
-      }
+      },
+      "saved": "Saved filter",
+      "saved_none": "None (start from scratch)",
+      "saved_delete": "Delete the filter “{{name}}”",
+      "save_name": "Save these conditions as",
+      "save": "Save",
+      "saved_ok": "Saved “{{name}}”. You will find it under “Saved filter”.",
+      "saved_full": "There are already {{max}} saved filters: delete one to save another."
     },
     "hops": {
       "title": "Neighbors up to N hops",
@@ -847,5 +856,33 @@
     "empty_hint": "Only open cases are searched. Try part of the value or another format.",
     "result_label": "{{value}}, {{type}}, in {{case}} · {{graph}}",
     "order": "Sorted by similarity, within each graph."
+  },
+  "collections": {
+    "node_label_one": "1 × {{type}}",
+    "node_label_other": "{{count}} × {{type}}",
+    "title": "Collection",
+    "summary": "{{count}} entities of type {{type}} connected to exactly the same entities, grouped in one node. It is only a view: the graph does not change.",
+    "ungroup_all": "Ungroup all",
+    "select_all": "Select and take out of the group",
+    "select_all_hint": "Selects them all and takes them out of the collection, for example to run transforms on them.",
+    "members": "Members",
+    "filter": "Filter members",
+    "ungroup_some": "Take out of the group ({{count}})",
+    "more_one": "And 1 more: filter to find it.",
+    "more_other": "And {{count}} more: filter to find them.",
+    "threshold": "Minimum equal entities",
+    "threshold_hint": "Entities of the same type connected to the same entities are grouped when there are at least this many. Applies to the whole graph.",
+    "regroup": "Regroup what was ungrouped ({{count}})",
+    "close": "Close the collection",
+    "gone": "This collection no longer exists: the graph has changed.",
+    "no_match": "No member matches “{{q}}”.",
+    "matching": "{{count}} of {{total}}.",
+    "pick_shown": "Tick the {{count}} shown",
+    "unpick_shown": "Untick the shown",
+    "settings": "Grouping settings",
+    "threshold_bad": "Enter a whole number from {{min}} to {{max}}.",
+    "apply": "Apply",
+    "list_title_one": "1 collection on the canvas",
+    "list_title_other": "{{count}} collections on the canvas"
   }
 }

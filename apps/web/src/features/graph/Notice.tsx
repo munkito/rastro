@@ -33,7 +33,7 @@ export function NoticeToast() {
   const { t } = useTranslation()
   const n = useGraphStore((s) => s.notice)
   const dismiss = useGraphStore((s) => s.dismissNotice)
-  const info = n?.code === 'pasted' || n?.code === 'pinned' || n?.code === 'entity_missing'
+  const info = n?.code === 'pasted' || n?.code === 'pinned' || n?.code === 'entity_missing' || n?.code === 'collection_opened'
   useEffect(() => {
     if (!n || !info) return
     const h = setTimeout(dismiss, AUTO_CLOSE_MS)
@@ -57,6 +57,8 @@ export function NoticeToast() {
               ? t('graph.notice.pinned')
               : n.code === 'entity_missing'
                 ? t('graph.notice.entity_missing')
+                : n.code === 'collection_opened'
+                  ? t('graph.notice.collection_opened', { count: n.count })
                 : t('graph.notice.dropped')
   return (
     <div className="absolute bottom-s4 right-s4 z-30 flex max-w-sm items-start gap-s1 shadow-float">

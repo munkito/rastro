@@ -152,5 +152,36 @@ await page.getByRole('toolbar').waitFor()
 await page.waitForTimeout(1500)
 await shot('06-buscar-abre-entidad.png')
 
+// 7. Colecciones: un segundo grafo con 40 IP que cuelgan del mismo dominio de servicio
+const gid2 = (await ok(await req.post(`/api/cases/${caso.id}/graphs`, { headers: CSRF, data: { name: 'Hosting compartido' } }), 'grafo 2')).id
+const E2 = [{ tmp_id: 'h', type_id: 'rastro.Domain', value: 'hosting.example.net', x: 0, y: 0 }, { tmp_id: 'o', type_id: 'rastro.Organization', value: 'Example Hosting', x: -200, y: 0 }]
+for (let i = 0; i < 40; i++) E2.push({ tmp_id: `ip${i}`, type_id: 'rastro.IPv4Address', value: `203.0.113.${i + 1}`, x: Math.round(Math.random() * 600 - 300), y: Math.round(Math.random() * 400 + 100) })
+for (const u of ['abuse', 'noc']) E2.push({ tmp_id: u, type_id: 'rastro.EmailAddress', value: `${u}@example.net`, x: 200, y: -100 })
+await ok(await req.post(`/api/graphs/${gid2}/ops`, { headers: CSRF, data: { base_version: 0, ops: [{ op_id: randomUUID(), type: 'add_entities', payload: { entities: E2 } }] } }), 'entidades 2')
+const st2 = await ok(await req.get(`/api/graphs/${gid2}/state`), 'estado 2')
+const id2 = Object.fromEntries(st2.entities.map((e) => [e.value, e.id]))
+const L2 = [['Example Hosting', 'hosting.example.net'], ['hosting.example.net', 'abuse@example.net'], ['hosting.example.net', 'noc@example.net']]
+for (let i = 0; i < 40; i++) L2.push(['hosting.example.net', `203.0.113.${i + 1}`])
+await ok(await req.post(`/api/graphs/${gid2}/ops`, { headers: CSRF, data: { base_version: st2.version, ops: [{ op_id: randomUUID(), type: 'add_links', payload: { links: L2.map(([a, b], i) => ({ tmp_id: `l${i}`, source_id: id2[a], target_id: id2[b] })) } }] } }), 'enlaces 2')
+await page.goto(`/cases/${caso.id}/graphs/${gid2}`)
+await page.getByRole('toolbar').waitFor()
+await page.waitForTimeout(1500)
+await page.getByRole('button', { name: 'Distribuir' }).click()
+await page.getByRole('menuitem', { name: 'Orgánico' }).click()
+await status(page).getByText(/entidades colocadas/).waitFor({ timeout: 30000 })
+await fit()
+await shot('07-coleccion.png')
+
+// 8. Abrir la colección: su panel con los miembros
+await click('40 × Dirección IPv4')
+await page.getByRole('heading', { name: /^40 × Dirección IPv4/ }).waitFor()
+await shot('08-coleccion-panel.png')
+
+// 9. Desagrupar todo
+await page.getByRole('button', { name: 'Desagrupar todo' }).click()
+await page.waitForTimeout(800)
+await fit()
+await shot('09-coleccion-desagrupada.png')
+
 console.log(errors.length ? `ERRORES:\n${errors.join('\n')}` : 'sin errores en la página')
 await browser.close()

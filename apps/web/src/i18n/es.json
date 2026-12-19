@@ -470,7 +470,9 @@
       "pasted_ignored_other": "{{count, number}} descartadas",
       "pasted_repeated_one": "{{count, number}} repetida",
       "pasted_repeated_other": "{{count, number}} repetidas",
-      "entity_missing": "Esa entidad ya no está en este grafo: puede haberse borrado o fundido con otra."
+      "entity_missing": "Esa entidad ya no está en este grafo: puede haberse borrado o fundido con otra.",
+      "collection_opened_one": "Lo seleccionado estaba en una colección: se ha sacado para mostrarlo.",
+      "collection_opened_other": "{{count}} entidades seleccionadas estaban en colecciones: se han sacado para mostrarlas."
     },
     "bookmark": {
       "none": "Sin marcador",
@@ -703,7 +705,14 @@
         "number_invalid": "Escribe un número.",
         "date_invalid": "Escribe una fecha válida.",
         "cond_invalid": "Esta condición no es válida."
-      }
+      },
+      "saved": "Filtro guardado",
+      "saved_none": "Ninguno (empezar de cero)",
+      "saved_delete": "Borrar el filtro «{{name}}»",
+      "save_name": "Guardar estas condiciones como",
+      "save": "Guardar",
+      "saved_ok": "Guardado «{{name}}». Lo verás en «Filtro guardado».",
+      "saved_full": "Ya hay {{max}} filtros guardados: borra alguno para guardar otro."
     },
     "hops": {
       "title": "Vecinos hasta N saltos",
@@ -847,5 +856,33 @@
     "empty_hint": "Solo se busca en los casos abiertos. Prueba con una parte del valor o con otro formato.",
     "result_label": "{{value}}, {{type}}, en {{case}} · {{graph}}",
     "order": "Ordenados por parecido, dentro de cada grafo."
+  },
+  "collections": {
+    "node_label_one": "1 × {{type}}",
+    "node_label_other": "{{count}} × {{type}}",
+    "title": "Colección",
+    "summary": "{{count}} entidades de tipo {{type}} conectadas exactamente a las mismas entidades, agrupadas en un solo nodo. Es solo una vista: el grafo no cambia.",
+    "ungroup_all": "Desagrupar todo",
+    "select_all": "Seleccionar y sacar del grupo",
+    "select_all_hint": "Las selecciona todas y salen de la colección, por ejemplo para lanzarles transforms.",
+    "members": "Miembros",
+    "filter": "Filtrar miembros",
+    "ungroup_some": "Sacar del grupo ({{count}})",
+    "more_one": "Y 1 más: fíltralos para encontrarla.",
+    "more_other": "Y {{count}} más: fíltralos para encontrarlos.",
+    "threshold": "Mínimo de entidades iguales",
+    "threshold_hint": "Se agrupan las entidades del mismo tipo conectadas a las mismas entidades cuando hay al menos este número. Vale para todo el grafo.",
+    "regroup": "Volver a agrupar lo desagrupado ({{count}})",
+    "close": "Cerrar la colección",
+    "gone": "Esta colección ya no existe: el grafo ha cambiado.",
+    "no_match": "Ningún miembro coincide con «{{q}}».",
+    "matching": "{{count}} de {{total}}.",
+    "pick_shown": "Marcar las {{count}} visibles",
+    "unpick_shown": "Desmarcar las visibles",
+    "settings": "Ajustes de agrupación",
+    "threshold_bad": "Escribe un número entero de {{min}} a {{max}}.",
+    "apply": "Aplicar",
+    "list_title_one": "1 colección en el lienzo",
+    "list_title_other": "{{count}} colecciones en el lienzo"
   }
 }

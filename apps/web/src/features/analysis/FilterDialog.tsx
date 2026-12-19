@@ -11,6 +11,7 @@ import { applyFilter, type FilterAction } from './actions'
 import type { FilterError, PropOp } from './filter'
 import { newCond, toFilter, transformIds, type CondKind, type Draft, type DraftCond } from './filterDraft'
 import { usePanels } from './panels'
+import { SavedFilterPicker, SaveFilterRow } from './SavedFilters'
 
 const KINDS: CondKind[] = ['type', 'prop', 'bookmark', 'weight', 'transform', 'provDate']
 const OPS: PropOp[] = ['contains', 'eq', 'ne', 'regex', 'gt', 'lt', 'between']
@@ -35,7 +36,10 @@ export function FilterDialog() {
     const ents = [...(useGraphStore.getState().engine?.model.entities.values() ?? [])]
     const ids = [...new Set(ents.map((e) => e.type_id))]
     const label = (id: string) => (catalog[id] ? typeName(catalog[id]!, i18n.language) : id)
-    return { types: ids.map((id) => ({ id, label: label(id) })).sort((a, b) => a.label.localeCompare(b.label)), transforms: transformIds(ents) }
+    return {
+      types: ids.map((id) => ({ id, label: label(id) })).sort((a, b) => a.label.localeCompare(b.label)),
+      transforms: transformIds(ents),
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, graph, catalog, i18n.language])
 
@@ -52,7 +56,8 @@ export function FilterDialog() {
     set({ filter: false, note: { code: 'filtered', count: r.count } })
   }
   const errText = (i: number) => (error?.index === i ? t(`analysis.filter.error.${error.code}`) : undefined)
-  const firstChoice = (k: CondKind) => (k === 'type' ? (types[0]?.id ?? '') : k === 'transform' ? (transforms[0] ?? '') : k === 'bookmark' ? 'red' : '')
+  const firstChoice = (k: CondKind) =>
+    k === 'type' ? (types[0]?.id ?? '') : k === 'transform' ? (transforms[0] ?? '') : k === 'bookmark' ? 'red' : ''
 
   return (
     <Dialog open={open} title={t('analysis.filter.title')} onClose={() => set({ filter: false })}>
@@ -64,7 +69,17 @@ export function FilterDialog() {
           run('mark')
         }}
       >
-        <SelectInput label={t('analysis.filter.mode')} value={draft.mode} onChange={(e) => setDraft({ ...draft, mode: e.target.value as Draft['mode'] })}>
+        <SavedFilterPicker
+          onLoad={(d) => {
+            setError(null)
+            setDraft(d)
+          }}
+        />
+        <SelectInput
+          label={t('analysis.filter.mode')}
+          value={draft.mode}
+          onChange={(e) => setDraft({ ...draft, mode: e.target.value as Draft['mode'] })}
+        >
           <option value="and">{t('analysis.filter.mode_and')}</option>
           <option value="or">{t('analysis.filter.mode_or')}</option>
         </SelectInput>
@@ -73,7 +88,11 @@ export function FilterDialog() {
             <li key={i} className="grid gap-s2 rounded-md border border-line p-s3">
               <div className="flex items-end gap-s2">
                 <div className="min-w-0 flex-1">
-                  <SelectInput label={t('analysis.filter.cond', { n: i + 1 })} value={c.kind} onChange={(e) => patch(i, { ...newCond(e.target.value as CondKind, firstChoice(e.target.value as CondKind)) })}>
+                  <SelectInput
+                    label={t('analysis.filter.cond', { n: i + 1 })}
+                    value={c.kind}
+                    onChange={(e) => patch(i, { ...newCond(e.target.value as CondKind, firstChoice(e.target.value as CondKind)) })}
+                  >
                     {KINDS.map((k) => (
                       <option key={k} value={k}>
                         {t(`analysis.filter.kind.${k}`)}
@@ -101,6 +120,7 @@ export function FilterDialog() {
             {t('analysis.filter.add')}
           </Button>
         </div>
+        <SaveFilterRow draft={draft} />
         <div className="flex flex-wrap justify-end gap-s2 border-t border-line pt-s3">
           <Button onClick={() => set({ filter: false })}>{t('common.cancel')}</Button>
           <Button onClick={() => run('isolate')}>{t('analysis.filter.isolate')}</Button>
@@ -167,21 +187,48 @@ function CondFields({
     case 'weight':
       return (
         <div className="grid grid-cols-2 gap-s2">
-          <TextInput label={t('analysis.filter.min', { n })} inputMode="decimal" value={c.value} error={error} onChange={(e) => patch(i, { value: e.target.value })} />
-          <TextInput label={t('analysis.filter.max', { n })} inputMode="decimal" value={c.value2} onChange={(e) => patch(i, { value2: e.target.value })} />
+          <TextInput
+            label={t('analysis.filter.min', { n })}
+            inputMode="decimal"
+            value={c.value}
+            error={error}
+            onChange={(e) => patch(i, { value: e.target.value })}
+          />
+          <TextInput
+            label={t('analysis.filter.max', { n })}
+            inputMode="decimal"
+            value={c.value2}
+            onChange={(e) => patch(i, { value2: e.target.value })}
+          />
         </div>
       )
     case 'provDate':
       return (
         <div className="grid grid-cols-2 gap-s2">
-          <TextInput label={t('analysis.filter.from', { n })} type="date" value={c.value} error={error} onChange={(e) => patch(i, { value: e.target.value })} />
-          <TextInput label={t('analysis.filter.to', { n })} type="date" value={c.value2} onChange={(e) => patch(i, { value2: e.target.value })} />
+          <TextInput
+            label={t('analysis.filter.from', { n })}
+            type="date"
+            value={c.value}
+            error={error}
+            onChange={(e) => patch(i, { value: e.target.value })}
+          />
+          <TextInput
+            label={t('analysis.filter.to', { n })}
+            type="date"
+            value={c.value2}
+            onChange={(e) => patch(i, { value2: e.target.value })}
+          />
         </div>
       )
     case 'prop':
       return (
         <div className="grid gap-s2 sm:grid-cols-2">
-          <TextInput label={t('analysis.filter.prop', { n })} hint={t('analysis.filter.prop_hint')} value={c.name} onChange={(e) => patch(i, { name: e.target.value })} />
+          <TextInput
+            label={t('analysis.filter.prop', { n })}
+            hint={t('analysis.filter.prop_hint')}
+            value={c.name}
+            onChange={(e) => patch(i, { name: e.target.value })}
+          />
           <SelectInput label={t('analysis.filter.op', { n })} value={c.op} onChange={(e) => patch(i, { op: e.target.value as PropOp })}>
             {OPS.map((o) => (
               <option key={o} value={o}>
@@ -189,8 +236,16 @@ function CondFields({
               </option>
             ))}
           </SelectInput>
-          <TextInput label={t('analysis.filter.value', { n })} value={c.value} error={error} maxLength={c.op === 'regex' ? 1000 : undefined} onChange={(e) => patch(i, { value: e.target.value })} />
-          {c.op === 'between' && <TextInput label={t('analysis.filter.value2', { n })} value={c.value2} onChange={(e) => patch(i, { value2: e.target.value })} />}
+          <TextInput
+            label={t('analysis.filter.value', { n })}
+            value={c.value}
+            error={error}
+            maxLength={c.op === 'regex' ? 1000 : undefined}
+            onChange={(e) => patch(i, { value: e.target.value })}
+          />
+          {c.op === 'between' && (
+            <TextInput label={t('analysis.filter.value2', { n })} value={c.value2} onChange={(e) => patch(i, { value2: e.target.value })} />
+          )}
         </div>
       )
   }

@@ -3,7 +3,7 @@ import { useViewStore } from '@/features/analysis/viewStore'
 import { installUnboundedLabelGrid, LABEL_DENSITY, LABEL_GRID_CELL } from './labelGrid'
 import { CHAR_PX } from './paste/detect'
 import Sigma from 'sigma'
-import { extremityArrow, layerFill, sdfCircle } from 'sigma/rendering'
+import { extremityArrow, layerFill, sdfCircle, sdfSquare } from 'sigma/rendering'
 import Graph from 'graphology'
 import type { Attributes } from 'graphology-types'
 
@@ -15,7 +15,7 @@ import type { Attributes } from 'graphology-types'
 export type ThemeName = 'dark' | 'light'
 
 /** Estado propio de F3a: marcado (camino, búsqueda, filtro), además de los de sigma. */
-export type MarkState = { isMarked: boolean }
+export type MarkState = { isMarked: boolean; isCollapsed: boolean }
 export type GraphSigma = Sigma<Attributes, Attributes, Attributes, MarkState, MarkState>
 
 const THEMES = {
@@ -31,14 +31,15 @@ export function stylesFor(theme: ThemeName) {
       size: { attribute: 'size' },
       color: { attribute: 'color' },
       image: { attribute: 'image', defaultValue: '' },
+      shape: { attribute: 'shape', defaultValue: 'circle' },
       opacity: { attribute: 'opacity', defaultValue: 1 },
       label: { attribute: 'label' },
       labelColor: c.label,
       labelSize: 12,
       labelBackgroundColor: c.halo,
       labelBackgroundPadding: 1,
-      // oculto (ocultar, aislar, filtros de F3a): estado `isHidden`, solo de la vista
-      visibility: { whenState: 'isHidden', then: 'hidden', else: 'visible' },
+      // oculto (ocultar, aislar, filtros de F3a): estado `isHidden`; dentro de una colección (F3b): `isCollapsed`
+      visibility: { whenState: 'isHidden', then: 'hidden', else: { whenState: 'isCollapsed', then: 'hidden', else: 'visible' } },
       // lo resaltado (F3a) no fuerza la etiqueta: pasa primero por la rejilla, que no deja que tape otro nodo
       labelVisibility: { whenState: 'isHovered', then: 'visible', else: 'auto' },
       // seleccionado: aro de acento; marcado (camino, búsqueda, filtro): aro `--warn`; con bookmark: aro de su
@@ -59,7 +60,7 @@ export function stylesFor(theme: ThemeName) {
     },
     edges: {
       // enlace seleccionado: acento; con color propio: ese color; si no, el neutro del tema
-      visibility: { whenState: 'isHidden', then: 'hidden', else: 'visible' },
+      visibility: { whenState: 'isHidden', then: 'hidden', else: { whenState: 'isCollapsed', then: 'hidden', else: 'visible' } },
       color: { whenState: 'isHighlighted', then: c.accent, else: { whenState: 'isMarked', then: c.mark, else: { attribute: 'color', defaultValue: c.edge } } },
       size: { whenState: 'isMarked', then: 3, else: { attribute: 'size', defaultValue: 1 } },
       head: { attribute: 'head', defaultValue: 'none' },
@@ -86,7 +87,8 @@ function buildSigma(container: HTMLElement, empty: Graph, theme: ThemeName, imag
     primitives: {
       edges: { extremities: [extremityArrow({ lengthRatio: 7, widthRatio: 5 })] },
       nodes: {
-        shapes: [sdfCircle()],
+        // cuadrado: nodo de colección (F3b-B5)
+        shapes: [sdfCircle(), sdfSquare()],
         variables: { image: { type: 'string', default: '' } },
         layers: [layerFill(), layerImage({ drawingMode: 'image', padding: 0.18, textureManager: tm })],
         label: { font: { family: 'Inter Variable, Inter, sans-serif', size: 12 } },
@@ -94,8 +96,8 @@ function buildSigma(container: HTMLElement, empty: Graph, theme: ThemeName, imag
     },
     styles: stylesFor(theme),
     // marcado de F3a (camino más corto, búsqueda, filtro): solo vista, como la selección
-    customNodeState: { isMarked: false },
-    customEdgeState: { isMarked: false },
+    customNodeState: { isMarked: false, isCollapsed: false },
+    customEdgeState: { isMarked: false, isCollapsed: false },
     settings: {
       // 1 unidad del grafo = 1 px a zoom 1: el mapa no depende del contenido y los nodos nuevos no reencuadran.
       autoRescale: false,

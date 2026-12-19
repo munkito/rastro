@@ -21,6 +21,10 @@ export interface ActiveViewlet {
 export interface Prefs {
   views?: CustomView[]
   viewlet?: ActiveViewlet | null
+  /** Filtros con nombre (F3b-B2): el borrador del diálogo tal cual. */
+  filters?: { name: string; filter: unknown }[]
+  /** Colecciones (F3b-B5): umbral y desagrupadas (claves `col:…` y entidades sacadas a mano `e:<id>`). */
+  collections?: { threshold: number; ungrouped: string[] }
   [key: string]: unknown
 }
 
@@ -29,11 +33,19 @@ export const MAX_NAME = 80
 const SAVE_DELAY_MS = 600
 
 let current: { graphId: string; data: Prefs } | null = null
+const loaded = new Set<(graphId: string, p: Prefs) => void>()
+/** Otros módulos (colecciones, filtros) leen su parte cuando llegan las preferencias del grafo, o en el acto si ya llegaron. */
+export function onPrefsLoaded(fn: (graphId: string, p: Prefs) => void): () => void {
+  loaded.add(fn)
+  if (current) fn(current.graphId, current.data)
+  return () => loaded.delete(fn)
+}
 let timer: ReturnType<typeof setTimeout> | null = null
 
 export async function loadPrefs(graphId: string): Promise<Prefs> {
   const r = await api<{ data: Prefs }>(`/graphs/${encodeURIComponent(graphId)}/prefs`)
   current = { graphId, data: r.data ?? {} }
+  for (const fn of loaded) fn(graphId, current.data)
   return current.data
 }
 

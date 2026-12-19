@@ -4,6 +4,18 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 
 ## [F3b] — en curso: escalar
 
+- **B5, colecciones** (`apps/web/src/features/collections`, ADR 0008): las entidades del mismo tipo con los mismos
+  vecinos (25 o más, configurable de 5 a 500) se ven como un nodo cuadrado «N × Tipo» con enlaces agregados; su panel
+  permite desagrupar del todo o en parte y se recuerda por grafo y usuario. Solo vista: no crea operaciones. «Ver
+  todo» deja fuera lo oculto y lo agrupado. Pruebas: cálculo (50.000 entidades en < 1,5 s), capa, almacén, panel,
+  llegada de entidades nuevas, deshacer y rehacer; capturas 07–09. Revisada por un agente separado (Sonnet, con
+  ui-ux-pro-max e impeccable): corregidos los tres P1 (ruta de teclado desde el detalle, foco al abrir, cerrar y
+  desagrupar, y «Seleccionar y sacar del grupo» con su efecto a la vista) y los P2 (orden natural, filtro sin
+  resultados, umbral con «Aplicar» y error, marcas obsoletas, «Marcar las visibles», textos más claros). Quedan como
+  P3: una acción «Volver a agrupar» en el aviso.
+- **B2, filtros guardados** (`analysis/savedFilters.ts`, `SavedFilters.tsx`): el diálogo de filtros guarda las
+  condiciones con nombre (50 como mucho) por grafo y usuario y las vuelve a cargar; lo que vuelve del servidor se
+  revisa antes de usarlo.
 - **B2 y B3, servidor** (0939ac8). Vistas guardadas por grafo y usuario (`graph_prefs`, migración 0007) y búsqueda
   global auditada con límite de 30 por minuto (`docs/api/F3b.md`). Las implementó un agente (Sonnet) con 61 pruebas;
   revisadas y pasadas de nuevo aquí.

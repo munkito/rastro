@@ -114,6 +114,9 @@ apps/web/src/
                         # (labelFit.ts: encuadre y separación para que se lean las etiquetas, también en el lienzo)
     metrics/            # F3b: métricas puras (grados, peso, PageRank, intermediación exacta ≤ 2.000 o con 200
                         # orígenes y semilla fija, Louvain repetible) y su Web Worker (runMetric)
+    collections/        # F3b: colecciones (ADR 0008). compute.ts (firma tipo + vecinos con sentido, umbral), layer.ts
+                        # (nodos `col:` y enlaces `cole:` en el grafo de graphology; miembros con estado `isCollapsed`),
+                        # store.ts (umbral, desagrupadas, panel; recálculo con 500 ms de espera) y CollectionPanel
     search/             # F3b: página «Buscar» (GET /api/search al enviar; resultados por caso · grafo, abren ?entity=)
     viewlets/           # F3b: «Ver por». scale.ts (valores → tamaño y color), store.ts (viewlet activo, cálculo sobre
                         # lo visible), prefs.ts (GET/PUT /graphs/{id}/prefs con espera de 600 ms) y la leyenda; el

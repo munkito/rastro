@@ -1026,6 +1026,26 @@
       "button": "Importar en un grafo nuevo",
       "file": "Fichero con el que crear el grafo",
       "create_error": "No se pudo crear el grafo para importar."
-    }
+    },
+    "group_image": "Imagen",
+    "export_image": "Exportar imagen…"
+  },
+  "imageexport": {
+    "title": "Exportar imagen",
+    "format": "Formato",
+    "png": "PNG (a doble resolución)",
+    "svg": "SVG (vectorial)",
+    "svg_too_big": "Hay {{count}} entidades visibles: un SVG con más de {{max}} no lo abre bien ningún visor. Saldrá en PNG.",
+    "scope": "Qué sale",
+    "scope_graph": "El grafo entero (sin mover tu vista)",
+    "scope_view": "Lo que se ve ahora",
+    "background": "Fondo",
+    "bg_print": "Claro, para imprimir",
+    "bg_current": "El del tema actual",
+    "legend": "Añadir leyenda",
+    "legend_type_one": "{{name}} · 1",
+    "legend_type_other": "{{name}} · {{count}}",
+    "audit_note": "Solo sale lo visible: lo oculto o filtrado se queda fuera. La exportación queda registrada en la auditoría.",
+    "confirm": "Exportar"
   }
 }

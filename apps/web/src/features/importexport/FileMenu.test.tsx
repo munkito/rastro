@@ -48,19 +48,19 @@ afterEach(() => {
 describe('menú «Archivo» por rol', () => {
   it('analista que puede escribir: importar y los tres formatos', async () => {
     render('analyst', false)
-    expect(await items()).toEqual(['Importar…', 'Exportar como .rastro…', 'Exportar como GraphML', 'Exportar como CSV'])
+    expect(await items()).toEqual(['Importar…', 'Exportar como .rastro…', 'Exportar como GraphML', 'Exportar como CSV', 'Exportar imagen…'])
   })
   it('administrador igual', async () => {
     render('admin', false)
-    expect(await items()).toHaveLength(4)
+    expect(await items()).toHaveLength(5)
   })
   it('analista en un grafo de solo lectura: solo exportar', async () => {
     render('analyst', true)
-    expect(await items()).toEqual(['Exportar como .rastro…', 'Exportar como GraphML', 'Exportar como CSV'])
+    expect(await items()).toEqual(['Exportar como .rastro…', 'Exportar como GraphML', 'Exportar como CSV', 'Exportar imagen…'])
   })
-  it.each(['viewer', 'auditor'] as const)('%s no tiene nada que hacer: no hay menú', (role) => {
+  it.each(['viewer', 'auditor'] as const)('%s solo saca la imagen (F4b-03)', async (role) => {
     render(role, true)
-    expect(screen.queryByRole('button', { name: 'Archivo' })).not.toBeInTheDocument()
+    expect(await items()).toEqual(['Exportar imagen…'])
   })
 })
 

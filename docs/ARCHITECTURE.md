@@ -20,6 +20,7 @@ plugins/<paquete>/
   icons/*.svg           # iconos propios (opcional)
   transforms/*.py       # transforms con @transform (opcional)
   formats/*.py          # importadores y exportadores con @importer / @exporter (opcional, ADR 0010)
+  reports/*.py          # generadores de informe con @report_writer (opcional, ADR 0012)
   tests/                # obligatorio: tests propios + cassettes respx
 ```
 
@@ -52,6 +53,9 @@ enabled_by_default: true       # false en las fuentes con licencia restringida
 - cada fuente declara `auth`, `docs_url`, `license` y `test_call`;
 - cada formato tiene id con el prefijo del paquete y extensiones, y lo declarado en `formats:` existe. Los formatos leen
   ficheros solo con `rastro_sdk.safe_io` (ZIP, XML con defusedxml, CSV y XLSX con topes);
+- cada informe tiene id con el prefijo del paquete, extensión y tipo MIME, y lo declarado en `reports:` existe. Un
+  generador recibe un `ReportData` congelado (caso, grafo, autor, fecha, imagen PNG ya limpia, clasificación, idioma
+  y alcance) y devuelve los bytes del documento; no abre red ni disco (`rastro_sdk.reports`, ADR 0012);
 - existe al menos un test por transform y todos pasan sin red (respx en modo estricto);
 - ningún fichero pasa de 550 líneas.
 
@@ -173,6 +177,7 @@ Volúmenes: `pgdata` y `evidence`. Límites de memoria pensados para el PC de re
 | Paquetes → núcleo | Código de terceros | En el MVP solo hay paquetes propios (`core`). Los paquetes de terceros llegan en F6 con firma opcional; hasta entonces no se instala código externo |
 | Secretos | Fuga de claves | AES-256-GCM con clave maestra en variable de entorno; las claves nunca salen en logs, errores, procedencia ni respuestas de API (solo los últimos 4 caracteres) |
 | Ficheros importados | ZIP bomba, rutas con `..`, XXE, hojas enormes, fórmulas | 50 MiB por fichero (Caddy y la API, contado al leer); ZIP con topes de ficheros, tamaño total y proporción comprobados al descomprimir, sin rutas ni enlaces (en un XLSX, en **todas** sus partes, se llamen como se llamen: openpyxl las busca por `[Content_Types].xml`); XML sin DTD ni entidades (defusedxml); CSV/XLSX con topes de filas, columnas y celda; un importador para al pasar de `MAX_PARSED_ENTITIES`/`MAX_PARSED_LINKS` (SDK), antes de llenar la memoria; análisis en el worker con 5 min como mucho; todo valida como una edición manual; el CSV exportado neutraliza fórmulas; nada del fichero se ejecuta ni se sirve |
+| Informes e imagen (F4b) | HTML/CSS o rutas `file://` en un valor que el motor del PDF resuelva, PNG malicioso o gigante, documento de un grafo enorme | WeasyPrint con un `URLFetcher` que solo admite `data:` (ni red ni disco) y plantilla Jinja con autoescape; el texto del usuario nunca va dentro del CSS (cabecera y pie como elementos «running»); caracteres de control fuera y celdas de 2.000 caracteres como mucho; el PNG del navegador: 20 MiB y 8.000 × 8.000 px como mucho (28 MiB de cuerpo en Caddy y la API), Pillow lo valida antes de descomprimir y lo recodifica; 2.000 entidades por informe, 300 s por generación, una a la vez por usuario, en el worker; el fichero se descarga una vez y se borra (24 h como mucho). La imagen la dibuja el navegador desde la escena (sin WebGL): todo valor sale escapado en el SVG y solo iconos `data:` del catálogo |
 | Datos personales | Uso sin base jurídica | `personal_data=true` bloquea transforms sin base válida; auditoría de cada ejecución |
 
 ## 6. Límites del código

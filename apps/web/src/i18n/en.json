@@ -1026,6 +1026,26 @@
       "button": "Import into a new graph",
       "file": "File to create the graph from",
       "create_error": "The graph to import into could not be created."
-    }
+    },
+    "group_image": "Image",
+    "export_image": "Export image…"
+  },
+  "imageexport": {
+    "title": "Export image",
+    "format": "Format",
+    "png": "PNG (double resolution)",
+    "svg": "SVG (vector)",
+    "svg_too_big": "There are {{count}} visible entities: an SVG with more than {{max}} does not open well in any viewer. It will be exported as PNG.",
+    "scope": "What to include",
+    "scope_graph": "The whole graph (without moving your view)",
+    "scope_view": "What is visible now",
+    "background": "Background",
+    "bg_print": "Light, for printing",
+    "bg_current": "The current theme",
+    "legend": "Add a legend",
+    "legend_type_one": "{{name}} · 1",
+    "legend_type_other": "{{name}} · {{count}}",
+    "audit_note": "Only what is visible is exported: hidden or filtered items are left out. The export is recorded in the audit log.",
+    "confirm": "Export"
   }
 }

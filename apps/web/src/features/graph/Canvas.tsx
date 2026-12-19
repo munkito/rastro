@@ -3,6 +3,7 @@ import type { MutableRefObject } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useTheme } from '@/app/theme'
 import { cn } from '@/ui/cn'
+import { setActiveSigma } from './activeSigma'
 import { installE2eHook } from './e2eHook'
 import { bindInteractions } from './interactions'
 import type { Overlay } from './interactions'
@@ -87,6 +88,7 @@ export function Canvas({
       setPosition: (n, p) => void useGraphStore.getState().moveNode(n, p.x, p.y),
     })
     sigmaRef.current = sigma
+    setActiveSigma(sigma)
     performance.mark('rastro:sigma')
     const frame = (b: Box, duration: number) => {
       const { width, height } = sigma.getDimensions()
@@ -245,6 +247,7 @@ export function Canvas({
       unbind()
       unprobe()
       ro.disconnect()
+      setActiveSigma(null)
       sigma.kill()
       sigmaRef.current = null
       apiRef.current = null

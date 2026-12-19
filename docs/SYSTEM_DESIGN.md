@@ -99,6 +99,22 @@ había y con las etiquetas separadas; sus movimientos no entran en deshacer, mod
 apila en deshacer la inversa de las operaciones que ocupó. Exige base jurídica
 válida en el caso, como un transform. Contrato en `docs/api/F4a.md`; decisiones en ADR 0010 y 0011.
 
+### 2.9 Imagen e informes (F4b)
+
+**Imagen.** La dibuja el navegador (`features/imageexport/`): `collect.ts` lee de sigma lo visible (lo oculto,
+filtrado o plegado en una colección se queda fuera) con la cámara del usuario («lo que se ve») o con la de reposo
+(«grafo entero», sin mover la del usuario); `scene.ts` lo encuadra y escala (PNG a 2×, como mucho 8.000 px por lado;
+etiquetas hasta 2.000 entidades); `svg.ts` y `png.ts` (Canvas 2D aparte, no WebGL) la pintan. Leyenda opcional: la del
+«Ver por» activo o los tipos presentes. Antes de descargar se anuncia en `POST /api/graphs/{id}/image-exports`
+(`graph.export_image`); si falla, no hay descarga. Un SVG con más de 5.000 entidades visibles no se ofrece.
+
+**Informe.** `POST /api/graphs/{id}/reports` comprueba rol (`analyst`/`admin`), base jurídica, el tope de 2.000
+entidades y la imagen (Pillow), y deja el pedido en `report_jobs`. El worker (`run_report`) vuelve a comprobar base
+jurídica y tope, reúne los datos (`core/reports/gather.py`, la misma consulta que la exportación) y llama al plugin
+del formato en un hilo (300 s como mucho). El fichero se descarga una vez (`GET /api/reports/{id}/file`, auditado
+como `graph.report` con su SHA-256) y se borra; a las 24 h se borra lo que quede. Contrato en `docs/api/F4b.md`;
+decisión en ADR 0012.
+
 ## 3. Datos (PostgreSQL)
 
 | Tabla | Campos clave | Notas |
@@ -125,6 +141,7 @@ válida en el caso, como un transform. Contrato en `docs/api/F4a.md`; decisiones
 Las cuotas (F2-07) son contadores en Redis por ámbito y por día o mes de calendario UTC (`quota:<ámbito>:d:AAAAMMDD`), con caducidad; se comprueban y suman en un solo paso (script Lua), así que un lote que no cabe no gasta nada.
 | `graph_prefs` | graph_id, user_id, data (JSONB ≤ 64 KiB), updated_at | F3b. Filtros, vistas, viewlet y colecciones de cada usuario en cada grafo; no son operaciones ni se auditan. PK (graph_id, user_id); en cascada con el grafo y el usuario |
 | `import_jobs` | id, graph_id, user_id, username, format_id, filename, size, sha256, data (bytea), status, mapping, options, summary, progress, error, seq_from, seq_to, created_at, finished_at | F4a. El fichero subido vive aquí hasta que la importación acaba (24 h como mucho); `seq_from`/`seq_to` son las operaciones que ocupó. En cascada con el grafo |
+| `report_jobs` | id, graph_id, user_id, username, format_id, scope, entity_ids, lang, classification, image (bytea), status, progress, entities, error, file (bytea), size, sha256, info, created_at, finished_at, downloaded_at | F4b. Un informe por pedido: la imagen se borra al generarlo y el fichero al descargarlo (24 h como mucho). En cascada con el grafo |
 | `import_templates` | id, user_id, name, columns, mapping, updated_at | F4a. Plantillas de mapeo del asistente, 50 por usuario, nombre único por usuario |
 | `audit_log` | id, at, actor, actor_kind, action, case_id, target, details (JSONB) | Append-only: rol de BD sin UPDATE/DELETE y trigger que los rechaza |
 

@@ -4,6 +4,7 @@ import { create } from 'zustand'
 interface ImportExportState {
   importOpen: boolean
   exportOpen: boolean
+  imageOpen: boolean
   exporting: boolean
   exportError: unknown
   /** Nombre del último fichero descargado, para el aviso. */
@@ -14,6 +15,7 @@ interface ImportExportState {
 export const useImportExport = create<ImportExportState>((set) => ({
   importOpen: false,
   exportOpen: false,
+  imageOpen: false,
   exporting: false,
   exportError: null,
   exportDone: null,

@@ -6,7 +6,7 @@ import { useGraphStore } from '../graph/store'
 import { runExport } from './exporting'
 import { useImportExport } from './store'
 
-/** Menú «Archivo»: Importar (si se puede escribir en el grafo) y Exportar (analistas y administradores). */
+/** Menú «Archivo»: Importar (si se puede escribir), Exportar (analistas y administradores) e Imagen (todos). */
 export function FileMenu({ graphId }: { graphId: string }) {
   const { t } = useTranslation()
   const role = useMe().data?.role
@@ -32,6 +32,11 @@ export function FileMenu({ graphId }: { graphId: string }) {
       ],
     })
   }
-  if (!groups.length) return null
+  // la imagen la saca quien ve el grafo, también un lector o un auditor (F4b-03)
+  groups.push({
+    key: 'image',
+    label: t('importexport.group_image'),
+    items: [{ kind: 'item', key: 'image', label: t('importexport.export_image'), onSelect: () => set({ imageOpen: true }) }],
+  })
   return <MenuButton label={t('importexport.menu')} icon={<File size={16} strokeWidth={1.75} aria-hidden />} groups={groups} />
 }

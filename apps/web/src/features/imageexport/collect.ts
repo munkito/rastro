@@ -1,0 +1,52 @@
+import type { GraphSigma } from '../graph/sigmaConfig'
+import type { RawEdge, RawScene, SceneNode, ImageScope } from './scene'
+
+/** Cámara de reposo (1 unidad del grafo = 1 px): «grafo entero» se mide con ella sin mover la del usuario. */
+const REST = { x: 0.5, y: 0.5, ratio: 1, angle: 0 }
+
+export interface Collected {
+  raw: Omit<RawScene, 'legend'>
+  viewport: { width: number; height: number }
+  /** Tipo de cada entidad visible, para la leyenda. */
+  typeIds: string[]
+}
+
+/**
+ * Lee de sigma lo que se ve ahora (lo oculto, filtrado o plegado en una colección se queda fuera), con
+ * sus posiciones en px: con la cámara del usuario («lo que se ve») o con la de reposo («grafo entero»).
+ */
+export function collectFromSigma(sigma: GraphSigma, scope: ImageScope, typeOf: (id: string) => string | undefined): Collected {
+  const g = sigma.getGraph()
+  const override = scope === 'graph' ? { cameraState: REST } : undefined
+  const ratio = scope === 'graph' ? 1 : sigma.getCamera().getState().ratio
+  const nodes: SceneNode[] = []
+  const typeIds: string[] = []
+  const shown = new Set<string>()
+  g.forEachNode((id, a) => {
+    const d = sigma.getNodeDisplayData(id)
+    if (!d || d.visibility === 'hidden') return
+    const p = sigma.graphToViewport({ x: a.x as number, y: a.y as number }, override)
+    shown.add(id)
+    const ty = typeOf(id)
+    if (ty) typeIds.push(ty)
+    nodes.push({
+      id,
+      x: p.x,
+      y: p.y,
+      r: sigma.scaleSize(d.size, ratio),
+      color: d.color,
+      label: d.label ?? '',
+      icon: typeof a.image === 'string' ? a.image : '',
+      opacity: d.opacity ?? 1,
+      ...(typeof a.ring === 'string' ? { ring: a.ring } : {}),
+    })
+  })
+  const edges: RawEdge[] = []
+  g.forEachEdge((id, a, source, target) => {
+    if (!shown.has(source) || !shown.has(target)) return
+    const d = sigma.getEdgeDisplayData(id)
+    if (!d || d.visibility === 'hidden') return
+    edges.push({ source, target, color: d.color, width: d.size, head: a.head === 'arrow', tail: a.tail === 'arrow' })
+  })
+  return { raw: { nodes, edges }, viewport: sigma.getDimensions(), typeIds }
+}

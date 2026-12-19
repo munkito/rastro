@@ -1,5 +1,8 @@
 name: CI
 
+# Rápida (≈3-4 min): lint, tipos, contratos, migraciones y pruebas unitarias. Las adversariales
+# (API + worker) van en full.yml, de noche y a mano; antes de cerrar una fase, `scripts/check_full.sh`.
+
 on:
   push:
     branches: [main]
@@ -63,46 +66,6 @@ jobs:
         run: uv run alembic upgrade head && uv run alembic downgrade base && uv run alembic upgrade head && uv run alembic check
       - name: Tests
         run: uv run pytest -q
-      - name: Pruebas adversariales (API en marcha)
-        env:
-          DATABASE_URL: ${{ env.TEST_DATABASE_URL }}
-          REDIS_URL: redis://localhost:56379/2
-          RASTRO_MASTER_KEY: a2tra2tra2tra2tra2tra2tra2tra2tra2tra2tra2s=
-          RASTRO_BOOTSTRAP_ADMIN_USER: root
-          RASTRO_BOOTSTRAP_ADMIN_PASSWORD: root-password-123
-          RASTRO_TEST_ADMIN_USER: root
-          RASTRO_TEST_ADMIN_PASSWORD: root-password-123
-          RASTRO_PLUGINS_DIR: ${{ github.workspace }}/plugins
-          # El worker solo puede salir al DoH de pruebas local: nada de Internet en la CI.
-          RASTRO_EGRESS_ALLOW: 127.0.0.1/32
-          RASTRO_TEST_DOH: http://127.0.0.1:8053/dns-query
-        run: |
-          # BD limpia sin TRUNCATE: graph_ops es append-only y su trigger rechaza
-          # el TRUNCATE en cascada. Se recrea el esquema y se vuelve a migrar.
-          docker exec $(docker ps -qf ancestor=postgres:16-alpine) \
-            psql -U rastro -qc "DROP SCHEMA public CASCADE; CREATE SCHEMA public"
-          (cd apps/api && ../../.venv/bin/alembic upgrade head)
-          # El servidor se lanza con el Python del venv, no con `uv run`: un uv vivo
-          # bloquea la limpieza de la caché de setup-uv al final del job.
-          (cd apps/api && exec ../../.venv/bin/uvicorn rastro_api.main:app --port 8000) &
-          echo $! > "$RUNNER_TEMP/api.pid"
-          # Worker arq (ejecuta los transforms) y resolvedor DoH con respuestas fijas.
-          (cd apps/worker && exec ../../.venv/bin/arq rastro_worker.main.WorkerSettings) &
-          echo $! > "$RUNNER_TEMP/worker.pid"
-          .venv/bin/python -I apps/api/tests_adversarial/doh_stub.py 8053 &
-          echo $! > "$RUNNER_TEMP/doh.pid"
-          for i in $(seq 1 30); do curl -sf localhost:8000/api/health && break; sleep 1; done
-          for i in $(seq 1 30); do curl -sf "localhost:8053/dns-query?name=a.example&type=A" >/dev/null && break; sleep 1; done
-          .venv/bin/pytest -q -p no:cacheprovider -c apps/api/tests_adversarial/pytest.ini apps/api/tests_adversarial
-      - name: Parar la API, el worker y el DoH de pruebas
-        if: always()
-        run: |
-          for p in api worker doh; do
-            if [ -f "$RUNNER_TEMP/$p.pid" ]; then kill "$(cat "$RUNNER_TEMP/$p.pid")" 2>/dev/null || true; fi
-          done
-          pkill -f "uvicorn rastro_api.main:app" || true
-          pkill -f "arq rastro_worker.main.WorkerSettings" || true
-          pkill -f "doh_stub.py" || true
 
   web:
     runs-on: ubuntu-latest

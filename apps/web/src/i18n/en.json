@@ -525,13 +525,15 @@
     },
     "provenance": {
       "title": "Provenance",
-      "empty": "No provenance: this entity was created by hand. Entities added by transforms (F2) will show where they come from here.",
+      "empty": "No provenance: this entity was created by hand.",
       "manual": "Manual",
       "source": "Source",
       "date": "Date",
       "author": "Author",
       "copy": "Copy the SHA-256",
-      "empty_link": "No provenance: this link was created by hand. Links added by transforms (F2) will show where they come from here."
+      "empty_link": "No provenance: this link was created by hand.",
+      "more_one": "Show {{count}} earlier source",
+      "more_other": "Show {{count}} earlier sources"
     },
     "list": {
       "title": "Entity list",

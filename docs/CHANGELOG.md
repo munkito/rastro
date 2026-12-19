@@ -59,6 +59,15 @@ porque F2 toca peticiones salientes, claves y datos personales. Riesgo aceptado:
 pruebas adversariales (SSRF, secretos, permisos, WebSocket), sin revisión independiente del código. Queda pendiente
 sobre `2651e4f..HEAD`, antes de cualquier despliegue.
 
+**Tras el cierre** (19/12/2026):
+- Procedencia visible sin desplazar: va justo debajo del valor (entidad) o de los extremos (enlace). La más reciente
+  se ve y las anteriores quedan plegadas. Revisión independiente (Sonnet, leyendo el código contra DESIGN_SYSTEM; no
+  llegó a invocar las skills `ui-ux-pro-max` ni `impeccable`): 5 hallazgos, todos corregidos (docs, foco con
+  desplazamiento, chevron del desplegable, sangrado y textos).
+- CI, opción 2 aprobada por el usuario: `ci.yml` ligera en cada push; `full.yml` con las adversariales (API, worker arq
+  y DoH local de respuestas fijas, sin Internet) cada noche y a mano; `scripts/check_full.sh` en local, obligatorio
+  antes de cerrar fase (unitarias 1155, web 309, adversariales 1560 y E2E 15, todo en verde).
+
 ### B4 Interfaz (18/12/2026)
 
 - Menú contextual de transforms: clic derecho en una entidad, `Mayús+F10` o tecla de menú. Muestra los transforms aplicables

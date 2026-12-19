@@ -123,6 +123,22 @@ describe('panel de detalle', () => {
     expect(screen.getByText(/Sin procedencia/)).toBeInTheDocument()
   })
 
+  it('la procedencia va antes que las propiedades y pliega las aportaciones antiguas', async () => {
+    const old = { transform_id: 'core.dns.domain_to_ipv4', executed_at: '2026-12-01T10:00:00Z' }
+    const recent = { transform_id: 'core.ripestat.ip_to_as', executed_at: '2026-12-10T10:00:00Z' }
+    await open(false, { provenance: [old, recent] })
+    st().select(['p'])
+    render(<DetailPanel />)
+    const prov = screen.getByRole('region', { name: 'Procedencia' })
+    const props = screen.getByRole('region', { name: 'Propiedades' })
+    expect(prov.compareDocumentPosition(props) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    // la más reciente, a la vista; la antigua, dentro del desplegable cerrado
+    expect(screen.getByText('core.ripestat.ip_to_as')).toBeVisible()
+    const more = screen.getByText('Ver 1 procedencia anterior')
+    expect(more.closest('details')).not.toHaveAttribute('open')
+    expect(more.closest('details')).toContainElement(screen.getByText('core.dns.domain_to_ipv4'))
+  })
+
   it('detalle de un enlace: edita etiqueta, dirección, estilo y grosor con update_link', async () => {
     const server = await open()
     st().selectLinks(['l1'])

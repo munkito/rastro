@@ -525,13 +525,15 @@
     },
     "provenance": {
       "title": "Procedencia",
-      "empty": "Sin procedencia: esta entidad se creó a mano. Las que traen los transforms (F2) mostrarán aquí de dónde vienen.",
+      "empty": "Sin procedencia: esta entidad se creó a mano.",
       "manual": "Manual",
       "source": "Fuente",
       "date": "Fecha",
       "author": "Autor",
       "copy": "Copiar el SHA-256",
-      "empty_link": "Sin procedencia: este enlace se creó a mano. Los enlaces que añadan las transformaciones (F2) mostrarán aquí de dónde vienen."
+      "empty_link": "Sin procedencia: este enlace se creó a mano.",
+      "more_one": "Ver {{count}} procedencia anterior",
+      "more_other": "Ver {{count}} procedencias anteriores"
     },
     "list": {
       "title": "Lista de entidades",

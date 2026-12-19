@@ -43,6 +43,10 @@ export function EntityDetail({ entity: e }: { entity: Entity }) {
         }
         onCommit={(v) => set({ value: v as string })}
       />
+      {/* La procedencia va arriba: es lo que se consulta al revisar una entidad (F2, «procedencia visible») */}
+      <Section title={t('graph.provenance.title')}>
+        <Provenance items={e.provenance} />
+      </Section>
       <Button
         className="self-start"
         disabled={readOnly}
@@ -69,9 +73,6 @@ export function EntityDetail({ entity: e }: { entity: Entity }) {
       </Section>
       <Section title={t('graph.detail.note')}>
         <NoteEditor note={e.note} disabled={readOnly} onSave={(note) => set({ note })} />
-      </Section>
-      <Section title={t('graph.provenance.title')}>
-        <Provenance items={e.provenance} />
       </Section>
       {(e.created_by || e.created_at) && (
         <p className="text-12 text-ink-2">

@@ -1,0 +1,64 @@
+#!/usr/bin/env bash
+# Comprobación completa, obligatoria antes de cerrar cada fase (la CI de cada push es la ligera).
+#
+#   1. Calidad y pruebas unitarias: ruff, mypy, import-linter, tamaño de ficheros, contratos, pytest.
+#   2. Web: lint, tipos, vitest y build.
+#   3. Adversariales: API + worker + DoH de pruebas en este equipo, contra la BD y Redis de prueba
+#      (:55432 y :56379, ver CLAUDE.md), igual que .github/workflows/full.yml.
+#   4. E2E de Playwright contra la pila Docker en marcha (https://localhost), con el admin de .env.
+#
+# Uso: scripts/check_full.sh          (todo)
+#      SKIP_E2E=1 scripts/check_full.sh
+# Las credenciales de .env se leen sin imprimirse.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+ROOT=$PWD
+step() { printf '\n== %s ==\n' "$*"; }
+
+step "1. Calidad y pruebas unitarias"
+uv run ruff check . && uv run ruff format --check .
+uv run mypy apps/api/rastro_api apps/worker/rastro_worker packages/sdk-python/rastro_sdk scripts
+uv run lint-imports
+uv run python scripts/check_file_size.py
+uv run rastro-sdk verify plugins/core
+uv run python packages/schema/gen_ts.py --check
+uv run pytest -q packages plugins
+uv run pytest -q
+
+step "2. Web"
+(cd apps/web && npm run -s lint && npm run -s typecheck && npx vitest run && npm run -s build)
+
+step "3. Adversariales (API + worker + DoH local)"
+for port in 8000 8053; do
+  if ss -ltn | grep -q ":$port "; then echo "El puerto $port está ocupado: libéralo antes." >&2; exit 1; fi
+done
+PIDS=()
+cleanup() { for p in "${PIDS[@]:-}"; do kill "$p" 2>/dev/null || true; done; }
+trap cleanup EXIT
+export DATABASE_URL=postgresql+asyncpg://rastro:test@localhost:55432/rastro
+export REDIS_URL=redis://localhost:56379/2
+export RASTRO_MASTER_KEY=a2tra2tra2tra2tra2tra2tra2tra2tra2tra2tra2s=   # solo para la BD de prueba
+export RASTRO_BOOTSTRAP_ADMIN_USER=root RASTRO_BOOTSTRAP_ADMIN_PASSWORD=root-password-123
+export RASTRO_TEST_ADMIN_USER=root RASTRO_TEST_ADMIN_PASSWORD=root-password-123
+export RASTRO_PLUGINS_DIR=$ROOT/plugins RASTRO_EGRESS_ALLOW=127.0.0.1/32
+export RASTRO_TEST_DOH=http://127.0.0.1:8053/dns-query
+docker exec rastro-testpg psql -U rastro -qc "DROP SCHEMA public CASCADE; CREATE SCHEMA public" 2>/dev/null
+(cd apps/api && ../../.venv/bin/alembic upgrade head)
+LOGS=$(mktemp -d)
+(cd apps/api && exec ../../.venv/bin/uvicorn rastro_api.main:app --port 8000 >"$LOGS/api.log" 2>&1) & PIDS+=($!)
+(cd apps/worker && exec ../../.venv/bin/arq rastro_worker.main.WorkerSettings >"$LOGS/worker.log" 2>&1) & PIDS+=($!)
+.venv/bin/python -I apps/api/tests_adversarial/doh_stub.py 8053 & PIDS+=($!)
+for _ in $(seq 1 30); do curl -sf localhost:8000/api/health >/dev/null && break; sleep 1; done
+RASTRO_TEST_BASE_URL=http://localhost:8000 .venv/bin/pytest -q -p no:cacheprovider \
+  -c apps/api/tests_adversarial/pytest.ini apps/api/tests_adversarial
+cleanup; PIDS=()
+for v in DATABASE_URL REDIS_URL RASTRO_MASTER_KEY RASTRO_BOOTSTRAP_ADMIN_USER RASTRO_BOOTSTRAP_ADMIN_PASSWORD \
+  RASTRO_TEST_ADMIN_USER RASTRO_TEST_ADMIN_PASSWORD RASTRO_PLUGINS_DIR RASTRO_EGRESS_ALLOW RASTRO_TEST_DOH; do unset "$v"; done
+
+if [ "${SKIP_E2E:-}" != 1 ]; then
+  step "4. E2E (pila Docker en marcha)"
+  set -a; . ./.env; set +a
+  (cd apps/web && RASTRO_E2E_USER="$RASTRO_BOOTSTRAP_ADMIN_USER" RASTRO_E2E_PASSWORD="$RASTRO_BOOTSTRAP_ADMIN_PASSWORD" \
+    npx playwright test -c e2e/playwright.config.ts --trace off)
+fi
+step "Todo en verde"

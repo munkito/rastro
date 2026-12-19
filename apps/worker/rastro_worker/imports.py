@@ -12,6 +12,7 @@ from typing import Any
 
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import undefer
 
 from rastro_api.core.audit.log import record
 from rastro_api.core.graph.model import MAX_ENTITIES_PER_GRAPH, MAX_LINKS_PER_GRAPH, ts
@@ -111,7 +112,9 @@ async def _parse(ctx: dict[str, Any], job: ImportJob) -> ParsedGraph:
 async def _run(ctx: dict[str, Any], job_id: uuid.UUID) -> str:
     redis = ctx["redis"]
     async with AsyncSession(get_engine(), expire_on_commit=False) as db:
-        job = await db.get(ImportJob, job_id, with_for_update=True)
+        job = await db.get(
+            ImportJob, job_id, with_for_update=True, options=[undefer(ImportJob.data)]
+        )
         if job is None or job.status != "queued" or job.data is None:
             return "skipped"
         job.status = "running"
@@ -149,6 +152,12 @@ async def _run(ctx: dict[str, Any], job_id: uuid.UUID) -> str:
         log.warning("import.rejected", import_id=str(job_id), error=type(exc).__name__)
         await _finish(
             job_id, "error", error="El grafo no admite la importación (cupo o datos no válidos)"
+        )
+        return "error"
+    except Exception as exc:  # sin esto, la importación quedaría «en curso» y bloquearía el grafo
+        log.exception("import.apply_failed", import_id=str(job_id))
+        await _finish(
+            job_id, "error", error=f"No se pudo aplicar la importación ({type(exc).__name__})"
         )
         return "error"
     try:

@@ -136,3 +136,8 @@ def test_clean_text_quita_controles_y_recorta() -> None:
     assert clean_text("x" * 10, limit=4) == "xxx…"
     assert clean_text(None) == ""
     assert clean_text(12.5) == "12.5"
+
+
+def test_clean_text_quita_no_caracteres_xml() -> None:
+    assert clean_text("a\ufffeb\uffffc\ud800d\udfffe") == "abcde"
+    assert clean_text("ñ€😀") == "ñ€😀"

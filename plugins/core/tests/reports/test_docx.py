@@ -77,3 +77,10 @@ def test_valor_hostil_sale_como_texto(value: str) -> None:
 def test_peso_solo_en_tablas_con_peso() -> None:
     text = all_text(SPEC.write(report()))
     assert text.count("Peso") == 1  # la tabla de IPv4 (todo 0) va sin columna de peso
+
+
+@pytest.mark.parametrize("bad", ["\ufffe", "\uffff", "\ud800"])
+def test_no_caracteres_xml_no_rompen_el_docx(bad: str) -> None:
+    g = sample_graph([ent("x", "rastro.Phrase", f"a{bad}b", note=f"n{bad}")])
+    data = SPEC.write(report(graph=g, image_png=None, author=f"yo{bad}"))
+    assert "ab" in all_text(data)

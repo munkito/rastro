@@ -2,6 +2,22 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 
+## F3a — todas las etiquetas legibles al distribuir (19/12/2026)
+
+Criterio: con ≤ 50 entidades en un lienzo de 1440×900, tras cualquier distribución y su encuadre,
+todas las etiquetas sin solapes; los nodos de un camino, siempre con etiqueta. Revisión independiente (Sonnet,
+`ui-ux-pro-max` e `impeccable`): 3 P1 y 4 P2, corregidos.
+
+- `analysis/labelFit.ts`: la cuenta del encuadre (la misma en el lienzo y en las distribuciones) y una separación que
+  deja sitio a cada etiqueta a la escala con que se verá; orgánico y circular se empaquetan cerca de zoom 1. Con un
+  presupuesto de trabajo fijo (repetible) y hasta 2.000 nodos. Prueba del criterio en `labelFit.test.ts`.
+- Jerárquico y ortogonal: dirección «Automática» (por defecto), hacia abajo o hacia la derecha según cuál se vea más
+  grande (las dos solo hasta 500 nodos).
+- La rejilla de etiquetas ofrece más candidatas por celda (tope 60) y decide por solapes; lo resaltado se pinta
+  siempre. En grafos de hasta 2.000 nodos, las etiquetas no dependen del tamaño del icono.
+- El encuadre deja libre la franja de los avisos y se repite al cambiar el ancho del lienzo si no se había movido.
+- Límite conocido: unas 50 etiquetas de ~25 caracteres no caben en un lienzo de 840 px; ahí se ven las que caben.
+
 ## F3a — arreglo de las distribuciones y las etiquetas (19/12/2026)
 
 Defectos vistos en la captura del camino sobre el jerárquico; revisión independiente (Sonnet, `ui-ux-pro-max` e

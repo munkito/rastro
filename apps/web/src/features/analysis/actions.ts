@@ -113,14 +113,23 @@ export interface LayoutState {
 }
 export const useLayoutStore = create<LayoutState>(() => ({ job: null, error: null, last: null }))
 
+/** Tamaño útil del lienzo (sin la franja de los avisos), para que la distribución deje sitio a las etiquetas. */
+function canvasView(): { width: number; height: number } {
+  const r = document.querySelector('[data-graph-canvas]')?.getBoundingClientRect()
+  const st = document.querySelector('[data-analysis-status]')?.getBoundingClientRect()
+  const inset = st && st.height > 0 ? st.height + 24 : 0
+  return r && r.width > 0 && r.height > 0 ? { width: r.width, height: Math.max(r.height - inset, r.height / 2) } : { width: 1200, height: 800 }
+}
+
 /** Distribuye la selección (si hay 2 o más) o todo lo visible. Un layout a la vez. */
+
 export async function layout(kind: LayoutKind, direction?: Direction): Promise<void> {
   const st = graph()
   const m = model()
   if (!m || !st.engine || st.readOnly || useLayoutStore.getState().job) return
   const sel = st.selection.length >= 2 ? st.selection : null
   const { nodes, edges } = layoutInput(m, sel, useViewStore.getState().hidden)
-  const job = runLayout({ kind, nodes, edges, direction }, (done) => {
+  const job = runLayout({ kind, nodes, edges, direction, view: canvasView() }, (done) => {
     const j = useLayoutStore.getState().job
     if (j) useLayoutStore.setState({ job: { ...j, done } })
   })

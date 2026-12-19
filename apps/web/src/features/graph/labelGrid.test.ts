@@ -140,7 +140,7 @@ describe('UnboundedLabelGrid sin solapes', () => {
 })
 
 describe('UnboundedLabelGrid con resaltados', () => {
-  it('la etiqueta de un resaltado puede tapar el icono de uno normal, pero no el de otro resaltado', () => {
+  it('lo resaltado lleva siempre etiqueta (un camino se lee entero) y tapa a lo normal', () => {
     const marked = new Set(['m1', 'm2'])
     const g = new UnboundedLabelGrid(() => 300, () => marked)
     g.resizeAndClear({ width: 800, height: 600 }, 120)
@@ -153,7 +153,7 @@ describe('UnboundedLabelGrid con resaltados', () => {
     const shown = g.getLabelsToDisplay(1, 0.35, { x1: -50, y1: 0, x2: 800, y2: 600 })
     expect(shown).toContain('m1')
     expect(shown).not.toContain('normal')
-    expect(shown).not.toContain('m3')
+    expect(shown).toContain('m3')
     expect(shown).toContain('m2')
   })
 })

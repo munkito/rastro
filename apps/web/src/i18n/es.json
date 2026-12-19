@@ -751,7 +751,8 @@
       "done_other": "{{count}} entidades colocadas. Ctrl+Z lo deshace.",
       "error_too_big": "Demasiadas entidades para este layout: selecciona una parte (hasta 5.000).",
       "error_failed": "No se pudo calcular el layout.",
-      "direction_hint": "Solo para jerárquico y ortogonal"
+      "direction_hint": "Solo para jerárquico y ortogonal",
+      "dir_auto": "Automática"
     },
     "reason": {
       "need_one": "Selecciona al menos una entidad",

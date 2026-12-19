@@ -90,7 +90,7 @@ export function AnalysisMenu({ onFocusSelection }: { onFocusSelection: () => voi
 }
 
 const KINDS: LayoutKind[] = ['organic', 'hierarchical', 'orthogonal', 'circular', 'block']
-const DIRS: Direction[] = ['DOWN', 'UP', 'RIGHT', 'LEFT']
+const DIRS: Direction[] = ['AUTO', 'DOWN', 'UP', 'RIGHT', 'LEFT']
 
 /** Menú «Distribuir»: layouts sobre la selección (2 o más) o sobre todo lo visible (F3a-07). */
 export function LayoutMenu() {

@@ -13,6 +13,7 @@ import { OverlayView } from './OverlayView'
 import { createSigma, stylesFor, type GraphSigma } from './sigmaConfig'
 import { useViewStates } from '../analysis/useViewStates'
 import { boxWidth, NODE_BOX } from '@/features/analysis/layouts'
+import { fitBox, type Placed } from '@/features/analysis/labelFit'
 import type { ThemeName } from './sigmaConfig'
 import { useGraphStore } from './store'
 import type { Pt } from './sync/spatial'
@@ -91,10 +92,19 @@ export function Canvas({
       const ratio = spread === 0 ? 1 : Math.min(20, Math.max(0.05, spread * FIT_MARGIN, 0.25))
       void sigma.getCamera().animate({ x: mid.x, y: mid.y, ratio }, { duration })
     }
+    let fitted: { x: number; y: number; ratio: number } | null = null
     const fit = () => {
-      const b = bounds(sigma)
-      if (!b) return void sigma.getCamera().setState(HOME)
-      frame(b, 0)
+      const pts: Placed[] = []
+      sigma.getGraph().forEachNode((_, a) => pts.push({ x: a.x as number, y: a.y as number, label: String(a.label ?? '') }))
+      if (!pts.length) return void sigma.getCamera().setState(HOME)
+      // la misma cuenta que usan las distribuciones para dejar sitio a las etiquetas, sin contar la franja
+      // de abajo que ocupan los avisos del análisis (si no, tapan nodos del propio camino)
+      const dims = sigma.getDimensions()
+      const inset = statusInset(el)
+      const f = fitBox(pts, { width: dims.width, height: Math.max(dims.height - inset, dims.height / 2) })
+      const mid = sigma.graphToFramedGraph({ x: f.cx, y: f.cy - (inset / 2) * f.ratio })
+      sigma.getCamera().setState({ x: mid.x, y: mid.y, ratio: f.ratio, angle: 0 })
+      fitted = sigma.getCamera().getState()
     }
     // Con el grafo vacío sigma no tiene con qué normalizar y `viewportToGraph` es degenerado:
     // se resuelve a mano (1 px = 1 unidad, origen en el centro, y hacia arriba, cámara a escala 1).
@@ -193,7 +203,11 @@ export function Canvas({
     const unprobe = installE2eHook(sigma)
     // Tras `resize` hay que pedir un dibujo: sin él el lienzo se queda en blanco al abrir la lista.
     const ro = new ResizeObserver(() => {
+      // si la vista seguía encuadrada (no se ha movido a mano), se vuelve a encuadrar al cambiar el ancho
+      const c = sigma.getCamera().getState()
+      const stillFitted = fitted !== null && c.x === fitted.x && c.y === fitted.y && c.ratio === fitted.ratio
       sigma.resize()
+      if (stillFitted) fit()
       sigma.scheduleRender()
     })
     ro.observe(el)
@@ -297,6 +311,12 @@ export function Canvas({
       </p>
     </div>
   )
+}
+
+/** Alto de los avisos del análisis (abajo a la izquierda, sobre el lienzo), con su margen. */
+function statusInset(canvas: HTMLElement): number {
+  const st = canvas.parentElement?.querySelector('[data-analysis-status]')?.getBoundingClientRect()
+  return st && st.height > 0 ? st.height + 24 : 0
 }
 
 const PULSE_MS = 600

@@ -4,18 +4,24 @@
  */
 import Graph from 'graphology'
 import forceAtlas2 from 'graphology-layout-forceatlas2'
+import { fitRatio, separateLabels, type View } from './labelFit'
 import { blockByType, boxWidth, centroid, circular, NODE_BOX, recenter, type LayoutEdge, type LayoutNode, type Positions } from './layouts'
 
 export type LayoutKind = 'organic' | 'hierarchical' | 'orthogonal' | 'circular' | 'block'
-export type Direction = 'DOWN' | 'UP' | 'RIGHT' | 'LEFT'
+/** AUTO: hacia abajo o hacia la derecha, la que deje ver todas las etiquetas al encuadrar. */
+export type Direction = 'AUTO' | 'DOWN' | 'UP' | 'RIGHT' | 'LEFT'
 export interface LayoutRequest {
   kind: LayoutKind
   nodes: LayoutNode[]
   edges: LayoutEdge[]
   direction?: Direction
+  /** Tamaño del lienzo en píxeles: para que las etiquetas quepan en su encuadre. */
+  view?: View
 }
 /** ELK no escala a grafos enormes: por encima, se pide distribuir una selección. */
 export const ELK_MAX_NODES = 5000
+/** «Automática» prueba las dos direcciones hasta este tamaño; por encima, hacia abajo. */
+export const AUTO_TRY_BOTH_MAX = 500
 /** ForceAtlas2 por pasos: entre paso y paso se atiende «Parar». */
 export const FA2_STEP = 20
 export const FA2_MAX_ITERATIONS = 600
@@ -76,7 +82,19 @@ function spread(pos: Positions): number {
 }
 
 /** Jerárquico (capas) u ortogonal (capas con aristas en ángulo recto y nodos alineados). */
-export async function layered(nodes: LayoutNode[], edges: LayoutEdge[], direction: Direction, orthogonal: boolean): Promise<Positions> {
+export async function layered(nodes: LayoutNode[], edges: LayoutEdge[], direction: Direction, orthogonal: boolean, view?: View): Promise<Positions> {
+  if (direction !== 'AUTO') return layeredOnce(nodes, edges, direction, orthogonal)
+  const down = await layeredOnce(nodes, edges, 'DOWN', orthogonal)
+  // ELK dos veces solo en grafos pequeños, que es donde las etiquetas pueden caber todas
+  if (!view || down.size < 2 || down.size > AUTO_TRY_BOTH_MAX) return down
+  const right = await layeredOnce(nodes, edges, 'RIGHT', orthogonal)
+  const labels = new Map(nodes.map((n) => [n.id, n.value]))
+  const ratio = (pos: Positions) => fitRatio([...pos].map(([id, p]) => ({ ...p, label: labels.get(id) ?? '' })), view)
+  // a menor escala de encuadre, más grande se ve y más etiquetas caben; a igualdad, hacia abajo
+  return ratio(right) < ratio(down) * 0.9 ? right : down
+}
+
+async function layeredOnce(nodes: LayoutNode[], edges: LayoutEdge[], direction: Exclude<Direction, 'AUTO'>, orthogonal: boolean): Promise<Positions> {
   const free = nodes.filter((n) => !n.pinned)
   if (free.length > ELK_MAX_NODES) throw new LayoutError('too_big')
   const ids = new Set(free.map((n) => n.id))
@@ -114,6 +132,23 @@ export async function layered(nodes: LayoutNode[], edges: LayoutEdge[], directio
 }
 
 export async function computeLayout(req: LayoutRequest, onStep?: (done: number) => boolean | Promise<boolean>): Promise<Positions> {
+  const pos = await rawLayout(req, onStep)
+  return req.view ? withRoomForLabels(pos, req.nodes, req.view, req.kind === 'organic' || req.kind === 'circular') : pos
+}
+
+/** Separa lo que haga falta para que todas las etiquetas se lean al encuadrar (los fijados cuentan, quietos). */
+function withRoomForLabels(pos: Positions, nodes: LayoutNode[], view: View, compact: boolean): Positions {
+  const ps = nodes.map((n) => {
+    const p = pos.get(n.id)
+    return { id: n.id, x: p?.x ?? n.x, y: p?.y ?? n.y, label: n.value, pinned: n.pinned || !p }
+  })
+  separateLabels(ps, view, compact)
+  const out: Positions = new Map()
+  for (const p of ps) if (pos.has(p.id)) out.set(p.id, { x: p.x, y: p.y })
+  return out
+}
+
+async function rawLayout(req: LayoutRequest, onStep?: (done: number) => boolean | Promise<boolean>): Promise<Positions> {
   switch (req.kind) {
     case 'circular':
       return circular(req.nodes)
@@ -122,9 +157,9 @@ export async function computeLayout(req: LayoutRequest, onStep?: (done: number) 
     case 'organic':
       return organic(req.nodes, req.edges, onStep)
     case 'hierarchical':
-      return layered(req.nodes, req.edges, req.direction ?? 'DOWN', false)
+      return layered(req.nodes, req.edges, req.direction ?? 'AUTO', false, req.view)
     case 'orthogonal':
-      return layered(req.nodes, req.edges, req.direction ?? 'DOWN', true)
+      return layered(req.nodes, req.edges, req.direction ?? 'AUTO', true, req.view)
     default:
       throw new LayoutError('failed')
   }

@@ -751,7 +751,8 @@
       "done_other": "{{count}} entities placed. Ctrl+Z undoes it.",
       "error_too_big": "Too many entities for this layout: select part of the graph (up to 5,000).",
       "error_failed": "The layout could not be computed.",
-      "direction_hint": "Only for hierarchical and orthogonal"
+      "direction_hint": "Only for hierarchical and orthogonal",
+      "dir_auto": "Automatic"
     },
     "reason": {
       "need_one": "Select at least one entity",

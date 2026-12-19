@@ -18,7 +18,7 @@ export const usePanels = create<Panels>((set) => ({
   search: false,
   filter: false,
   hops: false,
-  direction: 'DOWN',
+  direction: 'AUTO',
   note: null,
   set: (p) => set(p),
 }))

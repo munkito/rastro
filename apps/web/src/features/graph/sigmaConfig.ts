@@ -103,6 +103,7 @@ function buildSigma(container: HTMLElement, empty: Graph, theme: ThemeName, imag
       // etiquetas: celdas grandes y poca densidad para que no se solapen (F1, revisión de frontend)
       labelDensity: LABEL_DENSITY,
       labelGridCellSize: LABEL_GRID_CELL,
+      // ver `labelThreshold`: 0 en grafos pequeños, 6 (punto sin etiqueta) en los grandes
       labelRenderedSizeThreshold: 6,
       enableEdgeEvents: false,
       minNodeSize: 1.2,
@@ -180,6 +181,9 @@ function markedSet(): ReadonlySet<string> | null {
   return set
 }
 
+/** Hasta cuántos nodos las etiquetas no dependen del tamaño del icono. */
+export const LABEL_ALWAYS_MAX_NODES = 2000
+
 function attach(sigma: GraphSigma, graph: Graph, opts: DragOptions): void {
   sigma.setSettings({
     enableNodeDrag: opts.draggable,
@@ -187,6 +191,16 @@ function attach(sigma: GraphSigma, graph: Graph, opts: DragOptions): void {
     setNodeDragPosition: opts.setPosition,
     getNodeDragPosition: (n: string) => ({ x: graph.getNodeAttribute(n, 'x') as number, y: graph.getNodeAttribute(n, 'y') as number }),
   } as Parameters<Sigma['setSettings']>[0])
+  // En grafos pequeños la rejilla de etiquetas ya decide qué cabe: sin umbral, al encuadrar uno ancho (icono
+  // < 6 px) siguen las etiquetas. En los grandes, lejos, un punto sin etiqueta (DESIGN_SYSTEM, «Lejos»).
+  let threshold = -1
+  const labelThreshold = () => {
+    const next = graph.order <= LABEL_ALWAYS_MAX_NODES ? 0 : 6
+    // solo al cruzar el tope: una importación de 50.000 no reconfigura sigma 50.000 veces
+    if (next !== threshold) sigma.setSetting('labelRenderedSizeThreshold', (threshold = next))
+  }
+  labelThreshold()
+  for (const ev of ['nodeAdded', 'nodeDropped', 'cleared'] as const) graph.on(ev, labelThreshold)
   // ancho aproximado de la etiqueta en pantalla, para no pintar dos etiquetas que se pisan
   installUnboundedLabelGrid(
     sigma,

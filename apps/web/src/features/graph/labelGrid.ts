@@ -32,6 +32,9 @@ export const LABEL_HEIGHT_PX = 16
 /** Por encima de tantos nodos a la vista, los iconos no se tratan como obstáculos (coste por fotograma). */
 export const ICON_OBSTACLES_MAX = 5000
 const LABEL_PAD_PX = 3
+const LABEL_CANDIDATES_FACTOR = 6
+/** Tope por celda (50.000 nodos de cerca: no ordenar y comprobar cientos por celda en cada fotograma). */
+const LABEL_CANDIDATES_MAX = 60
 
 /** El mismo orden que sigma: más grande primero y, a igual tamaño, por clave. */
 const compare = (a: Candidate, b: Candidate) => (a.size !== b.size ? b.size - a.size : a.key > b.key ? 1 : -1)
@@ -82,7 +85,10 @@ export class UnboundedLabelGrid {
   }
 
   getLabelsToDisplay(ratio: number, density: number, viewport?: Viewport): string[] {
-    const perCell = Math.ceil(density / ratio / ratio)
+    // con la comprobación de solapes, la densidad deja de ser el filtro: se ofrecen más por celda
+    // y decide si caben (sin ella, una columna de nodos juntos se quedaba con una sola etiqueta)
+    const base = Math.ceil(density / ratio / ratio)
+    const perCell = this.labelWidth ? Math.min(base * LABEL_CANDIDATES_FACTOR, Math.max(base, LABEL_CANDIDATES_MAX)) : base
     const picked: Candidate[] = []
     const inView: Candidate[] = []
     const first = this.priority?.() ?? null
@@ -163,7 +169,8 @@ export class UnboundedLabelGrid {
               clash = true
               break
             }
-      if (clash) continue
+      // lo resaltado (un camino) lleva siempre etiqueta; sí cuenta como obstáculo para lo demás
+      if (clash && !first?.has(p.key)) continue
       out.push(p.key)
       put(rect)
     }

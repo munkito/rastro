@@ -908,7 +908,9 @@
       "error": "The export failed.",
       "dismiss": "Dismiss",
       "e403": "Only analysts and administrators with access to the case can export.",
-      "e503": "The export took too long. Try a smaller graph."
+      "e503": "The export took too long. Try a smaller graph.",
+      "e429": "Another export is running or you have requested too many. Wait a moment and try again.",
+      "e413": "The graph is too large to export in one go."
     },
     "import": {
       "title": "Import data",

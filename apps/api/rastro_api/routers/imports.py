@@ -1,10 +1,8 @@
 """Importar y exportar (F4a, docs/api/F4a.md): subir, vista previa, empezar, estado y descarga."""
 
-import asyncio
 import hashlib
 import re
 import unicodedata
-from contextlib import nullcontext
 from typing import Annotated, Any
 
 from fastapi import APIRouter, HTTPException, Query, Request, Response
@@ -13,21 +11,22 @@ from pydantic import BaseModel, ConfigDict
 from sqlalchemy.orm import undefer
 
 from rastro_api.core.audit.log import record
-from rastro_api.core.auth.deps import DB, CurrentUser
+from rastro_api.core.auth import ratelimit
+from rastro_api.core.auth.deps import DB, CurrentUser, RedisDep
 from rastro_api.core.cases.access import ensure_can_write, load_case, load_graph, parse_id
 from rastro_api.core.catalog import CatalogDep
 from rastro_api.core.formats.registry import FormatRegistry
 from rastro_api.core.imports import jobs
+from rastro_api.core.imports.export_run import ExportRejected, run_export
 from rastro_api.core.imports.export import EvidencesTooLarge, gather
 from rastro_api.core.transforms.runs import legal_basis_ok
 from rastro_api.db.import_models import ImportJob
 from rastro_api.db.models import Graph
 from rastro_api.settings import get_settings
+from rastro_sdk.formats import ExportGraph
 
 router = APIRouter(tags=["imports"])
 EXPORT_ROLES = {"admin", "analyst"}
-EXPORT_TIMEOUT = 120.0
-_EVIDENCE_EXPORTS = asyncio.Semaphore(1)
 _CONTROL = re.compile(r"[\x00-\x1f\x7f]")
 _UNSAFE_NAME = re.compile(r"[^A-Za-z0-9._ -]+")
 
@@ -197,6 +196,7 @@ async def export(
     request: Request,
     user: CurrentUser,
     db: DB,
+    redis: RedisDep,
     catalog: CatalogDep,
     format: Annotated[str, Query(max_length=64)],
     evidences: bool = False,
@@ -211,17 +211,20 @@ async def export(
         raise HTTPException(404, "unknown_format")
     case, _ = await load_case(db, user, str(graph.case_id))
     with_ev = evidences and spec.id == "core.rastro"
-    gate = _EVIDENCE_EXPORTS if with_ev else nullcontext()
+    if await ratelimit.export_attempt(redis, str(user.id)):
+        raise HTTPException(429, "rate_limited")
+
+    async def _gather() -> ExportGraph:
+        return await gather(
+            db, graph, case, catalog, with_evidences=with_ev, exported_by=user.username
+        )
+
     try:
-        async with gate:  # con evidencias, una a la vez: cada una llega a tener varias copias
-            eg = await gather(
-                db, graph, case, catalog, with_evidences=with_ev, exported_by=user.username
-            )
-            body = await asyncio.wait_for(asyncio.to_thread(spec.write, eg), EXPORT_TIMEOUT)
+        eg, body = await run_export(_gather, spec)
     except EvidencesTooLarge:
         raise HTTPException(413, "evidences_too_large") from None
-    except TimeoutError:
-        raise HTTPException(503, "export_timeout") from None
+    except ExportRejected as exc:
+        raise HTTPException(exc.status, exc.code) from None
     sha = hashlib.sha256(body).hexdigest()
     record(
         db,

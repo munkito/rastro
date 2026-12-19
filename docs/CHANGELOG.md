@@ -2,6 +2,18 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 
+## [F3b] — en curso: escalar
+
+- **B2 y B3, servidor** (0939ac8). Vistas guardadas por grafo y usuario (`graph_prefs`, migración 0007) y búsqueda
+  global auditada con límite de 30 por minuto (`docs/api/F3b.md`). Las implementó un agente (Sonnet) con 61 pruebas;
+  revisadas y pasadas de nuevo aquí.
+- **B1, métricas** en `apps/web/src/features/metrics`, con TDD:
+  - grado de entrada, de salida y total, peso, PageRank, intermediación (Brandes exacta hasta 2.000 nodos; por
+    encima, 200 orígenes con semilla fija) y comunidades (Louvain con semilla, numeración estable);
+  - corren en un Web Worker;
+  - con 50.000 entidades, cada una tarda menos de 0,7 s (`metrics.perf.test.ts`).
+  - Dependencias nuevas, MIT y con versión fija: `graphology-metrics` 2.4.2 y `graphology-communities-louvain` 2.0.2.
+
 ## F3a — todas las etiquetas legibles al distribuir (19/12/2026)
 
 Criterio: con ≤ 50 entidades en un lienzo de 1440×900, tras cualquier distribución y su encuadre,

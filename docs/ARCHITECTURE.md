@@ -112,6 +112,8 @@ apps/web/src/
     analysis/           # F3a: relaciones y camino (BFS), filtros y búsqueda (funciones puras); estado de la vista
                         # (Zustand `useViewStore`: oculto y resaltado, sin operaciones); layouts en un Web Worker
                         # (labelFit.ts: encuadre y separación para que se lean las etiquetas, también en el lienzo)
+    metrics/            # F3b: métricas puras (grados, peso, PageRank, intermediación exacta ≤ 2.000 o con 200
+                        # orígenes y semilla fija, Louvain repetible) y su Web Worker (runMetric)
                         # (`layout.worker.ts`: ForceAtlas2 por pasos con parar, ELK cargado bajo demanda, circular y
                         # por tipo) aplicados como un único `engine.submit` de `move` (un deshacer); menús y paneles.
                         # Contrato público en docs/F3a-CONTRATO.md

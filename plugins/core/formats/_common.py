@@ -1,6 +1,7 @@
 """Utilidades compartidas por los formatos del paquete core. Todo es puro y síncrono."""
 
 import hashlib
+import io
 import json
 import math
 import zipfile
@@ -40,14 +41,14 @@ def plain(obj: Any) -> Any:
 def gunzip_bounded(data: bytes, budget: int) -> bytes:
     """Descomprime gzip sin pasar de `budget` bytes. Si se pasa, `zip_bomb`."""
     d = zlib.decompressobj(16 + zlib.MAX_WBITS)
-    out = bytearray()
+    out = io.BytesIO()
     buf = data
     try:
         while True:
             chunk = d.decompress(buf, CHUNK)
             buf = d.unconsumed_tail
-            out += chunk
-            if len(out) > budget:
+            out.write(chunk)
+            if out.tell() > budget:
                 raise FormatError(
                     "zip_bomb", "Una evidencia se expande demasiado al descomprimirla"
                 )
@@ -57,7 +58,7 @@ def gunzip_bounded(data: bytes, budget: int) -> bytes:
         raise FormatError("gzip_invalid", "Una evidencia está dañada (gzip)") from None
     if not d.eof:
         raise FormatError("gzip_invalid", "Una evidencia está incompleta (gzip)")
-    return bytes(out)
+    return out.getvalue()  # sin copia extra
 
 
 def check_cap(n: int, limit: int, what: str) -> None:

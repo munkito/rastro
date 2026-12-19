@@ -47,6 +47,11 @@ def read_zip(data: bytes) -> dict[str, bytes]:
         return {n: zf.read(n) for n in zf.namelist()}
 
 
+def engine_shape(items: list[dict[str, Any]], prov: dict[str, Any]) -> list[dict[str, Any]]:
+    """El motor guarda en cada objeto los REGISTROS de procedencia (dicts con `id`), no ids."""
+    return [{**i, "provenance": [prov[p] for p in i.get("provenance") or []]} for i in items]
+
+
 def sample_graph(*, evidences: bool = False) -> ExportGraph:
     """Un grafo variado: propiedades de varias clases, notas, marcadores, enlaces con count > 1."""
     ents: list[dict[str, Any]] = [
@@ -157,8 +162,8 @@ def sample_graph(*, evidences: bool = False) -> ExportGraph:
     return ExportGraph(
         name="Mi grafo",
         case_name="Caso 1",
-        entities=ents,
-        links=links,
+        entities=engine_shape(ents, prov),
+        links=engine_shape(links, prov),
         provenance=prov,
         types=types,
         icons={"custom/x.svg": b"<svg/>"},

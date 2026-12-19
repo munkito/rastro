@@ -38,7 +38,7 @@ def add_links(st: GraphState, payload: dict[str, Any]) -> None:
         source, target = st.resolve(item["source_id"]), st.resolve(item["target_id"])
         check_endpoints(st, source, target, loc)
         label = item.get("label", "")
-        prov = list(item.get("_provenance") or [])  # solo desde el worker (ADR 0004)
+        prov = union_by_id([], item.get("_provenance") or [])  # solo desde el worker (ADR 0004)
         # `_count` y `_manual`: solo al importar (F4a), para conservar los del fichero
         count = int(item.get("_count", 1))
         existing = st.find_link(source, target, label)

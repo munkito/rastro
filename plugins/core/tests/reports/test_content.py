@@ -80,3 +80,20 @@ def test_fechas_legibles_y_lo_raro_tal_cual() -> None:
     assert dict(en.cover)["Generated"] == "2026-12-19 20:09 UTC"
     raro = build(report(generated_at="ayer por la tarde"))
     assert dict(raro.cover)["Generado"] == "ayer por la tarde"
+
+
+def test_anexo_de_procedencia_con_la_forma_real_del_motor() -> None:
+    """El motor guarda en cada entidad la lista de REGISTROS (dicts con `id`), no ids."""
+    from rastro_sdk.formats import ExportGraph
+
+    g = sample_graph()
+    ents = [
+        {**e, "provenance": [g.provenance[p] if isinstance(p, str) else p for p in e["provenance"]]}
+        for e in g.entities
+    ]
+    assert isinstance(next(e for e in ents if e["provenance"])["provenance"][0], dict)
+    real = ExportGraph(**{**g.__dict__, "entities": ents})
+    [p] = build(report(graph=real)).provenance
+    assert p.entity == "ejemplo.com" and p.source == "DNS"
+    assert p.transform == "core.dns.domain_to_ipv4 1.0.0"
+    assert p.sha256 == "ab" * 32

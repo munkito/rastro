@@ -224,8 +224,11 @@ def build(report: ReportData) -> Content:
             notes.append((value, note))
         if e.get("bookmark"):
             marks.append((value, mark_name(e.get("bookmark"))))
-        for pid in e.get("provenance") or []:
-            p = g.provenance.get(str(pid))
+        for ref in e.get("provenance") or []:
+            # el motor guarda registros (dict con `id`); se admiten también los ids sueltos
+            inline = ref if isinstance(ref, dict) else None
+            pid = inline.get("id") if inline is not None else ref
+            p = g.provenance.get(str(pid)) or inline
             if not p:
                 continue
             transform = " ".join(

@@ -33,6 +33,10 @@ MANIFEST_FORMAT = "rastro"
 VERSION = 1
 MAX_GRAPH_JSON = 64 * 1024 * 1024  # json.loads cuesta ~5x en memoria; el worker tiene 1 GB
 _EVIDENCE = re.compile(r"^evidences/([0-9a-f]{64})\.gz$")
+MAX_MANIFEST_JSON = 8 * 1024 * 1024
+MAX_GRAPH_JSON = 64 * 1024 * 1024
+MAX_PROVENANCE_PER_OBJECT = 100  # referencias por entidad o enlace
+MAX_PROVENANCE_TOTAL = 100_000  # referencias en toda la importación
 
 
 # --- Exportar --------------------------------------------------------------------------------
@@ -45,6 +49,20 @@ def _icon_name(path: str) -> str:
     return f"icons/{clean}"
 
 
+def _with_prov_ids(obj: dict[str, Any], prov: dict[str, Any]) -> dict[str, Any]:
+    """El motor guarda en cada objeto los registros enteros; el fichero, solo sus ids."""
+    ids: list[str] = []
+    for item in obj.get("provenance") or []:
+        if isinstance(item, dict):
+            pid = str(item.get("id", ""))
+            if pid:
+                prov.setdefault(pid, item)
+        else:
+            pid = str(item)
+        ids.append(pid)
+    return {**obj, "provenance": ids}
+
+
 @exporter(
     id="core.rastro",
     display_name="Rastro (.rastro)",
@@ -53,14 +71,17 @@ def _icon_name(path: str) -> str:
 )
 def write(graph: ExportGraph) -> bytes:
     members: dict[str, bytes] = {}
+    prov = {str(k): plain(v) for k, v in graph.provenance.items()}
+    entities = [_with_prov_ids(e, prov) for e in plain(list(graph.entities))]
+    links = [_with_prov_ids(ln, prov) for ln in plain(list(graph.links))]
     members["graph.json"] = dumps(
         {
             "format": GRAPH_FORMAT,
             "version": VERSION,
             "graph": {"name": graph.name, "case": graph.case_name},
-            "entities": plain(list(graph.entities)),
-            "links": plain(list(graph.links)),
-            "provenance": plain(dict(graph.provenance)),
+            "entities": entities,
+            "links": links,
+            "provenance": prov,
         }
     )
     types = sorted((plain(t) for t in graph.types.values()), key=lambda t: str(t.get("id", "")))
@@ -96,6 +117,12 @@ def _json(body: bytes, what: str) -> Any:
         raise FormatError("json_invalid", f"{what} no es JSON válido") from None
 
 
+def _bounded(body: bytes, limit: int, what: str) -> bytes:
+    if len(body) > limit:
+        raise FormatError("member_too_large", f"{what} es demasiado grande")
+    return body
+
+
 def _check_version(doc: Any, fmt: str, what: str) -> None:
     if not isinstance(doc, dict) or doc.get("format") != fmt:
         raise FormatError("not_rastro", f"{what} no tiene el formato {fmt!r}")
@@ -105,11 +132,13 @@ def _check_version(doc: Any, fmt: str, what: str) -> None:
 
 
 def _verified_members(data: bytes) -> dict[str, bytes]:
-    z = open_zip(data)
+    z = open_zip(data, DEFAULT_LIMITS)
     names = z.names()
     if "manifest.json" not in names:
         raise FormatError("manifest_missing", "Falta manifest.json")
-    manifest = _json(z.read("manifest.json"), "manifest.json")
+    manifest = _json(
+        _bounded(z.read("manifest.json"), MAX_MANIFEST_JSON, "manifest.json"), "manifest.json"
+    )
     _check_version(manifest, MANIFEST_FORMAT, "manifest.json")
     listed = manifest.get("files")
     if not isinstance(listed, dict) or not all(
@@ -131,7 +160,7 @@ def _verified_members(data: bytes) -> dict[str, bytes]:
     return out
 
 
-def _entity(raw: Any, prov: dict[str, Any], missing: list[str], row: int) -> ParsedEntity:
+def _entity(raw: Any, prov: "_Refs", row: int) -> ParsedEntity:
     if not isinstance(raw, dict):
         raise ValueError("no es un objeto")
     ref, type_id, value = raw.get("id"), raw.get("type_id"), raw.get("value")
@@ -152,7 +181,7 @@ def _entity(raw: Any, prov: dict[str, Any], missing: list[str], row: int) -> Par
         display_overrides=overrides if isinstance(overrides, dict) else None,
         overlays=overlays if isinstance(overlays, list) else None,
         pinned=bool(raw.get("pinned")),
-        provenance=_records(raw, prov, missing),
+        provenance=prov.records(raw),
         row=row,
     )
 
@@ -161,15 +190,43 @@ def _num(v: Any) -> float | None:
     return to_float(v)
 
 
-def _records(raw: dict[str, Any], prov: dict[str, Any], missing: list[str]) -> list[dict[str, Any]]:
-    out = []
-    for pid in raw.get("provenance") or []:
-        rec = prov.get(pid)
-        if isinstance(rec, dict):
-            out.append(rec)
-        else:
-            missing.append(str(pid))
-    return out
+class _Refs:
+    """Registros de procedencia del fichero, sin repetir y con tope por objeto y en total."""
+
+    def __init__(self, table: dict[str, Any]) -> None:
+        self.table = table
+        self.missing = 0
+        self.dropped = 0
+        self.left = MAX_PROVENANCE_TOTAL
+
+    def records(self, raw: dict[str, Any]) -> list[dict[str, Any]]:
+        out: list[dict[str, Any]] = []
+        seen: set[str] = set()
+        for item in raw.get("provenance") or []:
+            inline = item if isinstance(item, dict) else None
+            pid = str(inline.get("id", "")) if inline is not None else str(item)
+            if pid in seen:
+                continue
+            seen.add(pid)
+            rec = self.table.get(pid)
+            if not isinstance(rec, dict):
+                rec = inline
+            if not isinstance(rec, dict):
+                self.missing += 1
+            elif len(out) >= MAX_PROVENANCE_PER_OBJECT or self.left <= 0:
+                self.dropped += 1
+            else:
+                out.append(rec)
+                self.left -= 1
+        return out
+
+    def warnings(self) -> list[str]:
+        out = []
+        if self.missing:
+            out.append(f"{self.missing} referencias a procedencia sin registro; se ignoran.")
+        if self.dropped:
+            out.append(f"{self.dropped} referencias a procedencia pasan del tope; se ignoran.")
+        return out
 
 
 def _types_schema(body: bytes, warnings: list[str]) -> list[dict[str, Any]]:
@@ -184,8 +241,9 @@ def _types_schema(body: bytes, warnings: list[str]) -> list[dict[str, Any]]:
 
 
 def _evidences(members: dict[str, bytes]) -> dict[str, bytes]:
+    """Un solo presupuesto con el resto de miembros: lo ya leído del ZIP cuenta."""
     out: dict[str, bytes] = {}
-    spent = 0
+    spent = sum(len(b) for b in members.values())
     for name, body in members.items():
         m = _EVIDENCE.match(name)
         if not m:
@@ -203,7 +261,7 @@ def parse(src: ImportSource) -> ParsedGraph:
     members = _verified_members(src.data)
     if "graph.json" not in members:
         raise FormatError("missing_member", "Falta graph.json")
-    doc = _json(members["graph.json"], "graph.json")
+    doc = _json(_bounded(members["graph.json"], MAX_GRAPH_JSON, "graph.json"), "graph.json")
     _check_version(doc, GRAPH_FORMAT, "graph.json")
     if len(members["graph.json"]) > MAX_GRAPH_JSON:
         raise FormatError("too_big", "graph.json es demasiado grande")
@@ -214,12 +272,12 @@ def parse(src: ImportSource) -> ParsedGraph:
         items = doc.get(key)
         check_cap(len(items) if isinstance(items, list) else 0, limit, what)
     out = ParsedGraph()
-    prov = doc.get("provenance") if isinstance(doc.get("provenance"), dict) else {}
-    missing: list[str] = []
+    table = doc.get("provenance")
+    prov = _Refs(table if isinstance(table, dict) else {})
     seen: set[str] = set()
     for i, raw in enumerate(doc.get("entities") or [], 1):
         try:
-            ent = _entity(raw, prov, missing, i)
+            ent = _entity(raw, prov, i)
         except (ValueError, TypeError) as exc:
             out.skipped.append(Skipped(i, f"Entidad {i}: {exc}"))
             continue
@@ -230,11 +288,10 @@ def parse(src: ImportSource) -> ParsedGraph:
         out.entities.append(ent)
     for i, raw in enumerate(doc.get("links") or [], 1):
         try:
-            _link(raw, i, seen, prov, missing, out)
+            _link(raw, i, seen, prov, out)
         except (ValueError, TypeError) as exc:
             out.skipped.append(Skipped(i, f"Enlace {i}: {exc}"))
-    if missing:
-        out.warnings.append(f"{len(missing)} referencias a procedencia sin registro; se ignoran.")
+    out.warnings.extend(prov.warnings())
     schema = members.get("entities-schema.yaml")
     out.types_schema = _types_schema(schema, out.warnings) if schema is not None else []
     icons = [n for n in members if n.startswith("icons/")]
@@ -247,9 +304,7 @@ def parse(src: ImportSource) -> ParsedGraph:
     return out
 
 
-def _link(
-    raw: Any, i: int, refs: set[str], prov: dict[str, Any], missing: list[str], out: ParsedGraph
-) -> None:
+def _link(raw: Any, i: int, refs: set[str], prov: _Refs, out: ParsedGraph) -> None:
     if not isinstance(raw, dict):
         out.skipped.append(Skipped(i, f"Enlace {i}: no es un objeto"))
         return
@@ -271,6 +326,6 @@ def _link(
             properties=props if isinstance(props, dict) else {},
             count=max(int(raw.get("count") or 1), 1),
             manual=bool(raw.get("manual", True)),
-            provenance=_records(raw, prov, missing),
+            provenance=prov.records(raw),
         )
     )

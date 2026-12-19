@@ -31,6 +31,7 @@ MAX_PROPERTIES_BYTES = 64 * 1024  # también las de un enlace (en bytes UTF-8 de
 # límite (auditoría de seguridad, F8).
 MAX_DISPLAY_OVERRIDES_BYTES = 16 * 1024
 MAX_COORD = 1e9
+MAX_PROVENANCE_PER_OBJECT = 1_000  # registros por entidad o enlace (como el esquema de restore)
 
 BOOKMARKS = ("red", "orange", "yellow", "green", "blue", "purple")
 DIRECTIONS = ("forward", "reverse", "both", "none")

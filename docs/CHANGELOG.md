@@ -2,6 +2,41 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 
+## [F4b] — terminada (19/12/2026): imagen del grafo e informes PDF/DOCX
+
+- **Decisiones del usuario (19/12/2026):** como mucho 2.000 entidades por informe (más: selección o CSV); marca de
+  clasificación en cada página, elegida al generar (Ninguna, Uso interno, Confidencial por defecto), sin nombre de
+  organización; anexo de procedencia con SHA-256 y URL de cada respuesta, sin extractos. Plan interno de F4b.
+- **C2** (`d13e9c1`): contrato de informes en el SDK (`@report_writer`, `ReportData` congelado, `clean_text`),
+  cargador `reports:` y verificador. ADR 0012.
+- **C3** (`f115c1f`): plugins `core.pdf` (WeasyPrint sin red ni disco, Jinja con autoescape, cabecera y pie como
+  elementos «running») y `core.docx` (python-docx). Pango y DejaVu en la imagen Docker. Un PDF de 2.000 entidades
+  tarda ~28 s (783 KiB).
+- **C4** (`38253b3`): `report_jobs` (migración 0009), `POST /api/graphs/{id}/reports`, estado y descarga única
+  auditada (`graph.report` con SHA-256), `run_report` en el worker (base jurídica y tope otra vez, 300 s), PNG del
+  navegador validado y recodificado con Pillow, `POST /api/graphs/{id}/image-exports` (`graph.export_image`).
+  Contrato en `docs/api/F4b.md`.
+- **C1** (`2333bb7`): imagen PNG (2×, 8.000 px como mucho, lienzo 2D aparte) y SVG (serializador puro con TDD)
+  del grafo entero sin mover la cámara o de la vista; solo lo visible; leyenda opcional; anuncio auditado antes de
+  descargar; también para `viewer` y `auditor`. Se evaluó `@sigma/export-image` y se descartó (ADR 0012).
+- **C5** (`507f757`): diálogo «Generar informe» con progreso en el aviso de exportación y descarga única.
+- **Revisión de diseño** (agente Sonnet con ui-ux-pro-max e impeccable): 19 puntos; corregidos los de P1 y P2
+  (colores de enlace del tema de la imagen, error con icono, sin mensajes crudos, filas de 32 px con ratón,
+  etiquetas sin pisarse, flechas a escala, leyenda medida y con icono, pie fijo en móvil, `aria-describedby`,
+  textos) y varios P3 (idioma al abrir, `role="img"`, spinner). Quedan: icono blanco sobre amarillo, como en el
+  lienzo.
+- **Pruebas adversariales** (tres agentes Sonnet a ciegas, `1104b06`, `5919e73`): 278 del SVG y 370 de la API
+  (permisos, límites, PNG y contenido hostil en PDF/DOCX). Encontraron 32 fallos, todos corregidos en el código:
+  números no finitos en la escena (26), cuerpo por trozos sin tope al leer, selección de más de 2.000 con el 422
+  genérico y tipos laxos en el anuncio de imagen. Una prueba del SVG con 50.000 nodos sube su tiempo a 20 s: lo lento
+  es el DOMParser de jsdom, no el código (encuadre y SVG, ~0,5 s).
+- **E2E** (`e2e/f4b.spec.ts`): PNG sin mover la cámara, SVG con leyenda y escapado, PDF y Word descargados y
+  auditados. Capturas en `docs/capturas/F4b/` (`e2e/capturas-f4b.mjs`), sin desplazamiento horizontal a 375 px.
+- **`check_full.sh` en verde** (19/12/2026): unitarias 745 + API 1881, web 1203 + 13 de rendimiento, adversariales
+  2439, E2E 32.
+- **Auditoría de seguridad:** pendiente de la aprobación del propietario (zona sensible: subida de un PNG y composición de
+  documentos con datos de terceros).
+
 ## [F4a] — terminada (19/12/2026): importar y exportar datos
 
 - **Auditoría de seguridad** (19/12/2026; `2d161ce..464c2f3`, claude-security, esfuerzo

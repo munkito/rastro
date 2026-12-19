@@ -47,6 +47,7 @@ class ParsedEntity:
     overlays: list[dict[str, Any]] | None = None
     pinned: bool = False
     provenance: list[dict[str, Any]] = field(default_factory=list)
+    row: int | None = None  # fila o elemento del fichero (desde 1), para avisar de lo que se salta
 
 
 @dataclass

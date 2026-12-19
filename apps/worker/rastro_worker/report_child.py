@@ -13,7 +13,7 @@ import pickle
 import resource
 import sys
 
-DEFAULT_MEM_MB = 1024
+DEFAULT_MEM_MB = 768  # espacio de direcciones del hijo; el worker tiene 1 GB en total
 
 
 def _limit_memory() -> None:

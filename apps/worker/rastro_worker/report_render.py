@@ -14,7 +14,7 @@ from rastro_sdk.reports import ReportData
 
 MAX_OUTPUT = 256 * 1024 * 1024  # el informe ya hecho; más sería un fallo del plugin
 # a la vez en todo el worker: cada render pesa cientos de MB y el contenedor tiene 1 GB
-MAX_CONCURRENT = 2
+MAX_CONCURRENT = 1  # con el tope de memoria del hijo, dos a la vez no caben en el 1 GB del worker
 _SLOTS = asyncio.Semaphore(MAX_CONCURRENT)
 
 

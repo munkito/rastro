@@ -25,6 +25,7 @@ dev = [
   "types-pyyaml>=6.0",
   "types-jsonschema>=4.23",
   "hypothesis>=6.100",
+  "pypdf>=5",
 ]
 
 [tool.ruff]

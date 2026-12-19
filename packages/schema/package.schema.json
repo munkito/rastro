@@ -135,6 +135,16 @@
         "pattern": "^formats/[a-z][a-z0-9_]*\\.py$"
       }
     },
+    "reports": {
+      "type": "array",
+      "default": [],
+      "uniqueItems": true,
+      "description": "Módulos de informes del paquete (F4b), relativos a su carpeta",
+      "items": {
+        "type": "string",
+        "pattern": "^reports/[a-z][a-z0-9_]*\\.py$"
+      }
+    },
     "disclaimer": {
       "type": [
         "string",

@@ -2,7 +2,7 @@
 
 Comprueba el manifiesto, los tipos de entidad, los iconos, los transforms (que importan, que sus
 ids son del paquete y que sus tipos de entrada y salida existen), los formatos de importación y
-exportación y el tamaño de los ficheros.
+exportación, los informes y el tamaño de los ficheros.
 """
 
 from dataclasses import dataclass, field
@@ -12,6 +12,7 @@ from rastro_sdk.catalog import Catalog
 from rastro_sdk.errors import CatalogError
 from rastro_sdk.formats_loader import load_formats
 from rastro_sdk.loader import Package, load_catalog, load_manifest
+from rastro_sdk.reports_loader import load_reports
 from rastro_sdk.transforms_loader import load_transforms
 
 MAX_LINES = 550
@@ -25,6 +26,7 @@ class VerifyReport:
     types: int = 0
     transforms: int = 0
     formats: int = 0
+    reports: int = 0
     problems: list[str] = field(default_factory=list)
 
     @property
@@ -66,6 +68,7 @@ def verify_package(path: Path, with_packages: list[Path] | None = None) -> Verif
         report.problems.extend(exc.problems)
     report.problems.extend(_transform_problems(report, catalog))
     report.problems.extend(_format_problems(report))
+    report.problems.extend(_report_problems(report))
     report.problems.extend(_size_problems(path))
     return report
 
@@ -98,4 +101,14 @@ def _format_problems(report: VerifyReport) -> list[str]:
     except CatalogError as exc:
         return exc.problems
     report.formats = len(imps) + len(exps)
+    return []
+
+
+def _report_problems(report: VerifyReport) -> list[str]:
+    assert report.package is not None
+    try:
+        specs = load_reports(report.package)
+    except CatalogError as exc:
+        return exc.problems
+    report.reports = len(specs)
     return []

@@ -1,6 +1,7 @@
 import type { TFunction } from 'i18next'
 import { ApiError } from '@/lib/api'
 import { errorText } from '@/lib/errors'
+import { ReportFailed } from '../reports/runReport'
 import { infoOf } from './api'
 
 /** Texto claro para un fallo de subida, vista previa o inicio de una importación. */
@@ -30,7 +31,7 @@ export function exportErrorText(t: TFunction, e: unknown): string {
     if (e.code === 'legal_basis_required') return t('report.e_legal_basis')
     if (e.code === 'too_many_entities') {
       const info = (e.data as { info?: { entities?: number; max?: number } } | undefined)?.info
-      return t('report.e_too_many', { count: info?.entities ?? 0, max: info?.max ?? 2000 })
+      return t('report.too_many', { count: info?.entities ?? 0, max: info?.max ?? 2000 })
     }
     if (e.code === 'report_running') return t('report.e_running')
     if (e.code === 'bad_image') return t('report.e_image')
@@ -41,6 +42,6 @@ export function exportErrorText(t: TFunction, e: unknown): string {
   if (e instanceof Error && e.message === 'svg_too_big') return t('imageexport.svg_too_big_short')
   if (e instanceof Error && e.message === 'no_canvas') return t('imageexport.no_canvas')
   if (e instanceof Error && e.message === 'report_timeout') return t('report.e_timeout')
-  if (e instanceof Error && !(e instanceof ApiError) && e.message && !/^[a-z_]+$/.test(e.message)) return e.message
+  if (e instanceof ReportFailed) return e.message || t('report.e_failed')
   return errorText(t, e)
 }

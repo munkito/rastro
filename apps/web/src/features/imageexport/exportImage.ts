@@ -1,3 +1,4 @@
+import { useTheme } from '@/app/theme'
 import type { TFunction } from 'i18next'
 import { api } from '@/lib/api'
 import type { EntityType } from '@/lib/catalog.generated'
@@ -51,7 +52,8 @@ export async function runImageExport(graphId: string, o: ImageOptions, ctx: { ty
     const model = useGraphStore.getState().engine?.model
     const got = collectFromSigma(sigma, o.scope, (id) => model?.entities.get(id)?.type_id)
     const legend = o.legend
-      ? (viewletLegend(useViewletStore.getState().active ? useViewletStore.getState().legend : null, o.theme, ctx.lang, ctx.t) ??
+      ? (// la rampa del «Ver por» es la del tema de la aplicación, que es con la que están pintados los nodos
+        viewletLegend(useViewletStore.getState().active ? useViewletStore.getState().legend : null, useTheme.getState().theme, ctx.lang, ctx.t) ??
         typeLegend(got.typeIds, ctx.types, ctx.lang, ctx.t))
       : []
     const scene = frame(

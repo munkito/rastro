@@ -33,7 +33,7 @@ export async function sceneToPng(s: Scene): Promise<Blob> {
     if (e.head) tips.push([e.x1, e.y1, e.x2, e.y2, e.r2])
     if (e.tail) tips.push([e.x2, e.y2, e.x1, e.y1, e.r1])
     for (const [fx, fy, tx, ty, r] of tips) {
-      const [a, b, d] = arrowHead(fx, fy, tx, ty, r, e.width)
+      const [a, b, d] = arrowHead(fx, fy, tx, ty, r, e.width, s.k)
       ctx.beginPath()
       ctx.moveTo(...a!)
       ctx.lineTo(...b!)

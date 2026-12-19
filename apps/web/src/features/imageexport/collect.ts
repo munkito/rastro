@@ -52,7 +52,8 @@ export function collectFromSigma(
     if (!shown.has(source) || !shown.has(target)) return
     const d = sigma.getEdgeDisplayData(id)
     if (!d || d.visibility === 'hidden') return
-    edges.push({ source, target, color: d.color, width: d.size, head: a.head === 'arrow', tail: a.tail === 'arrow' })
+    // el color neutro lo pone el tema de la imagen; el propio del enlace se respeta
+    edges.push({ source, target, color: typeof a.color === 'string' ? a.color : '', width: d.size, head: a.head === 'arrow', tail: a.tail === 'arrow' })
   })
   return { raw: { nodes, edges }, viewport: sigma.getDimensions(), typeIds }
 }

@@ -228,7 +228,7 @@ test.describe('F4a: importar y exportar', () => {
     for (const v of values) expect(xml).toContain(v)
   })
 
-  test('un viewer no ve las opciones de importar ni exportar', async ({ page, api, browser }) => {
+  test('un viewer no ve las opciones de importar ni exportar datos', async ({ page, api, browser }) => {
     test.skip(!credentials().user, 'sin credenciales')
     const suffix = Date.now().toString(36)
     const viewer = `e2e-viewer-${suffix}`
@@ -250,8 +250,10 @@ test.describe('F4a: importar y exportar', () => {
         })
         expect(login.ok(), 'login del viewer').toBeTruthy()
         await openGraph(vp, caseId, graphId)
-        await expect(vp.getByRole('button', { name: 'Archivo', exact: true })).toHaveCount(0)
-        await expect(vp.getByRole('menuitem', { name: /Importar|Exportar/ })).toHaveCount(0)
+        // desde F4b el lector tiene «Archivo», pero solo con «Exportar imagen…» (F4b-03)
+        await vp.getByRole('button', { name: 'Archivo', exact: true }).click()
+        await expect(vp.getByRole('menuitem')).toHaveText(['Exportar imagen…'])
+        await vp.keyboard.press('Escape')
         // y la API también se lo niega
         const ex = await ctx.request.get(new URL(`/api/graphs/${graphId}/export?format=core.graphml`, vp.url()).toString())
         expect(ex.status()).toBe(403)

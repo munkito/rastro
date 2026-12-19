@@ -1,34 +1,22 @@
-import { useEffect, useState } from 'react'
-import type { ReactNode } from 'react'
+import { useEffect, useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { TriangleAlert } from 'lucide-react'
 import { useTheme } from '@/app/theme'
 import { Button } from '@/ui/Button'
 import { Dialog } from '@/ui/Dialog'
+import { RadioGroup } from '@/ui/RadioGroup'
 import { checkbox } from '../importexport/styles'
 import { SVG_MAX_NODES, type ImageOptions } from './exportImage'
 
-const radio = 'size-5 shrink-0 accent-[var(--accent)]'
-
-export function Choice<V extends string>({ legend, name, value, options, onChange }: { legend: string; name: string; value: V; options: { v: V; label: ReactNode; disabled?: boolean }[]; onChange: (v: V) => void }) {
-  return (
-    <fieldset className="flex flex-col gap-s2">
-      <legend className="mb-s1 text-13 font-medium text-ink-2">{legend}</legend>
-      {options.map((o) => (
-        <label key={o.v} className="flex min-h-[44px] items-center gap-s2 text-14 pointer-fine:min-h-0 has-[:disabled]:opacity-50">
-          <input type="radio" className={radio} name={name} value={o.v} checked={value === o.v} disabled={o.disabled} onChange={() => onChange(o.v)} />
-          <span>{o.label}</span>
-        </label>
-      ))}
-    </fieldset>
-  )
-}
+/** Fila de casilla con el mismo alto que las de `RadioGroup`. */
+export const checkRow = 'flex min-h-[44px] cursor-pointer items-center gap-s2 text-14 pointer-fine:min-h-8'
 
 /** «Exportar imagen»: formato, alcance, leyenda y fondo. `visible`: entidades que saldrían (para el tope del SVG). */
 export function ImageDialog({ open, visible, onClose, onExport }: { open: boolean; visible: number; onClose: () => void; onExport: (o: ImageOptions) => void }) {
   const { t } = useTranslation()
   const current = useTheme((s) => s.theme)
   const tooBig = visible > SVG_MAX_NODES
+  const hint = useId()
   const [format, setFormat] = useState<'png' | 'svg'>('png')
   const [scope, setScope] = useState<'graph' | 'view'>('graph')
   const [legend, setLegend] = useState(false)
@@ -46,23 +34,24 @@ export function ImageDialog({ open, visible, onClose, onExport }: { open: boolea
           onClose()
         }}
       >
-        <Choice
+        <RadioGroup
           legend={t('imageexport.format')}
           name="image-format"
           value={format}
           onChange={setFormat}
+          describedBy={tooBig ? hint : undefined}
           options={[
             { v: 'png', label: t('imageexport.png') },
             { v: 'svg', label: t('imageexport.svg'), disabled: tooBig },
           ]}
         />
         {tooBig && (
-          <p className="flex items-start gap-s2 text-13 text-warn">
+          <p id={hint} className="flex items-start gap-s2 text-13 text-warn">
             <TriangleAlert size={16} strokeWidth={1.75} className="mt-px shrink-0" aria-hidden />
             <span>{t('imageexport.svg_too_big', { count: visible, max: SVG_MAX_NODES })}</span>
           </p>
         )}
-        <Choice
+        <RadioGroup
           legend={t('imageexport.scope')}
           name="image-scope"
           value={scope}
@@ -72,7 +61,7 @@ export function ImageDialog({ open, visible, onClose, onExport }: { open: boolea
             { v: 'view', label: t('imageexport.scope_view') },
           ]}
         />
-        <Choice
+        <RadioGroup
           legend={t('imageexport.background')}
           name="image-bg"
           value={bg}
@@ -82,7 +71,7 @@ export function ImageDialog({ open, visible, onClose, onExport }: { open: boolea
             { v: 'current', label: t('imageexport.bg_current') },
           ]}
         />
-        <label className="flex min-h-[44px] items-center gap-s2 text-14 pointer-fine:min-h-0">
+        <label className={checkRow}>
           <input type="checkbox" className={checkbox} checked={legend} onChange={(e) => setLegend(e.target.checked)} />
           <span>{t('imageexport.legend')}</span>
         </label>

@@ -1036,8 +1036,8 @@
     "format": "Format",
     "png": "PNG (double resolution)",
     "svg": "SVG (vector)",
-    "svg_too_big": "There are {{count}} visible entities: an SVG with more than {{max}} does not open well in any viewer. It will be exported as PNG.",
-    "scope": "What to include",
+    "svg_too_big": "There are {{count}} visible entities: an SVG with more than {{max}} is hard to open in most viewers. It will be exported as PNG.",
+    "scope": "Include",
     "scope_graph": "The whole graph (without moving your view)",
     "scope_view": "What is visible now",
     "background": "Background",
@@ -1049,20 +1049,20 @@
     "audit_note": "Only what is visible is exported: hidden or filtered items are left out. The export is recorded in the audit log.",
     "confirm": "Export",
     "svg_too_big_short": "Too many visible entities for an SVG: choose PNG.",
-    "no_canvas": "The graph canvas is not open."
+    "no_canvas": "The graph canvas is not open. Open it and try again."
   },
   "report": {
     "title": "Generate report",
     "format": "Format",
     "docx": "Word (DOCX)",
-    "scope": "Of what",
+    "scope": "Include",
     "scope_graph_one": "The whole graph (1 entity)",
     "scope_graph_other": "The whole graph ({{count}} entities)",
     "scope_selection_one": "The selection (1 entity, with the links between them)",
     "scope_selection_other": "The selection ({{count}} entities, with the links between them)",
     "scope_selection_none": "The selection (nothing is selected)",
     "lang": "Report language",
-    "classification": "Marking on every page",
+    "classification": "Classification marking on every page",
     "class_none": "None",
     "class_internal": "Internal use",
     "class_confidential": "Confidential",
@@ -1071,10 +1071,10 @@
     "too_many": "That is {{count}} entities and a report allows at most {{max}}. Select part of the graph or export it as CSV.",
     "confirm": "Generate",
     "preparing": "Generating the report…",
-    "e_legal_basis": "The case has no valid legal basis (it is closed or its review is overdue).",
-    "e_too_many": "That is {{count}} entities and a report allows at most {{max}}. Select part of the graph or export it as CSV.",
+    "e_legal_basis": "The case has no valid legal basis (it is closed or its review is overdue). Ask the case owner to review it.",
     "e_running": "You are already generating another report. Wait for it to finish.",
     "e_image": "The graph image is not valid. Try without the image.",
-    "e_timeout": "The report is taking too long. Try a smaller selection."
+    "e_timeout": "The report is taking too long. Try a smaller selection.",
+    "e_failed": "The report could not be generated."
   }
 }

@@ -9,8 +9,8 @@ export type ImageScope = 'graph' | 'view'
 
 /** Colores del lienzo de DESIGN_SYSTEM (`--canvas`, `--ink`) para cada tema. */
 export const IMAGE_THEMES = {
-  light: { background: '#ffffff', label: '#14181f', halo: '#ffffff', legend: '#4b5563' },
-  dark: { background: '#0a0c10', label: '#e6e9ee', halo: '#0a0c10', legend: '#a1a9b6' },
+  light: { background: '#ffffff', label: '#14181f', halo: '#ffffff', legend: '#4b5563', edge: 'rgba(75,85,99,0.6)' },
+  dark: { background: '#0a0c10', label: '#e6e9ee', halo: '#0a0c10', legend: '#a1a9b6', edge: 'rgba(161,169,182,0.6)' },
 } as const
 
 export const MAX_SIDE = 8000
@@ -39,6 +39,7 @@ export interface SceneNode {
 export interface RawEdge {
   source: string
   target: string
+  /** Color propio del enlace; vacío: el neutro del tema de la imagen (no el de la aplicación). */
   color: string
   width: number
   head: boolean
@@ -113,8 +114,29 @@ function bbox(nodes: SceneNode[]) {
 }
 
 /** Encuadra y escala la escena: el grafo entero con margen o la vista tal cual, más la leyenda debajo. */
-export function frame(raw: RawScene, o: FrameOptions): Scene {
-  const withLabels = raw.nodes.map((n) => ({ ...n, label: o.labels ? cut(n.label) : '' }))
+const fin = (v: number) => typeof v === 'number' && Number.isFinite(v)
+const clamp = (v: number, lo: number, hi: number, fallback: number) => (fin(v) ? Math.min(hi, Math.max(lo, v)) : fallback)
+/** Coordenada útil: ni NaN ni infinitos, y dentro de un plano razonable. */
+const COORD = 1e7
+
+/** Lo que llega de sigma (o de cualquiera) se sanea: sin un número válido, la entidad no sale. */
+function sane(raw: RawScene, labels: boolean): RawScene {
+  const nodes = raw.nodes
+    .filter((n) => fin(n.x) && fin(n.y) && Math.abs(n.x) <= COORD && Math.abs(n.y) <= COORD)
+    .map((n) => ({ ...n, r: clamp(n.r, 0.5, 500, 6), opacity: clamp(n.opacity, 0, 1, 1), label: labels ? cut(String(n.label ?? '')) : '' }))
+  const edges = raw.edges.map((e) => ({ ...e, width: clamp(e.width, 0.5, 20, 1) }))
+  const legend = raw.legend.map((l) => ({ ...l, label: cut(String(l.label ?? '')) }))
+  return { nodes, edges, legend }
+}
+
+export function frame(input: RawScene, opts: FrameOptions): Scene {
+  const raw = sane(input, opts.labels)
+  const viewport = {
+    width: clamp(opts.viewport.width, 1, MAX_SIDE, 800),
+    height: clamp(opts.viewport.height, 1, MAX_SIDE, 600),
+  }
+  const o = { ...opts, viewport, scale: fin(opts.scale) && opts.scale > 0 ? Math.min(opts.scale, 4) : 1 }
+  const withLabels = raw.nodes
   let nodes: SceneNode[]
   let w: number
   let h: number
@@ -131,7 +153,7 @@ export function frame(raw: RawScene, o: FrameOptions): Scene {
   const legendMore = raw.legend.length - shown.length
   const rows = shown.length + (legendMore > 0 ? 1 : 0)
   const legendH = rows ? PAD + rows * LEGEND_ROW : 0
-  if (rows) w = Math.max(w, 260)
+  if (rows) w = Math.max(w, 2 * PAD + 18 + Math.max(...shown.map((l) => labelWidth(l.label)), 40))
   const k = Math.min(o.scale, MAX_SIDE / Math.max(w, h + legendH))
   const byId = new Map(nodes.map((n) => [n.id, n]))
   const edges: SceneEdge[] = []
@@ -139,15 +161,17 @@ export function frame(raw: RawScene, o: FrameOptions): Scene {
     const a = byId.get(e.source)
     const b = byId.get(e.target)
     if (!a || !b) continue
-    edges.push({ x1: a.x * k, y1: a.y * k, x2: b.x * k, y2: b.y * k, r1: a.r * k, r2: b.r * k, color: e.color, width: e.width * k, head: e.head, tail: e.tail })
+    const color = e.color || IMAGE_THEMES[o.theme].edge
+    edges.push({ x1: a.x * k, y1: a.y * k, x2: b.x * k, y2: b.y * k, r1: a.r * k, r2: b.r * k, color, width: e.width * k, head: e.head, tail: e.tail })
   }
+  const scaled = nodes.map((n) => ({ ...n, x: n.x * k, y: n.y * k, r: n.r * k }))
   return {
     width: Math.max(1, Math.round(w * k)),
     height: Math.max(1, Math.round((h + legendH) * k)),
     k,
     fontSize: FONT * k,
     theme: o.theme,
-    nodes: nodes.map((n) => ({ ...n, x: n.x * k, y: n.y * k, r: n.r * k })),
+    nodes: dropOverlappingLabels(scaled, k),
     edges,
     legend: shown,
     legendY: h * k,
@@ -155,12 +179,38 @@ export function frame(raw: RawScene, o: FrameOptions): Scene {
   }
 }
 
-/** Geometría de una punta de flecha que acaba en el borde del nodo: tres puntos. */
-export function arrowHead(fx: number, fy: number, tx: number, ty: number, r: number, width: number): [number, number][] {
+/**
+ * Como la rejilla de etiquetas del lienzo (DESIGN_SYSTEM §8): una etiqueta que pisaría otra ya puesta no sale. Van
+ * primero las de los nodos más grandes.
+ */
+function dropOverlappingLabels(nodes: SceneNode[], k: number): SceneNode[] {
+  const cell = 64 * k
+  const grid = new Map<string, [number, number, number, number][]>()
+  const order = nodes.map((_, i) => i).sort((a, b) => nodes[b]!.r - nodes[a]!.r)
+  const out = nodes.slice()
+  for (const i of order) {
+    const n = nodes[i]!
+    if (!n.label) continue
+    const box: [number, number, number, number] = [n.x + n.r + 4 * k, n.y - 8 * k, n.x + n.r + labelWidth(n.label) * k, n.y + 8 * k]
+    const cells: string[] = []
+    for (let cx = Math.floor(box[0] / cell); cx <= Math.floor(box[2] / cell); cx++)
+      for (let cy = Math.floor(box[1] / cell); cy <= Math.floor(box[3] / cell); cy++) cells.push(`${cx},${cy}`)
+    const hit = cells.some((c) => grid.get(c)?.some((b) => b[0] < box[2] && box[0] < b[2] && b[1] < box[3] && box[1] < b[3]))
+    if (hit) {
+      out[i] = { ...n, label: '' }
+      continue
+    }
+    for (const c of cells) grid.set(c, [...(grid.get(c) ?? []), box])
+  }
+  return out
+}
+
+/** Geometría de una punta de flecha que acaba en el borde del nodo: tres puntos (`k`: escala de la imagen). */
+export function arrowHead(fx: number, fy: number, tx: number, ty: number, r: number, width: number, k = 1): [number, number][] {
   const len = Math.hypot(tx - fx, ty - fy) || 1
   const ux = (tx - fx) / len
   const uy = (ty - fy) / len
-  const size = 4 + width * 3
+  const size = 4 * k + width * 3
   const px = tx - ux * r
   const py = ty - uy * r
   const bx = px - ux * size

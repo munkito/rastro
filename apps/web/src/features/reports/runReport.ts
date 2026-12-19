@@ -32,6 +32,9 @@ export interface ReportJob {
 export const POLL_MS = 1000
 const MAX_WAIT_MS = 6 * 60_000
 
+/** El worker no pudo generarlo: `message` es su motivo, ya en texto para el usuario. */
+export class ReportFailed extends Error {}
+
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
 
 async function pngBase64(ids: ReadonlySet<string> | undefined, types: EntityType[], lang: string, t: TFunction): Promise<string | undefined> {
@@ -66,7 +69,7 @@ export async function runReport(graphId: string, o: ReportOptions, ctx: { select
       await sleep(POLL_MS)
       job = await api<ReportJob>(`/reports/${job.id}`)
     }
-    if (job.status === 'error') throw new Error(job.error ?? 'report_error')
+    if (job.status === 'error') throw new ReportFailed(job.error ?? '')
     const res = await apiRaw(`/reports/${job.id}/file`)
     const name = filenameOf(res, `informe${o.format === 'core.pdf' ? '.pdf' : '.docx'}`)
     saveBlob(await res.blob(), name)

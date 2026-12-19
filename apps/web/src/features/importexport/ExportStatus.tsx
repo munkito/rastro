@@ -1,4 +1,4 @@
-import { X } from 'lucide-react'
+import { Loader2, X } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Alert } from '@/ui/Alert'
 import { exportErrorText } from './importError'
@@ -14,7 +14,12 @@ export function ExportStatus() {
     <div className="fixed bottom-s3 right-s3 z-30 flex max-w-[calc(100%-1.5rem)] items-start gap-s1 sm:max-w-sm" data-canvas-overlay>
       <div className="min-w-0 flex-1">
         {exporting ? (
-          <Alert kind="info">{exportLabel ?? t('importexport.export.preparing')}</Alert>
+          <Alert kind="info">
+            <span className="flex items-center gap-s2">
+              <Loader2 size={16} strokeWidth={1.75} className="shrink-0 motion-safe:animate-spin" aria-hidden />
+              {exportLabel ?? t('importexport.export.preparing')}
+            </span>
+          </Alert>
         ) : exportError != null ? (
           <Alert>
             <p className="font-medium">{t('importexport.export.error')}</p>

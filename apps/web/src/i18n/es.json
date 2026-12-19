@@ -1036,8 +1036,8 @@
     "format": "Formato",
     "png": "PNG (a doble resolución)",
     "svg": "SVG (vectorial)",
-    "svg_too_big": "Hay {{count}} entidades visibles: un SVG con más de {{max}} no lo abre bien ningún visor. Saldrá en PNG.",
-    "scope": "Qué sale",
+    "svg_too_big": "Hay {{count}} entidades visibles: un SVG con más de {{max}} es difícil de abrir. Saldrá en PNG.",
+    "scope": "Qué incluir",
     "scope_graph": "El grafo entero (sin mover tu vista)",
     "scope_view": "Lo que se ve ahora",
     "background": "Fondo",
@@ -1049,20 +1049,20 @@
     "audit_note": "Solo sale lo visible: lo oculto o filtrado se queda fuera. La exportación queda registrada en la auditoría.",
     "confirm": "Exportar",
     "svg_too_big_short": "Hay demasiadas entidades visibles para un SVG: elige PNG.",
-    "no_canvas": "El lienzo del grafo no está abierto."
+    "no_canvas": "El lienzo del grafo no está abierto. Ábrelo y vuelve a intentarlo."
   },
   "report": {
     "title": "Generar informe",
     "format": "Formato",
     "docx": "Word (DOCX)",
-    "scope": "De qué",
+    "scope": "Qué incluir",
     "scope_graph_one": "El grafo entero (1 entidad)",
     "scope_graph_other": "El grafo entero ({{count}} entidades)",
     "scope_selection_one": "La selección (1 entidad, con sus enlaces entre sí)",
     "scope_selection_other": "La selección ({{count}} entidades, con sus enlaces entre sí)",
     "scope_selection_none": "La selección (no hay nada seleccionado)",
     "lang": "Idioma del informe",
-    "classification": "Marca en cada página",
+    "classification": "Clasificación en cada página",
     "class_none": "Ninguna",
     "class_internal": "Uso interno",
     "class_confidential": "Confidencial",
@@ -1071,10 +1071,10 @@
     "too_many": "Son {{count}} entidades y un informe admite {{max}} como mucho. Selecciona una parte del grafo o expórtalo como CSV.",
     "confirm": "Generar",
     "preparing": "Generando el informe…",
-    "e_legal_basis": "El caso no tiene una base jurídica válida (está cerrado o su revisión ha vencido).",
-    "e_too_many": "Son {{count}} entidades y un informe admite {{max}} como mucho. Selecciona una parte del grafo o expórtalo como CSV.",
+    "e_legal_basis": "El caso no tiene una base jurídica válida (está cerrado o su revisión ha vencido). Pide al responsable del caso que lo revise.",
     "e_running": "Ya estás generando otro informe. Espera a que termine.",
     "e_image": "La imagen del grafo no es válida. Prueba sin imagen.",
-    "e_timeout": "El informe tarda demasiado. Prueba con una selección más pequeña."
+    "e_timeout": "El informe tarda demasiado. Prueba con una selección más pequeña.",
+    "e_failed": "No se pudo generar el informe."
   }
 }

@@ -26,7 +26,8 @@ const n2 = (v: number) => (Math.round(v * 100) / 100).toString()
 export function sceneToSvg(s: Scene): string {
   const t = IMAGE_THEMES[s.theme]
   const out: string[] = [
-    `<svg xmlns="http://www.w3.org/2000/svg" width="${s.width}" height="${s.height}" viewBox="0 0 ${s.width} ${s.height}" font-family="Inter, 'DejaVu Sans', sans-serif" font-size="${n2(s.fontSize)}">`,
+    `<svg xmlns="http://www.w3.org/2000/svg" width="${s.width}" height="${s.height}" viewBox="0 0 ${s.width} ${s.height}" font-family="Inter, 'DejaVu Sans', sans-serif" font-size="${n2(s.fontSize)}" role="img">`,
+    `<title>${esc(`Rastro · ${s.nodes.length}`)}</title>`,
     `<rect data-background="" width="100%" height="100%" fill="${t.background}"/>`,
     '<g data-edges="">',
   ]
@@ -37,7 +38,7 @@ export function sceneToSvg(s: Scene): string {
     if (e.head) tips.push([e.x1, e.y1, e.x2, e.y2, e.r2])
     if (e.tail) tips.push([e.x2, e.y2, e.x1, e.y1, e.r1])
     for (const [fx, fy, tx, ty, r] of tips) {
-      const pts = arrowHead(fx, fy, tx, ty, r, e.width)
+      const pts = arrowHead(fx, fy, tx, ty, r, e.width, s.k)
       out.push(`<polygon data-arrow="" points="${pts.map(([x, y]) => `${n2(x)},${n2(y)}`).join(' ')}" fill="${c}"/>`)
     }
   }
@@ -53,7 +54,7 @@ export function sceneToSvg(s: Scene): string {
     }
     out.push('</g>')
   }
-  out.push(`</g><g data-labels="" fill="${t.label}" stroke="${t.halo}" stroke-width="${n2(3 * s.k)}" paint-order="stroke" dominant-baseline="middle">`)
+  out.push(`</g><g data-labels="" fill="${t.label}" stroke="${t.halo}" stroke-width="${n2(3 * s.k)}" stroke-linejoin="round" paint-order="stroke" dominant-baseline="middle">`)
   for (const n of s.nodes) {
     if (n.label) out.push(`<text x="${n2(n.x + n.r + 4 * s.k)}" y="${n2(n.y)}">${esc(n.label)}</text>`)
   }

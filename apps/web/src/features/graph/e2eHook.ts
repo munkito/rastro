@@ -7,6 +7,8 @@ interface Probe {
   /** Todas las posiciones en pantalla, por etiqueta. */
   allScreen(): Record<string, { x: number; y: number }>
   camera(): { x: number; y: number; ratio: number }
+  /** Mueve la cámara sin animación (banco de fps). */
+  setCamera(c: { x: number; y: number; ratio: number }): void
   /** Etiquetas de nodo que sigma dibuja ahora mismo. */
   labels(): string[]
   size(): { width: number; height: number }
@@ -41,6 +43,7 @@ export function installE2eHook(sigma: GraphSigma): () => void {
       return out
     },
     camera: () => sigma.getCamera().getState(),
+    setCamera: (c) => sigma.getCamera().setState({ ...c, angle: 0 }),
     labels: () => {
       const r = (sigma as unknown as { labelRenderer?: { displayedNodeLabels?: Set<string> } }).labelRenderer
       return [...(r?.displayedNodeLabels ?? [])].map((id) => g.getNodeAttribute(id, 'label') as string)

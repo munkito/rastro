@@ -110,7 +110,7 @@ Todos los componentes interactivos tienen los estados: normal, hover, foco visib
 
 | Zoom | Se dibuja |
 |---|---|
-| Lejos | Punto del color de categoría, sin etiqueta (en grafos de más de 2.000 nodos; en los pequeños, las etiquetas que quepan siguen, para que un grafo ancho encuadrado se lea) |
+| Lejos | Con más de 4.000 nodos a la vista (`LABELS_MAX_IN_VIEW`, fijado con `e2e/bench-fps.mjs`) no se buscan etiquetas: solo las resaltadas (camino, búsqueda). El icono se mantiene: dibujarlo no cuesta fotogramas (medido), y de tan lejos se lee como un punto del color de categoría |
 | Medio | Icono sobre disco y anillo de bookmark |
 | Cerca | Icono, etiqueta (con detección de colisiones) y overlays |
 

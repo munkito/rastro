@@ -10,6 +10,8 @@ import { recomputeCollections, resetCollections, useCollections } from './store'
 const RECOMPUTE_DELAY_MS = 500
 /** Al mover entidades solo se recolocan los nodos de colección, antes. */
 const REPOSITION_DELAY_MS = 120
+/** Primer cálculo al abrir el grafo. */
+const OPEN_DELAY_MS = 300
 
 /** Mantiene las colecciones del grafo abierto al día: grafo, selección, lo oculto, lo fijado y las preferencias. */
 export function useCollectionsSync(graphId: string): void {
@@ -26,7 +28,7 @@ export function useCollectionsSync(graphId: string): void {
     const offPrefs = onPrefsLoaded((id, p) => {
       if (id !== graphId) return
       useCollections.setState({ threshold: p.collections?.threshold ?? DEFAULT_THRESHOLD, ungrouped: p.collections?.ungrouped ?? [] })
-      recomputeCollections()
+      later(OPEN_DELAY_MS)
     })
     const offGraph = useGraphStore.subscribe((s, prev) => {
       // la selección saca al instante de su colección a lo seleccionado (buscar, filtrar, camino…)
@@ -46,7 +48,8 @@ export function useCollectionsSync(graphId: string): void {
     }
     const onAttrsAll = ({ key }: { key: string }) => onAttrs({ key })
     graph.on('nodeAttributesUpdated', onAttrsAll)
-    recomputeCollections()
+    // al abrir, después del primer dibujo: con 50.000 entidades el cálculo cuesta ≈ 0,3 s y no debe retrasar el grafo
+    later(OPEN_DELAY_MS)
     return () => {
       if (slow) clearTimeout(slow)
       if (fast) clearTimeout(fast)

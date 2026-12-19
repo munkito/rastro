@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { installUnboundedLabelGrid, LABEL_GRID_CELL, UnboundedLabelGrid } from './labelGrid'
+import { installUnboundedLabelGrid, LABEL_GRID_CELL, LABELS_MAX_IN_VIEW, UnboundedLabelGrid } from './labelGrid'
 import { gridPositions, MIN_SPACING } from './paste/detect'
 
 describe('rejilla de etiquetas', () => {
@@ -108,7 +108,10 @@ describe('UnboundedLabelGrid sin solapes', () => {
   })
 
   it('los nodos con prioridad (resaltados) eligen primero, aunque su celda ya tenga etiqueta', () => {
-    const g = new UnboundedLabelGrid(() => 80, () => new Set(['marcado']))
+    const g = new UnboundedLabelGrid(
+      () => 80,
+      () => new Set(['marcado']),
+    )
     g.resizeAndClear({ width: 800, height: 600 }, 120)
     g.add('grande', 30, { x: 10, y: 50 })
     g.add('marcado', 5, { x: 40, y: 52 })
@@ -142,7 +145,10 @@ describe('UnboundedLabelGrid sin solapes', () => {
 describe('UnboundedLabelGrid con resaltados', () => {
   it('lo resaltado lleva siempre etiqueta (un camino se lee entero) y tapa a lo normal', () => {
     const marked = new Set(['m1', 'm2'])
-    const g = new UnboundedLabelGrid(() => 300, () => marked)
+    const g = new UnboundedLabelGrid(
+      () => 300,
+      () => marked,
+    )
     g.resizeAndClear({ width: 800, height: 600 }, 120)
     g.add('m1', 5, { x: 0, y: 100 })
     g.add('normal', 5, { x: 150, y: 100 })
@@ -155,5 +161,33 @@ describe('UnboundedLabelGrid con resaltados', () => {
     expect(shown).not.toContain('normal')
     expect(shown).toContain('m3')
     expect(shown).toContain('m2')
+  })
+})
+
+describe('UnboundedLabelGrid de lejos (nivel de detalle, F3b-B6)', () => {
+  const fill = (g: UnboundedLabelGrid, n: number) => {
+    g.resizeAndClear({ width: 800, height: 600 }, 120)
+    for (let i = 0; i < n; i++) g.add(`n${i}`, 5, { x: (i % 200) * 130, y: Math.floor(i / 200) * 130 })
+    g.organize()
+  }
+  const all = { x1: -1e6, y1: -1e6, x2: 1e6, y2: 1e6 }
+
+  it(`con más de ${LABELS_MAX_IN_VIEW} nodos a la vista no hay etiquetas, salvo las resaltadas`, () => {
+    const marked = new Set(['n7'])
+    const g = new UnboundedLabelGrid(
+      () => 60,
+      () => marked,
+    )
+    fill(g, LABELS_MAX_IN_VIEW + 1)
+    expect(g.getLabelsToDisplay(1, 0.35, all)).toEqual(['n7'])
+    const plain = new UnboundedLabelGrid(() => 60)
+    fill(plain, LABELS_MAX_IN_VIEW + 1)
+    expect(plain.getLabelsToDisplay(1, 0.35, all)).toEqual([])
+  })
+
+  it('con el tope justo sigue buscándoles sitio', () => {
+    const g = new UnboundedLabelGrid(() => 60)
+    fill(g, LABELS_MAX_IN_VIEW)
+    expect(g.getLabelsToDisplay(1, 0.35, all).length).toBeGreaterThan(100)
   })
 })

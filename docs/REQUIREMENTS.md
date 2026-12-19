@@ -116,7 +116,7 @@ Decisiones de F3a tras las pruebas adversariales (19/12/2026), verificables:
 | RNF-01 | Seguridad: OWASP ASVS nivel 2 como referencia | Validación de toda entrada con Pydantic; cabeceras de seguridad (CSP, HSTS en caddy, X-Content-Type-Options, frame-ancestors); límite de tamaño de las peticiones |
 | RNF-02 | Rendimiento de la API | p95 < 200 ms en operaciones de grafo de hasta 10.000 entidades (prueba de carga en el PC de referencia) |
 | RNF-03 | Rendimiento del cliente | Insertar 10.000 entidades de un transform tarda menos de 3 s en el cliente |
-| RNF-04 | Render | Ver F1-01; el benchmark automático de Playwright llega en F3 |
+| RNF-04 | Render | Ver F1-01. `e2e/bench-fps.mjs` (en `check_full.sh`) recorre 10 s de zoom y desplazamiento con 50.000 y con 100.000 entidades y falla si el peor tramo baja de 30 fps |
 | RNF-05 | Privacidad | Minimización: el usuario elige qué propiedades guardar de un resultado. La purga por retención llega en F8, pero el modelo guarda desde F0 los datos que la harán posible |
 | RNF-06 | Accesibilidad | Contraste WCAG AA en tema claro y oscuro; navegación por teclado en paneles y menús |
 | RNF-07 | Tamaño del código | Ningún fichero de código pasa de 500 líneas (margen hasta 550), comprobado en CI |

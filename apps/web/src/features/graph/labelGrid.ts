@@ -32,6 +32,12 @@ export const LABEL_HEIGHT_PX = 16
 /** Por encima de tantos nodos a la vista, los iconos no se tratan como obstáculos (coste por fotograma). */
 export const ICON_OBSTACLES_MAX = 5000
 const LABEL_PAD_PX = 3
+/**
+ * Nivel de detalle lejano (F3b-B6): con más nodos que esto a la vista no se buscan etiquetas, salvo las resaltadas.
+ * De tan lejos casi ninguna cabe, y buscarles sitio costaba 100 ms por fotograma con 50.000 (12 fps). Fijado con
+ * `e2e/bench-fps.mjs`.
+ */
+export const LABELS_MAX_IN_VIEW = 4000
 const LABEL_CANDIDATES_FACTOR = 6
 /** Tope por celda (50.000 nodos de cerca: no ordenar y comprobar cientos por celda en cada fotograma). */
 const LABEL_CANDIDATES_MAX = 60
@@ -92,7 +98,9 @@ export class UnboundedLabelGrid {
     const picked: Candidate[] = []
     const inView: Candidate[] = []
     const first = this.priority?.() ?? null
+    let seen = 0
     const take = (cell: Cell) => {
+      seen += cell.items.length
       for (let i = 0; i < cell.items.length; i++) {
         const it = cell.items[i]!
         // por encima del tope no se usan como obstáculos: no hace falta acumularlos (50.000 por fotograma)
@@ -115,6 +123,11 @@ export class UnboundedLabelGrid {
             const cell = this.cells.get(cellKey(c, r))
             if (cell) take(cell)
           }
+    }
+    // de lejos, solo lo resaltado (un camino, una búsqueda) lleva etiqueta
+    if (seen > LABELS_MAX_IN_VIEW) {
+      const only = first ? picked.filter((p) => first.has(p.key)) : []
+      return this.labelWidth && only.length ? this.withoutOverlaps(only, [], ratio, this.labelWidth, first) : only.map((p) => p.key)
     }
     return this.labelWidth ? this.withoutOverlaps(picked, inView, ratio, this.labelWidth, first) : picked.map((p) => p.key)
   }
@@ -187,7 +200,11 @@ interface LabelRendererLike {
  * Pone `UnboundedLabelGrid` en el renderizador de etiquetas de sigma 4.1.2 y en cada
  * `resetLabelGrid` (sigma la recrea al vaciar el grafo, que es lo que hace la carga del estado).
  */
-export function installUnboundedLabelGrid(sigma: object, labelWidth?: (key: string) => number, priority?: () => ReadonlySet<string> | null): void {
+export function installUnboundedLabelGrid(
+  sigma: object,
+  labelWidth?: (key: string) => number,
+  priority?: () => ReadonlySet<string> | null,
+): void {
   const renderer = (sigma as { labelRenderer?: LabelRendererLike }).labelRenderer
   // si una versión nueva de sigma cambia sus tripas, se nota aquí y no en etiquetas que faltan
   if (!renderer || !renderer.labelGrid || typeof renderer.resetLabelGrid !== 'function')

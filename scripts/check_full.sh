@@ -6,9 +6,12 @@
 #   3. Adversariales: API + worker + DoH de pruebas en este equipo, contra la BD y Redis de prueba
 #      (:55432 y :56379, ver CLAUDE.md), igual que .github/workflows/full.yml.
 #   4. E2E de Playwright contra la pila Docker en marcha (https://localhost), con el admin de .env.
+#   5. Banco de fps (F3b-B6): 50.000 y 100.000 entidades a 30 fps o más en el peor tramo del recorrido. Necesita GPU,
+#      por eso no corre en GitHub. La primera vez crea los grafos (unos minutos).
 #
 # Uso: scripts/check_full.sh          (todo)
-#      SKIP_E2E=1 scripts/check_full.sh
+#      SKIP_E2E=1 scripts/check_full.sh   (sin E2E ni banco)
+#      RASTRO_BENCH=0 scripts/check_full.sh  (sin banco)
 # Las credenciales de .env se leen sin imprimirse.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -60,5 +63,12 @@ if [ "${SKIP_E2E:-}" != 1 ]; then
   set -a; . ./.env; set +a
   (cd apps/web && RASTRO_E2E_USER="$RASTRO_BOOTSTRAP_ADMIN_USER" RASTRO_E2E_PASSWORD="$RASTRO_BOOTSTRAP_ADMIN_PASSWORD" \
     npx playwright test -c e2e/playwright.config.ts --trace off)
+  if [ "${RASTRO_BENCH:-1}" != 0 ]; then
+    step "5. Banco de fps (50.000 y 100.000 entidades)"
+    for n in 50000 100000; do
+      (cd apps/web && RASTRO_E2E_USER="$RASTRO_BOOTSTRAP_ADMIN_USER" RASTRO_E2E_PASSWORD="$RASTRO_BOOTSTRAP_ADMIN_PASSWORD" \
+        BENCH_N=$n node e2e/bench-fps.mjs)
+    done
+  fi
 fi
 step "Todo en verde"

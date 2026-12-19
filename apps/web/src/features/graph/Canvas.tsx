@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { MutableRefObject } from 'react'
 import { useTranslation } from 'react-i18next'
-import type Sigma from 'sigma'
 import { useTheme } from '@/app/theme'
 import { cn } from '@/ui/cn'
 import { installE2eHook } from './e2eHook'
@@ -11,7 +10,8 @@ import { nearestInDirection } from './navigate'
 import type { Dir } from './navigate'
 import { NodeEditor } from './NodeEditor'
 import { OverlayView } from './OverlayView'
-import { createSigma, stylesFor } from './sigmaConfig'
+import { createSigma, stylesFor, type GraphSigma } from './sigmaConfig'
+import { useViewStates } from '../analysis/useViewStates'
 import type { ThemeName } from './sigmaConfig'
 import { useGraphStore } from './store'
 import type { Pt } from './sync/spatial'
@@ -56,7 +56,7 @@ export function Canvas({
   const anchor = useGraphStore((s) => s.anchor)
   const wrap = useRef<HTMLDivElement>(null)
   const box = useRef<HTMLDivElement>(null)
-  const sigmaRef = useRef<Sigma | null>(null)
+  const sigmaRef = useRef<GraphSigma | null>(null)
   /** Tema con el que están los estilos de sigma ahora. */
   const applied = useRef<ThemeName | null>(null)
   const lit = useRef<string[]>([])
@@ -219,6 +219,9 @@ export function Canvas({
     sigmaRef.current.setStyles(stylesFor(theme))
   }, [theme])
 
+  // Oculto y marcado de F3a: estados `isHidden` e `isMarked`.
+  useViewStates(sigmaRef, graph)
+
   // Selección: solo se tocan los nodos que cambian.
   useEffect(() => {
     const s = sigmaRef.current
@@ -308,7 +311,7 @@ interface Box {
 }
 
 /** Caja que contiene los nodos (todos, o solo `ids`); `null` si no hay ninguno. */
-function bounds(sigma: Sigma, ids?: string[]): Box | null {
+function bounds(sigma: GraphSigma, ids?: string[]): Box | null {
   const g = sigma.getGraph()
   const b: Box = { x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity }
   let n = 0

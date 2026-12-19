@@ -4,6 +4,7 @@ import { CHAR_PX } from './paste/detect'
 import Sigma from 'sigma'
 import { extremityArrow, layerFill, sdfCircle } from 'sigma/rendering'
 import Graph from 'graphology'
+import type { Attributes } from 'graphology-types'
 
 /**
  * Configuración de sigma 4 según ADR 0003 (versiones fijas, sin funciones en `styles`, LOD
@@ -12,9 +13,13 @@ import Graph from 'graphology'
  */
 export type ThemeName = 'dark' | 'light'
 
+/** Estado propio de F3a: marcado (camino, búsqueda, filtro), además de los de sigma. */
+export type MarkState = { isMarked: boolean }
+export type GraphSigma = Sigma<Attributes, Attributes, Attributes, MarkState, MarkState>
+
 const THEMES = {
-  dark: { label: '#e6e9ee', halo: '#0a0c10', edge: 'rgba(161,169,182,0.45)', accent: '#4c8dff' },
-  light: { label: '#14181f', halo: '#ffffff', edge: 'rgba(75,85,99,0.45)', accent: '#1f6feb' },
+  dark: { label: '#e6e9ee', halo: '#0a0c10', edge: 'rgba(161,169,182,0.45)', accent: '#4c8dff', mark: '#d29922' },
+  light: { label: '#14181f', halo: '#ffffff', edge: 'rgba(75,85,99,0.45)', accent: '#1f6feb', mark: '#9a6700' },
 } as const
 
 /** Solo atributos, constantes y `whenState` de nodo: nada de funciones (ADR 0003, consecuencia 1). */
@@ -31,18 +36,30 @@ export function stylesFor(theme: ThemeName) {
       labelSize: 12,
       labelBackgroundColor: c.halo,
       labelBackgroundPadding: 1,
-      labelVisibility: { whenState: 'isHovered', then: 'visible', else: 'auto' },
-      // seleccionado: aro de acento; con bookmark: aro de su color; si no, sin aro (atributo `ring`)
-      backdropVisibility: { whenState: 'isHighlighted', then: 'visible', else: { whenData: 'ring', then: 'visible', else: 'hidden' } },
+      // oculto (ocultar, aislar, filtros de F3a): estado `isHidden`, solo de la vista
+      visibility: { whenState: 'isHidden', then: 'hidden', else: 'visible' },
+      labelVisibility: { whenState: ['isHovered', 'isMarked'], then: 'visible', else: 'auto' },
+      // seleccionado: aro de acento; marcado (camino, búsqueda, filtro): aro `--warn`; con bookmark: aro de su
+      // color; si no, sin aro (atributo `ring`)
+      backdropVisibility: {
+        whenState: 'isHighlighted',
+        then: 'visible',
+        else: { whenState: 'isMarked', then: 'visible', else: { whenData: 'ring', then: 'visible', else: 'hidden' } },
+      },
       backdropArea: 'node',
-      backdropColor: { whenState: 'isHighlighted', then: c.accent, else: { attribute: 'ring', defaultValue: c.accent } },
+      backdropColor: {
+        whenState: 'isHighlighted',
+        then: c.accent,
+        else: { whenState: 'isMarked', then: c.mark, else: { attribute: 'ring', defaultValue: c.accent } },
+      },
       backdropShadowBlur: 0,
       backdropPadding: 3,
     },
     edges: {
       // enlace seleccionado: acento; con color propio: ese color; si no, el neutro del tema
-      color: { whenState: 'isHighlighted', then: c.accent, else: { attribute: 'color', defaultValue: c.edge } },
-      size: { attribute: 'size', defaultValue: 1 },
+      visibility: { whenState: 'isHidden', then: 'hidden', else: 'visible' },
+      color: { whenState: 'isHighlighted', then: c.accent, else: { whenState: 'isMarked', then: c.mark, else: { attribute: 'color', defaultValue: c.edge } } },
+      size: { whenState: 'isMarked', then: 3, else: { attribute: 'size', defaultValue: 1 } },
       head: { attribute: 'head', defaultValue: 'none' },
       tail: { attribute: 'tail', defaultValue: 'none' },
     },
@@ -60,10 +77,10 @@ interface DragOptions {
  * `images`: los iconos que usará el grafo. Si entran en el atlas antes de que llegue el grafo, sigma
  * no tiene que reprocesarlo entero cuando terminan de cargarse (≈ 0,5 s con 50.000 nodos).
  */
-function buildSigma(container: HTMLElement, empty: Graph, theme: ThemeName, images: readonly string[]): Sigma {
+function buildSigma(container: HTMLElement, empty: Graph, theme: ThemeName, images: readonly string[]): GraphSigma {
   const tm = new TextureManager({ size: { mode: 'force', value: 64 }, correctCentering: false })
   for (const src of new Set(images)) if (src) void tm.registerImage(src)
-  return new Sigma(empty, container, {
+  return new Sigma<Attributes, Attributes, Attributes, MarkState, MarkState>(empty, container, {
     primitives: {
       edges: { extremities: [extremityArrow({ lengthRatio: 7, widthRatio: 5 })] },
       nodes: {
@@ -74,6 +91,9 @@ function buildSigma(container: HTMLElement, empty: Graph, theme: ThemeName, imag
       },
     },
     styles: stylesFor(theme),
+    // marcado de F3a (camino más corto, búsqueda, filtro): solo vista, como la selección
+    customNodeState: { isMarked: false },
+    customEdgeState: { isMarked: false },
     settings: {
       // 1 unidad del grafo = 1 px a zoom 1: el mapa no depende del contenido y los nodos nuevos no reencuadran.
       autoRescale: false,
@@ -90,11 +110,11 @@ function buildSigma(container: HTMLElement, empty: Graph, theme: ThemeName, imag
       itemSizesReference: 'screen',
       enableNodeDrag: false,
     },
-  } as ConstructorParameters<typeof Sigma>[2])
+  } as ConstructorParameters<typeof Sigma<Attributes, Attributes, Attributes, MarkState, MarkState>>[2])
 }
 
 /** Instancia creada mientras se descarga el estado (`prewarmSigma`), a la espera de su lienzo. */
-let warm: { sigma: Sigma; box: HTMLDivElement; theme: ThemeName } | null = null
+let warm: { sigma: GraphSigma; box: HTMLDivElement; theme: ThemeName } | null = null
 
 /**
  * Crear sigma cuesta ≈ 1,5 s aunque el grafo esté vacío (shaders, texturas, atlas de etiquetas). Se
@@ -122,8 +142,8 @@ export function releasePrewarmedSigma(): void {
 
 const newEmptyGraph = () => new Graph({ type: 'directed', multi: true })
 
-export function createSigma(container: HTMLElement, graph: Graph, theme: ThemeName, opts: DragOptions): Sigma {
-  let sigma: Sigma
+export function createSigma(container: HTMLElement, graph: Graph, theme: ThemeName, opts: DragOptions): GraphSigma {
+  let sigma: GraphSigma
   if (warm) {
     const w = warm
     warm = null
@@ -148,7 +168,7 @@ export function createSigma(container: HTMLElement, graph: Graph, theme: ThemeNa
   return sigma
 }
 
-function attach(sigma: Sigma, graph: Graph, opts: DragOptions): void {
+function attach(sigma: GraphSigma, graph: Graph, opts: DragOptions): void {
   sigma.setSettings({
     enableNodeDrag: opts.draggable,
     getDraggedNodes: opts.draggedNodes,

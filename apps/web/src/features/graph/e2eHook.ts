@@ -1,4 +1,4 @@
-import type Sigma from 'sigma'
+import type { GraphSigma } from './sigmaConfig'
 import { useGraphStore } from './store'
 
 interface Probe {
@@ -26,7 +26,7 @@ function enabled(): boolean {
  * Sonda para los E2E: solo existe si el navegador tiene `localStorage['rastro.e2e'] = '1'`. Expone
  * dónde dibuja sigma cada nodo para que las pruebas hagan clic con ratón real sobre ellos.
  */
-export function installE2eHook(sigma: Sigma): () => void {
+export function installE2eHook(sigma: GraphSigma): () => void {
   if (!enabled()) return () => undefined
   const g = sigma.getGraph()
   const at = (id: string) => sigma.graphToViewport({ x: g.getNodeAttribute(id, 'x') as number, y: g.getNodeAttribute(id, 'y') as number })

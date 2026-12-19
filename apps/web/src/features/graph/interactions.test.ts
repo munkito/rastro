@@ -1,5 +1,5 @@
 import Graph from 'graphology'
-import type Sigma from 'sigma'
+import type { GraphSigma } from './sigmaConfig'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { bindInteractions, distToSegment } from './interactions'
 import type { Overlay } from './interactions'
@@ -30,7 +30,7 @@ function fakeSigma() {
     off: () => undefined,
     viewportToGraph: (p: unknown) => p,
     graphToViewport: (p: unknown) => p,
-  } as unknown as Sigma
+  } as unknown as GraphSigma
   return { sigma, handlers, camera }
 }
 

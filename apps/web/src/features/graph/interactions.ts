@@ -1,4 +1,4 @@
-import type Sigma from 'sigma'
+import type { GraphSigma } from './sigmaConfig'
 import { selectInPolygon } from './selectArea'
 import { useGraphStore } from './store'
 import { SpatialGrid } from './sync/spatial'
@@ -20,7 +20,7 @@ const EDGE_HIT_PX = 6
  * (Alt + arrastrar), Ctrl + clic y enlazar (Mayús + arrastrar de un nodo a otro). La selección se
  * calcula una sola vez, al soltar (F1-06). Devuelve la función que lo desmonta.
  */
-export function bindInteractions(sigma: Sigma, setOverlay: (o: Overlay) => void): () => void {
+export function bindInteractions(sigma: GraphSigma, setOverlay: (o: Overlay) => void): () => void {
   const store = useGraphStore
   const container = sigma.getContainer()
   const camera = sigma.getCamera()

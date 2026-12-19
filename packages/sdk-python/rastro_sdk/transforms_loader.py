@@ -19,13 +19,14 @@ def _purge(base: str) -> None:
         del sys.modules[name]
 
 
-def _mount(pkg: Package, base: str) -> None:
-    root = types.ModuleType(base)
-    root.__path__ = [str(pkg.path)]
-    sys.modules[base] = root
-    tdir = pkg.path / "transforms"
+def _mount(pkg: Package, base: str, folder: str = "transforms") -> None:
+    if base not in sys.modules:
+        root = types.ModuleType(base)
+        root.__path__ = [str(pkg.path)]
+        sys.modules[base] = root
+    tdir = pkg.path / folder
     init = tdir / "__init__.py"
-    name = f"{base}.transforms"
+    name = f"{base}.{folder}"
     if not init.is_file():  # sin __init__.py: un paquete vacío que apunta a la carpeta
         mod = types.ModuleType(name)
         mod.__path__ = [str(tdir)]
@@ -35,7 +36,7 @@ def _mount(pkg: Package, base: str) -> None:
         name, init, submodule_search_locations=[str(tdir)]
     )
     if spec is None or spec.loader is None:
-        raise CatalogError([f"{pkg.id}: no se puede importar transforms/"])
+        raise CatalogError([f"{pkg.id}: no se puede importar {folder}/"])
     mod = importlib.util.module_from_spec(spec)
     sys.modules[name] = mod
     spec.loader.exec_module(mod)

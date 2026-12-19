@@ -1,0 +1,269 @@
+"""Defensas comunes para leer ficheros que sube un usuario (F4a-PLAN §1.5).
+
+Todo formato pasa por aquí, para que ninguno olvide una defensa:
+
+- `open_zip`: sin rutas que salgan de la carpeta ni enlaces; topes de ficheros, de tamaño
+  descomprimido y de proporción de compresión, medidos **mientras se descomprime** (la cabecera
+  puede mentir). Nada va a disco.
+- `parse_xml`: `defusedxml`, sin DTD ni entidades (XXE y «billion laughs»).
+- `read_csv` y `read_xlsx`: topes de columnas, filas y longitud de celda, comprobados al leer.
+- `neutralize`: neutraliza las celdas que una hoja de cálculo tomaría por fórmula (al exportar).
+"""
+
+import codecs
+import csv
+import io
+import re
+import stat
+import zipfile
+from dataclasses import dataclass, field
+from datetime import date, datetime, time
+from typing import Any
+from xml.etree.ElementTree import Element, ParseError
+
+from defusedxml import DefusedXmlException
+from defusedxml.ElementTree import fromstring
+
+CHUNK = 64 * 1024
+FORMULA_START = ("=", "+", "-", "@", "\t", "\r")
+_BAD_PART = re.compile(r"^[A-Za-z]:")
+
+
+class FormatError(ValueError):
+    """El fichero no se puede leer. `code` es estable (API y pruebas); el mensaje, para personas."""
+
+    def __init__(self, code: str, message: str) -> None:
+        super().__init__(message)
+        self.code = code
+        self.message = message
+
+
+@dataclass(frozen=True)
+class Limits:
+    zip_max_files: int = 10_000
+    zip_max_total: int = 200 * 1024 * 1024
+    zip_max_ratio: int = 100
+    max_columns: int = 1_000
+    max_rows: int = 200_000
+    max_cell: int = 32_768
+
+
+DEFAULT_LIMITS = Limits()
+
+
+# --- ZIP -------------------------------------------------------------------------------------
+
+
+def _check_name(name: str) -> None:
+    parts = name.replace("\\", "/").split("/")
+    if (
+        "\\" in name
+        or name.startswith("/")
+        or _BAD_PART.match(name)
+        or ".." in parts
+        or "\x00" in name
+    ):
+        raise FormatError("zip_path", f"Ruta no permitida dentro del ZIP: {name[:200]!r}")
+
+
+class SafeZip:
+    """Un ZIP ya revisado. `read` descomprime con los topes; lleva la cuenta del total leído."""
+
+    def __init__(self, zf: zipfile.ZipFile, limits: Limits) -> None:
+        self._zf = zf
+        self._limits = limits
+        self._total = 0
+        self._infos = {i.filename: i for i in zf.infolist() if not i.is_dir()}
+
+    def names(self) -> list[str]:
+        return list(self._infos)
+
+    def read(self, name: str) -> bytes:
+        info = self._infos.get(name)
+        if info is None:
+            raise FormatError("zip_missing", f"Falta {name!r} en el ZIP")
+        lim = self._limits
+        budget = max(info.compress_size, 1) * lim.zip_max_ratio
+        out = io.BytesIO()
+        try:
+            with self._zf.open(info) as fh:
+                while chunk := fh.read(CHUNK):
+                    out.write(chunk)
+                    self._total += len(chunk)
+                    if out.tell() > budget or self._total > lim.zip_max_total:
+                        raise FormatError(
+                            "zip_bomb", "El ZIP se expande demasiado al descomprimirlo"
+                        )
+        except (zipfile.BadZipFile, EOFError, ValueError) as exc:
+            if isinstance(exc, FormatError):
+                raise
+            raise FormatError("zip_invalid", "El ZIP está dañado") from None
+        return out.getvalue()
+
+
+def open_zip(data: bytes, limits: Limits = DEFAULT_LIMITS) -> SafeZip:
+    try:
+        zf = zipfile.ZipFile(io.BytesIO(data))
+    except (zipfile.BadZipFile, ValueError):
+        raise FormatError("zip_invalid", "No es un ZIP válido") from None
+    infos = zf.infolist()
+    if len(infos) > limits.zip_max_files:
+        raise FormatError("zip_too_many", f"El ZIP tiene más de {limits.zip_max_files} ficheros")
+    for info in infos:
+        _check_name(info.filename)
+        mode = info.external_attr >> 16
+        if stat.S_ISLNK(mode):
+            raise FormatError("zip_link", f"El ZIP contiene un enlace: {info.filename[:200]!r}")
+        if info.flag_bits & 0x1:
+            raise FormatError("zip_encrypted", "El ZIP está cifrado")
+    return SafeZip(zf, limits)
+
+
+# --- XML -------------------------------------------------------------------------------------
+
+
+def parse_xml(data: bytes) -> Element:
+    try:
+        return fromstring(data, forbid_dtd=True, forbid_entities=True, forbid_external=True)
+    except DefusedXmlException:
+        raise FormatError("xml_forbidden", "El XML declara DTD o entidades") from None
+    except ParseError as exc:
+        raise FormatError("xml_invalid", f"XML mal formado ({exc})") from None
+
+
+# --- Tablas ----------------------------------------------------------------------------------
+
+
+@dataclass
+class Table:
+    rows: list[list[str]]
+    truncated: bool = False
+    delimiter: str = ","
+    encoding: str = "utf-8"
+    sheets: list[str] = field(default_factory=list)
+
+
+def _decode(data: bytes) -> tuple[str, str]:
+    if data.startswith(codecs.BOM_UTF8):
+        return data[3:].decode("utf-8", errors="strict"), "utf-8"
+    try:
+        return data.decode("utf-8"), "utf-8"
+    except UnicodeDecodeError:
+        return data.decode("latin-1"), "latin-1"
+
+
+def _sniff(text: str) -> str:
+    head = text[:65536].split("\n", 1)[0]
+    counts = {d: head.count(d) for d in (",", ";", "\t")}
+    best = max(counts, key=lambda d: counts[d])
+    return best if counts[best] else ","
+
+
+def _check_row(row: list[str], n: int, limits: Limits) -> None:
+    if len(row) > limits.max_columns:
+        raise FormatError("too_many_columns", f"Fila {n}: más de {limits.max_columns} columnas")
+    for cell in row:
+        if len(cell) > limits.max_cell:
+            raise FormatError(
+                "cell_too_long", f"Fila {n}: celda de más de {limits.max_cell} caracteres"
+            )
+
+
+def _check_count(n: int, limits: Limits) -> None:
+    if n > limits.max_rows:
+        raise FormatError("too_many_rows", f"Más de {limits.max_rows} filas")
+
+
+def read_csv(data: bytes, limits: Limits = DEFAULT_LIMITS, *, max_rows: int | None = None) -> Table:
+    """Filas como texto. Con `max_rows` (vista previa) deja de leer ahí y marca `truncated`."""
+    text, encoding = _decode(data)
+    delimiter = _sniff(text)
+    csv.field_size_limit(limits.max_cell + 1)
+    rows: list[list[str]] = []
+    try:
+        for n, row in enumerate(csv.reader(io.StringIO(text, newline=""), delimiter=delimiter), 1):
+            if max_rows is not None and len(rows) >= max_rows:
+                return Table(rows, True, delimiter, encoding)
+            _check_row(row, n, limits)
+            _check_count(n, limits)
+            rows.append(row)
+    except csv.Error as exc:
+        if "field larger" in str(exc):
+            raise FormatError(
+                "cell_too_long", f"Celda de más de {limits.max_cell} caracteres"
+            ) from None
+        raise FormatError("csv_invalid", f"CSV mal formado ({exc})") from None
+    return Table(rows, False, delimiter, encoding)
+
+
+def _cell(v: Any) -> str:
+    if v is None:
+        return ""
+    if isinstance(v, bool):
+        return "true" if v else "false"
+    if isinstance(v, float) and v.is_integer():
+        return str(int(v))
+    if isinstance(v, datetime | date | time):
+        return v.isoformat()
+    return str(v)
+
+
+def _xml_members_safe(z: SafeZip) -> None:
+    for name in z.names():
+        if not name.endswith((".xml", ".rels", ".vml")):
+            continue
+        body = z.read(name)
+        if body[:2] in (codecs.BOM_UTF16_LE, codecs.BOM_UTF16_BE) or re.search(
+            rb"<!(DOCTYPE|ENTITY)", body, re.IGNORECASE
+        ):
+            raise FormatError("xml_forbidden", f"{name}: el XML declara DTD o entidades")
+
+
+def read_xlsx(
+    data: bytes,
+    limits: Limits = DEFAULT_LIMITS,
+    *,
+    sheet: str | None = None,
+    max_rows: int | None = None,
+) -> Table:
+    """Una hoja (la primera si no se dice) como texto. Revisa el ZIP y su XML antes de abrirlo."""
+    from openpyxl import load_workbook
+
+    z = open_zip(data, limits)
+    _xml_members_safe(z)
+    try:
+        wb = load_workbook(io.BytesIO(data), read_only=True, data_only=True, keep_links=False)
+    except Exception:  # openpyxl lanza de todo con un fichero raro
+        raise FormatError("xlsx_invalid", "No es un XLSX válido") from None
+    try:
+        names = list(wb.sheetnames)
+        if sheet is not None and sheet not in names:
+            raise FormatError("sheet_missing", f"No hay ninguna hoja {sheet!r}")
+        ws = wb[sheet or names[0]]
+        rows: list[list[str]] = []
+        for n, raw in enumerate(ws.iter_rows(values_only=True), 1):
+            if max_rows is not None and len(rows) >= max_rows:
+                return Table(rows, True, sheets=names)
+            if len(raw) > limits.max_columns:
+                raise FormatError(
+                    "too_many_columns", f"Fila {n}: más de {limits.max_columns} columnas"
+                )
+            row = [_cell(v) for v in raw]
+            while row and row[-1] == "":
+                row.pop()
+            _check_row(row, n, limits)
+            _check_count(n, limits)
+            rows.append(row)
+        while rows and not rows[-1]:
+            rows.pop()
+        return Table(rows, False, sheets=names)
+    finally:
+        wb.close()
+
+
+# --- Exportar --------------------------------------------------------------------------------
+
+
+def neutralize(cell: str) -> str:
+    """Un apóstrofo delante de lo que una hoja de cálculo ejecutaría como fórmula."""
+    return "'" + cell if cell.startswith(FORMULA_START) else cell

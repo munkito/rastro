@@ -125,6 +125,16 @@
         "pattern": "^transforms/[a-z][a-z0-9_]*\\.py$"
       }
     },
+    "formats": {
+      "type": "array",
+      "default": [],
+      "uniqueItems": true,
+      "description": "Módulos de formatos de importación y exportación del paquete (F4a), relativos a su carpeta",
+      "items": {
+        "type": "string",
+        "pattern": "^formats/[a-z][a-z0-9_]*\\.py$"
+      }
+    },
     "disclaimer": {
       "type": [
         "string",

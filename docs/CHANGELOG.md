@@ -10,7 +10,8 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
   nodos a la vista ya no se buscan etiquetas (solo las resaltadas): **60 fps** en los tres tramos con 50.000 y
   **44–53 fps** con 100.000. Las colecciones se calculan 0,3 s después de abrir, no antes del primer dibujo. Apertura
   de 50.000 (mediana de 3, ya en caché): **4,3 s** hasta el contador (servidor 1,2 s, descarga 0,5 s, sigma 1,2 s);
-  la primera en frío, 6 s; 100.000, 8,8 s. Pasa del objetivo de 4 s: queda como pregunta al usuario.
+  la primera en frío, 6 s; 100.000, 8,8 s. Pasa del objetivo de 4 s; el usuario lo acepta (tarjeta de decisión,
+  19/12/2026) y la carga por partes va a F8.
 - **B5, colecciones** (`apps/web/src/features/collections`, ADR 0008): las entidades del mismo tipo con los mismos
   vecinos (25 o más, configurable de 5 a 500) se ven como un nodo cuadrado «N × Tipo» con enlaces agregados; su panel
   permite desagrupar del todo o en parte y se recuerda por grafo y usuario. Solo vista: no crea operaciones. «Ver

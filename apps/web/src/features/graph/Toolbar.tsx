@@ -24,6 +24,7 @@ import { countSummary } from './counts'
 import { useGraphStore } from './store'
 import type { CanvasApi } from './Canvas'
 import { AnalysisMenu, LayoutMenu } from '../analysis/AnalysisMenu'
+import { FileMenu } from '../importexport/FileMenu'
 import { ViewletMenu } from '../viewlets/ViewletMenu'
 import { useViewletStore } from '../viewlets/store'
 import { selectedEntityIds } from './useGraphShortcuts'
@@ -42,6 +43,7 @@ function Tool({ label, onClick, disabled, children }: { label: string; onClick: 
 const ic = { size: 16, strokeWidth: 1.75, 'aria-hidden': true } as const
 
 export function Toolbar({
+  graphId,
   api,
   list,
   onList,
@@ -51,6 +53,7 @@ export function Toolbar({
   onOutput,
   onTransforms,
 }: {
+  graphId: string
   api: () => CanvasApi | null
   list: boolean
   onList: () => void
@@ -154,6 +157,7 @@ export function Toolbar({
         )}
       >
         {/* «Ver por» va aquí: con él fuera, a 375 px la fila no cabe (8 × 44 px + huecos) */}
+        <FileMenu graphId={graphId} />
         <ViewletMenu />
         <Tool label={t('graph.toolbar.zoom_in')} onClick={() => api()?.zoomIn()}>
           <ZoomIn {...ic} />

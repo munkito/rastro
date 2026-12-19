@@ -42,6 +42,7 @@ import { DisclaimerDialog } from '@/features/transforms/DisclaimerDialog'
 import { OutputPanel } from '@/features/transforms/OutputPanel'
 import { TransformMenu } from '@/features/transforms/TransformMenu'
 import { useRuns } from '@/features/transforms/runs'
+import { ImportExportHost } from '@/features/importexport/ImportExportHost'
 
 const toggle =
   'inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-md hover:bg-panel-2 pointer-fine:h-8 pointer-fine:min-h-0 pointer-fine:min-w-8 min-[1200px]:hidden'
@@ -221,6 +222,7 @@ export function GraphPage() {
       ) : (
         <>
           <Toolbar
+            graphId={graphId}
             api={() => api.current}
             list={list}
             onList={() => setList(!list)}
@@ -272,6 +274,7 @@ export function GraphPage() {
             </div>
           )}
           <TransformMenu />
+          <ImportExportHost graphId={graphId} />
           <FilterDialog />
           <HopsDialog />
           <ViewDialog />

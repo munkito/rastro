@@ -11,6 +11,7 @@ import { TextInput } from '@/ui/Field'
 import { Panel } from '@/ui/Page'
 import { errorText } from '@/lib/errors'
 import type { Graph } from '@/lib/types'
+import { NewGraphImport } from '../importexport/NewGraphImport'
 import { createGraph, deleteGraph, listGraphs, renameGraph } from './api'
 
 export function GraphsSection({ caseId, canEdit }: { caseId: string; canEdit: boolean }) {
@@ -97,6 +98,7 @@ export function GraphsSection({ caseId, canEdit }: { caseId: string; canEdit: bo
           <Button type="submit" variant="primary" loading={create.isPending}>
             {t('graphs.create')}
           </Button>
+          <NewGraphImport caseId={caseId} />
         </form>
       )}
       {create.error ? <Alert className="mt-s2">{errorText(t, create.error)}</Alert> : null}

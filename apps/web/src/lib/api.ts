@@ -31,6 +31,8 @@ interface RequestOptions {
   body?: unknown
   query?: Record<string, string | number | undefined | null>
   skipUnauthorized?: boolean
+  /** Cuerpo en crudo (subida de ficheros): va como `application/octet-stream`, sin JSON. */
+  raw?: Blob
 }
 
 function parseIssues(detail: unknown): FieldIssue[] {
@@ -44,11 +46,13 @@ function parseIssues(detail: unknown): FieldIssue[] {
   })
 }
 
-export async function api<T = void>(path: string, opts: RequestOptions = {}): Promise<T> {
+/** Petición que devuelve la respuesta sin leer (descargas); los errores salen como `ApiError`, igual que en `api`. */
+export async function apiRaw(path: string, opts: RequestOptions = {}): Promise<Response> {
   const method = opts.method ?? 'GET'
   const headers: Record<string, string> = { Accept: 'application/json' }
   if (method !== 'GET') headers['X-Rastro-CSRF'] = '1'
-  if (opts.body !== undefined) headers['Content-Type'] = 'application/json'
+  if (opts.raw !== undefined) headers['Content-Type'] = 'application/octet-stream'
+  else if (opts.body !== undefined) headers['Content-Type'] = 'application/json'
 
   const params = new URLSearchParams()
   for (const [k, v] of Object.entries(opts.query ?? {})) {
@@ -63,16 +67,12 @@ export async function api<T = void>(path: string, opts: RequestOptions = {}): Pr
       method,
       headers,
       credentials: 'include',
-      body: opts.body !== undefined ? JSON.stringify(opts.body) : undefined,
+      body: opts.raw ?? (opts.body !== undefined ? JSON.stringify(opts.body) : undefined),
     })
   } catch {
     throw new ApiError(0, 'network')
   }
-
-  if (res.ok) {
-    if (res.status === 204) return undefined as T
-    return (await res.json()) as T
-  }
+  if (res.ok) return res
 
   let code = 'unknown'
   let issues: FieldIssue[] = []
@@ -91,4 +91,10 @@ export async function api<T = void>(path: string, opts: RequestOptions = {}): Pr
   // invalid_credentials es una contraseña de re-autenticación mal escrita, no una sesión caída.
   if (res.status === 401 && !opts.skipUnauthorized && code !== 'invalid_credentials') unauthorizedHandler?.()
   throw new ApiError(res.status, code, issues, body)
+}
+
+export async function api<T = void>(path: string, opts: RequestOptions = {}): Promise<T> {
+  const res = await apiRaw(path, opts)
+  if (res.status === 204) return undefined as T
+  return (await res.json()) as T
 }

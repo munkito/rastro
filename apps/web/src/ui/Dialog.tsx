@@ -1,18 +1,21 @@
 import { useEffect, useId, useRef } from 'react'
 import type { ReactNode } from 'react'
 import { createPortal } from 'react-dom'
+import { cn } from './cn'
 
 interface Props {
   open: boolean
   title: string
   onClose: () => void
   children: ReactNode
+  /** Diálogo ancho (asistentes con tablas): hasta 48 rem en vez de 28. */
+  wide?: boolean
 }
 
 const FOCUSABLE = 'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])'
 
 /** Diálogo modal: foco atrapado, Escape cierra y el foco vuelve al origen. */
-export function Dialog({ open, title, onClose, children }: Props) {
+export function Dialog({ open, title, onClose, children, wide = false }: Props) {
   const ref = useRef<HTMLDivElement>(null)
   const titleId = useId()
   const onCloseRef = useRef(onClose)
@@ -63,7 +66,10 @@ export function Dialog({ open, title, onClose, children }: Props) {
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
-        className="max-h-full w-full max-w-md overflow-y-auto rounded-lg border border-line bg-panel p-s6 shadow-float"
+        className={cn(
+          'max-h-full w-full overflow-y-auto rounded-lg border border-line bg-panel shadow-float',
+          wide ? 'max-w-3xl p-s4 sm:p-s6' : 'max-w-md p-s6',
+        )}
       >
         <h2 id={titleId} className="mb-s4 text-18 font-semibold">
           {title}

@@ -84,6 +84,16 @@ export class GraphEngine {
   get canRedo(): boolean {
     return this.redoStack.length > 0
   }
+  /**
+   * Apila en deshacer una acción que el servidor hizo por su cuenta (una importación) y que ya está
+   * en el modelo: `inverse` es lo que la deshace. Como cualquier acción nueva, vacía el rehacer.
+   */
+  pushExternalUndo(inverse: OpBody[]): void {
+    if (!inverse.length) return
+    this.undoStack.push(inverse)
+    this.redoStack = []
+    this.emit()
+  }
   get undoDepth(): number {
     return this.undoStack.length
   }

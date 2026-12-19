@@ -70,7 +70,11 @@ async def create(redis: Redis, user_id: uuid.UUID, ttl: int, max_age: int) -> st
     return token
 
 
-async def lookup(redis: Redis, token: str | None, ttl: int, max_age: int) -> uuid.UUID | None:
+async def lookup(
+    redis: Redis, token: str | None, ttl: int, max_age: int, *, slide: bool = True
+) -> uuid.UUID | None:
+    """El usuario de la sesión, o None. Con `slide=False` (las comprobaciones periódicas de un
+    WebSocket abierto) no se alarga la caducidad: un socket abierto no mantiene viva la sesión."""
     if not token or len(token) > 128:
         return None
     key = _key(token)
@@ -84,6 +88,8 @@ async def lookup(redis: Redis, token: str | None, ttl: int, max_age: int) -> uui
     if now - created > max_age or (mark is not None and created < float(mark)):
         await redis.delete(key)
         return None
+    if not slide:
+        return uuid.UUID(data["user_id"])
     # Caducidad deslizante, sin pasar nunca de la vida absoluta.
     await redis.expire(key, max(1, min(ttl, int(created + max_age - now) + 1)))
     return uuid.UUID(data["user_id"])

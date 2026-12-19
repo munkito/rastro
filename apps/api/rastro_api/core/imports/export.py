@@ -50,7 +50,7 @@ async def estimate_state_bytes(db: AsyncSession, graph_id: uuid.UUID) -> int:
     return int(await db.scalar(_ESTIMATE, {"gid": graph_id, "o": _ROW_OVERHEAD}) or 0)
 
 
-def _record(p: Provenance) -> dict[str, Any]:
+def record_of(p: Provenance) -> dict[str, Any]:
     return {
         "id": str(p.id),
         "transform_id": p.transform_id,
@@ -126,7 +126,7 @@ async def gather(
     entities: list[dict[str, Any]] = state["entities"] or []
     links: list[dict[str, Any]] = state["links"] or []
     prov_rows = await db.scalars(select(Provenance).where(Provenance.graph_id == graph.id))
-    provenance = {str(p.id): _record(p) for p in prov_rows}
+    provenance = {str(p.id): record_of(p) for p in prov_rows}
     used = sorted({e["type_id"] for e in entities})
     types = {t: d for t in used if (d := catalog.get(t)) is not None}
     icons = {

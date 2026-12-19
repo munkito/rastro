@@ -13,7 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import undefer
 
 from rastro_api.core.reports import jobs
-from rastro_api.core.reports.gather import report_data
+from rastro_api.core.reports.gather import TooManyEntities, report_data
 from rastro_api.core.transforms.runs import legal_basis_ok
 from rastro_api.db.base import get_engine
 from rastro_api.db.models import Case, Graph
@@ -56,6 +56,11 @@ async def run_report(ctx: dict[str, Any], report_id: str) -> str:
             return "error"
         try:
             data = await report_data(db, job, graph, case, ctx["catalog"])
+        except TooManyEntities:
+            await _finish(
+                job_id, "error", error="El grafo ha crecido por encima del tope del informe"
+            )
+            return "error"
         except Exception:
             log.exception("report.gather_failed", report_id=report_id)
             await _finish(job_id, "error", error="No se pudieron reunir los datos del informe")

@@ -1,6 +1,7 @@
 # F4 — Importar, exportar e informes: diseño para aprobar
 
-- Estado: **propuesta**, pendiente de las decisiones 1 a 3 del usuario.
+- Estado: **aprobado** por el usuario el 19/12/2026, con las decisiones 1 a 3 tal como se proponen. Plan de la
+  primera mitad: el plan interno de F4a.
 - Fuentes: PROMPT §4.9 y §5, PLAN (fila F4: «ida y vuelta de `.rastro` sin pérdida; el GraphML abre en Gephi»),
   ADR 0001 (todo es plugin), ADR 0002 (la fusión solo en el servidor).
 
@@ -24,7 +25,7 @@ Hoy un grafo solo nace dentro de Rastro, a mano o con consultas. F4 permite:
 | Imagen | PNG y SVG del grafo entero o de lo que se ve, con leyenda opcional |
 | Informe | PDF y DOCX del grafo o la selección: portada del caso (finalidad, base jurídica), imagen, tabla de entidades, notas, marcadores y anexo de procedencia |
 
-## Decisiones que propongo (las tres primeras son tuyas)
+## Decisiones (las tres primeras, del usuario)
 
 1. **Dividir en F4a y F4b**, como F3.
    - **F4a, datos:** `.rastro`, GraphML, CSV, asistente CSV/XLSX y `.mtgx`.

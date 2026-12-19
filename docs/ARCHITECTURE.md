@@ -76,7 +76,8 @@ apps/api/rastro_api/
                         #     ejecuciones (runs.py), cola arq en JSON (queue.py) y aplicación de
                         #     resultados con procedencia (apply.py)
   routers/              # una capa fina por recurso, sin lógica de negocio (catalog.py: /api/catalog/*,
-                        #     runs.py: /api/transforms y /api/runs, ws.py: WebSocket de una ejecución)
+                        #     runs.py: /api/transforms y /api/runs, ws.py: WebSocket de una ejecución,
+                        #     prefs.py: vistas guardadas por grafo y usuario, search.py: búsqueda global auditada)
   db/                   # modelos SQLAlchemy (models.py, graph_models.py, transform_models.py) y migraciones
   credentials_cli.py    # claves de las fuentes desde la terminal (scripts/credenciales.py lo llama en el contenedor)
 apps/worker/rastro_worker/

@@ -26,7 +26,9 @@ from rastro_api.routers import (
     catalog,
     graph_ops,
     graphs,
+    prefs,
     runs,
+    search,
     users,
     ws,
 )
@@ -79,6 +81,8 @@ def create_app() -> FastAPI:
         cases,
         graphs,
         graph_ops,
+        prefs,
+        search,
         audit,
         catalog,
         runs,

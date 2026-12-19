@@ -106,3 +106,13 @@ async def totp_failed_lock(redis: Redis, user_id: str) -> None:
 
 async def totp_success(redis: Redis, user_id: str) -> None:
     await redis.delete(_totp_key(user_id))
+
+
+SEARCH_MAX_PER_MINUTE = 30
+SEARCH_WINDOW = 60
+
+
+async def search_attempt(redis: Redis, user_id: str) -> bool:
+    """Cuenta una búsqueda global. True si el usuario pasa de 30 en el último minuto."""
+    key = f"rl:search:{user_id}"
+    return (await _hit(redis, (key,), SEARCH_WINDOW))[0] > SEARCH_MAX_PER_MINUTE

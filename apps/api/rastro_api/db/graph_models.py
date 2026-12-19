@@ -57,6 +57,13 @@ class Entity(Base):
     __table_args__ = (
         # md5: un value_norm de 2.048 caracteres multibyte no cabe en una entrada de btree.
         Index("ix_entities_graph_norm", "graph_id", func.md5("value_norm")),
+        # búsqueda global (F3b/B3): `%` y `ILIKE` sobre value_norm usan este índice trigram
+        Index(
+            "ix_entities_value_norm_trgm",
+            "value_norm",
+            postgresql_using="gin",
+            postgresql_ops={"value_norm": "gin_trgm_ops"},
+        ),
     )
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True)
     graph_id: Mapped[uuid.UUID] = _graph_fk()
@@ -148,3 +155,21 @@ class Provenance(Base):
     source_url: Mapped[str | None] = mapped_column(Text)
     raw_response_sha256: Mapped[str | None] = mapped_column(String(64))
     raw_response_ref: Mapped[str | None] = mapped_column(Text)
+
+
+class GraphPrefs(Base):
+    """Preferencias de un usuario en un grafo (F3b/B2): filtros, vistas, viewlet y colecciones.
+
+    No es parte del grafo: no genera operaciones, procedencia ni auditoría.
+    """
+
+    __tablename__ = "graph_prefs"
+    __table_args__ = (Index("ix_graph_prefs_user_id", "user_id"),)
+    graph_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("graphs.id", ondelete="CASCADE"), primary_key=True
+    )
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
+    )
+    data: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(_TS, server_default=func.now(), nullable=False)

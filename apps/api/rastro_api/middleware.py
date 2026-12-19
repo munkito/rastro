@@ -11,6 +11,7 @@ from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from rastro_api.core.graph.model import OPS_MAX_BODY_BYTES
 from rastro_api.core.jsonlimits import MAX_BODY_DEPTH, TOO_DEEP_DETAIL, DepthScanner, TooDeep
+from rastro_api.schemas_prefs import PREFS_MAX_BYTES
 
 UNSAFE = {"POST", "PUT", "PATCH", "DELETE"}
 CSRF_HEADER = "x-rastro-csrf"
@@ -28,7 +29,10 @@ SECURITY_HEADERS = {
 Next = Callable[[Request], Awaitable[Response]]
 
 # Rutas con un límite de cuerpo propio (la ruta vuelve a contar los bytes al leer el cuerpo).
-BODY_LIMITS = ((re.compile(r"/api/graphs/[^/]+/ops"), OPS_MAX_BODY_BYTES),)
+BODY_LIMITS = (
+    (re.compile(r"/api/graphs/[^/]+/ops"), OPS_MAX_BODY_BYTES),
+    (re.compile(r"/api/graphs/[^/]+/prefs"), 2 * PREFS_MAX_BYTES),
+)
 
 
 def body_limit(path: str, default: int) -> int:

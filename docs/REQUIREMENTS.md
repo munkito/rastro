@@ -92,6 +92,13 @@ Decisiones de F3a tras las pruebas adversariales (19/12/2026), verificables:
 - **Filtros.** «Entre» y «fecha de procedencia» con los límites al revés se entienden como el mismo intervalo. La regex distingue mayúsculas y acentos (es una expresión exacta); «contiene», «=» y «≠» no. Una condición que no sea de los tipos conocidos se rechaza con explicación.
 - **Layouts.** Una coordenada rota (NaN, infinita o de más de 10⁷) no desplaza el resto; un tipo de layout desconocido falla con error, no en silencio. Hacia abajo en jerárquico/ortogonal significa padre arriba en pantalla. Jerárquico y ortogonal admiten hasta 5.000 entidades libres; por encima se pide distribuir una parte.
 
+## 5c. F3b — Escalar (plan en F3b-PLAN.md)
+
+| Id | Requisito | Criterio de aceptación |
+|---|---|---|
+| F3b-01 | Vistas guardadas | Filtros, vistas, viewlet y colecciones se guardan por grafo y usuario (`docs/api/F3b.md`). Nadie lee ni escribe las de otro; sin acceso al caso, 404; más de 64 KiB, 413 |
+| F3b-02 | Búsqueda global | Solo en casos abiertos de los que el usuario es miembro (también admin). Cada búsqueda auditada. 30 por minuto y usuario; la 31.ª, 429. `%` y `_` no son comodines |
+
 ## 6. Requisitos no funcionales (aplican al MVP)
 
 | Id | Requisito | Criterio de aceptación |

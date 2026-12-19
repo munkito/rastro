@@ -80,6 +80,14 @@ Todo ocurre en el navegador, sobre el modelo que ya tiene el cliente: el servido
 2. **Ocultar y aislar.** También estado de la vista: sigma lo aplica con los estados `isHidden`/`isMarked`. No crea operaciones, no se guarda y se pierde al recargar o cambiar de grafo.
 3. **Distribuir.** Se toma lo visible (o la selección de 2 o más) sin las fijadas, se calcula en un Web Worker y, al volver, las posiciones que cambian se envían como operaciones `move` de hasta 5.000 posiciones, todas en un mismo `submit`: un solo deshacer. Si el grafo cambió mientras tanto, se aplica sobre el estado actual (lo que ya no está se ignora).
 
+### 2.7 Búsqueda global (F3b)
+
+`GET /api/search` busca en las entidades de los casos abiertos de los que el usuario es miembro (también un admin: si
+no es miembro, no ve nada). Usa el índice trigram `ix_entities_value_norm_trgm` y, en las propiedades, una subcadena
+sobre los grafos ya autorizados. Cada búsqueda queda en la auditoría (`search.global`: texto, número de resultados y
+casos tocados), porque consultar varios casos a la vez es un tratamiento que el RGPD pide justificar. Límite de 30 por
+minuto y usuario en Redis, como el del login. Contrato en `docs/api/F3b.md`.
+
 ## 3. Datos (PostgreSQL)
 
 | Tabla | Campos clave | Notas |
@@ -104,6 +112,7 @@ Todo ocurre en el navegador, sobre el modelo que ya tiene el cliente: el servido
 | `evidence` | id, graph_id, run_id, sha256, url, body_gz, created_at | Solo si el caso tiene `keep_evidence` (desactivado por defecto). Se borra en cascada con el grafo |
 
 Las cuotas (F2-07) son contadores en Redis por ámbito y por día o mes de calendario UTC (`quota:<ámbito>:d:AAAAMMDD`), con caducidad; se comprueban y suman en un solo paso (script Lua), así que un lote que no cabe no gasta nada.
+| `graph_prefs` | graph_id, user_id, data (JSONB ≤ 64 KiB), updated_at | F3b. Filtros, vistas, viewlet y colecciones de cada usuario en cada grafo; no son operaciones ni se auditan. PK (graph_id, user_id); en cascada con el grafo y el usuario |
 | `audit_log` | id, at, actor, actor_kind, action, case_id, target, details (JSONB) | Append-only: rol de BD sin UPDATE/DELETE y trigger que los rechaza |
 
 Toda clave foránea tiene un índice que empieza por su columna (migración 0004 y `tests/test_db_fk_indexes.py`), para que los borrados en cascada no recorran tablas enteras.

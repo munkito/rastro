@@ -14,6 +14,16 @@ Leídas el 18/12/2026.
 | Shodan InternetDB | Sin clave ni cuenta | No publica límites; los datos se actualizan una vez por semana | Gratis para uso **no comercial**; el comercial pide licencia enterprise. Compatible con el uso personal de Rastro | Sin requisitos | Activo | — | Implementado: `core.internetdb.ip` (1 petición/s) |
 | RIPEstat Data API | Sin clave | Sin límite de peticiones, pero pide registrarse si se hacen más de 1.000 al día de forma regular; máximo 8 peticiones simultáneas por IP | Uso para análisis de red, monitorización, depuración e investigación. Prohíbe redistribuir o reempaquetar los datos y el uso comercial sin permiso escrito. Los términos pueden cambiar sin aviso | Parámetro `sourceapp=rastro`, solo HTTPS, como mucho 8 peticiones a la vez y comprobar `data_call_status` de cada llamada | Activo; cada llamada puede quedar obsoleta | — | Implementado: `core.ripestat.ip_to_as` y `core.ripestat.as_to_netblocks` (4 peticiones/s) |
 
+## Previstas: correo → filtraciones (F6b, aprobado el 19/12/2026)
+
+| Fuente | Acceso | Licencia y uso | Estado | Situación |
+|---|---|---|---|---|
+| XposedOrNot | API gratuita, según el usuario; **pendiente de verificar** acceso, límites y términos en su documentación oficial | Por verificar | Activada por defecto cuando se implemente | No implementada (F6b) |
+| Have I Been Pwned | Suscripción de pago con clave de API, que contrata el usuario y se introduce con `scripts/credenciales.py` o con la administración | Por verificar en su documentación oficial (términos y límites de la suscripción) | Desactivada hasta que haya clave | No implementada (F6b) |
+
+Las dos se tratan con `personal_data=true`. El resultado solo guarda el nombre de cada filtración y sus fechas, y
+cada consulta se audita. Correo → dominio (F6) es local y no tiene fuente externa.
+
 ## Condiciones leídas al implementar (18/12/2026)
 
 - **ARIN** (términos de Whois, que se aplican también a RDAP): solo para fines técnicos u operativos de Internet (enrutamiento, coordinación entre operadores, investigación de redes, tratamiento de abusos); cualquier otro uso pide permiso escrito. Prohíbe el uso comercial o de marketing y republicar o revender los datos. No publica límites de peticiones.

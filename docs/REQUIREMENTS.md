@@ -112,8 +112,18 @@ Decisiones de F3a tras las pruebas adversariales (19/12/2026), verificables:
 - **F3:** layouts, viewlets, colecciones, selección avanzada, camino más corto, filtros, búsqueda global y benchmark de 50k.
 - **F4:** importar y exportar CSV/XLSX, GraphML, `.rastro`, `.mtgx`, PNG/SVG e informes.
 - **F5:** machines en YAML.
-- **F6:** transforms 7–12, paquetes instalables, transforms remotos y adaptador TRX XML (con interfaz preparada para JSON).
+- **F6:** transforms 7–12, correo → dominio, paquetes instalables, transforms remotos y adaptador TRX XML (con interfaz preparada para JSON).
 - **F6b:** fuentes 13–33 y asistente de credenciales que abre URLs y valida.
+  - **Correo → filtraciones** (aprobado el 19/12/2026). Criterios de aceptación:
+    - usa XposedOrNot (activada por defecto) y Have I Been Pwned (solo con la clave del usuario);
+    - es `personal_data=true`: se rechaza en un caso sin base jurídica o con la revisión vencida;
+    - el resultado solo trae el nombre de cada filtración y sus fechas, nunca contraseñas ni datos filtrados, lo que se
+      comprueba con una respuesta grabada que sí los incluye;
+    - cada consulta deja una entrada en la auditoría.
+- **Correo → dominio** (F6, aprobado el 19/12/2026). Criterios de aceptación:
+  - es local, sin peticiones salientes y `personal_data=false`;
+  - `ana@Sub.Example.COM` da el dominio `sub.example.com`;
+  - un correo sin `@` válido devuelve un error explicado, sin entidades.
 - **F7:** servidor MCP; después, el asistente IA de la UI.
 - **F8:** retención y purga, endurecimiento y documentación de usuario.
 - **F9:** colaboración en tiempo real.

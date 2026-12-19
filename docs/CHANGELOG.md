@@ -42,8 +42,9 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
   las fases (claude-security, esfuerzo medio, sobre los cambios de cada fase).
 - **Auditoría de seguridad** (19/12/2026; `f1e2a35..8f81d69`, 12 commits y 96 ficheros,
   claude-security, esfuerzo medio, 5 investigadores; informe fuera de git en `CLAUDE-SECURITY-20261219-213309/`):
-  **0 hallazgos**, estado «verified». La revisión tardó 77 s: se apoya en las 648 pruebas adversariales de F4b, que ya
-  habían encontrado y corregido 32 fallos.
+  **0 hallazgos**, estado «verified». **No se da por válida:** la revisión tardó 77 s y cada investigador hizo entre 4
+  y 8 llamadas; recibieron el diff, pero no leyeron a fondo la API, el worker ni la web. Se repitió como escaneo de
+  código (ver abajo).
 
 ## [F4a] — terminada (19/12/2026): importar y exportar datos
 
@@ -56,6 +57,9 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
     entidades; ahora agrupa las propiedades una vez y para en `MAX_PARSED_ENTITIES`/`MAX_PARSED_LINKS`.
   - Pendiente, apuntado en F8: el tope de 5 min del worker no puede parar el hilo del análisis (iría en un
     proceso que se pueda matar); con los topes de arriba el trabajo ya está acotado.
+- **Cobertura dudosa de esa auditoría (anotado el 19/12/2026):** fue una revisión de cambios, como la de F4b, que
+  se quedó corta. No se repite aparte: el escaneo de código de F4b cubre la importación y la exportación (routers,
+  `core/imports`, worker y `safe_io`), y encontró ahí fallos nuevos.
 - **Rojo de `check_full.sh` al cerrar, corregido con TDD:** desde 464c2f3 el resumen de una fila saltada traía el
   valor tal cual, y un valor con NUL no cabe en el JSONB de Postgres: la importación se quedaba «en curso». El valor
   que se enseña va ahora sin caracteres de control, y si el resumen no se puede guardar el worker la pasa a error
@@ -102,6 +106,10 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
   2 a 1: un analista puede cambiar en una ejecución el resolvedor DNS que fijó el administrador, pero el cliente
   anti-SSRF solo deja salir a direcciones públicas (sin lista de excepciones por defecto), así que no alcanza nada
   interno. Informe local en `CLAUDE-SECURITY-20261219-140321/` (fuera de git).
+  - **Cobertura dudosa (anotado el 19/12/2026):** fue una revisión de cambios, el mismo método que se quedó corto en
+    F4b. No se repite aparte: el escaneo de código de F4b (`CLAUDE-SECURITY-20261219-215559/`) cubre todos los
+    routers, el worker y el SDK, y encontró en ese código fallos que esta revisión no vio (por ejemplo, el ajuste
+    `resolver` del DNS con `RASTRO_EGRESS_ALLOW`).
 - Números del menú de transforms con el idioma de la aplicación (`toLocaleString(i18n.language)`).
 
 - **Tras el cierre: etiquetas que faltaban con la leyenda de «Ver por».** En la captura `02-comunidades.png` un

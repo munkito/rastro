@@ -23,6 +23,10 @@ from rastro_sdk.safe_io import FormatError
 
 ACTIVE = ("awaiting_mapping", "queued", "running")
 PREVIEW_TIMEOUT = 30.0
+# Cada vista previa ocupa un hilo y memoria de la API. `wait_for` no para el hilo, así que el
+# hueco se libera cuando el hilo termina de verdad, no cuando se agota la espera.
+PREVIEW_CONCURRENCY = 2
+_PREVIEW_SLOTS = asyncio.Semaphore(PREVIEW_CONCURRENCY)
 MAPPING_MAX_BYTES = 64 * 1024
 STALE_AFTER = timedelta(hours=24)
 JOB_FUNCTION = "run_import"
@@ -72,8 +76,20 @@ async def preview(
     assert spec.preview_func is not None
     func = spec.preview_func
     src = ImportSource(data, filename, None, options)
+    if _PREVIEW_SLOTS.locked():
+        raise ImportRejected(429, "preview_busy", "Hay demasiadas vistas previas en curso")
+    await _PREVIEW_SLOTS.acquire()
+    slots = _PREVIEW_SLOTS
+    work = asyncio.ensure_future(asyncio.to_thread(func, src))
+
+    def _done(f: "asyncio.Future[Any]") -> None:
+        if not f.cancelled():
+            f.exception()  # se da por leída: ya se contestó al cliente
+        slots.release()
+
+    work.add_done_callback(_done)
     try:
-        pv = await asyncio.wait_for(asyncio.to_thread(func, src), PREVIEW_TIMEOUT)
+        pv = await asyncio.wait_for(asyncio.shield(work), PREVIEW_TIMEOUT)
     except FormatError as exc:
         raise ImportRejected(422, exc.code, exc.message) from None
     except TimeoutError:

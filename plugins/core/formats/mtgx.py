@@ -4,12 +4,16 @@ La tabla `mtgx_types.yaml` da la equivalencia de cada tipo de origen; lo que no 
 `rastro.Unknown` con todas sus propiedades y `tipo_origen`.
 """
 
+import io
+import time
 from functools import cache
 from pathlib import Path
 from typing import Any
-from xml.etree.ElementTree import Element
+from xml.etree.ElementTree import Element, ParseError
 
 import yaml
+from defusedxml.common import DefusedXmlException
+from defusedxml.ElementTree import iterparse
 
 from rastro_sdk.formats import (
     ImportSource,
@@ -20,12 +24,17 @@ from rastro_sdk.formats import (
     Skipped,
     importer,
 )
-from rastro_sdk.safe_io import FormatError, open_zip, parse_xml
+from rastro_sdk.safe_io import FormatError, Limits, open_zip, parse_xml
 
 from ._common import to_int
 
 NS = "http://maltego.paterva.com/xml/mtgx"
 UNKNOWN = "rastro.Unknown"
+# La vista previa corre dentro de la API: sin DOM, con tope de tamaño, de elementos y de tiempo.
+PREVIEW_LIMITS = Limits(zip_max_total=64 * 1024 * 1024)
+PREVIEW_MAX_ELEMENTS = 2_000_000
+PREVIEW_MAX_DEPTH = 200
+PREVIEW_DEADLINE = 20.0  # segundos; el hilo se corta solo, `wait_for` no lo pararía
 
 
 @cache
@@ -151,11 +160,50 @@ def parse(src: ImportSource) -> ParsedGraph:
     return out
 
 
+def _count_types(xml: bytes, found: dict[str, int], seen: int, deadline: float) -> int:
+    """Cuenta las entidades por tipo leyendo en streaming y soltando cada elemento al cerrarlo."""
+    stack: list[Element] = []
+    try:
+        for event, el in iterparse(io.BytesIO(xml), ("start", "end"), forbid_dtd=True):
+            if event == "start":
+                stack.append(el)
+                seen += 1
+                if len(stack) > PREVIEW_MAX_DEPTH or seen > PREVIEW_MAX_ELEMENTS:
+                    raise FormatError("xml_too_big", "El grafo es demasiado grande o profundo")
+                if seen % 4096 == 0 and time.monotonic() > deadline:
+                    raise FormatError("preview_timeout", "El fichero tarda demasiado en leerse")
+                continue
+            stack.pop()
+            if _local(el.tag) == "MaltegoEntity":
+                kind = el.get("type", "")
+                found[kind] = found.get(kind, 0) + 1
+            el.clear()
+            if stack:
+                stack[-1].remove(el)  # el padre no guarda los ya leídos (el primero, casi siempre)
+    except FormatError:
+        raise
+    except DefusedXmlException:
+        raise FormatError("xml_forbidden", "El XML declara DTD o entidades") from None
+    except ParseError as exc:
+        raise FormatError("xml_invalid", f"XML mal formado ({exc})") from None
+    except (ValueError, LookupError):
+        raise FormatError("xml_invalid", "El XML declara una codificación no admitida") from None
+    return seen
+
+
 @parse.preview
 def preview(src: ImportSource) -> Preview:
+    deadline = time.monotonic() + PREVIEW_DEADLINE
+    z = open_zip(src.data, PREVIEW_LIMITS)
+    names = sorted(
+        n for n in z.names() if n.lower().startswith("graphs/") and n.lower().endswith(".graphml")
+    )
+    if not names:
+        raise FormatError("mtgx_empty", "El .mtgx no trae ningún grafo (Graphs/*.graphml)")
     found: dict[str, int] = {}
-    for _ref, _row, stype, _props in _Scan(src.data).nodes:
-        found[stype] = found.get(stype, 0) + 1
+    seen = 0
+    for name in names:
+        seen = _count_types(z.read(name), found, seen, deadline)
     return Preview(
         types_found=found,
         suggested={"types": {t: _resolve(t, {}) for t in found}},

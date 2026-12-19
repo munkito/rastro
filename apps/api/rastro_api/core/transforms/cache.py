@@ -23,9 +23,16 @@ from rastro_api.db.transform_models import TransformCache
 from rastro_sdk import OutEntity
 
 
-def cache_key(transform_id: str, version: str, value_norm: str, settings: dict[str, Any]) -> str:
+def cache_key(
+    transform_id: str, version: str, value: str, settings: dict[str, Any], case_id: str
+) -> str:
+    """Clave de la caché: el valor exacto que recibe la fuente, dentro de un caso.
+
+    El caso entra en la clave para que ninguna investigación pueda sembrar resultados en otra ni
+    saber, por un acierto de caché, que otra consultó el mismo valor (F17, F19).
+    """
     canon = json.dumps(
-        [transform_id, version, value_norm, settings],
+        [transform_id, version, value, settings, case_id],
         sort_keys=True,
         separators=(",", ":"),
         ensure_ascii=False,

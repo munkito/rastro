@@ -1,15 +1,21 @@
 """Reúne lo que necesita un generador de informe (`ReportData`) desde la BD (F4b-PLAN §1.2)."""
 
-from dataclasses import replace
+import uuid
 from datetime import UTC, datetime
+from typing import Any
 
+from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from rastro_api.core.catalog.service import CatalogService
 from rastro_api.core.graph.model import ts
-from rastro_api.core.imports.export import gather as gather_graph
+from rastro_api.core.imports.export import RASTRO_VERSION
+from rastro_api.core.imports.export import record_of as provenance_record
+from rastro_api.core.reports import jobs
+from rastro_api.db.graph_models import Entity, Link, Provenance
 from rastro_api.db.models import Case, Graph, User
 from rastro_api.db.report_models import ReportJob
+from rastro_sdk.formats import ExportGraph
 from rastro_sdk.reports import ReportData
 
 # los mismos textos que la interfaz (i18n `legal_basis.*`)
@@ -31,25 +37,109 @@ LEGAL_BASIS = {
 }
 
 
+class TooManyEntities(Exception):
+    """El grafo o la selección pasan del tope del informe: se sabe sin cargar nada."""
+
+
+def _entity(e: Entity) -> dict[str, Any]:
+    return {
+        "id": str(e.id),
+        "type_id": e.type_id,
+        "value": e.value,
+        "value_norm": e.value_norm,
+        "properties": e.properties,
+        "display_overrides": e.display_overrides,
+        "weight": e.weight,
+        "bookmark": e.bookmark,
+        "note": e.note,
+        "overlays": e.overlays,
+        "pinned": e.pinned,
+        "x": e.x,
+        "y": e.y,
+        "created_by": e.created_by,
+        "created_at": ts(e.created_at),
+        "updated_at": ts(e.updated_at),
+        "provenance": e.provenance,
+    }
+
+
+def _link(ln: Link) -> dict[str, Any]:
+    return {
+        "id": str(ln.id),
+        "source_id": str(ln.source_id),
+        "target_id": str(ln.target_id),
+        "label": ln.label,
+        "properties": ln.properties,
+        "direction": ln.direction,
+        "style": ln.style,
+        "thickness": ln.thickness,
+        "color": ln.color,
+        "count": ln.count,
+        "manual": ln.manual,
+        "provenance": ln.provenance,
+    }
+
+
+async def _export_graph(
+    db: AsyncSession, job: ReportJob, graph: Graph, case: Case, catalog: CatalogService
+) -> ExportGraph:
+    """Solo las entidades pedidas, sus enlaces y su procedencia, con el tope mirado antes."""
+    limit = jobs.MAX_REPORT_ENTITIES
+    q = select(Entity).where(Entity.graph_id == graph.id)
+    if job.scope == "selection":
+        keep = [uuid.UUID(i) for i in dict.fromkeys(job.entity_ids or [])]
+        if len(keep) > limit:
+            raise TooManyEntities
+        q = q.where(Entity.id.in_(keep))
+    # una fila más que el tope basta para saber que se pasa, sin traer el resto
+    rows = list((await db.scalars(q.order_by(Entity.created_at, Entity.id).limit(limit + 1))).all())
+    if len(rows) > limit:
+        raise TooManyEntities
+    ids = [e.id for e in rows]
+    link_rows = (
+        await db.scalars(
+            select(Link)
+            .where(Link.graph_id == graph.id, Link.source_id.in_(ids), Link.target_id.in_(ids))
+            .order_by(Link.id)
+        )
+    ).all()
+    link_ids = select(Link.id).where(
+        Link.graph_id == graph.id, Link.source_id.in_(ids), Link.target_id.in_(ids)
+    )
+    prov_rows = await db.scalars(
+        select(Provenance).where(
+            Provenance.graph_id == graph.id,
+            or_(Provenance.subject_id.in_(ids), Provenance.subject_id.in_(link_ids)),
+        )
+    )
+    entities = [_entity(e) for e in rows]
+    used = sorted({e["type_id"] for e in entities})
+    return ExportGraph(
+        name=graph.name,
+        case_name=case.name,
+        entities=entities,
+        links=[_link(ln) for ln in link_rows],
+        provenance={str(p.id): provenance_record(p) for p in prov_rows},
+        types={t: d for t in used if (d := catalog.get(t)) is not None},
+        icons={
+            f"{t}.svg": svg
+            for t in used
+            if not t.startswith("rastro.") and (svg := catalog.icon_svg(t)) is not None
+        },
+        evidences=None,
+        meta={
+            "rastro_version": RASTRO_VERSION,
+            "exported_at": ts(datetime.now(UTC)),
+            "exported_by": job.username,
+            "graph_version": graph.version,
+        },
+    )
+
+
 async def report_data(
     db: AsyncSession, job: ReportJob, graph: Graph, case: Case, catalog: CatalogService
 ) -> ReportData:
-    eg = await gather_graph(
-        db, graph, case, catalog, with_evidences=False, exported_by=job.username
-    )
-    if job.scope == "selection":
-        keep = set(job.entity_ids or [])
-        ents = [e for e in eg.entities if str(e["id"]) in keep]
-        links = [
-            ln for ln in eg.links if str(ln["source_id"]) in keep and str(ln["target_id"]) in keep
-        ]
-        used = {e["type_id"] for e in ents}
-        eg = replace(
-            eg,
-            entities=ents,
-            links=links,
-            types={t: d for t, d in eg.types.items() if t in used},
-        )
+    eg = await _export_graph(db, job, graph, case, catalog)
     owner = await db.get(User, case.created_by)
     return ReportData(
         case={

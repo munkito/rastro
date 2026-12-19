@@ -16,6 +16,7 @@ from rastro_api.logging_setup import configure_logging, log
 from rastro_api.settings import get_settings
 from rastro_worker.execute import run_transform
 from rastro_worker.imports import run_import
+from rastro_worker.recovery import fail_running_jobs
 from rastro_worker.reports import run_report
 
 
@@ -33,6 +34,7 @@ async def startup(ctx: dict[str, Any]) -> None:
     ctx["formats"] = load_format_registry(settings.plugins_dir)
     ctx["reports"] = load_report_registry(settings.plugins_dir)
     ctx["allow"] = tuple(settings.egress_allow)
+    await fail_running_jobs()
     # arq pone en ctx["redis"] su propio cliente: sirve también para publicar eventos
     log.info("worker.started", transforms=len(ctx["registry"]))
 

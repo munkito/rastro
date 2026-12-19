@@ -37,6 +37,8 @@ export function exportErrorText(t: TFunction, e: unknown): string {
     if (e.code === 'bad_image') return t('report.e_image')
     if (e.status === 403) return t('importexport.export.e403')
     if (e.status === 503) return t('importexport.export.e503')
+    if (e.status === 429) return t('importexport.export.e429')
+    if (e.code === 'export_too_large') return t('importexport.export.e413')
   }
   // fallos del navegador o del worker que no son de la API
   if (e instanceof Error && e.message === 'svg_too_big') return t('imageexport.svg_too_big_short')

@@ -908,7 +908,9 @@
       "error": "No se pudo exportar.",
       "dismiss": "Cerrar aviso",
       "e403": "Solo los analistas y administradores con acceso al caso pueden exportar.",
-      "e503": "La exportación ha tardado demasiado. Prueba con un grafo más pequeño."
+      "e503": "La exportación ha tardado demasiado. Prueba con un grafo más pequeño.",
+      "e429": "Hay otra exportación en curso o has pedido demasiadas. Espera un momento y repite.",
+      "e413": "El grafo es demasiado grande para exportarlo de una vez."
     },
     "import": {
       "title": "Importar datos",

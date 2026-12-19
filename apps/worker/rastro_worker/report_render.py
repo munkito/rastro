@@ -16,6 +16,7 @@ MAX_OUTPUT = 256 * 1024 * 1024  # el informe ya hecho; más sería un fallo del 
 # a la vez en todo el worker: cada render pesa cientos de MB y el contenedor tiene 1 GB
 MAX_CONCURRENT = 1  # con el tope de memoria del hijo, dos a la vez no caben en el 1 GB del worker
 _SLOTS = asyncio.Semaphore(MAX_CONCURRENT)
+SLOT_WAIT = 300.0  # esperar turno también tiene tope: no queda un trabajo colgado sin fin
 
 
 class RenderFailed(Exception):
@@ -40,7 +41,8 @@ async def render_report(
 ) -> bytes:
     """El fichero del informe. `TimeoutError` si pasa de `timeout` s (el hijo ya está muerto)."""
     payload = pickle.dumps(data, protocol=pickle.HIGHEST_PROTOCOL)
-    async with _SLOTS:
+    await asyncio.wait_for(_SLOTS.acquire(), SLOT_WAIT)
+    try:
         proc = await asyncio.create_subprocess_exec(
             *(argv or child_argv(format_id)),
             stdin=asyncio.subprocess.PIPE,
@@ -51,6 +53,8 @@ async def render_report(
             out, _ = await asyncio.wait_for(proc.communicate(payload), timeout)
         finally:  # plazo vencido, cancelación o error: no queda ningún hijo vivo
             await asyncio.shield(_reap(proc))
+    finally:
+        _SLOTS.release()
     if proc.returncode != 0 or len(out) > MAX_OUTPUT:
         raise RenderFailed(f"exit {proc.returncode}")
     return out

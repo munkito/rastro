@@ -74,11 +74,15 @@ def test_png_over_8000_px_is_422(small, u, w, h):
     assert r.status_code == 422 and err_code(r) == "bad_image", r.text
 
 
-def test_png_of_exactly_8000_px_is_accepted(small, u):
-    """F4b-06: 8.000 × 8.000 px (el tope) se acepta."""
+def test_png_of_exactly_16_mpx_is_accepted_and_more_is_422(small, u):
+    """F1: el tope son 16 Mpx en total (4.000 × 4.000 se acepta; 8.000 × 8.000 ya no)."""
     g, _ = small
     r = post_report(
         u.api, g.gid, {"format": "core.pdf", "image_png": b64(huge_dims_png(8000, 8000))}
+    )
+    assert r.status_code == 422 and err_code(r) == "bad_image", r.text
+    r = post_report(
+        u.api, g.gid, {"format": "core.pdf", "image_png": b64(huge_dims_png(4000, 4000))}
     )
     assert r.status_code == 202, r.text
     wait_report(u.api, r.json()["id"], SLOW)

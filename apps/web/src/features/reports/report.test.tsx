@@ -7,7 +7,7 @@ import { mockFetch, renderApp } from '@/test/utils'
 import { exportErrorText } from '../importexport/importError'
 import { useImportExport } from '../importexport/store'
 import { ReportDialog, REPORT_MAX_ENTITIES } from './ReportDialog'
-import { runReport } from './runReport'
+import { frameWithinPixels, REPORT_MAX_PIXELS, runReport } from './runReport'
 
 const t = i18n.t.bind(i18n)
 let saved: string[]
@@ -92,5 +92,23 @@ describe('generar el informe', () => {
     expect(exportErrorText(t, new ApiError(409, 'report_running'))).toMatch(/otro informe/)
     expect(exportErrorText(t, new ApiError(403, 'legal_basis_required'))).toMatch(/base jurídica/)
     expect(exportErrorText(t, new ApiError(422, 'bad_image'))).toMatch(/sin imagen/)
+  })
+})
+
+describe('imagen del informe', () => {
+  const node = (id: string, x: number, y: number) => ({ id, x, y, r: 6, color: '#336699', label: '', icon: '', opacity: 1 })
+
+  it('un grafo enorme se reduce hasta caber en el tope de píxeles del servidor', () => {
+    const raw = { nodes: [node('a', 0, 0), node('b', 7900, 7900)], edges: [], legend: [] }
+    const opts = { scope: 'graph' as const, viewport: { width: 800, height: 600 }, scale: 1, theme: 'light' as const, labels: false }
+    const s = frameWithinPixels(raw, opts)
+    expect(s.width * s.height).toBeLessThanOrEqual(REPORT_MAX_PIXELS)
+    expect(s.width * s.height).toBeGreaterThan(REPORT_MAX_PIXELS * 0.9)
+  })
+
+  it('uno pequeño queda como estaba', () => {
+    const raw = { nodes: [node('a', 0, 0), node('b', 300, 200)], edges: [], legend: [] }
+    const s = frameWithinPixels(raw, { scope: 'graph', viewport: { width: 800, height: 600 }, scale: 1, theme: 'light', labels: false })
+    expect(s.k).toBe(1)
   })
 })

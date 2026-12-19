@@ -8,7 +8,7 @@ import { useImportExport } from '../importexport/store'
 import { collectFromSigma } from '../imageexport/collect'
 import { typeLegend } from '../imageexport/legend'
 import { sceneToPng } from '../imageexport/png'
-import { frame, LABEL_MAX_NODES } from '../imageexport/scene'
+import { frame, LABEL_MAX_NODES, type FrameOptions, type RawScene, type Scene } from '../imageexport/scene'
 
 export type ReportFormat = 'core.pdf' | 'core.docx'
 export type Classification = 'none' | 'internal' | 'confidential'
@@ -35,6 +35,18 @@ const MAX_WAIT_MS = 6 * 60_000
 /** El worker no pudo generarlo: `message` es su motivo, ya en texto para el usuario. */
 export class ReportFailed extends Error {}
 
+/** Lo máximo que acepta el servidor de la imagen del informe (píxeles totales, no solo por lado). */
+export const REPORT_MAX_PIXELS = 16_000_000
+
+/** Encuadra la escena y, si pasa de 16 Mpx, la vuelve a encuadrar a una escala que quepa. */
+export function frameWithinPixels(raw: RawScene, opts: FrameOptions): Scene {
+  const scene = frame(raw, opts)
+  const px = scene.width * scene.height
+  if (px <= REPORT_MAX_PIXELS) return scene
+  // el área crece con el cuadrado de la escala; el margen cubre el redondeo de cada lado
+  return frame(raw, { ...opts, scale: opts.scale * Math.sqrt(REPORT_MAX_PIXELS / px) * 0.99 })
+}
+
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
 
 async function pngBase64(ids: ReadonlySet<string> | undefined, types: EntityType[], lang: string, t: TFunction): Promise<string | undefined> {
@@ -42,7 +54,7 @@ async function pngBase64(ids: ReadonlySet<string> | undefined, types: EntityType
   if (!sigma) return undefined
   const model = useGraphStore.getState().engine?.model
   const got = collectFromSigma(sigma, 'graph', (id) => model?.entities.get(id)?.type_id, ids)
-  const scene = frame(
+  const scene = frameWithinPixels(
     { ...got.raw, legend: typeLegend(got.typeIds, types, lang, t, got.iconOf) },
     { scope: 'graph', viewport: got.viewport, scale: 1, theme: 'light', labels: got.raw.nodes.length <= LABEL_MAX_NODES },
   )

@@ -78,6 +78,17 @@ def parse_ids(ids: list[str]) -> list[str]:
     return sorted(set(out))
 
 
+async def ensure_idle(db: AsyncSession, user: User) -> None:
+    """Rechaza ya (409) si el usuario tiene un informe en marcha: sin gastar CPU en su imagen.
+
+    `create` lo vuelve a comprobar con el bloqueo del usuario; esta es la comprobación barata."""
+    busy = await db.scalar(
+        select(ReportJob.id).where(ReportJob.user_id == user.id, ReportJob.status.in_(ACTIVE))
+    )
+    if busy is not None:
+        raise ReportRejected(409, "report_running", str(busy))
+
+
 async def create(
     db: AsyncSession,
     *,

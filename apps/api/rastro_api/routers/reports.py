@@ -4,19 +4,20 @@ from datetime import UTC, datetime
 from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, HTTPException, Request, Response
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, StrictBool, StrictInt, ValidationError
 
 from rastro_api.core.audit.log import record
 from rastro_api.core.auth.deps import DB, CurrentUser
 from rastro_api.core.cases.access import load_case, load_graph, parse_id
 from rastro_api.core.reports import jobs
-from rastro_api.core.reports.image import BadImage, decode_png
+from rastro_api.core.reports.image import REPORT_MAX_BODY_BYTES, BadImage, decode_png
 from rastro_api.core.reports.registry import ReportRegistry
 from rastro_api.core.transforms.runs import legal_basis_ok
 from rastro_api.db.models import Graph
 from rastro_api.db.report_models import ReportJob
-from rastro_api.routers.imports import EXPORT_ROLES, _download_name
+from rastro_api.routers.imports import EXPORT_ROLES, _download_name, read_capped
 
 router = APIRouter(tags=["reports"])
 
@@ -25,7 +26,8 @@ class ReportIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
     format: Annotated[str, Field(max_length=64)]
     scope: Literal["graph", "selection"] = "graph"
-    entity_ids: Annotated[list[str], Field(max_length=jobs.MAX_REPORT_ENTITIES)] | None = None
+    # el tope de 2.000 lo pone `jobs.create` (422 `too_many_entities`); este solo acota la lista
+    entity_ids: Annotated[list[str], Field(max_length=200_000)] | None = None
     lang: Literal["es", "en"] = "es"
     classification: Literal["none", "internal", "confidential"] = "confidential"
     image_png: Annotated[str, Field(max_length=28 * 1024 * 1024)] | None = None
@@ -35,8 +37,8 @@ class ImageExportIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
     format: Literal["png", "svg"]
     scope: Literal["graph", "view"]
-    entities: Annotated[int, Field(ge=0, le=1_000_000)]
-    legend: bool = False
+    entities: Annotated[StrictInt, Field(ge=0, le=1_000_000)]
+    legend: StrictBool = False
 
 
 def registry(request: Request) -> ReportRegistry:
@@ -47,9 +49,19 @@ def _rejected(exc: jobs.ReportRejected) -> JSONResponse:
     return JSONResponse({"detail": exc.code, "info": exc.info}, status_code=exc.status)
 
 
+async def _report_body(request: Request) -> ReportIn:
+    """El cuerpo, contado al leer (un envío por trozos no trae Content-Length) y validado."""
+    raw = await read_capped(request, REPORT_MAX_BODY_BYTES, "body_too_large")
+    try:
+        return ReportIn.model_validate_json(raw)
+    except ValidationError as exc:
+        raise RequestValidationError(exc.errors(include_url=False, include_input=False)) from None
+
+
 @router.post("/api/graphs/{graph_id}/reports", status_code=202)
-async def create(graph_id: str, body: ReportIn, request: Request, user: CurrentUser, db: DB) -> Any:
+async def create(graph_id: str, request: Request, user: CurrentUser, db: DB) -> Any:
     graph, _ = await load_graph(db, user, graph_id)  # 404 sin acceso al caso
+    body = await _report_body(request)
     # datos completos: manda el rol global, como al exportar (F4a-01, decisión del usuario)
     if user.role not in EXPORT_ROLES:
         raise HTTPException(403, "forbidden")

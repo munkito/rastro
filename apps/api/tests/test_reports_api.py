@@ -167,3 +167,31 @@ async def test_imagen_la_saca_tambien_un_lector_y_queda_auditada(
     assert (await vie.post(f"/api/graphs/{gid}/image-exports", json=bad)).status_code == 422
     other = await make_user("oimg4b")
     assert (await other.post(f"/api/graphs/{gid}/image-exports", json=img)).status_code == 404
+
+
+async def test_seleccion_de_mas_de_2000_es_too_many_y_el_anuncio_es_estricto(admin: Client) -> None:
+    _, gid = await graph_with(admin, "a.com")
+    ids = [f"00000000-0000-0000-0000-{i:012d}" for i in range(2001)]
+    r = await admin.post(f"/api/graphs/{gid}/reports", json=body(scope="selection", entity_ids=ids))
+    assert r.status_code == 422 and r.json()["detail"] == "too_many_entities"
+    assert r.json()["info"] == {"entities": 2001, "max": 2000}
+    base = {"format": "png", "scope": "graph", "entities": 1, "legend": False}
+    for bad in ({"entities": "5"}, {"entities": True}, {"legend": "yes"}, {"legend": 1}):
+        r = await admin.post(f"/api/graphs/{gid}/image-exports", json={**base, **bad})
+        assert r.status_code == 422, bad
+
+
+async def test_cuerpo_por_trozos_se_corta_al_leer(admin: Client, monkeypatch: Any) -> None:
+    import rastro_api.routers.reports as rr
+
+    monkeypatch.setattr(rr, "REPORT_MAX_BODY_BYTES", 1000)
+    _, gid = await graph_with(admin, "a.com")
+
+    async def chunks() -> Any:
+        for _ in range(10):
+            yield b" " * 200
+
+    r = await admin.post(
+        f"/api/graphs/{gid}/reports", content=chunks(), headers={"Content-Type": "application/json"}
+    )
+    assert r.status_code == 413 and r.json()["detail"] == "body_too_large"

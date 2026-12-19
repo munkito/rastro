@@ -85,3 +85,8 @@ Escritas solo desde `docs/REQUIREMENTS.md` (F4a-01…07), `docs/api/F4a.md` y el
 ```bash
 uv run --with pytest --with httpx --with pyotp --with anyio pytest apps/api/tests_adversarial/test_imports_*.py -q
 ```
+| `test_reports_perms.py` | F4b-03/05: informes e imagen por rol (viewer y auditor: imagen sí, informe 403), IDOR del estado y del fichero, admin, descarga única (también con 8 a la vez), 409 antes de terminar, base jurídica, auditoría con SHA-256 |
+| `test_reports_limits.py` | F4b-05: tope de 2.000 (grafo y selección), ids ajenos o vacíos, tipos y campos extra, 413 con y sin Content-Length, uno a la vez por usuario (también con POST simultáneos) |
+| `test_reports_png.py` | F4b-06: PNG del navegador (falso, roto, bombas, 8.000 px y 20 MiB exactos) y anuncio de imagen estricto |
+| `test_reports_hostile.py` | F4b-04/06: HTML, CSS, `file://`, URLs internas, controles y textos largos en valores, propiedades, notas, enlaces y caso: salen como texto en PDF y DOCX, sin ninguna petición; marca por página e idioma; selección |
+| `test_reports_hostile_png.py` | F4b-06: ataques a `image_png` (formatos, bombas, chunks de texto y datos tras IEND, tipos JSON) |

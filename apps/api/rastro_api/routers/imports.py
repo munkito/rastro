@@ -42,13 +42,13 @@ def _rejected(exc: jobs.ImportRejected) -> JSONResponse:
     return JSONResponse({"detail": exc.code, "info": exc.detail}, status_code=exc.status)
 
 
-async def read_capped(request: Request, limit: int) -> bytes:
+async def read_capped(request: Request, limit: int, code: str = "file_too_large") -> bytes:
     """El cuerpo entero, cortando en cuanto pasa del tope (no se fía de Content-Length)."""
     chunks, size = [], 0
     async for chunk in request.stream():
         size += len(chunk)
         if size > limit:
-            raise HTTPException(413, "file_too_large")
+            raise HTTPException(413, code)
         chunks.append(chunk)
     return b"".join(chunks)
 

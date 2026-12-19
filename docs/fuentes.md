@@ -24,6 +24,27 @@ Leídas el 18/12/2026.
 Las dos se tratan con `personal_data=true`. El resultado solo guarda el nombre de cada filtración y sus fechas, y
 cada consulta se audita. Correo → dominio (F6) es local y no tiene fuente externa.
 
+## Previstas: añadidas por el usuario (F6b, 19/12/2026)
+
+Nada de esta tabla está verificado todavía: las condiciones, cuotas y licencias se leen en la documentación oficial de
+cada fuente al implementarla. «Activo» significa que contacta con el objetivo y deja rastro en sus registros.
+
+| Fuente | Qué aporta | Activo | Datos personales | A vigilar |
+|---|---|---|---|---|
+| WHOIS inverso (ViewDNS y/o WhoisXML API) | Correo o titular → otros dominios registrados | No | Sí, al buscar por correo o titular | Las dos son de pago o con cuota muy baja |
+| SecurityTrails | DNS histórico, subdominios y WHOIS histórico | No | No | El plan gratuito se ha recortado varias veces |
+| GitHub (API) | Usuario → perfil, repositorios y correos de los commits | No | Sí | Límite de la API sin y con token |
+| Gravatar | Correo → perfil público (hash del correo) | No | Sí | — |
+| FOFA | Buscador de servicios expuestos | No | No | **Jurisdicción china**: se envían los indicadores de la investigación a un tercero en China. Desactivada por defecto |
+| ZoomEye | Buscador de servicios expuestos | No | No | **Jurisdicción china**, como FOFA. Desactivada por defecto |
+| Netlas | Servicios, DNS y WHOIS | No | No | Cuota diaria del plan gratuito |
+| Criminal IP | Servicios y reputación de IP y dominio | No | No | Cuota mensual del plan gratuito |
+| BinaryEdge | Servicios expuestos | No | No | **Comprobar si sigue ofreciendo API pública**: puede haber cerrado o cambiado de dueño. Si no, se sustituye por LeakIX o Netlas |
+| LeakIX | Servicios expuestos y fugas de configuración | No | Puede haberlos en las fugas | Minimizar: solo el tipo de fuga y la fecha |
+| BuiltWith | Tecnologías de una web (desde su base de datos) | No | No | La API gratuita es muy limitada |
+| Wappalyzer | Tecnologías de una web | **Sí** si se analiza la web en directo | No | La API oficial es de pago; la alternativa es el análisis local, que es activo |
+| Hunter.io | Dominio → correos y personas; verificación de correo | No | Sí | Plan gratuito con cuota mensual baja |
+
 ## Condiciones leídas al implementar (18/12/2026)
 
 - **ARIN** (términos de Whois, que se aplican también a RDAP): solo para fines técnicos u operativos de Internet (enrutamiento, coordinación entre operadores, investigación de redes, tratamiento de abusos); cualquier otro uso pide permiso escrito. Prohíbe el uso comercial o de marketing y republicar o revender los datos. No publica límites de peticiones.

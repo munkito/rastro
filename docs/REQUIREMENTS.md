@@ -135,6 +135,16 @@ Decisiones de F3a tras las pruebas adversariales (19/12/2026), verificables:
     - el resultado solo trae el nombre de cada filtración y sus fechas, nunca contraseñas ni datos filtrados, lo que se
       comprueba con una respuesta grabada que sí los incluye;
     - cada consulta deja una entrada en la auditoría.
+  - **Fuentes añadidas por el usuario el 19/12/2026** (ver PLAN, «Ampliaciones aprobadas», y `docs/fuentes.md`):
+    WHOIS inverso, SecurityTrails, GitHub, Gravatar, FOFA, ZoomEye, Netlas, Criminal IP, BinaryEdge, LeakIX, BuiltWith,
+    Wappalyzer y Hunter.io. Criterios de aceptación:
+    - cada una tiene sus condiciones, cuotas y licencia verificadas en su documentación oficial y anotadas en
+      `docs/fuentes.md` antes de implementarla; si ha cerrado o cambiado, se dice y se propone sustituta;
+    - Wappalyzer (análisis en directo de la web) declara `active=true`; las demás, `active=false`;
+    - Hunter.io, Gravatar, GitHub (correos y personas) y WHOIS inverso por correo o titular son `personal_data=true`;
+    - las que necesitan clave vienen desactivadas hasta que el usuario la introduce con el asistente;
+    - las de jurisdicción fuera de la UE con especial riesgo (FOFA y ZoomEye, en China) vienen desactivadas por defecto y,
+      al activarlas, la administración avisa de que se envían a ese tercero los indicadores de la investigación.
 - **Correo → dominio** (F6, aprobado el 19/12/2026). Criterios de aceptación:
   - es local, sin peticiones salientes y `personal_data=false`;
   - `ana@Sub.Example.COM` da el dominio `sub.example.com`;

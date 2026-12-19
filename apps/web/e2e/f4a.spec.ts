@@ -144,7 +144,7 @@ test.describe('F4a: importar y exportar', () => {
     await expect(sum('Enlaces nuevos')).toHaveText('4')
     // solo la IP inválida; el enlace de esa fila va como aviso, no cuenta dos veces
     await expect(sum('Elementos saltados')).toHaveText('1')
-    await expect(dlg.getByText(/1 enlaces no entran porque se saltó uno de sus extremos/)).toBeVisible()
+    await expect(dlg.getByText(/Enlaces que no entran porque se saltó uno de sus extremos: 1/)).toBeVisible()
     await expect(dlg.getByText(/Fila 5: '999\.999\.1\.1'/)).toBeVisible()
     await expect(dlg.getByText(/Un solo «Deshacer»/)).toBeVisible()
 

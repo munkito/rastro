@@ -242,7 +242,9 @@ def build(
         if item is not None:
             built.links.append(item)
     if orphaned:
-        built.warnings.append(f"{orphaned} enlaces no entran porque se saltó uno de sus extremos")
+        built.warnings.append(
+            f"Enlaces que no entran porque se saltó uno de sus extremos: {orphaned}"
+        )
     if len(built.entities) > max_entities or len(built.links) > max_links:
         raise TooMany(len(built.entities), len(built.links))
     place_missing(built.entities, origin)

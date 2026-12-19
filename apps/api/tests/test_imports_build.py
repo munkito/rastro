@@ -88,7 +88,7 @@ def test_enlaces_entre_refs_y_extremo_que_falta() -> None:
     [lk] = out.links
     assert (lk["source_id"], lk["target_id"], lk["_count"], lk["_manual"]) == ("e0", "e1", 3, False)
     assert out.skipped_count == 1  # la entidad mala; su enlace va como aviso, no cuenta dos veces
-    assert out.warnings == ["1 enlaces no entran porque se saltó uno de sus extremos"]
+    assert out.warnings == ["Enlaces que no entran porque se saltó uno de sus extremos: 1"]
 
 
 @pytest.mark.parametrize(
@@ -182,4 +182,4 @@ def test_enlace_de_entidad_saltada_no_cuenta_dos_veces() -> None:
     )
     built = run(pg)
     assert built.skipped_count == 2  # la IP inválida y el enlace a una referencia inexistente
-    assert any("1 enlaces no entran" in w for w in built.warnings)
+    assert any("extremos: 1" in w for w in built.warnings)

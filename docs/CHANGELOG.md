@@ -2,7 +2,7 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 
-## [F3a] — analizar el grafo (19/12/2026)
+## [F3a] — terminada (19/12/2026): analizar el grafo
 
 Diseño en `docs/F3-DISEÑO.md`, plan interno de F3a, requisitos F3a-01..07 (REQUIREMENTS §5b) y contrato público en
 `docs/F3a-CONTRATO.md`. Todo en el cliente (`apps/web/src/features/analysis`): el servidor no cambia.
@@ -25,6 +25,7 @@ Diseño en `docs/F3-DISEÑO.md`, plan interno de F3a, requisitos F3a-01..07 (REQ
   de tipo desconocido devolvían `undefined`, una coordenada NaN contaminaba las demás), 4 de tiempo que corren aparte
   (`npm run test:perf`, también en CI y en `check_full.sh`) y 2 E2E (`e2e/analysis.spec.ts`). Capturas en
   `docs/capturas/F3a/` (`e2e/capturas-f3a.mjs`).
+- **Cierre:** `check_full.sh` en verde: 1.163 de API, 542 de web más 4 de tiempo, 1.618 adversariales de API y 17 E2E.
 - **Revisión de frontend:** agente aparte (Sonnet) con las skills `ui-ux-pro-max` e `impeccable` contra DESIGN_SYSTEM.
   Sin P0; los 8 P1 corregidos salvo uno decidido: menú dentro de la ventana, opciones no disponibles enfocables y con el
   motivo, grupos en minúsculas normales con `role="group"`, foco devuelto al cerrar la búsqueda, región viva solo para lo

@@ -6,6 +6,7 @@ para no quitar sitio a los transforms.
 """
 
 import asyncio
+import time
 import uuid
 from datetime import UTC, datetime
 from typing import Any
@@ -33,6 +34,7 @@ MAX_PARALLEL = 2
 MAX_IMPORT_ENTITIES = 100_000
 MAX_IMPORT_LINKS = 200_000
 SLOT_KEY = "imports:slots"
+SLOT_TTL = int(PARSE_TIMEOUT) * 4
 
 
 class Cancelled(Exception):
@@ -74,19 +76,36 @@ async def _finish(
         await db.commit()
 
 
-async def _slot(redis: Any) -> bool:
-    n = await redis.incr(SLOT_KEY)
-    await redis.expire(SLOT_KEY, int(PARSE_TIMEOUT) * 4)
-    if n > MAX_PARALLEL:
-        await redis.decr(SLOT_KEY)
-        return False
-    return True
+_ACQUIRE = """
+local now = tonumber(ARGV[1])
+redis.call('ZREMRANGEBYSCORE', KEYS[1], '-inf', now)
+if redis.call('ZSCORE', KEYS[1], ARGV[2]) then return 1 end
+if redis.call('ZCARD', KEYS[1]) >= tonumber(ARGV[4]) then return 0 end
+redis.call('ZADD', KEYS[1], now + tonumber(ARGV[3]), ARGV[2])
+return 1
+"""
+
+
+async def _slot(redis: Any, import_id: str) -> bool:
+    """Un hueco por importación: miembro de un conjunto ordenado con su caducidad. Si el worker
+    muere con el hueco cogido, caduca solo; pedir hueco y no obtenerlo no toca nada (antes cada
+    reintento renovaba la caducidad de un contador y la fuga duraba para siempre)."""
+    ok = await redis.eval(_ACQUIRE, 1, SLOT_KEY, time.time(), import_id, SLOT_TTL, MAX_PARALLEL)
+    return bool(ok)
+
+
+async def _still_queued(job_id: uuid.UUID) -> bool:
+    async with AsyncSession(get_engine()) as db:
+        job = await db.get(ImportJob, job_id)
+        return job is not None and job.status == "queued"
 
 
 async def run_import(ctx: dict[str, Any], import_id: str) -> str:
     redis = ctx["redis"]
     job_id = uuid.UUID(import_id)
-    if not await _slot(redis):
+    if not await _slot(redis, import_id):
+        if not await _still_queued(job_id):  # cancelada o ya hecha: no se reencola
+            return "skipped"
         # sin sitio: se vuelve a encolar dentro de unos segundos (arq conserva el mismo id)
         await ctx["redis"].enqueue_job(
             "run_import", import_id, _defer_by=5, _job_id=f"imp:{import_id}:{uuid.uuid4().hex[:8]}"
@@ -95,7 +114,7 @@ async def run_import(ctx: dict[str, Any], import_id: str) -> str:
     try:
         return await _run(ctx, job_id)
     finally:
-        await redis.decr(SLOT_KEY)
+        await redis.zrem(SLOT_KEY, import_id)
 
 
 async def _parse(ctx: dict[str, Any], job: ImportJob) -> ParsedGraph:

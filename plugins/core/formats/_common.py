@@ -60,6 +60,15 @@ def gunzip_bounded(data: bytes, budget: int) -> bytes:
     return bytes(out)
 
 
+def check_cap(n: int, limit: int, what: str) -> None:
+    """Para al pasar `limit` mientras se construye, no después de llenar la memoria."""
+    if n > limit:
+        raise FormatError(
+            "too_many_items",
+            f"El fichero da más de {limit} {what}: divídelo en varias importaciones",
+        )
+
+
 def to_float(value: Any) -> float | None:
     if value is None or isinstance(value, bool) or value == "":
         return None

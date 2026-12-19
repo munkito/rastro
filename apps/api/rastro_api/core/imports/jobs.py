@@ -1,0 +1,163 @@
+"""Ciclo de vida de una importación (F4a-PLAN §1.2): subir, vista previa, empezar, cancelar.
+
+El análisis pesado y la escritura en el grafo los hace el worker (`run_import`). Aquí solo se
+guarda el fichero, se prepara la vista previa del asistente y se encola.
+"""
+
+import asyncio
+import hashlib
+import json
+import uuid
+from dataclasses import asdict
+from datetime import UTC, datetime, timedelta
+from typing import Any
+
+from sqlalchemy import select, update
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from rastro_api.core.formats.registry import FormatRegistry
+from rastro_api.db.import_models import ImportJob
+from rastro_api.db.models import Graph, User
+from rastro_sdk.formats import ImporterSpec, ImportSource
+from rastro_sdk.safe_io import FormatError
+
+ACTIVE = ("awaiting_mapping", "queued", "running")
+PREVIEW_TIMEOUT = 30.0
+MAPPING_MAX_BYTES = 64 * 1024
+STALE_AFTER = timedelta(hours=24)
+JOB_FUNCTION = "run_import"
+
+
+class ImportRejected(Exception):
+    def __init__(self, status: int, code: str, detail: str = "") -> None:
+        super().__init__(code)
+        self.status, self.code, self.detail = status, code, detail
+
+
+def job_out(job: ImportJob, progress: int | None = None) -> dict[str, Any]:
+    return {
+        "id": str(job.id),
+        "graph_id": str(job.graph_id),
+        "format": job.format_id,
+        "filename": job.filename,
+        "size": job.size,
+        "status": job.status,
+        "progress": progress if progress is not None else job.progress,
+        "summary": job.summary,
+        "error": job.error,
+        "seq_from": job.seq_from,
+        "seq_to": job.seq_to,
+        "created_at": job.created_at.isoformat() if job.created_at else None,
+    }
+
+
+async def purge_stale(db: AsyncSession) -> None:
+    """Las importaciones a medias de hace más de 24 h se cancelan y pierden el fichero."""
+    limit = datetime.now(UTC) - STALE_AFTER
+    await db.execute(
+        update(ImportJob)
+        .where(ImportJob.status.in_(ACTIVE), ImportJob.created_at < limit)
+        .values(status="cancelled", data=None, finished_at=datetime.now(UTC))
+    )
+    await db.execute(
+        update(ImportJob)
+        .where(ImportJob.status.not_in(ACTIVE), ImportJob.data.is_not(None))
+        .values(data=None)
+    )
+
+
+async def preview(
+    spec: ImporterSpec, data: bytes, filename: str, options: dict[str, Any]
+) -> dict[str, Any]:
+    assert spec.preview_func is not None
+    func = spec.preview_func
+    src = ImportSource(data, filename, None, options)
+    try:
+        pv = await asyncio.wait_for(asyncio.to_thread(func, src), PREVIEW_TIMEOUT)
+    except FormatError as exc:
+        raise ImportRejected(422, exc.code, exc.message) from None
+    except TimeoutError:
+        raise ImportRejected(
+            422, "preview_timeout", "El fichero tarda demasiado en leerse"
+        ) from None
+    except Exception as exc:  # un plugin que falla no debe dar 500 con su traza
+        raise ImportRejected(
+            422, "unreadable", f"No se puede leer el fichero ({type(exc).__name__})"
+        ) from None
+    return asdict(pv)
+
+
+async def create(
+    db: AsyncSession,
+    *,
+    formats: FormatRegistry,
+    user: User,
+    graph: Graph,
+    filename: str,
+    data: bytes,
+    format_id: str | None,
+    options: dict[str, Any],
+) -> tuple[ImportJob, dict[str, Any] | None]:
+    """Guarda el fichero. Devuelve la importación y, si el formato pide mapeo, su vista previa."""
+    await purge_stale(db)
+    spec = formats.importers.get(format_id) if format_id else formats.importer_for(filename)
+    if spec is None:
+        raise ImportRejected(415, "unsupported_format", "No hay ningún importador para ese fichero")
+    if not data:
+        raise ImportRejected(422, "empty_file", "El fichero está vacío")
+    # el bloqueo del grafo ordena dos subidas a la vez: solo una ve el grafo libre
+    await db.scalar(select(Graph.id).where(Graph.id == graph.id).with_for_update())
+    busy = await db.scalar(
+        select(ImportJob.id).where(ImportJob.graph_id == graph.id, ImportJob.status.in_(ACTIVE))
+    )
+    if busy is not None:
+        raise ImportRejected(409, "import_running", str(busy))
+    pv = await preview(spec, data, filename, options) if spec.needs_mapping else None
+    job = ImportJob(
+        id=uuid.uuid4(),
+        graph_id=graph.id,
+        user_id=user.id,
+        username=user.username,
+        format_id=spec.id,
+        filename=filename[:255],
+        size=len(data),
+        sha256=hashlib.sha256(data).hexdigest(),
+        data=data,
+        status="awaiting_mapping" if spec.needs_mapping else "queued",
+        options=options,
+        summary={},
+        progress=0,
+    )
+    db.add(job)
+    return job, pv
+
+
+def check_mapping(mapping: Any) -> dict[str, Any]:
+    if not isinstance(mapping, dict):
+        raise ImportRejected(422, "bad_mapping", "El mapeo debe ser un objeto")
+    if len(json.dumps(mapping, ensure_ascii=False)) > MAPPING_MAX_BYTES:
+        raise ImportRejected(422, "bad_mapping", "El mapeo ocupa demasiado")
+    return mapping
+
+
+async def start(db: AsyncSession, job: ImportJob, mapping: Any) -> None:
+    if job.status != "awaiting_mapping":
+        raise ImportRejected(409, "not_awaiting_mapping", job.status)
+    job.mapping = check_mapping(mapping)
+    job.status = "queued"
+
+
+async def cancel(db: AsyncSession, job: ImportJob) -> bool:
+    """True si estaba en marcha: el worker lo ve en Redis y deshace su transacción."""
+    if job.status in ("awaiting_mapping", "queued"):
+        job.status, job.data, job.finished_at = "cancelled", None, datetime.now(UTC)
+        return False
+    return job.status == "running"
+
+
+def cancel_key(job_id: uuid.UUID | str) -> str:
+    return f"import:{job_id}:cancel"
+
+
+def progress_key(job_id: uuid.UUID | str) -> str:
+    return f"import:{job_id}:progress"

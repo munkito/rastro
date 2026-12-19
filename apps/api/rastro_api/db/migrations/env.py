@@ -6,7 +6,12 @@ import os
 from alembic import context
 from sqlalchemy.ext.asyncio import create_async_engine
 
-from rastro_api.db import graph_models, models, transform_models  # noqa: F401  (registran las tablas)
+from rastro_api.db import (  # noqa: F401  (registran las tablas)
+    graph_models,
+    import_models,
+    models,
+    transform_models,
+)
 from rastro_api.db.base import Base
 
 target_metadata = Base.metadata

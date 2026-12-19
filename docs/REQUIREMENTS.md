@@ -101,6 +101,18 @@ Decisiones de F3a tras las pruebas adversariales (19/12/2026), verificables:
 | F3b-05 | Colecciones | Las entidades del mismo tipo con exactamente los mismos vecinos, desde el umbral (25; de 5 a 500), se ven como un solo nodo cuadrado «N × Tipo» con enlaces agregados. Las fijadas, seleccionadas y ocultas no se agrupan. Desagrupar del todo o en parte se recuerda por grafo y usuario. Seleccionar un miembro lo saca y lo dice. Es solo vista: no crea operaciones |
 | F3b-03 | «Ver por» (viewlets) | Tamaño y color según grado, peso, PageRank, intermediación o comunidades, calculados sobre lo visible (ocultar cambia el resultado), o según una propiedad numérica en una vista propia. Quitarlo devuelve el aspecto del tipo. Se recuerda por grafo y usuario. Colores con contraste ≥ 3:1 en los dos temas; las comunidades no dependen solo del color |
 
+## 5c-bis. F4a — Importar y exportar datos (aprobado el 19/12/2026, plan en F4a-PLAN.md)
+
+| ID | Requisito | Criterio de aceptación |
+|---|---|---|
+| F4a-01 | Exportar `.rastro` | Lo pueden `analyst` y `admin` con acceso al caso (`viewer` y `auditor`, 403; sin acceso, 404). Exportar, importar en un grafo vacío y volver a exportar da las mismas entidades, enlaces, notas, pesos, marcadores, posiciones y `count`. Sin evidencias salvo que se marque la casilla. Cada exportación queda auditada con su SHA-256 |
+| F4a-02 | GraphML | Lo exportado lo lee `networkx.read_graphml` con los mismos nodos, enlaces y atributos. Se importan GraphML de Gephi y yEd |
+| F4a-03 | CSV | Exportar da `entities.csv` y `links.csv` en UTF-8 con BOM; toda celda que empiece por `=`, `+`, `-`, `@`, tabulador, retorno o apóstrofo lleva un apóstrofo delante, y al importar se quita uno |
+| F4a-04 | Asistente CSV/XLSX | Detecta separador (`,`, `;`, tabulador) y codificación (UTF-8, Latin-1); hoja a elegir; cada columna es entidad de un tipo, propiedad de otra columna o se ignora; enlaces entre columnas. Las filas con valores que no validan se saltan y se cuentan con su fila y motivo. Plantillas por usuario (50) |
+| F4a-05 | `.mtgx` | Los tipos se cambian según una tabla editable en el asistente; los desconocidos entran como `rastro.Unknown` con sus propiedades |
+| F4a-06 | Importar con seguridad | Exige escribir en el grafo y base jurídica válida (403). Más de 50 MiB, 413. Una importación activa por grafo (409). ZIP bomba, rutas con `..`, enlaces, XML con DTD o entidades y hojas de más de 1.000 columnas o 200.000 filas dan un error claro, nunca memoria agotada. Entra entera o nada; cancelar en marcha no deja nada. Auditada (`graph.import`) |
+| F4a-07 | Deshacer una importación | Un solo «Deshacer» la quita entera y las entidades que se fusionaron vuelven a como estaban |
+
 ## 5d. F6c — Detalle por tipo y consulta manual (aprobado el 19/12/2026, tras F6b)
 
 | Id | Requisito | Criterio de aceptación |

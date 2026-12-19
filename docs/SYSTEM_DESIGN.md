@@ -88,6 +88,15 @@ sobre los grafos ya autorizados. Cada búsqueda queda en la auditoría (`search.
 casos tocados), porque consultar varios casos a la vez es un tratamiento que el RGPD pide justificar. Límite de 30 por
 minuto y usuario en Redis, como el del login. Contrato en `docs/api/F3b.md`.
 
+### 2.8 Importar y exportar (F4a)
+
+Exportar (`GET /api/graphs/{id}/export`) genera el fichero en un hilo de la API con el estado del grafo y lo audita
+(`graph.export`, con SHA-256). Importar: el navegador sube el fichero en crudo, la API lo guarda en `import_jobs` y,
+si pide mapeo (CSV/XLSX, `.mtgx`), devuelve la vista previa; con el mapeo, el worker (`run_import`) lo analiza con el
+plugin del formato, valida y aplica todo con `submit_ops` en una transacción, y lo audita (`graph.import`). El
+navegador consulta el estado y apila en deshacer la inversa de las operaciones que ocupó. Exige base jurídica
+válida en el caso, como un transform. Contrato en `docs/api/F4a.md`; decisiones en ADR 0010 y 0011.
+
 ## 3. Datos (PostgreSQL)
 
 | Tabla | Campos clave | Notas |
@@ -113,6 +122,8 @@ minuto y usuario en Redis, como el del login. Contrato en `docs/api/F3b.md`.
 
 Las cuotas (F2-07) son contadores en Redis por ámbito y por día o mes de calendario UTC (`quota:<ámbito>:d:AAAAMMDD`), con caducidad; se comprueban y suman en un solo paso (script Lua), así que un lote que no cabe no gasta nada.
 | `graph_prefs` | graph_id, user_id, data (JSONB ≤ 64 KiB), updated_at | F3b. Filtros, vistas, viewlet y colecciones de cada usuario en cada grafo; no son operaciones ni se auditan. PK (graph_id, user_id); en cascada con el grafo y el usuario |
+| `import_jobs` | id, graph_id, user_id, username, format_id, filename, size, sha256, data (bytea), status, mapping, options, summary, progress, error, seq_from, seq_to, created_at, finished_at | F4a. El fichero subido vive aquí hasta que la importación acaba (24 h como mucho); `seq_from`/`seq_to` son las operaciones que ocupó. En cascada con el grafo |
+| `import_templates` | id, user_id, name, columns, mapping, updated_at | F4a. Plantillas de mapeo del asistente, 50 por usuario, nombre único por usuario |
 | `audit_log` | id, at, actor, actor_kind, action, case_id, target, details (JSONB) | Append-only: rol de BD sin UPDATE/DELETE y trigger que los rechaza |
 
 Toda clave foránea tiene un índice que empieza por su columna (migración 0004 y `tests/test_db_fk_indexes.py`), para que los borrados en cascada no recorran tablas enteras.
@@ -148,7 +159,7 @@ Las condiciones de cada fuente se **verifican en su documentación oficial al im
 
 ## 6. Configuración (variables de entorno)
 
-En F0: `DATABASE_URL`, `REDIS_URL`, `RASTRO_MASTER_KEY` (32 bytes en base64), `RASTRO_PUBLIC_URL`, `RASTRO_TRUST_PROXY` (solo detrás de caddy; se toma el último salto de `X-Forwarded-For`), `RASTRO_SESSION_TTL` (12 h, deslizante), `RASTRO_SESSION_MAX_AGE` (7 días, vida absoluta de una sesión), `RASTRO_LOGIN_MAX_FAILURES` (10) y `RASTRO_LOGIN_WINDOW` (300 s), `RASTRO_BOOTSTRAP_ADMIN_USER` y `RASTRO_BOOTSTRAP_ADMIN_PASSWORD` (primer admin si no hay usuarios), `RASTRO_MAX_BODY_BYTES` (1 MiB) y `RASTRO_LOG_LEVEL`. En Compose: `POSTGRES_PASSWORD`, `REDIS_PASSWORD` (Redis arranca con `--requirepass`; va dentro de `REDIS_URL`, así que debe ser URL-safe), `RASTRO_SITE_ADDRESS`, `RASTRO_HTTP_PORT` y `RASTRO_HTTPS_PORT`. Previstas para F2: `RASTRO_EVIDENCE_DIR`, `RASTRO_ALLOW_PRIVATE_RANGES` y `RASTRO_HTTP_USER_AGENT`. Todas están en `.env.example`.
+En F0: `DATABASE_URL`, `REDIS_URL`, `RASTRO_MASTER_KEY` (32 bytes en base64), `RASTRO_PUBLIC_URL`, `RASTRO_TRUST_PROXY` (solo detrás de caddy; se toma el último salto de `X-Forwarded-For`), `RASTRO_SESSION_TTL` (12 h, deslizante), `RASTRO_SESSION_MAX_AGE` (7 días, vida absoluta de una sesión), `RASTRO_LOGIN_MAX_FAILURES` (10) y `RASTRO_LOGIN_WINDOW` (300 s), `RASTRO_BOOTSTRAP_ADMIN_USER` y `RASTRO_BOOTSTRAP_ADMIN_PASSWORD` (primer admin si no hay usuarios), `RASTRO_MAX_BODY_BYTES` (1 MiB) y `RASTRO_LOG_LEVEL`. Desde F4a, `RASTRO_IMPORT_MAX_BYTES` (50 MiB, tope de un fichero a importar). En Compose: `POSTGRES_PASSWORD`, `REDIS_PASSWORD` (Redis arranca con `--requirepass`; va dentro de `REDIS_URL`, así que debe ser URL-safe), `RASTRO_SITE_ADDRESS`, `RASTRO_HTTP_PORT` y `RASTRO_HTTPS_PORT`. Previstas para F2: `RASTRO_EVIDENCE_DIR`, `RASTRO_ALLOW_PRIVATE_RANGES` y `RASTRO_HTTP_USER_AGENT`. Todas están en `.env.example`.
 
 Las sesiones no usan un secreto de firma: la cookie es un token aleatorio de 256 bits y Redis guarda su SHA-256.
 

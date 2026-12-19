@@ -12,6 +12,7 @@ from sqlalchemy import text
 
 from rastro_api.bootstrap import ensure_bootstrap_admin
 from rastro_api.core.catalog import load_catalog_service
+from rastro_api.core.formats.registry import load_format_registry
 from rastro_api.core.secrets.crypto import load_master_key
 from rastro_api.core.transforms import queue
 from rastro_api.core.transforms.registry import load_registry
@@ -26,6 +27,8 @@ from rastro_api.routers import (
     catalog,
     graph_ops,
     graphs,
+    import_templates,
+    imports,
     prefs,
     runs,
     search,
@@ -42,6 +45,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     load_master_key(settings.master_key.get_secret_value())  # falla pronto si es inválida
     app.state.catalog = load_catalog_service(settings.plugins_dir)  # falla pronto si no valida
     app.state.transforms = load_registry(app.state.catalog, settings.plugins_dir)
+    app.state.formats = load_format_registry(settings.plugins_dir)
     init_engine(settings.database_url)
     app.state.redis = Redis.from_url(settings.redis_url)
     app.state.arq = await queue.open_pool(settings.redis_url)
@@ -88,6 +92,8 @@ def create_app() -> FastAPI:
         runs,
         admin_transforms,
         ws,
+        imports,
+        import_templates,
     ):
         app.include_router(module.router)
 

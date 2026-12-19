@@ -24,6 +24,7 @@ class Settings(BaseSettings):
     )
     trust_proxy: bool = Field(default=False, alias="RASTRO_TRUST_PROXY")
     max_body_bytes: int = Field(default=1_048_576, alias="RASTRO_MAX_BODY_BYTES")
+    import_max_bytes: int = Field(default=50 * 1024 * 1024, alias="RASTRO_IMPORT_MAX_BYTES")
     plugins_dir: str | None = Field(default=None, alias="RASTRO_PLUGINS_DIR")
     log_level: str = Field(default="INFO", alias="RASTRO_LOG_LEVEL")
     # rangos privados que el admin permite a los transforms (F2-11), separados por comas

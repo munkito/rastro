@@ -30,7 +30,7 @@ def check_endpoints(st: GraphState, source: str, target: str, loc: Loc) -> None:
 
 
 def add_links(st: GraphState, payload: dict[str, Any]) -> None:
-    """Un enlace duplicado (mismo origen, destino y etiqueta) suma 1 a `count` del existente."""
+    """Un enlace duplicado (mismo origen, destino y etiqueta) suma su `count` (1) al existente."""
     for j, item in enumerate(payload["links"]):
         loc: Loc = ("payload", "links", j)
         if item["tmp_id"] in st.tmp:
@@ -39,11 +39,13 @@ def add_links(st: GraphState, payload: dict[str, Any]) -> None:
         check_endpoints(st, source, target, loc)
         label = item.get("label", "")
         prov = list(item.get("_provenance") or [])  # solo desde el worker (ADR 0004)
+        # `_count` y `_manual`: solo al importar (F4a), para conservar los del fichero
+        count = int(item.get("_count", 1))
         existing = st.find_link(source, target, label)
         if existing is not None:
             updated = {
                 **existing,
-                "count": existing["count"] + 1,
+                "count": existing["count"] + count,
                 "properties": {**existing["properties"], **(item.get("properties") or {})},
                 "provenance": union_by_id(existing["provenance"], prov),
             }
@@ -56,8 +58,8 @@ def add_links(st: GraphState, payload: dict[str, Any]) -> None:
             "target_id": target,
             **{k: item.get(k, v) for k, v in LINK_DEFAULTS.items()},
             "label": label,
-            "count": 1,
-            "manual": not prov,
+            "count": count,
+            "manual": bool(item.get("_manual", not prov)),
             "provenance": prov,
         }
         st.put_link(link, None)

@@ -1,0 +1,230 @@
+"""Importación en el worker (F4a-PLAN §1.2, ADR 0011): analiza el fichero y lo aplica al grafo.
+
+El análisis corre en un hilo con tiempo máximo. La escritura va en una sola transacción: o entra
+la importación entera o nada. Como mucho `MAX_PARALLEL` importaciones a la vez en todo el worker,
+para no quitar sitio a los transforms.
+"""
+
+import asyncio
+import uuid
+from datetime import UTC, datetime
+from typing import Any
+
+from sqlalchemy import func, select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from rastro_api.core.audit.log import record
+from rastro_api.core.graph.model import MAX_ENTITIES_PER_GRAPH, MAX_LINKS_PER_GRAPH, ts
+from rastro_api.core.graph.ops import InvalidOps, QuotaExceeded, VersionConflict
+from rastro_api.core.imports import jobs
+from rastro_api.core.imports.apply import apply_import, free_space
+from rastro_api.core.imports.build import TooMany, build
+from rastro_api.db.base import get_engine
+from rastro_api.db.graph_models import Entity, Link
+from rastro_api.db.import_models import ImportJob
+from rastro_api.db.models import Case, Graph
+from rastro_api.logging_setup import log
+from rastro_sdk.formats import ImporterSpec, ImportSource, ParsedGraph
+from rastro_sdk.safe_io import FormatError
+
+PARSE_TIMEOUT = 300.0
+MAX_PARALLEL = 2
+MAX_IMPORT_ENTITIES = 100_000
+MAX_IMPORT_LINKS = 200_000
+SLOT_KEY = "imports:slots"
+
+
+class Cancelled(Exception):
+    pass
+
+
+async def _finish(
+    job_id: uuid.UUID,
+    status: str,
+    *,
+    error: str | None = None,
+    summary: dict[str, Any] | None = None,
+) -> None:
+    async with AsyncSession(get_engine(), expire_on_commit=False) as db:
+        job = await db.get(ImportJob, job_id, with_for_update=True)
+        if job is None:
+            return
+        if job.status == "cancelled" and status != "cancelled":
+            status = "cancelled"
+        job.status, job.data, job.finished_at = status, None, datetime.now(UTC)
+        job.error = error[:500] if error else None
+        if summary is not None:
+            job.summary = summary
+        job.progress = 100 if status == "done" else job.progress
+        if status == "error":
+            graph = await db.get(Graph, job.graph_id)
+            record(
+                db,
+                actor=job.username,
+                action="graph.import_failed",
+                case_id=graph.case_id if graph else None,
+                target=str(job.graph_id),
+                details={"import_id": str(job.id), "format": job.format_id, "error": job.error},
+            )
+        await db.commit()
+
+
+async def _slot(redis: Any) -> bool:
+    n = await redis.incr(SLOT_KEY)
+    await redis.expire(SLOT_KEY, int(PARSE_TIMEOUT) * 4)
+    if n > MAX_PARALLEL:
+        await redis.decr(SLOT_KEY)
+        return False
+    return True
+
+
+async def run_import(ctx: dict[str, Any], import_id: str) -> str:
+    redis = ctx["redis"]
+    job_id = uuid.UUID(import_id)
+    if not await _slot(redis):
+        # sin sitio: se vuelve a encolar dentro de unos segundos (arq conserva el mismo id)
+        await ctx["redis"].enqueue_job(
+            "run_import", import_id, _defer_by=5, _job_id=f"imp:{import_id}:{uuid.uuid4().hex[:8]}"
+        )
+        return "deferred"
+    try:
+        return await _run(ctx, job_id)
+    finally:
+        await redis.decr(SLOT_KEY)
+
+
+async def _parse(ctx: dict[str, Any], job: ImportJob) -> ParsedGraph:
+    spec: ImporterSpec | None = ctx["formats"].importers.get(job.format_id)
+    if spec is None:
+        raise FormatError("unsupported_format", "El formato ya no está instalado")
+    assert job.data is not None
+    src = ImportSource(job.data, job.filename, job.mapping, dict(job.options or {}))
+    parsed: ParsedGraph = await asyncio.wait_for(asyncio.to_thread(spec.parse, src), PARSE_TIMEOUT)
+    return parsed
+
+
+async def _run(ctx: dict[str, Any], job_id: uuid.UUID) -> str:
+    redis = ctx["redis"]
+    async with AsyncSession(get_engine(), expire_on_commit=False) as db:
+        job = await db.get(ImportJob, job_id, with_for_update=True)
+        if job is None or job.status != "queued" or job.data is None:
+            return "skipped"
+        job.status = "running"
+        await db.commit()
+    try:
+        parsed = await _parse(ctx, job)
+    except FormatError as exc:
+        await _finish(job_id, "error", error=exc.message)
+        return "error"
+    except TimeoutError:
+        await _finish(job_id, "error", error="El fichero tarda demasiado en leerse")
+        return "error"
+    except Exception as exc:  # un plugin que falla no tumba el worker
+        log.exception("import.parse_failed", import_id=str(job_id))
+        await _finish(job_id, "error", error=f"No se puede leer el fichero ({type(exc).__name__})")
+        return "error"
+
+    async def progress(pct: int) -> None:
+        await redis.set(jobs.progress_key(job_id), str(pct), ex=3600)
+        if await redis.get(jobs.cancel_key(job_id)):
+            raise Cancelled
+
+    try:
+        summary = await _apply(ctx, job, parsed, progress)
+    except Cancelled:
+        await _finish(job_id, "cancelled")
+        return "cancelled"
+    except TooMany as exc:
+        await _finish(job_id, "error", error=f"Demasiado para un grafo: {exc}")
+        return "error"
+    except (InvalidOps, QuotaExceeded, VersionConflict) as exc:
+        log.warning("import.rejected", import_id=str(job_id), error=type(exc).__name__)
+        await _finish(
+            job_id, "error", error="El grafo no admite la importación (cupo o datos no válidos)"
+        )
+        return "error"
+    await _finish(job_id, "done", summary=summary)
+    return "done"
+
+
+async def _apply(
+    ctx: dict[str, Any], job: ImportJob, parsed: ParsedGraph, progress: Any
+) -> dict[str, Any]:
+    async with AsyncSession(get_engine(), expire_on_commit=False) as db:
+        graph = await db.get(Graph, job.graph_id)
+        case = await db.get(Case, graph.case_id) if graph else None
+        if graph is None or case is None:
+            raise Cancelled
+        n_ent = await db.scalar(
+            select(func.count()).select_from(Entity).where(Entity.graph_id == graph.id)
+        )
+        n_lnk = await db.scalar(
+            select(func.count()).select_from(Link).where(Link.graph_id == graph.id)
+        )
+        now = ts(datetime.now(UTC))
+        rec = {
+            "transform_id": f"import.{job.format_id}",
+            "transform_version": "1",
+            "run_id": str(job.id),
+            "input_entity_id": None,
+            "parameters": {"filename": job.filename, "format": job.format_id},
+            "executed_by": job.username,
+            "executed_at": now,
+            "source_name": f"Importado de {job.filename}"[:200],
+            "source_url": None,
+            "raw_response_sha256": job.sha256,
+            "raw_response_ref": None,
+        }
+        built = build(
+            parsed,
+            ctx["catalog"],
+            record=rec,
+            origin=await free_space(db, graph.id),
+            max_entities=min(MAX_IMPORT_ENTITIES, MAX_ENTITIES_PER_GRAPH - int(n_ent or 0)),
+            max_links=min(MAX_IMPORT_LINKS, MAX_LINKS_PER_GRAPH - int(n_lnk or 0)),
+        )
+        out = await apply_import(
+            db,
+            job_id=job.id,
+            graph_id=graph.id,
+            built=built,
+            evidences=parsed.evidences,
+            keep_evidence=case.keep_evidence,
+            filename=job.filename,
+            catalog=ctx["catalog"],
+            author=f"import:{job.username}"[:64],
+            progress=progress,
+        )
+        summary = {
+            "entities_created": out.entities_created,
+            "entities_merged": out.entities_merged,
+            "links_created": out.links_created,
+            "links_merged": out.links_merged,
+            "skipped_count": built.skipped_count,
+            "skipped": built.skipped,
+            "warnings": (built.warnings + out.warnings)[:50],
+            "evidences_kept": out.evidences_kept,
+            "evidences_dropped": out.evidences_dropped,
+        }
+        row = await db.get(ImportJob, job.id, with_for_update=True)
+        if row is None or row.status == "cancelled":
+            raise Cancelled
+        row.seq_from, row.seq_to = out.seq_from, out.seq_to
+        record(
+            db,
+            actor=job.username,
+            action="graph.import",
+            case_id=graph.case_id,
+            target=str(graph.id),
+            details={
+                "graph_id": str(graph.id),
+                "import_id": str(job.id),
+                "format": job.format_id,
+                "filename": job.filename,
+                "sha256": job.sha256,
+                "bytes": job.size,
+                **{k: v for k, v in summary.items() if isinstance(v, int)},
+            },
+        )
+        await db.commit()
+        return summary

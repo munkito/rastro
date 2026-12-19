@@ -10,8 +10,16 @@
 	request_body @graph_ops {
 		max_size 5MiB
 	}
-	@not_graph_ops not path_regexp ^/api/graphs/[^/]+/ops$
-	request_body @not_graph_ops {
+	# POST /api/graphs/{id}/imports sube ficheros de hasta 50 MiB (F4a-PLAN §1.5; la API vuelve a contar).
+	@imports path_regexp ^/api/graphs/[^/]+/imports$
+	request_body @imports {
+		max_size 50MiB
+	}
+	@small_body {
+		not path_regexp ^/api/graphs/[^/]+/ops$
+		not path_regexp ^/api/graphs/[^/]+/imports$
+	}
+	request_body @small_body {
 		max_size 2MB
 	}
 	header {

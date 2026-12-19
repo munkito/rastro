@@ -1,0 +1,221 @@
+"""Importar y exportar (F4a, docs/api/F4a.md): subir, vista previa, empezar, estado y descarga."""
+
+import asyncio
+import hashlib
+import re
+import unicodedata
+from typing import Annotated, Any
+
+from fastapi import APIRouter, HTTPException, Query, Request, Response
+from fastapi.responses import JSONResponse
+from pydantic import BaseModel, ConfigDict
+
+from rastro_api.core.audit.log import record
+from rastro_api.core.auth.deps import DB, CurrentUser
+from rastro_api.core.cases.access import ensure_can_write, load_case, load_graph, parse_id
+from rastro_api.core.catalog import CatalogDep
+from rastro_api.core.formats.registry import FormatRegistry
+from rastro_api.core.imports import jobs
+from rastro_api.core.imports.export import gather
+from rastro_api.core.transforms.runs import legal_basis_ok
+from rastro_api.db.import_models import ImportJob
+from rastro_api.settings import get_settings
+
+router = APIRouter(tags=["imports"])
+EXPORT_ROLES = {"admin", "analyst"}
+EXPORT_TIMEOUT = 120.0
+_UNSAFE_NAME = re.compile(r"[^A-Za-z0-9._ -]+")
+
+
+class StartIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    mapping: dict[str, Any]
+
+
+def formats(request: Request) -> FormatRegistry:
+    return request.app.state.formats  # type: ignore[no-any-return]
+
+
+def _rejected(exc: jobs.ImportRejected) -> JSONResponse:
+    return JSONResponse({"detail": exc.code, "info": exc.detail}, status_code=exc.status)
+
+
+async def read_capped(request: Request, limit: int) -> bytes:
+    """El cuerpo entero, cortando en cuanto pasa del tope (no se fía de Content-Length)."""
+    chunks, size = [], 0
+    async for chunk in request.stream():
+        size += len(chunk)
+        if size > limit:
+            raise HTTPException(413, "file_too_large")
+        chunks.append(chunk)
+    return b"".join(chunks)
+
+
+def _options(sheet: str | None) -> dict[str, Any]:
+    return {"sheet": sheet[:100]} if sheet else {}
+
+
+@router.post("/api/graphs/{graph_id}/imports", status_code=201)
+async def upload(
+    graph_id: str,
+    request: Request,
+    user: CurrentUser,
+    db: DB,
+    filename: Annotated[str, Query(min_length=1, max_length=255)],
+    format: Annotated[str | None, Query(max_length=64)] = None,
+    sheet: Annotated[str | None, Query(max_length=100)] = None,
+) -> Any:
+    graph, role = await load_graph(db, user, graph_id)
+    ensure_can_write(user, role)
+    case, _ = await load_case(db, user, str(graph.case_id))
+    if not legal_basis_ok(case):
+        raise HTTPException(403, "legal_basis_required")
+    data = await read_capped(request, get_settings().import_max_bytes)
+    try:
+        job, preview = await jobs.create(
+            db,
+            formats=formats(request),
+            user=user,
+            graph=graph,
+            filename=filename,
+            data=data,
+            format_id=format,
+            options=_options(sheet),
+        )
+    except jobs.ImportRejected as exc:
+        await db.rollback()
+        return _rejected(exc)
+    await db.commit()
+    if job.status == "queued":
+        await _enqueue(request, job)
+    return {"import": jobs.job_out(job), "preview": preview}
+
+
+async def _enqueue(request: Request, job: ImportJob) -> None:
+    await request.app.state.arq.enqueue_job(jobs.JOB_FUNCTION, str(job.id), _job_id=f"imp:{job.id}")
+
+
+async def _load_job(db: DB, user: CurrentUser, import_id: str, *, write: bool) -> ImportJob:
+    job = await db.get(ImportJob, parse_id(import_id), with_for_update=write)
+    if job is None:
+        raise HTTPException(404, "not_found")
+    _, role = await load_graph(db, user, str(job.graph_id))  # 404 si no puede ver el caso
+    if write:
+        ensure_can_write(user, role)
+        if job.user_id != user.id and user.role != "admin":
+            raise HTTPException(403, "forbidden")
+    return job
+
+
+@router.get("/api/imports/{import_id}")
+async def status(import_id: str, request: Request, user: CurrentUser, db: DB) -> dict[str, Any]:
+    job = await _load_job(db, user, import_id, write=False)
+    live = (
+        await request.app.state.redis.get(jobs.progress_key(job.id))
+        if job.status == "running"
+        else None
+    )
+    return jobs.job_out(job, int(live) if live else None)
+
+
+@router.post("/api/imports/{import_id}/preview")
+async def repreview(
+    import_id: str,
+    request: Request,
+    user: CurrentUser,
+    db: DB,
+    sheet: Annotated[str | None, Query(max_length=100)] = None,
+) -> Any:
+    """Otra hoja del mismo XLSX, sin volver a subirlo."""
+    job = await _load_job(db, user, import_id, write=True)
+    spec = formats(request).importers.get(job.format_id)
+    if job.status != "awaiting_mapping" or spec is None or job.data is None:
+        return JSONResponse({"detail": "not_awaiting_mapping"}, status_code=409)
+    try:
+        preview = await jobs.preview(spec, job.data, job.filename, _options(sheet))
+    except jobs.ImportRejected as exc:
+        return _rejected(exc)
+    job.options = _options(sheet)
+    await db.commit()
+    return {"import": jobs.job_out(job), "preview": preview}
+
+
+@router.post("/api/imports/{import_id}/start", status_code=202)
+async def start(import_id: str, body: StartIn, request: Request, user: CurrentUser, db: DB) -> Any:
+    job = await _load_job(db, user, import_id, write=True)
+    try:
+        await jobs.start(db, job, body.mapping)
+    except jobs.ImportRejected as exc:
+        return _rejected(exc)
+    await db.commit()
+    await _enqueue(request, job)
+    return jobs.job_out(job)
+
+
+@router.post("/api/imports/{import_id}/cancel", status_code=202)
+async def cancel(import_id: str, request: Request, user: CurrentUser, db: DB) -> Any:
+    job = await _load_job(db, user, import_id, write=True)
+    running = await jobs.cancel(db, job)
+    await db.commit()
+    if running:
+        await request.app.state.redis.set(jobs.cancel_key(job.id), "1", ex=3600)
+    return jobs.job_out(job)
+
+
+def _download_name(graph_name: str, ext: str) -> str:
+    ascii_name = unicodedata.normalize("NFKD", graph_name).encode("ascii", "ignore").decode()
+    base = _UNSAFE_NAME.sub("", ascii_name).strip(" .") or "grafo"
+    return f"{base[:80]}{ext}"
+
+
+@router.get("/api/graphs/{graph_id}/export")
+async def export(
+    graph_id: str,
+    request: Request,
+    user: CurrentUser,
+    db: DB,
+    catalog: CatalogDep,
+    format: Annotated[str, Query(max_length=64)],
+    evidences: bool = False,
+) -> Response:
+    graph, _ = await load_graph(db, user, graph_id)
+    if user.role not in EXPORT_ROLES:
+        raise HTTPException(403, "forbidden")
+    spec = formats(request).exporters.get(format)
+    if spec is None:
+        raise HTTPException(404, "unknown_format")
+    case, _ = await load_case(db, user, str(graph.case_id))
+    with_ev = evidences and spec.id == "core.rastro"
+    eg = await gather(db, graph, case, catalog, with_evidences=with_ev, exported_by=user.username)
+    try:
+        body = await asyncio.wait_for(asyncio.to_thread(spec.write, eg), EXPORT_TIMEOUT)
+    except TimeoutError:
+        raise HTTPException(503, "export_timeout") from None
+    sha = hashlib.sha256(body).hexdigest()
+    record(
+        db,
+        actor=user.username,
+        action="graph.export",
+        case_id=graph.case_id,
+        target=str(graph.id),
+        details={
+            "graph_id": str(graph.id),
+            "format": spec.id,
+            "entities": len(eg.entities),
+            "links": len(eg.links),
+            "evidences": len(eg.evidences or {}),
+            "sha256": sha,
+            "bytes": len(body),
+        },
+    )
+    await db.commit()
+    name = _download_name(graph.name, spec.extension)
+    return Response(
+        body,
+        media_type=spec.media_type,
+        headers={
+            "Content-Disposition": f'attachment; filename="{name}"',
+            "X-Content-Type-Options": "nosniff",
+            "X-Rastro-SHA256": sha,
+        },
+    )

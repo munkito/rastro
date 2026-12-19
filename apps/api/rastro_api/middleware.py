@@ -32,6 +32,8 @@ Next = Callable[[Request], Awaitable[Response]]
 BODY_LIMITS = (
     (re.compile(r"/api/graphs/[^/]+/ops"), OPS_MAX_BODY_BYTES),
     (re.compile(r"/api/graphs/[^/]+/prefs"), 2 * PREFS_MAX_BYTES),
+    # la ruta corta al leer con el tope de la configuración (RASTRO_IMPORT_MAX_BYTES)
+    (re.compile(r"/api/graphs/[^/]+/imports"), 1 << 40),
 )
 
 

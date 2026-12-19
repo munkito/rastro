@@ -19,6 +19,7 @@ plugins/<paquete>/
   entities/*.yaml       # tipos de entidad (opcional)
   icons/*.svg           # iconos propios (opcional)
   transforms/*.py       # transforms con @transform (opcional)
+  formats/*.py          # importadores y exportadores con @importer / @exporter (opcional, ADR 0010)
   tests/                # obligatorio: tests propios + cassettes respx
 ```
 
@@ -49,6 +50,8 @@ enabled_by_default: true       # false en las fuentes con licencia restringida
 - cada tipo de entidad pasa el JSON Schema y su `base` existe;
 - cada transform tiene `id` con el prefijo del paquete, `version`, `input` y `outputs` que existen en el catálogo, y no captura secretos en `parameters`;
 - cada fuente declara `auth`, `docs_url`, `license` y `test_call`;
+- cada formato tiene id con el prefijo del paquete y extensiones, y lo declarado en `formats:` existe. Los formatos leen
+  ficheros solo con `rastro_sdk.safe_io` (ZIP, XML con defusedxml, CSV y XLSX con topes);
 - existe al menos un test por transform y todos pasan sin red (respx en modo estricto);
 - ningún fichero pasa de 550 líneas.
 
@@ -169,6 +172,7 @@ Volúmenes: `pgdata` y `evidence`. Límites de memoria pensados para el PC de re
 | api/worker → Internet | SSRF y DNS rebinding | Cliente HTTP único: resuelve, comprueba la IP contra la lista de bloqueo, conecta a esa IP y vuelve a comprobar en cada redirección |
 | Paquetes → núcleo | Código de terceros | En el MVP solo hay paquetes propios (`core`). Los paquetes de terceros llegan en F6 con firma opcional; hasta entonces no se instala código externo |
 | Secretos | Fuga de claves | AES-256-GCM con clave maestra en variable de entorno; las claves nunca salen en logs, errores, procedencia ni respuestas de API (solo los últimos 4 caracteres) |
+| Ficheros importados | ZIP bomba, rutas con `..`, XXE, hojas enormes, fórmulas | 50 MiB por fichero (Caddy y la API, contado al leer); ZIP con topes de ficheros, tamaño total y proporción comprobados al descomprimir, sin rutas ni enlaces; XML sin DTD ni entidades (defusedxml); CSV/XLSX con topes de filas, columnas y celda; análisis en el worker con 5 min como mucho; todo valida como una edición manual; el CSV exportado neutraliza fórmulas; nada del fichero se ejecuta ni se sirve |
 | Datos personales | Uso sin base jurídica | `personal_data=true` bloquea transforms sin base válida; auditoría de cada ejecución |
 
 ## 6. Límites del código

@@ -46,7 +46,7 @@ export function TransformMenu() {
 }
 
 function MenuBody() {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const menu = useRuns((s) => s.menu)!
   const ref = useRef<HTMLDivElement>(null)
   const [query, setQuery] = useState('')
@@ -219,7 +219,7 @@ function MenuBody() {
         >
           {LIMITS.map((l) => (
             <option key={l} value={l}>
-              {l.toLocaleString()}
+              {l.toLocaleString(i18n.language)}
             </option>
           ))}
         </select>

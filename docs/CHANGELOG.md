@@ -4,6 +4,14 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 
 ## [F3b] — terminada (19/12/2026): escalar
 
+- **Auditoría de seguridad de F2 y F3b** (19/12/2026, aprobada por el usuario). Claude Security, revisión de los
+  cambios `2651e4f..618e88f` (45 commits, 301 ficheros), esfuerzo medio, 13 investigadores y panel de 3
+  verificadores por candidato. Resultado verificado: **0 hallazgos**. Dos candidatos de gravedad baja descartados
+  2 a 1: un analista puede cambiar en una ejecución el resolvedor DNS que fijó el administrador, pero el cliente
+  anti-SSRF solo deja salir a direcciones públicas (sin lista de excepciones por defecto), así que no alcanza nada
+  interno. Informe local en `CLAUDE-SECURITY-20261219-140321/` (fuera de git).
+- Números del menú de transforms con el idioma de la aplicación (`toLocaleString(i18n.language)`).
+
 - **Tras el cierre: etiquetas que faltaban con la leyenda de «Ver por».** En la captura `02-comunidades.png` un
   correo salía sin etiqueta. Causa: la distribución se calculaba para el lienzo sin leyenda y, al abrirla, «Ver todo»
   alejaba más; además no contaba los iconos agrandados por «Ver por». La prueba anterior (`labelFit.test.ts`) solo

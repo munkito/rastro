@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<graphml xmlns="http://graphml.graphdrawing.org/xmlns" xmlns:mtg="http://maltego.paterva.com/xml/mtgx">
+  <key id="d0" for="node" attr.name="MaltegoEntity" attr.type="string"/>
+  <key id="d1" for="edge" attr.name="MaltegoLink" attr.type="string"/>
+  <graph id="g" edgedefault="directed">
+    <node id="1"><data key="d0"><mtg:MaltegoEntity id="x1" type="maltego.Domain"><mtg:Properties>
+      <mtg:Property name="fqdn" type="string"><mtg:Value>example.org</mtg:Value></mtg:Property>
+      <mtg:Property name="whois-info" type="string"><mtg:Value>sin datos</mtg:Value></mtg:Property>
+      <mtg:Property name="visits" type="int"><mtg:Value>7</mtg:Value></mtg:Property>
+    </mtg:Properties></mtg:MaltegoEntity></data></node>
+    <node id="2"><data key="d0"><mtg:MaltegoEntity id="x2" type="maltego.IPv4Address"><mtg:Properties>
+      <mtg:Property name="ipv4-address" type="string"><mtg:Value>192.0.2.7</mtg:Value></mtg:Property>
+    </mtg:Properties></mtg:MaltegoEntity></data></node>
+    <node id="3"><data key="d0"><mtg:MaltegoEntity id="x3" type="custom.Widget"><mtg:Properties>
+      <mtg:Property name="serial" type="string"><mtg:Value>W-123</mtg:Value></mtg:Property>
+      <mtg:Property name="owner" type="string"><mtg:Value>ana</mtg:Value></mtg:Property>
+    </mtg:Properties></mtg:MaltegoEntity></data></node>
+    <node id="4"><data key="d0"><mtg:MaltegoEntity id="x4" type="maltego.Phrase"><mtg:Properties>
+    </mtg:Properties></mtg:MaltegoEntity></data></node>
+    <edge id="e1" source="1" target="2"><data key="d1"><mtg:MaltegoLink id="l1" type="maltego.link.manual-link"><mtg:Properties>
+      <mtg:Property name="maltego.link.manual.type" type="string"><mtg:Value>manual</mtg:Value></mtg:Property>
+      <mtg:Property name="maltego.link.label" type="string"><mtg:Value>resuelve a</mtg:Value></mtg:Property>
+    </mtg:Properties></mtg:MaltegoLink></data></edge>
+    <edge id="e2" source="2" target="3"><data key="d1"><mtg:MaltegoLink id="l2" type="maltego.link.x"><mtg:Properties/></mtg:MaltegoLink></data></edge>
+    <edge id="e3" source="3" target="99"/>
+  </graph>
+</graphml>

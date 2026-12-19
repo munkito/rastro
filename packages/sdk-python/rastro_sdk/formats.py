@@ -42,7 +42,7 @@ class ParsedEntity:
     y: float | None = None
     note: str = ""
     weight: int = 0
-    bookmark: int | None = None
+    bookmark: str | None = None  # red, orange, yellow, green, blue o purple
     display_overrides: dict[str, Any] | None = None
     overlays: list[dict[str, Any]] | None = None
     pinned: bool = False

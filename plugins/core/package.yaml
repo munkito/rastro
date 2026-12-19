@@ -38,5 +38,11 @@ transforms:
   - transforms/crtsh.py
   - transforms/internetdb.py
   - transforms/ripestat.py
+formats:
+  - formats/rastro_native.py
+  - formats/graphml.py
+  - formats/csv_pair.py
+  - formats/table.py
+  - formats/mtgx.py
 disclaimer: null
 enabled_by_default: true

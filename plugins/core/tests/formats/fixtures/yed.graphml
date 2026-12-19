@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<graphml xmlns="http://graphml.graphdrawing.org/xmlns" xmlns:y="http://www.yworks.com/xml/graphml">
+  <key for="node" id="d6" yfiles.type="nodegraphics"/>
+  <key for="node" id="d5" attr.name="description" attr.type="string"/>
+  <key for="edge" id="d10" yfiles.type="edgegraphics"/>
+  <graph id="G" edgedefault="directed">
+    <node id="n0">
+      <data key="d5">servidor principal</data>
+      <data key="d6"><y:ShapeNode><y:Geometry height="30.0" width="30.0" x="100.5" y="200.0"/><y:NodeLabel>mail.example.org</y:NodeLabel></y:ShapeNode></data>
+    </node>
+    <node id="n1">
+      <data key="d6"><y:ShapeNode><y:Geometry height="30.0" width="30.0" x="-20.0" y="5.0"/><y:NodeLabel>10.0.0.1</y:NodeLabel></y:ShapeNode></data>
+    </node>
+    <node id="n2"><data key="d6"><y:ShapeNode><y:NodeLabel/></y:ShapeNode></data></node>
+    <edge id="e0" source="n0" target="n1"><data key="d10"><y:PolyLineEdge><y:EdgeLabel>resuelve a</y:EdgeLabel></y:PolyLineEdge></data></edge>
+  </graph>
+</graphml>

@@ -266,4 +266,5 @@ def read_xlsx(
 
 def neutralize(cell: str) -> str:
     """Un apóstrofo delante de lo que una hoja de cálculo ejecutaría como fórmula."""
-    return "'" + cell if cell.startswith(FORMULA_START) else cell
+    # también lleva apóstrofo lo que ya empieza por uno, para que al importar se quite uno solo
+    return "'" + cell if cell.startswith((*FORMULA_START, "'")) else cell

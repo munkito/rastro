@@ -1,0 +1,34 @@
+# Equivalencias de los tipos de un .mtgx con los de Rastro. `value` es la propiedad que
+# contiene el valor de la entidad; si falta, se usa la primera propiedad con contenido.
+maltego.Domain: {rastro: rastro.Domain, value: fqdn}
+maltego.DNSName: {rastro: rastro.DNSName, value: fqdn}
+maltego.Website: {rastro: rastro.Website, value: fqdn}
+maltego.IPv4Address: {rastro: rastro.IPv4Address, value: ipv4-address}
+maltego.IPv6Address: {rastro: rastro.IPv6Address, value: ipv6-address}
+maltego.EmailAddress: {rastro: rastro.EmailAddress, value: email}
+maltego.Person: {rastro: rastro.Person, value: person.fullname}
+maltego.PhoneNumber: {rastro: rastro.PhoneNumber, value: phonenumber}
+maltego.URL: {rastro: rastro.URL, value: url}
+maltego.AS: {rastro: rastro.AS, value: as.number}
+maltego.Netblock: {rastro: rastro.Netblock, value: ipv4-range}
+maltego.MXRecord: {rastro: rastro.MXRecord, value: fqdn}
+maltego.NSRecord: {rastro: rastro.NSRecord, value: fqdn}
+maltego.Organization: {rastro: rastro.Organization, value: title}
+maltego.Company: {rastro: rastro.Company, value: title}
+maltego.Hash: {rastro: rastro.Hash, value: hash}
+maltego.Location: {rastro: rastro.Location, value: location.name}
+maltego.Country: {rastro: rastro.Country, value: country.name}
+maltego.Alias: {rastro: rastro.Alias, value: alias}
+maltego.Phrase: {rastro: rastro.Phrase, value: text}
+maltego.Document: {rastro: rastro.Document, value: title}
+maltego.Image: {rastro: rastro.Image, value: url}
+maltego.Port: {rastro: rastro.Port, value: port.number}
+maltego.Service: {rastro: rastro.Service, value: service.name}
+maltego.Banner: {rastro: rastro.Banner, value: banner.text}
+maltego.Device: {rastro: rastro.Device, value: device.name}
+maltego.File: {rastro: rastro.File, value: file.name}
+maltego.Twitter: {rastro: rastro.SocialProfile, value: twitter.screen-name}
+maltego.affiliation.Twitter: {rastro: rastro.SocialProfile, value: twitter.screen-name}
+maltego.affiliation.Facebook: {rastro: rastro.SocialProfile, value: person.name}
+maltego.affiliation.Github: {rastro: rastro.SocialProfile, value: person.name}
+maltego.Unknown: {rastro: rastro.Unknown, value: value}

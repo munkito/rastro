@@ -212,7 +212,7 @@ def test_xlsx_con_xml_peligroso() -> None:
 # --- Fórmulas --------------------------------------------------------------------------------
 
 
-@pytest.mark.parametrize("cell", ["=1+1", "+1", "-5", "@SUM(A1)", "\tx", "\rx"])
+@pytest.mark.parametrize("cell", ["=1+1", "+1", "-5", "@SUM(A1)", "\tx", "\rx", "'=x", "'texto"])
 def test_neutraliza_formulas(cell: str) -> None:
     assert neutralize(cell) == "'" + cell
 

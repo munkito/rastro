@@ -32,12 +32,14 @@ _ROW_OVERHEAD = 400  # claves y comillas de cada fila en el JSON
 _ESTIMATE = text(
     """
 SELECT
- (SELECT coalesce(sum(CAST(:o AS bigint) + octet_length(value) + octet_length(note) + octet_length(properties::text)
+ (SELECT coalesce(sum(CAST(:o AS bigint) + octet_length(value) + octet_length(note)
+   + octet_length(properties::text)
    + octet_length(display_overrides::text) + octet_length(overlays::text)
    + octet_length(provenance::text)), 0) FROM entities WHERE graph_id = :gid)
  + (SELECT coalesce(sum(CAST(:o AS bigint) + octet_length(label) + octet_length(properties::text)
    + octet_length(provenance::text)), 0) FROM links WHERE graph_id = :gid)
- + (SELECT coalesce(sum(CAST(:o AS bigint) + octet_length(parameters::text) + octet_length(source_name)
+ + (SELECT coalesce(sum(CAST(:o AS bigint) + octet_length(parameters::text)
+   + octet_length(source_name)
    + coalesce(octet_length(source_url), 0)), 0) FROM provenance WHERE graph_id = :gid)
 """
 )

@@ -6,7 +6,8 @@
 //   RASTRO_E2E_USER=… RASTRO_E2E_PASSWORD=… node e2e/capturas-f4b.mjs
 import { chromium } from 'playwright-core'
 import { execFileSync } from 'node:child_process'
-import { mkdirSync } from 'node:fs'
+import { mkdirSync, mkdtempSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import { fileURLToPath } from 'node:url'
 import path from 'node:path'
 
@@ -110,7 +111,7 @@ try {
   const rep = page.getByRole('dialog', { name: 'Generar informe' })
   await rep.waitFor()
   await shot('04-dialogo-informe.png')
-  const pdf = await download(() => rep.getByRole('button', { name: 'Generar' }).click(), path.join(OUT, 'informe-ejemplo.pdf'))
+  const pdf = await download(() => rep.getByRole('button', { name: 'Generar' }).click(), path.join(mkdtempSync(path.join(tmpdir(), 'rastro-f4b-')), 'informe-ejemplo.pdf'))
   execFileSync('pdftoppm', ['-png', '-r', '80', '-f', '1', '-l', '2', pdf, path.join(OUT, 'informe-pagina')])
   console.log('páginas del PDF: informe-pagina-1.png, informe-pagina-2.png')
 

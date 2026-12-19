@@ -3,6 +3,7 @@
     "name": "Rastro"
   },
   "common": {
+    "undo": "Undo",
     "loading": "Loading…",
     "cancel": "Cancel",
     "save": "Save changes",
@@ -712,6 +713,8 @@
       "save_name": "Save these conditions as",
       "save": "Save",
       "saved_ok": "Saved “{{name}}”. You will find it under “Saved filter”.",
+      "deleted": "Filter “{{name}}” deleted.",
+      "replaced_ok": "Replaced “{{name}}” with these conditions.",
       "saved_full": "There are already {{max}} saved filters: delete one to save another."
     },
     "hops": {
@@ -789,8 +792,8 @@
     "error": "Could not calculate.",
     "empty": "No visible entity has a value. Show hidden entities or choose another metric.",
     "range_hint": "Bigger and more intense, higher value.",
-    "group_other_one": "And 1 more group, in grey",
-    "group_other_other": "And {{count}} more groups, in grey",
+    "group_other_one": "And 1 more community, in grey",
+    "group_other_other": "And {{count}} more communities, in grey",
     "new": "New view…",
     "delete": "Delete the view «{{name}}»",
     "group": {
@@ -835,11 +838,11 @@
     "log_hint": "Logarithmic scale: differences between high values are compressed.",
     "groups_label": "Groups; press one to select its entities",
     "group_select": "Select the entities of this group",
-    "group_item_one": "Group {{n}} · 1 entity",
-    "group_item_other": "Group {{n}} · {{count}} entities",
+    "group_item_one": "Community {{n}} · 1 entity",
+    "group_item_other": "Community {{n}} · {{count}} entities",
     "delete_confirm": "Delete the view «{{name}}»? This cannot be undone.",
     "delete_ok": "Delete",
-    "group_short": "Group {{n}} · {{count}}"
+    "group_short": "Community {{n}}"
   },
   "search": {
     "title": "Search all cases",
@@ -877,7 +880,8 @@
     "gone": "This collection no longer exists: the graph has changed.",
     "no_match": "No member matches “{{q}}”.",
     "matching": "{{count}} of {{total}}.",
-    "pick_shown": "Tick the {{count}} shown",
+    "pick_shown_one": "Tick the one shown",
+    "pick_shown_other": "Tick the {{count}} shown",
     "unpick_shown": "Untick the shown",
     "settings": "Grouping settings",
     "threshold_bad": "Enter a whole number from {{min}} to {{max}}.",

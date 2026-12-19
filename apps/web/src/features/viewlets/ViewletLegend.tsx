@@ -28,7 +28,11 @@ export function ViewletLegend() {
         <h3 className="min-w-0 break-words font-medium">{title}</h3>
         <button
           type="button"
-          onClick={() => void setViewlet(null)}
+          onClick={() => {
+            void setViewlet(null)
+            // la leyenda desaparece con el foco dentro: vuelve al lienzo
+            document.querySelector<HTMLElement>('[data-graph-canvas]')?.focus()
+          }}
           aria-label={t('viewlet.clear')}
           title={t('viewlet.clear')}
           className="inline-flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-sm text-ink-2 hover:bg-panel-2 focus-visible:outline-2 focus-visible:outline-accent pointer-fine:size-8 pointer-fine:min-h-0 pointer-fine:min-w-0"
@@ -68,8 +72,11 @@ export function ViewletLegend() {
                 className="flex min-h-[44px] w-full items-center gap-s2 rounded-sm px-s1 text-left hover:bg-panel-2 focus-visible:outline-2 focus-visible:outline-accent pointer-fine:min-h-8"
               >
                 <span aria-hidden className="size-3 shrink-0 rounded-full" style={{ background: g.color }} />
-                <span aria-hidden className="tabular-nums">
-                  {t('viewlet.group_short', { n: i + 1, count: g.count })}
+                <span aria-hidden className="min-w-0 truncate">
+                  {t('viewlet.group_short', { n: i + 1 })}
+                </span>
+                <span aria-hidden className="ml-auto tabular-nums text-ink-2">
+                  {g.count}
                 </span>
               </button>
             </li>

@@ -35,6 +35,11 @@ uv run --with pytest --with httpx --with pyotp --with anyio pytest apps/api/test
 | `test_transforms_admin.py` | F2-14/F2-07: rutas de admin por rol, validación de ajustes (rangos, tipos, atomicidad), paquetes, cuotas por usuario |
 | `test_transforms_apikeys.py` | F2-14/F2-08: claves de API: el secreto nunca vuelve (respuestas, errores 422, auditoría), validación, `/api/me/*` aislado por usuario |
 | `test_transforms_audit.py` | F2-15: cada ejecución deja usuario, caso, transform, versión y entidad; los rechazos no dejan `transform.run` |
+| `test_prefs.py` | F3b-01: `GET/PUT /api/graphs/{id}/prefs`: 401/403/404 (IDOR), roles (viewer y auditor guardan lo suyo), aislamiento por usuario y grafo, sustitución total, última escritura gana, carreras de PUT, sin auditoría ni operaciones |
+| `test_prefs_limits.py` | F3b-01: límites (50 filtros, 20 vistas, nombres 0/1/80/81, umbral 4/5/500/501, `ungrouped` 1000/1001 y 200/201), tipos estrictos, campos extra sin eco, 64 KiB y 128 KiB (413), profundidad 32 (422), JSON roto |
+| `test_search.py` | F3b-02: `GET /api/search`: longitud de `q` (2/3/200/201 tras recortar), NUL, `%` `_` `\\` literales, inyección, valor/propiedades, forma y orden de resultados, Unicode |
+| `test_search_scope.py` | F3b-02: solo casos abiertos y miembro (admin incluido), caso cerrado/archivado/borrado, fugas entre usuarios, tope de 50 y `truncated` |
+| `test_search_audit.py` | F3b-02: `search.global` por búsqueda (q, results, cases), 429 en la 31.ª, límite por usuario, atómico bajo concurrencia |
 | `test_ratelimit.py` | Límite por par (usuario, IP) y por IP (se ejecutan siempre al final) |
 
 ## Pruebas de transforms (F2)

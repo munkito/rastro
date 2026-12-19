@@ -1,5 +1,22 @@
-import { ClipboardPaste, Ellipsis, Workflow, Keyboard, Link2, List, ListTree, Maximize, Pin, PinOff, Redo2, SquareDashedMousePointer, Trash2, Undo2, ZoomIn, ZoomOut } from 'lucide-react'
-import { useState } from 'react'
+import {
+  ClipboardPaste,
+  Ellipsis,
+  Workflow,
+  Keyboard,
+  Link2,
+  List,
+  ListTree,
+  Maximize,
+  Pin,
+  PinOff,
+  Redo2,
+  SquareDashedMousePointer,
+  Trash2,
+  Undo2,
+  ZoomIn,
+  ZoomOut,
+} from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { cn } from '@/ui/cn'
@@ -8,6 +25,7 @@ import { useGraphStore } from './store'
 import type { CanvasApi } from './Canvas'
 import { AnalysisMenu, LayoutMenu } from '../analysis/AnalysisMenu'
 import { ViewletMenu } from '../viewlets/ViewletMenu'
+import { useViewletStore } from '../viewlets/store'
 import { selectedEntityIds } from './useGraphShortcuts'
 
 const btn =
@@ -46,6 +64,24 @@ export function Toolbar({
   const { t } = useTranslation()
   const s = useGraphStore()
   const [more, setMore] = useState(false)
+  const rootRef = useRef<HTMLDivElement>(null)
+  const moreRef = useRef<HTMLButtonElement>(null)
+  // «Más acciones» (pantallas estrechas) se cierra con un clic fuera, con Escape (el foco vuelve a «…») y al elegir
+  // un «Ver por», para no dejar el panel tapando el lienzo
+  useEffect(() => {
+    if (!more) return
+    const outside = (e: PointerEvent) => {
+      if (!rootRef.current?.contains(e.target as Node)) setMore(false)
+    }
+    const unsub = useViewletStore.subscribe((s, prev) => {
+      if (s.active !== prev.active) setMore(false)
+    })
+    document.addEventListener('pointerdown', outside)
+    return () => {
+      document.removeEventListener('pointerdown', outside)
+      unsub()
+    }
+  }, [more])
   const hasSel = s.selection.length > 0
   const pinned = s.engine && s.selection.length > 0 && s.selection.every((id) => s.engine?.model.entities.get(id)?.pinned)
   const w = s.readOnly
@@ -62,7 +98,12 @@ export function Toolbar({
     setMore(false)
   }
   return (
-    <div role="toolbar" aria-label={t('graph.toolbar.label')} className="relative flex items-center gap-x-s1 border-b border-line bg-panel px-s2 py-s1">
+    <div
+      ref={rootRef}
+      role="toolbar"
+      aria-label={t('graph.toolbar.label')}
+      className="relative flex items-center gap-x-s1 border-b border-line bg-panel px-s2 py-s1"
+    >
       <Tool label={t('graph.toolbar.undo')} onClick={s.undo} disabled={w || !s.canUndo}>
         <Undo2 {...ic} />
       </Tool>
@@ -84,8 +125,8 @@ export function Toolbar({
       </Tool>
       <AnalysisMenu onFocusSelection={() => api()?.focus(selectedEntityIds())} />
       <LayoutMenu />
-      <ViewletMenu />
       <button
+        ref={moreRef}
         type="button"
         aria-label={t('graph.toolbar.more')}
         title={t('graph.toolbar.more')}
@@ -98,6 +139,13 @@ export function Toolbar({
       </button>
       <div
         id="toolbar-more"
+        onKeyDown={(e) => {
+          // un menú abierto dentro («Ver por») cierra el suyo primero
+          if (e.key !== 'Escape' || !more || (e.target as HTMLElement).closest('[role="menu"]')) return
+          e.stopPropagation()
+          setMore(false)
+          moreRef.current?.focus()
+        }}
         className={cn(
           'items-center gap-x-s1 md:contents',
           more
@@ -105,6 +153,8 @@ export function Toolbar({
             : 'max-md:hidden',
         )}
       >
+        {/* «Ver por» va aquí: con él fuera, a 375 px la fila no cabe (8 × 44 px + huecos) */}
+        <ViewletMenu />
         <Tool label={t('graph.toolbar.zoom_in')} onClick={() => api()?.zoomIn()}>
           <ZoomIn {...ic} />
         </Tool>
@@ -125,7 +175,14 @@ export function Toolbar({
         <Tool label={t('graph.toolbar.paste')} onClick={run(onPaste)} disabled={w}>
           <ClipboardPaste {...ic} />
         </Tool>
-        <button type="button" aria-label={t('graph.toolbar.list')} title={t('graph.toolbar.list')} aria-pressed={list} onClick={run(onList)} className={cn(btn, list && 'bg-panel-2')}>
+        <button
+          type="button"
+          aria-label={t('graph.toolbar.list')}
+          title={t('graph.toolbar.list')}
+          aria-pressed={list}
+          onClick={run(onList)}
+          className={cn(btn, list && 'bg-panel-2')}
+        >
           <List {...ic} />
         </button>
         {onTransforms && (
@@ -146,7 +203,14 @@ export function Toolbar({
           </button>
         )}
         {onOutput && (
-          <button type="button" aria-label={t('transforms.open_output')} title={t('transforms.open_output')} aria-pressed={output} onClick={run(onOutput)} className={cn(btn, output && 'bg-panel-2')}>
+          <button
+            type="button"
+            aria-label={t('transforms.open_output')}
+            title={t('transforms.open_output')}
+            aria-pressed={output}
+            onClick={run(onOutput)}
+            className={cn(btn, output && 'bg-panel-2')}
+          >
             <ListTree {...ic} />
           </button>
         )}
@@ -159,7 +223,9 @@ export function Toolbar({
         className={cn('ml-auto flex min-w-0 items-center gap-s3 px-s2 text-13', s.sync === 'offline' ? 'text-warn' : 'text-ink-2')}
       >
         {(hasSel || s.linkSel.length > 0) && (
-          <span className="hidden md:inline">{t('graph.status.selected', { summary: countSummary(t, s.selection.length, s.linkSel.length) })}</span>
+          <span className="hidden md:inline">
+            {t('graph.status.selected', { summary: countSummary(t, s.selection.length, s.linkSel.length) })}
+          </span>
         )}
         <span className="hidden md:inline">{countSummary(t, s.entityCount, s.linkCount)}</span>
         <span className="truncate">{status}</span>

@@ -1,4 +1,4 @@
-import type { ButtonHTMLAttributes } from 'react'
+import type { ButtonHTMLAttributes, Ref } from 'react'
 import { Loader2 } from 'lucide-react'
 import { cn } from './cn'
 
@@ -8,6 +8,7 @@ interface Props extends ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: Variant
   loading?: boolean
   size?: 'md' | 'lg'
+  ref?: Ref<HTMLButtonElement>
 }
 
 const variants: Record<Variant, string> = {

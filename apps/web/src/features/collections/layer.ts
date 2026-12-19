@@ -36,19 +36,24 @@ export function applyCollections(graph: Graph, cols: readonly Collection[], labe
     if (!live.length) continue
     let x = 0
     let y = 0
-    for (const m of live) {
+    // una posición no finita (dato roto) no puede arrastrar a la colección: se cuenta solo lo finito
+    const placed = live.filter((m) => {
+      members.add(m)
+      const a = graph.getNodeAttributes(m)
+      return Number.isFinite(a.x) && Number.isFinite(a.y)
+    })
+    for (const m of placed) {
       const a = graph.getNodeAttributes(m)
       x += a.x as number
       y += a.y as number
-      members.add(m)
     }
     // en el miembro más cercano al centro, no en el centro: en una estrella el centro es el nodo del que
     // cuelgan, y la colección lo taparía. El sitio de un miembro ya está libre de solapes tras distribuir.
-    const cx = x / live.length
-    const cy = y / live.length
-    let at = graph.getNodeAttributes(live[0]!)
+    const cx = x / (placed.length || 1)
+    const cy = y / (placed.length || 1)
+    let at: { x?: unknown; y?: unknown } = { x: 0, y: 0 }
     let best = Infinity
-    for (const m of live) {
+    for (const m of placed) {
       const a = graph.getNodeAttributes(m)
       const d = ((a.x as number) - cx) ** 2 + ((a.y as number) - cy) ** 2
       if (d < best) [at, best] = [a, d]

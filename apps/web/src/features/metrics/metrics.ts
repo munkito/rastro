@@ -86,13 +86,22 @@ export function computeMetric(kind: MetricKind, input: MetricInput, opts: Metric
   }
 }
 
+/**
+ * graphology guarda vecinos en objetos planos: un id como «constructor» o «__proto__» choca con el prototipo
+ * («edge already exists»). Dentro de graphology los nodos se llaman n0, n1…, en el mismo orden.
+ */
+function internal(ids: string[]): { key: Map<string, string>; back: string[] } {
+  return { key: new Map(ids.map((id, i) => [id, `n${i}`])), back: ids }
+}
+
 function pageRank(input: MetricInput, out: Map<string, number>): Map<string, number> {
   if (!input.nodes.length) return out
+  const { key, back } = internal(input.nodes.map((n) => n.id))
   const g = new Graph({ type: 'directed' })
-  for (const n of input.nodes) g.addNode(n.id)
-  for (const [s, t] of cleanEdges(input)) g.addEdge(s, t)
+  for (const k of key.values()) g.addNode(k)
+  for (const [s, t] of cleanEdges(input)) g.addEdge(key.get(s)!, key.get(t)!)
   const pr = pagerank(g, { alpha: 0.85, maxIterations: 200, tolerance: 1e-9, getEdgeWeight: null })
-  for (const [k, v] of Object.entries(pr)) out.set(k, v)
+  for (const [k, v] of Object.entries(pr)) out.set(back[Number(k.slice(1))]!, v)
   return out
 }
 
@@ -180,15 +189,16 @@ function betweenness(input: MetricInput, opts: MetricOptions): Map<string, numbe
 function communities(input: MetricInput, seed: number): Map<string, number> {
   const out = new Map<string, number>()
   if (!input.nodes.length) return out
+  const { key, back } = internal([...input.nodes].map((n) => n.id).sort((a, b) => (a < b ? -1 : 1)))
   const g = new Graph({ type: 'undirected' })
-  for (const n of [...input.nodes].sort((a, b) => (a.id < b.id ? -1 : 1))) g.addNode(n.id)
-  for (const [s, t] of cleanEdges(input)) g.mergeEdge(s, t)
+  for (const k of key.values()) g.addNode(k)
+  for (const [s, t] of cleanEdges(input)) g.mergeEdge(key.get(s)!, key.get(t)!)
   const raw = louvain(g, { rng: seeded(seed) })
   const renum = new Map<number, number>()
-  for (const id of g.nodes()) {
-    const c = raw[id]!
+  for (const k of g.nodes()) {
+    const c = raw[k]!
     if (!renum.has(c)) renum.set(c, renum.size)
-    out.set(id, renum.get(c)!)
+    out.set(back[Number(k.slice(1))]!, renum.get(c)!)
   }
   return out
 }

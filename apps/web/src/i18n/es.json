@@ -3,6 +3,7 @@
     "name": "Rastro"
   },
   "common": {
+    "undo": "Deshacer",
     "loading": "Cargando…",
     "cancel": "Cancelar",
     "save": "Guardar cambios",
@@ -712,6 +713,8 @@
       "save_name": "Guardar estas condiciones como",
       "save": "Guardar",
       "saved_ok": "Guardado «{{name}}». Lo verás en «Filtro guardado».",
+      "deleted": "Filtro «{{name}}» borrado.",
+      "replaced_ok": "Sustituido «{{name}}» por estas condiciones.",
       "saved_full": "Ya hay {{max}} filtros guardados: borra alguno para guardar otro."
     },
     "hops": {
@@ -789,8 +792,8 @@
     "error": "No se ha podido calcular.",
     "empty": "Ninguna entidad visible tiene valor. Muestra entidades ocultas o elige otra métrica.",
     "range_hint": "Más grande y más intenso, más valor.",
-    "group_other_one": "Y 1 grupo más, en gris",
-    "group_other_other": "Y {{count}} grupos más, en gris",
+    "group_other_one": "Y 1 comunidad más, en gris",
+    "group_other_other": "Y {{count}} comunidades más, en gris",
     "new": "Nueva vista…",
     "delete": "Borrar la vista «{{name}}»",
     "group": {
@@ -835,11 +838,11 @@
     "log_hint": "Escala logarítmica: las diferencias entre valores altos se comprimen.",
     "groups_label": "Grupos; pulsa uno para seleccionar sus entidades",
     "group_select": "Seleccionar las entidades de este grupo",
-    "group_item_one": "Grupo {{n}} · 1 entidad",
-    "group_item_other": "Grupo {{n}} · {{count}} entidades",
+    "group_item_one": "Comunidad {{n}} · 1 entidad",
+    "group_item_other": "Comunidad {{n}} · {{count}} entidades",
     "delete_confirm": "¿Borrar la vista «{{name}}»? No se puede deshacer.",
     "delete_ok": "Borrar",
-    "group_short": "Grupo {{n}} · {{count}}"
+    "group_short": "Comunidad {{n}}"
   },
   "search": {
     "title": "Buscar en todos los casos",
@@ -877,7 +880,8 @@
     "gone": "Esta colección ya no existe: el grafo ha cambiado.",
     "no_match": "Ningún miembro coincide con «{{q}}».",
     "matching": "{{count}} de {{total}}.",
-    "pick_shown": "Marcar las {{count}} visibles",
+    "pick_shown_one": "Marcar la visible",
+    "pick_shown_other": "Marcar las {{count}} visibles",
     "unpick_shown": "Desmarcar las visibles",
     "settings": "Ajustes de agrupación",
     "threshold_bad": "Escribe un número entero de {{min}} a {{max}}.",

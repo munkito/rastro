@@ -44,10 +44,16 @@ export function sanitizeDraft(x: unknown): Draft | null {
   return { mode: o.mode, conds }
 }
 
+/** Recorta a MAX_FILTER_NAME unidades sin partir un emoji (un surrogate suelto no se puede guardar). */
+function clip(s: string): string {
+  const cut = s.slice(0, MAX_FILTER_NAME)
+  return /[\uD800-\uDBFF]$/.test(cut) ? cut.slice(0, -1) : cut
+}
+
 export function fromPrefs(p: Prefs): SavedFilter[] {
   const out: SavedFilter[] = []
   for (const f of Array.isArray(p.filters) ? p.filters : []) {
-    const name = typeof f?.name === 'string' ? f.name.trim().slice(0, MAX_FILTER_NAME) : ''
+    const name = typeof f?.name === 'string' ? clip(f.name.trim()) : ''
     const draft = sanitizeDraft(f?.filter)
     if (name && draft && !out.some((o) => o.name === name)) out.push({ name, draft })
   }
@@ -68,7 +74,7 @@ function persist(list: SavedFilter[]): void {
 
 /** Guarda con ese nombre (sustituye si ya existe). Devuelve `false` si ya hay 50 y el nombre es nuevo. */
 export function saveFilter(name: string, draft: Draft): boolean {
-  const n = name.trim().slice(0, MAX_FILTER_NAME)
+  const n = clip(name.trim())
   const list = useSavedFilters.getState().list
   const i = list.findIndex((f) => f.name === n)
   if (!n || (i < 0 && list.length >= MAX_FILTERS)) return false
@@ -79,6 +85,16 @@ export function saveFilter(name: string, draft: Draft): boolean {
 
 export function deleteFilter(name: string): void {
   persist(useSavedFilters.getState().list.filter((f) => f.name !== name))
+}
+
+/** Deshace un borrado: vuelve a su sitio, salvo que entretanto se haya guardado otro con ese nombre o no quepa. */
+export function restoreFilter(f: SavedFilter, index: number): boolean {
+  const list = useSavedFilters.getState().list
+  if (list.some((x) => x.name === f.name) || list.length >= MAX_FILTERS) return false
+  const next = [...list]
+  next.splice(Math.max(0, Math.min(index, list.length)), 0, f)
+  persist(next)
+  return true
 }
 
 // las preferencias del grafo abierto traen sus filtros

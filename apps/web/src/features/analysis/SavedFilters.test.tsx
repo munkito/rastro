@@ -30,11 +30,30 @@ describe('filtros guardados en el diálogo', () => {
     await u.type(screen.getByLabelText('Guardar estas condiciones como'), 'Copia{Enter}')
     // Intro en el nombre guarda, no aplica el filtro
     expect(usePanels.getState().filter).toBe(true)
-    expect(screen.getByRole('status')).toHaveTextContent('Guardado «Copia»')
+    // dos regiones de estado: la de guardar y la de «Deshacer» un borrado
+    expect(screen.getByText(/^Guardado «Copia»/)).toHaveAttribute('role', 'status')
     expect(save).toHaveBeenLastCalledWith('g1', {
       filters: [expect.objectContaining({ name: 'Con «riesgo»' }), expect.objectContaining({ name: 'Copia' })],
     })
     await u.click(screen.getByRole('button', { name: 'Borrar el filtro «Con «riesgo»»' }))
     expect(useSavedFilters.getState().list.map((f) => f.name)).toEqual(['Copia'])
+    // borrar no pregunta: deja «Deshacer» con el foco, y deshacer lo devuelve a su sitio y al selector
+    const undo = screen.getByRole('button', { name: 'Deshacer' })
+    expect(undo).toHaveFocus()
+    expect(screen.getByText('Filtro «Con «riesgo»» borrado.')).toBeInTheDocument()
+    await u.click(undo)
+    expect(useSavedFilters.getState().list.map((f) => f.name)).toEqual(['Con «riesgo»', 'Copia'])
+    expect(screen.getByLabelText('Filtro guardado')).toHaveValue('Con «riesgo»')
+    expect(screen.queryByRole('button', { name: 'Deshacer' })).toBeNull()
+  })
+
+  it('guardar con un nombre que ya existe lo dice: «Sustituido»', async () => {
+    const u = userEvent.setup()
+    vi.spyOn(prefs, 'savePrefs').mockImplementation(() => undefined)
+    useSavedFilters.setState({ graphId: 'g1', list: [{ name: 'IPs', draft: { mode: 'and', conds: [] } }] })
+    usePanels.setState({ filter: true })
+    render(<FilterDialog />)
+    await u.type(screen.getByLabelText('Guardar estas condiciones como'), 'IPs{Enter}')
+    expect(screen.getByText('Sustituido «IPs» por estas condiciones.')).toBeInTheDocument()
   })
 })

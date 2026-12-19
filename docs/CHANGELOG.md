@@ -2,8 +2,45 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 
-## [F3b] — en curso: escalar
+## [F3b] — terminada (19/12/2026): escalar
 
+- **B7, cierre.**
+  - **Pruebas adversariales de caja negra.** Las escribieron dos agentes (Sonnet) que veían el contrato y no el código.
+    - API (`tests_adversarial/test_prefs*.py` y `test_search*.py`): 288 casos.
+    - Web (`*/adversarial/*.adv.test.ts`): 198 casos.
+  - **Fallos encontrados y corregidos en el código:**
+    - `PUT /prefs` con el carácter NUL daba 500; ahora da 422.
+    - Sin acceso, `PUT /prefs` validaba antes de comprobar el acceso; ahora da 404, como `/ops`.
+    - El 422 devolvía el nombre del campo que sobraba; ahora señala solo el objeto que lo contiene.
+    - El nodo de colección heredaba NaN de un miembro mal colocado.
+    - La escala de «Ver por» desbordaba con ±1e308.
+    - Recortar el nombre de un filtro partía un emoji.
+    - PageRank y las comunidades fallaban con ids como `constructor`: graphology usa objetos planos, así que dentro
+      de él los nodos se llaman `n0`, `n1`….
+  - **Revisión de diseño de conjunto** (Sonnet, `ui-ux-pro-max` e `impeccable`). Corregido:
+    - Borrar un filtro guardado deja «Deshacer» con el foco, en vez de borrar sin vuelta atrás.
+    - Guardar con un nombre que ya existe lo dice («Sustituido»).
+    - Quitar «Ver por» devuelve el foco al lienzo.
+    - «Más acciones» se cierra con Escape (el foco vuelve a «…»), con un clic fuera y al elegir un «Ver por».
+    - En la leyenda, «Comunidad n» sustituye a «Grupo n» (esa palabra es de las colecciones), con el recuento en su
+      columna.
+    - Singular de «Marcar las n visibles».
+  - **Regresión corregida.** A 375 px la barra del grafo se desbordaba: con «Ver por» eran 8 botones de 44 px. Por
+    debajo de 768 px, «Ver por» va dentro de «Más acciones».
+  - **E2E.** `e2e/f3b.spec.ts` añade 4 pruebas:
+    - «Ver por» recordado al recargar;
+    - colección abierta por teclado, sacar una y desagrupar, recordado;
+    - un miembro buscado sale de su colección;
+    - «Buscar» abre la entidad.
+
+    En total, 21 de 21. Capturas regeneradas en `docs/capturas/F3b/`.
+  - **`check_full.sh` en verde.** 1.224 unitarias de API, 821 web, 1.906 adversariales, 21 E2E y el banco de fps.
+    - 50.000: peor tramo 56 fps.
+    - 100.000: peor tramo 30–32,5 fps, con poco margen (media 37–40). En B6, medido en frío, daba 44.
+    - Los fotogramas lejanos, por separado, tardan 17 ms. Las caídas llegan tras el tramo cercano, que genera mucha
+      basura que se recoge en el lejano. Bajar el tope de etiquetas a 2.000 no lo mejora, así que sigue en 4.000.
+    - El plan pide una mediana de 30 fps; el banco exige más, el peor tramo.
+  - **Pendiente.** La auditoría de seguridad de F2 y F3b, a la espera de la aprobación del usuario.
 - **B6, nivel de detalle y banco de fps** (`e2e/bench-fps.mjs`, en `check_full.sh`). Recorrido de 10 s (acercarse,
   desplazarse, alejarse) en Chromium con la GPU del equipo (Iris Xe). Con 50.000 entidades el tramo lejano iba a
   **12 fps**: el 42 % del tiempo era la rejilla de etiquetas buscando sitio entre todo lo visible. Con más de 4.000

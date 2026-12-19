@@ -29,8 +29,10 @@ todos opcionales:
 
 Errores:
 - 413 `body_too_large`: más de 64 KiB una vez serializado, o un `Content-Length` de más de 128 KiB;
-- 422 `json_too_deep` (más de 32 niveles) o de validación, sin eco de la entrada;
-- 404 sin acceso.
+- 404 sin acceso, antes que cualquier 422 (sin acceso no se valida el cuerpo);
+- 422 `json_too_deep` (más de 32 niveles), `json_invalid`, un texto con el carácter NUL (`\u0000`, que PostgreSQL no
+  guarda) o de validación, sin eco de la entrada: un campo que sobra se señala por el objeto que lo contiene, no por su
+  nombre.
 
 No crea operaciones ni procedencia y no se audita.
 

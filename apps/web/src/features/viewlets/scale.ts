@@ -34,7 +34,10 @@ export type Legend =
 const finite = (v: number) => Number.isFinite(v)
 const tr = (v: number, scale: Scale) => (scale === 'log' ? Math.log10(1 + Math.max(0, v)) : v)
 
-export function styleFor(values: ReadonlyMap<string, number>, opts: { scale: Scale; categorical: boolean; theme?: Theme }): { styles: Map<string, Style>; legend: Legend } {
+export function styleFor(
+  values: ReadonlyMap<string, number>,
+  opts: { scale: Scale; categorical: boolean; theme?: Theme },
+): { styles: Map<string, Style>; legend: Legend } {
   const styles = new Map<string, Style>()
   const ok = [...values].filter(([, v]) => finite(v))
   if (!ok.length) return { styles, legend: { kind: 'empty' } }
@@ -47,13 +50,14 @@ export function styleFor(values: ReadonlyMap<string, number>, opts: { scale: Sca
     lo = Math.min(lo, t)
     hi = Math.max(hi, t)
   }
-  const span = hi - lo
+  // a mitades: con ±1e308, hi - lo desbordaría a Infinity y el factor saldría NaN
+  const span = hi / 2 - lo / 2
   for (const [id, v] of ok) {
     if (span === 0) {
       styles.set(id, { factor: 1, color: RAMP[Math.floor(RAMP.length / 2)]! })
       continue
     }
-    const u = (tr(v, opts.scale) - lo) / span
+    const u = Math.min(1, Math.max(0, (tr(v, opts.scale) / 2 - lo / 2) / span))
     styles.set(id, { factor: SIZE_MIN + u * (SIZE_MAX - SIZE_MIN), color: RAMP[Math.round(u * (RAMP.length - 1))]! })
   }
   const raw = ok.map(([, v]) => v)
@@ -72,7 +76,9 @@ function groups(ok: [string, number][]): { styles: Map<string, Style>; legend: L
     styles,
     legend: {
       kind: 'groups',
-      groups: order.slice(0, CATEGORICAL.length).map(([c, n]) => ({ color: color.get(c)!, count: n, ids: ok.filter(([, x]) => x === c).map(([id]) => id) })),
+      groups: order
+        .slice(0, CATEGORICAL.length)
+        .map(([c, n]) => ({ color: color.get(c)!, count: n, ids: ok.filter(([, x]) => x === c).map(([id]) => id) })),
       total: order.length,
       other: Math.max(0, order.length - CATEGORICAL.length),
     },

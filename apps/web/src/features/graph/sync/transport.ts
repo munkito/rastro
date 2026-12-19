@@ -57,6 +57,14 @@ function takeEarly(graphId: string): Promise<GraphState> | null {
 }
 
 /** Transporte HTTP de docs/api/F1.md §2 y §3. */
+/** Página de `GET /ops`. `more`: el servidor la cortó (por número o por bytes) y quedan más. */
+type OpsPage = { version: number; ops: CommittedOp[]; more?: boolean }
+
+function hasMore(page: OpsPage, since: number): boolean {
+  if (page.version <= since || page.ops.length === 0) return false
+  return page.more ?? page.ops.length >= PAGE
+}
+
 export function httpTransport(graphId: string): Transport {
   return {
     getState: () => takeEarly(graphId) ?? fetchState(graphId),
@@ -64,11 +72,11 @@ export function httpTransport(graphId: string): Transport {
       const ops: CommittedOp[] = []
       let version = since
       for (;;) {
-        const page = await api<{ version: number; ops: CommittedOp[] }>(`/graphs/${graphId}/ops`, {
+        const page = await api<OpsPage>(`/graphs/${graphId}/ops`, {
           query: { since: version, limit: PAGE },
         })
         ops.push(...page.ops)
-        const more = page.ops.length >= PAGE && page.version > version
+        const more = hasMore(page, version)
         version = page.version
         if (!more) return { version, ops }
       }
@@ -90,9 +98,9 @@ export function httpTransport(graphId: string): Transport {
           let version = d.version
           let more = d.more === true
           while (more) {
-            const page = await api<{ version: number; ops: CommittedOp[] }>(`/graphs/${graphId}/ops?since=${version}&limit=5000`)
+            const page = await api<OpsPage>(`/graphs/${graphId}/ops?since=${version}&limit=${PAGE}`)
             ops.push(...page.ops)
-            more = page.ops.length >= 5000 && page.version > version
+            more = hasMore(page, version)
             version = page.version
             if (!page.ops.length) break
           }

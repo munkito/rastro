@@ -24,6 +24,37 @@ describe('contrato F1.md v0.2', () => {
     expect(out.kind === 'conflict' && out.ops.map((o) => o.seq)).toEqual([1, 2, 3])
   })
 
+  it('GET /ops cortado por bytes (`more` con menos de una página): se piden las que faltan', async () => {
+    const op = (seq: number) => ({ seq, op_id: `o${seq}`, type: 'move', payload: {}, effects: [] })
+    const pages: Record<string, unknown> = {
+      '0': { version: 1, ops: [op(1)], more: true },
+      '1': { version: 3, ops: [op(2), op(3)], more: true },
+      '3': { version: 4, ops: [op(4)], more: false },
+    }
+    const f = vi.fn(async (url: string | URL | Request) => {
+      const since = new URL(String(url), 'https://x').searchParams.get('since') ?? ''
+      return json(pages[since])
+    })
+    vi.stubGlobal('fetch', f)
+    const out = await httpTransport('g1').getOps!(0)
+    expect(out.version).toBe(4)
+    expect(out.ops.map((o) => o.seq)).toEqual([1, 2, 3, 4])
+    expect(f).toHaveBeenCalledTimes(3)
+  })
+
+  it('409 con `more` y la página siguiente cortada por bytes: sigue pidiendo', async () => {
+    const op = (seq: number) => ({ seq, op_id: `o${seq}`, type: 'move', payload: {}, effects: [] })
+    const f = vi.fn(async (url: string | URL | Request) => {
+      const u = String(url)
+      if (u.includes('/ops?since=1')) return json({ version: 2, ops: [op(2)], more: true })
+      if (u.includes('/ops?since=2')) return json({ version: 3, ops: [op(3)], more: false })
+      return json({ detail: 'version_conflict', version: 1, more: true, ops: [op(1)] }, 409)
+    })
+    vi.stubGlobal('fetch', f)
+    const out = await httpTransport('g1').postOps(0, [])
+    expect(out.kind === 'conflict' && out.ops.map((o) => o.seq)).toEqual([1, 2, 3])
+  })
+
   it('422 conserva el `type` del servidor para mostrarlo traducido', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => json({ detail: [{ loc: ['ops', 1, 'payload'], msg: 'x', type: 'self_link' }] }, 422)))
     expect(await httpTransport('g1').postOps(0, [])).toEqual({ kind: 'invalid', index: 1, message: 'x', code: 'self_link' })

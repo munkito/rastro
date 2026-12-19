@@ -53,8 +53,9 @@ async def get_ops(
     limit: Annotated[int, Query(ge=1, le=MAX_OPS_PER_REQUEST)] = 1000,
 ) -> Response:
     graph, _ = await load_graph(db, user, graph_id)
-    body, version = await ops_json(db, graph.id, since, limit)
-    return Response(f'{{"version":{version},"ops":{body}}}', media_type=JSON)
+    body, version, more = await ops_json(db, graph.id, since, limit)
+    flag = "true" if more else "false"
+    return Response(f'{{"version":{version},"ops":{body},"more":{flag}}}', media_type=JSON)
 
 
 async def _read_body(request: Request) -> bytes:

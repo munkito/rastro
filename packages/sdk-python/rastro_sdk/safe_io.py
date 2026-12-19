@@ -27,7 +27,9 @@ from defusedxml import DefusedXmlException
 from defusedxml.ElementTree import fromstring
 
 CHUNK = 64 * 1024
-FORMULA_START = ("=", "+", "-", "@", "\t", "\r")
+FORMULA_START = ("=", "+", "-", "@", "\t", "\r", "\uff1d", "\uff0b", "\uff0d", "\uff20")
+# cada tramo (tras `;`, `\r` o `\n`) cuenta como una celda: Excel parte por `;` en es-ES
+_SEGMENT = re.compile("(?:^|[;\r\n])[=+\\-@\t\r'\uff1d\uff0b\uff0d\uff20]")
 _BAD_PART = re.compile(r"^[A-Za-z]:")
 
 
@@ -75,7 +77,13 @@ class SafeZip:
         self._zf = zf
         self._limits = limits
         self._total = 0
-        self._infos = {i.filename: i for i in zf.infolist() if not i.is_dir()}
+        # un «directorio» con datos también se lee (y pasa por los topes): openpyxl abre las
+        # partes por el nombre de [Content_Types].xml, sin mirar si acaba en «/»
+        self._infos = {
+            i.filename: i
+            for i in zf.infolist()
+            if not i.is_dir() or i.file_size > 0 or i.compress_size > 2
+        }
 
     def names(self) -> list[str]:
         return list(self._infos)
@@ -134,7 +142,18 @@ def open_zip(data: bytes, limits: Limits = DEFAULT_LIMITS) -> SafeZip:
 # --- XML -------------------------------------------------------------------------------------
 
 
+MAX_XML_ELEMENTS = 1_000_000
+
+
+def _count_tags(data: bytes) -> int:
+    """Cota superior de elementos sin construir el árbol (cada elemento abre con un `<`; en
+    UTF-16 el `<` va con un byte nulo)."""
+    return data.count(b"<") + data.count(b"<\x00") + data.count(b"\x00<")
+
+
 def parse_xml(data: bytes) -> Element:
+    if _count_tags(data) > MAX_XML_ELEMENTS:
+        raise FormatError("xml_too_big", f"El XML tiene más de {MAX_XML_ELEMENTS} elementos")
     try:
         return fromstring(data, forbid_dtd=True, forbid_entities=True, forbid_external=True)
     except DefusedXmlException:
@@ -301,7 +320,20 @@ def read_xlsx(
 # --- Exportar --------------------------------------------------------------------------------
 
 
+def _dangerous(cell: str) -> bool:
+    return _SEGMENT.search(cell) is not None
+
+
 def neutralize(cell: str) -> str:
-    """Un apóstrofo delante de lo que una hoja de cálculo ejecutaría como fórmula."""
-    # también lleva apóstrofo lo que ya empieza por uno, para que al importar se quite uno solo
-    return "'" + cell if cell.startswith((*FORMULA_START, "'")) else cell
+    """Un apóstrofo delante de la celda si algún tramo suyo se tomaría por fórmula.
+
+    No basta mirar el primer carácter: según la configuración regional, Excel parte la línea por
+    `;` y un salto de línea abre otra fila, así que cada tramo se revisa. Lo que empieza por
+    apóstrofo también lo lleva, para que al importar se quite uno solo. El CSV se escribe además
+    con todo entrecomillado, que es lo que impide esas particiones."""
+    return "'" + cell if _dangerous(cell) else cell
+
+
+def un_neutralize(cell: str) -> str:
+    """Inverso de `neutralize`."""
+    return cell[1:] if cell.startswith("'") and _dangerous(cell[1:]) else cell

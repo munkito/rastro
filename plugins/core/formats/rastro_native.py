@@ -13,6 +13,7 @@ from typing import Any
 
 import yaml
 
+from rastro_sdk import formats
 from rastro_sdk.formats import (
     ExportGraph,
     ImportSource,
@@ -25,11 +26,12 @@ from rastro_sdk.formats import (
 )
 from rastro_sdk.safe_io import DEFAULT_LIMITS, FormatError, open_zip
 
-from ._common import dumps, gunzip_bounded, plain, put, sha256_hex, to_float
+from ._common import check_cap, dumps, gunzip_bounded, plain, put, sha256_hex, to_float
 
 GRAPH_FORMAT = "rastro-graph"
 MANIFEST_FORMAT = "rastro"
 VERSION = 1
+MAX_GRAPH_JSON = 64 * 1024 * 1024  # json.loads cuesta ~5x en memoria; el worker tiene 1 GB
 _EVIDENCE = re.compile(r"^evidences/([0-9a-f]{64})\.gz$")
 
 
@@ -203,6 +205,14 @@ def parse(src: ImportSource) -> ParsedGraph:
         raise FormatError("missing_member", "Falta graph.json")
     doc = _json(members["graph.json"], "graph.json")
     _check_version(doc, GRAPH_FORMAT, "graph.json")
+    if len(members["graph.json"]) > MAX_GRAPH_JSON:
+        raise FormatError("too_big", "graph.json es demasiado grande")
+    for key, limit, what in (
+        ("entities", formats.MAX_PARSED_ENTITIES, "entidades"),
+        ("links", formats.MAX_PARSED_LINKS, "enlaces"),
+    ):
+        items = doc.get(key)
+        check_cap(len(items) if isinstance(items, list) else 0, limit, what)
     out = ParsedGraph()
     prov = doc.get("provenance") if isinstance(doc.get("provenance"), dict) else {}
     missing: list[str] = []

@@ -11,6 +11,7 @@ from xml.etree.ElementTree import Element
 
 import yaml
 
+from rastro_sdk import formats
 from rastro_sdk.formats import (
     ImportSource,
     ParsedEntity,
@@ -22,7 +23,7 @@ from rastro_sdk.formats import (
 )
 from rastro_sdk.safe_io import FormatError, open_zip, parse_xml
 
-from ._common import to_int
+from ._common import check_cap, to_int
 
 NS = "http://maltego.paterva.com/xml/mtgx"
 UNKNOWN = "rastro.Unknown"
@@ -80,6 +81,7 @@ class _Scan:
             for el in root.iter():
                 tag = _local(el.tag)
                 if tag == "node":
+                    check_cap(len(self.nodes), formats.MAX_PARSED_ENTITIES, "entidades")
                     ent = el.find(f".//{{{NS}}}MaltegoEntity")
                     if ent is not None:
                         self.nodes.append(
@@ -91,6 +93,7 @@ class _Scan:
                             )
                         )
                 elif tag == "edge":
+                    check_cap(len(self.edges), formats.MAX_PARSED_LINKS, "enlaces")
                     link = el.find(f".//{{{NS}}}MaltegoLink")
                     props = _properties(link) if link is not None else {}
                     self.edges.append(

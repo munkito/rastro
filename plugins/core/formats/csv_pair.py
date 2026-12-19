@@ -16,13 +16,12 @@ from rastro_sdk.formats import (
     exporter,
     importer,
 )
-from rastro_sdk.safe_io import FormatError, neutralize, open_zip, read_csv
+from rastro_sdk.safe_io import FormatError, neutralize, open_zip, read_csv, un_neutralize
 
 from ._common import json_container, put, to_float, to_int
 
 ENTITY_COLS = ["id", "type", "value", "x", "y", "note", "weight", "bookmark"]
 LINK_COLS = ["id", "source", "target", "label", "direction", "style", "thickness", "color", "count"]
-SAFE_NEXT = "=+-@\t\r'"  # lo que `neutralize` protege con un apóstrofo delante
 
 
 # --- Exportar --------------------------------------------------------------------------------
@@ -38,7 +37,7 @@ def _str(v: Any) -> str:
 
 def _table(header: list[str], keys: list[str], items: list[dict[str, Any]], pick: Any) -> bytes:
     buf = io.StringIO()
-    w = csv.writer(buf)
+    w = csv.writer(buf, quoting=csv.QUOTE_ALL)
     w.writerow(header + [f"p:{k}" for k in keys])
     for it in items:
         cells = [*pick(it), *((it.get("properties") or {}).get(k) for k in keys)]
@@ -101,9 +100,7 @@ def write(graph: ExportGraph) -> bytes:
 
 
 def _undo(cell: str) -> str:
-    if len(cell) > 1 and cell[0] == "'" and cell[1] in SAFE_NEXT:
-        return cell[1:]
-    return cell
+    return un_neutralize(cell)
 
 
 class _Sheet:

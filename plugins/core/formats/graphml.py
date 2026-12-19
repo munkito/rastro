@@ -5,6 +5,7 @@ import re
 from typing import Any
 from xml.etree import ElementTree as ET  # solo para escribir; leer va por safe_io.parse_xml
 
+from rastro_sdk import formats
 from rastro_sdk.formats import (
     ExportGraph,
     ImportSource,
@@ -17,7 +18,7 @@ from rastro_sdk.formats import (
 )
 from rastro_sdk.safe_io import FormatError, parse_xml
 
-from ._common import json_container, to_float, to_int
+from ._common import check_cap, json_container, to_float, to_int
 
 NS = "http://graphml.graphdrawing.org/xmlns"
 YNS = "http://www.yworks.com/xml/graphml"
@@ -267,6 +268,7 @@ def parse(src: ImportSource) -> ParsedGraph:
     for el in root.iter():
         tag = _local(el.tag)
         if tag == "node":
+            check_cap(len(out.entities) + len(out.skipped), formats.MAX_PARSED_ENTITIES, "nodos")
             ent = _node(el, keys, len(out.entities) + len(out.skipped) + 1)
             if ent.ref in seen_ids:
                 out.skipped.append(
@@ -276,6 +278,7 @@ def parse(src: ImportSource) -> ParsedGraph:
                 seen_ids.add(ent.ref)
                 out.entities.append(ent)
         elif tag == "edge":
+            check_cap(len(edges), formats.MAX_PARSED_LINKS, "enlaces")
             edges.append(el)
     refs = {e.ref for e in out.entities}
     for i, el in enumerate(edges, 1):

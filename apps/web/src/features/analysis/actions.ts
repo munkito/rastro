@@ -116,8 +116,9 @@ export const useLayoutStore = create<LayoutState>(() => ({ job: null, error: nul
 /** Tamaño útil del lienzo (sin la franja de los avisos), para que la distribución deje sitio a las etiquetas. */
 function canvasView(): { width: number; height: number } {
   const r = document.querySelector('[data-graph-canvas]')?.getBoundingClientRect()
-  const st = document.querySelector('[data-analysis-status]')?.getBoundingClientRect()
-  const inset = st && st.height > 0 ? st.height + 24 : 0
+  let h = 0
+  for (const el of document.querySelectorAll('[data-canvas-overlay]')) h = Math.max(h, el.getBoundingClientRect().height)
+  const inset = h > 0 ? h + 24 : 0
   return r && r.width > 0 && r.height > 0 ? { width: r.width, height: Math.max(r.height - inset, r.height / 2) } : { width: 1200, height: 800 }
 }
 

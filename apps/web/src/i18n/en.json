@@ -768,5 +768,66 @@
       "hide": "Hide the hops",
       "label": "Path hops"
     }
+  },
+  "viewlet": {
+    "menu": "View by",
+    "none": "Normal look",
+    "clear": "Clear «View by»",
+    "legend": "Legend: {{name}}",
+    "busy": "Calculating…",
+    "error": "Could not calculate.",
+    "empty": "No visible entity has a value. Show hidden entities or choose another metric.",
+    "range_hint": "Bigger and more intense, higher value.",
+    "group_other_one": "And 1 more group, in grey",
+    "group_other_other": "And {{count}} more groups, in grey",
+    "new": "New view…",
+    "delete": "Delete the view «{{name}}»",
+    "group": {
+      "metric": "Metrics",
+      "metric_hint": "On what is visible; size and colour by value",
+      "views": "Your views"
+    },
+    "reason": {
+      "max_views": "At most {{max}} views"
+    },
+    "metric": {
+      "degree_in": "Incoming links",
+      "degree_out": "Outgoing links",
+      "degree": "Total links",
+      "weight": "Weight",
+      "pagerank": "Importance (PageRank)",
+      "betweenness": "Betweenness",
+      "community": "Communities"
+    },
+    "scale": {
+      "linear": "Linear",
+      "log": "Logarithmic"
+    },
+    "dialog": {
+      "title": "New view",
+      "name": "Name",
+      "name_long": "At most {{max}} characters",
+      "name_taken": "There is already a view with that name",
+      "property": "Numeric property",
+      "scale": "Scale",
+      "apply_to": "Changes",
+      "size": "The size",
+      "color": "The colour",
+      "need_one": "Choose at least one",
+      "create": "Create and view",
+      "no_props": "No entity has numeric properties. Add one (for example, «risk: 7») and try again.",
+      "close": "Close",
+      "delete_title": "Delete view",
+      "scale_hint": "Logarithmic helps when a few values are much larger than the rest."
+    },
+    "retry": "Retry",
+    "log_hint": "Logarithmic scale: differences between high values are compressed.",
+    "groups_label": "Groups; press one to select its entities",
+    "group_select": "Select the entities of this group",
+    "group_item_one": "Group {{n}} · 1 entity",
+    "group_item_other": "Group {{n}} · {{count}} entities",
+    "delete_confirm": "Delete the view «{{name}}»? This cannot be undone.",
+    "delete_ok": "Delete",
+    "group_short": "Group {{n}} · {{count}}"
   }
 }

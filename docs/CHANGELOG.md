@@ -7,6 +7,16 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 - **B2 y B3, servidor** (0939ac8). Vistas guardadas por grafo y usuario (`graph_prefs`, migración 0007) y búsqueda
   global auditada con límite de 30 por minuto (`docs/api/F3b.md`). Las implementó un agente (Sonnet) con 61 pruebas;
   revisadas y pasadas de nuevo aquí.
+- **B4, «Ver por»** en `apps/web/src/features/viewlets`:
+  - tamaño y color según una métrica (sobre lo visible) o una vista propia con una propiedad numérica, con leyenda;
+  - se recuerda por grafo y usuario en `graph_prefs` (B2 conectado en pantalla);
+  - rampa por tema y paleta Okabe-Ito para comunidades; la leyenda selecciona cada grupo;
+  - corregido de paso: «Ver todo» no veía los avisos flotantes (buscaba en el contenedor equivocado), así que el
+    encuadre de F3a no les dejaba sitio; ahora los busca en `data-canvas-area`;
+  - revisión de diseño por un agente separado (Sonnet, con ui-ux-pro-max e impeccable): corregidos los P1 (contraste
+    de la rampa en oscuro, leyenda sobre nodos, comunidades solo por color con rojo y verde) y los P2 y P3 salvo
+    mostrar los nombres legibles de las propiedades en el diálogo;
+  - capturas en `docs/capturas/F3b/`.
 - **B1, métricas** en `apps/web/src/features/metrics`, con TDD:
   - grado de entrada, de salida y total, peso, PageRank, intermediación (Brandes exacta hasta 2.000 nodos; por
     encima, 200 orígenes con semilla fija) y comunidades (Louvain con semilla, numeración estable);

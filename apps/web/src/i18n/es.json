@@ -768,5 +768,66 @@
       "hide": "Ocultar los saltos",
       "label": "Saltos del camino"
     }
+  },
+  "viewlet": {
+    "menu": "Ver por",
+    "none": "Aspecto normal",
+    "clear": "Quitar «Ver por»",
+    "legend": "Leyenda: {{name}}",
+    "busy": "Calculando…",
+    "error": "No se ha podido calcular.",
+    "empty": "Ninguna entidad visible tiene valor. Muestra entidades ocultas o elige otra métrica.",
+    "range_hint": "Más grande y más intenso, más valor.",
+    "group_other_one": "Y 1 grupo más, en gris",
+    "group_other_other": "Y {{count}} grupos más, en gris",
+    "new": "Nueva vista…",
+    "delete": "Borrar la vista «{{name}}»",
+    "group": {
+      "metric": "Métricas",
+      "metric_hint": "Sobre lo visible; tamaño y color según el valor",
+      "views": "Vistas propias"
+    },
+    "reason": {
+      "max_views": "Como mucho {{max}} vistas"
+    },
+    "metric": {
+      "degree_in": "Enlaces que llegan",
+      "degree_out": "Enlaces que salen",
+      "degree": "Enlaces en total",
+      "weight": "Peso",
+      "pagerank": "Importancia (PageRank)",
+      "betweenness": "Intermediación",
+      "community": "Comunidades"
+    },
+    "scale": {
+      "linear": "Lineal",
+      "log": "Logarítmica"
+    },
+    "dialog": {
+      "title": "Nueva vista",
+      "name": "Nombre",
+      "name_long": "Como mucho {{max}} caracteres",
+      "name_taken": "Ya hay una vista con ese nombre",
+      "property": "Propiedad numérica",
+      "scale": "Escala",
+      "apply_to": "Cambia",
+      "size": "El tamaño",
+      "color": "El color",
+      "need_one": "Elige al menos uno",
+      "create": "Crear y ver",
+      "no_props": "Ninguna entidad tiene propiedades con números. Añade una (por ejemplo, «riesgo: 7») y vuelve a intentarlo.",
+      "close": "Cerrar",
+      "delete_title": "Borrar vista",
+      "scale_hint": "La logarítmica sirve cuando unos pocos valores son mucho mayores que el resto."
+    },
+    "retry": "Reintentar",
+    "log_hint": "Escala logarítmica: las diferencias entre valores altos se comprimen.",
+    "groups_label": "Grupos; pulsa uno para seleccionar sus entidades",
+    "group_select": "Seleccionar las entidades de este grupo",
+    "group_item_one": "Grupo {{n}} · 1 entidad",
+    "group_item_other": "Grupo {{n}} · {{count}} entidades",
+    "delete_confirm": "¿Borrar la vista «{{name}}»? No se puede deshacer.",
+    "delete_ok": "Borrar",
+    "group_short": "Grupo {{n}} · {{count}}"
   }
 }

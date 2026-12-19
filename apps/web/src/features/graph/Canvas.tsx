@@ -313,10 +313,13 @@ export function Canvas({
   )
 }
 
-/** Alto de los avisos del análisis (abajo a la izquierda, sobre el lienzo), con su margen. */
+/** Alto de lo que flota abajo sobre el lienzo (avisos del análisis, leyenda del viewlet), con su margen. */
 function statusInset(canvas: HTMLElement): number {
-  const st = canvas.parentElement?.querySelector('[data-analysis-status]')?.getBoundingClientRect()
-  return st && st.height > 0 ? st.height + 24 : 0
+  let h = 0
+  // el lienzo y sus avisos cuelgan del mismo contenedor (GraphPage), marcado con data-canvas-area
+  const area = canvas.closest('[data-canvas-area]') ?? canvas.parentElement
+  for (const el of area?.querySelectorAll('[data-canvas-overlay]') ?? []) h = Math.max(h, el.getBoundingClientRect().height)
+  return h > 0 ? h + 24 : 0
 }
 
 const PULSE_MS = 600

@@ -86,6 +86,7 @@ export function AnalysisStatus() {
       <div
         role="group"
         data-analysis-status
+        data-canvas-overlay
         aria-label={t('analysis.status_label')}
         className="pointer-events-none absolute bottom-s4 left-s4 z-20 flex max-w-[calc(100%-2rem)] flex-col items-start gap-s2 md:max-w-[calc(50%-1.5rem)] [&>*]:pointer-events-auto"
       >

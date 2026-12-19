@@ -63,6 +63,8 @@ export interface GraphStore {
   linkCount: number
   open(o: OpenOptions): Promise<void>
   close(): void
+  /** Reaplica el aspecto de los nodos (lo llama el viewlet al cambiar). */
+  restyle(): void
   select(ids: string[], mode?: 'replace' | 'toggle' | 'add'): void
   selectLinks(ids: string[], mode?: 'replace' | 'toggle' | 'add'): void
   selectAll(): void
@@ -190,6 +192,10 @@ export const useGraphStore = create<GraphStore>((set, get) => {
       set({ selectMode: on })
     },
 
+    restyle() {
+      const l = get().engine?.model.listener as { restyle?: () => void } | null | undefined
+      l?.restyle?.()
+    },
     close() {
       pasteWatch = null
       const { engine } = get()

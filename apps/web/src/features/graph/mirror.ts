@@ -11,12 +11,25 @@ export interface Look {
 export const NODE_SIZE = 12
 export const PROVISIONAL_OPACITY = 0.45
 
+/** Aspecto que pone un viewlet (F3b-B4) encima del de su tipo: tamaño relativo y color. */
+export interface NodeStyle {
+  factor: number
+  /** Sin color, el de su tipo (una vista que solo cambia el tamaño). */
+  color?: string
+}
+let styleSource: ((id: string) => NodeStyle | undefined) | null = null
+/** Quien pinta por métrica o propiedad registra aquí su estilo; `null` vuelve al aspecto del tipo. */
+export function setStyleSource(fn: ((id: string) => NodeStyle | undefined) | null): void {
+  styleSource = fn
+}
+
 export function nodeAttrs(e: Entity, look: Look) {
+  const st = styleSource?.(e.id)
   return {
     x: e.x,
     y: e.y,
-    size: NODE_SIZE,
-    color: look.color(e.type_id),
+    size: st ? NODE_SIZE * st.factor : NODE_SIZE,
+    color: st?.color ?? look.color(e.type_id),
     image: look.icon(e.type_id),
     label: e.value,
     opacity: e.provisional ? PROVISIONAL_OPACITY : 1,
@@ -48,7 +61,7 @@ export function newGraph(): Graph {
  * Mantiene una instancia de graphology al día con el modelo. Solo escribe lo que cambia: sigma
  * recibe las altas, bajas y cambios de atributos sin que haya que rehacer el grafo entero.
  */
-export function attachMirror(model: GraphModel, graph: Graph, look: () => Look): ModelListener & { rebuild(): void } {
+export function attachMirror(model: GraphModel, graph: Graph, look: () => Look): ModelListener & { rebuild(): void; restyle(): void } {
   const putLink = (l: Link) => {
     if (graph.hasEdge(l.id)) graph.dropEdge(l.id)
     if (!graph.hasNode(l.source_id) || !graph.hasNode(l.target_id)) return
@@ -80,6 +93,16 @@ export function attachMirror(model: GraphModel, graph: Graph, look: () => Look):
     },
     reset() {
       listener.rebuild()
+    },
+    /** Vuelve a aplicar tamaño y color a todos los nodos (al cambiar el viewlet), sin rehacer el grafo. */
+    restyle() {
+      const lk = look()
+      graph.updateEachNodeAttributes((id, attrs) => {
+        const e = model.entities.get(id)
+        if (!e) return attrs
+        const a = nodeAttrs(e, lk)
+        return { ...attrs, size: a.size, color: a.color }
+      })
     },
     rebuild() {
       graph.clear()

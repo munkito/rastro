@@ -7,6 +7,7 @@ import { countSummary } from './counts'
 import { useGraphStore } from './store'
 import type { CanvasApi } from './Canvas'
 import { AnalysisMenu, LayoutMenu } from '../analysis/AnalysisMenu'
+import { ViewletMenu } from '../viewlets/ViewletMenu'
 import { selectedEntityIds } from './useGraphShortcuts'
 
 const btn =
@@ -83,6 +84,7 @@ export function Toolbar({
       </Tool>
       <AnalysisMenu onFocusSelection={() => api()?.focus(selectedEntityIds())} />
       <LayoutMenu />
+      <ViewletMenu />
       <button
         type="button"
         aria-label={t('graph.toolbar.more')}

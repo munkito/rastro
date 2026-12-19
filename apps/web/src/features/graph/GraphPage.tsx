@@ -27,6 +27,9 @@ import { Toolbar } from './Toolbar'
 import { AnalysisStatus } from '@/features/analysis/AnalysisStatus'
 import { FilterDialog } from '@/features/analysis/FilterDialog'
 import { HopsDialog } from '@/features/analysis/HopsDialog'
+import { useViewlets } from '@/features/viewlets/useViewlets'
+import { DeleteViewDialog, ViewDialog } from '@/features/viewlets/ViewDialog'
+import { ViewletLegend } from '@/features/viewlets/ViewletLegend'
 import { SearchBar } from '@/features/analysis/SearchBar'
 import { useLayoutStore } from '@/features/analysis/actions'
 import { usePanels } from '@/features/analysis/panels'
@@ -46,6 +49,7 @@ const WIDE = 1200
 /** Espacio de trabajo del grafo: paleta, lienzo y hueco de paneles (DESIGN_SYSTEM §9). */
 export function GraphPage() {
   const { caseId = '', graphId = '' } = useParams()
+  useViewlets(graphId)
   const { t } = useTranslation()
   const me = useMe()
   const role = me.data?.role
@@ -214,10 +218,11 @@ export function GraphPage() {
             >
               <Palette types={types!} disabled={readOnly} onCreate={create} onClose={() => setLeft(false)} />
             </aside>
-            <div className="relative min-w-0 flex-1">
+            <div data-canvas-area className="relative min-w-0 flex-1">
               <Canvas apiRef={api} onNodeMenu={openTransforms} />
               <SearchBar go={(id) => api.current?.reveal(id)} />
               <AnalysisStatus />
+              <ViewletLegend />
               <NoticeToast />
             </div>
             <aside
@@ -246,6 +251,8 @@ export function GraphPage() {
           <TransformMenu />
           <FilterDialog />
           <HopsDialog />
+          <ViewDialog />
+          <DeleteViewDialog />
           <DisclaimerDialog />
           <PasteDialog open={paste} onClose={() => setPaste(false)} center={() => api.current?.center() ?? { x: 0, y: 0 }} />
         </>

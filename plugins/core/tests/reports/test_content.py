@@ -50,7 +50,7 @@ def test_notas_marcadores_y_procedencia() -> None:
     assert p.entity == "ejemplo.com"
     assert p.source == "DNS"
     assert p.transform == "core.dns.domain_to_ipv4 1.0.0"
-    assert p.when == "2026-12-18T10:00:00Z" and p.who == "ana"
+    assert p.when == "18/12/2026 10:00 UTC" and p.who == "ana"
     assert p.url == "https://dns.example/q?name=ejemplo.com"
     assert p.sha256 == "ab" * 32
 
@@ -69,3 +69,12 @@ def test_sin_imagen_ni_notas() -> None:
     g = sample_graph([ent("x", "rastro.Phrase", "solo")])
     c = build(report(graph=g, image_png=None))
     assert c.image is None and c.notes == [] and c.bookmarks == [] and c.provenance == []
+
+
+def test_fechas_legibles_y_lo_raro_tal_cual() -> None:
+    c = build(report(generated_at="2026-12-19T20:09:31.130945+00:00"))
+    assert dict(c.cover)["Generado"] == "19/12/2026 20:09 UTC"
+    en = build(report(lang="en", generated_at="2026-12-19T20:09:31+00:00"))
+    assert dict(en.cover)["Generated"] == "2026-12-19 20:09 UTC"
+    raro = build(report(generated_at="ayer por la tarde"))
+    assert dict(raro.cover)["Generado"] == "ayer por la tarde"

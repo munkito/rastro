@@ -54,7 +54,7 @@ export async function runImageExport(graphId: string, o: ImageOptions, ctx: { ty
     const legend = o.legend
       ? (// la rampa del «Ver por» es la del tema de la aplicación, que es con la que están pintados los nodos
         viewletLegend(useViewletStore.getState().active ? useViewletStore.getState().legend : null, useTheme.getState().theme, ctx.lang, ctx.t) ??
-        typeLegend(got.typeIds, ctx.types, ctx.lang, ctx.t))
+        typeLegend(got.typeIds, ctx.types, ctx.lang, ctx.t, got.iconOf))
       : []
     const scene = frame(
       { ...got.raw, legend },

@@ -43,7 +43,7 @@ async function pngBase64(ids: ReadonlySet<string> | undefined, types: EntityType
   const model = useGraphStore.getState().engine?.model
   const got = collectFromSigma(sigma, 'graph', (id) => model?.entities.get(id)?.type_id, ids)
   const scene = frame(
-    { ...got.raw, legend: typeLegend(got.typeIds, types, lang, t) },
+    { ...got.raw, legend: typeLegend(got.typeIds, types, lang, t, got.iconOf) },
     { scope: 'graph', viewport: got.viewport, scale: 1, theme: 'light', labels: got.raw.nodes.length <= LABEL_MAX_NODES },
   )
   const bytes = new Uint8Array(await (await sceneToPng(scene)).arrayBuffer())

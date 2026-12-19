@@ -49,6 +49,8 @@ export interface RawEdge {
 export interface LegendItem {
   color: string
   label: string
+  /** Icono del tipo (`data:`): dos tipos de la misma categoría comparten color. */
+  icon?: string
 }
 
 export interface RawScene {

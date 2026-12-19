@@ -43,8 +43,7 @@ export async function sceneToPng(s: Scene): Promise<Blob> {
     }
   }
   const icons = new Map<string, HTMLImageElement | null>()
-  for (const n of s.nodes) {
-    const src = safeIcon(n.icon)
+  for (const src of [...s.nodes.map((n) => n.icon), ...s.legend.map((l) => l.icon ?? '')].map(safeIcon)) {
     if (src && !icons.has(src)) icons.set(src, null)
   }
   await Promise.all([...icons.keys()].map(async (src) => icons.set(src, await loadImage(src))))
@@ -86,8 +85,10 @@ export async function sceneToPng(s: Scene): Promise<Blob> {
       const y = s.legendY + (pad / 2 + row * i + row / 2) * s.k
       ctx.fillStyle = safeColor(l.color)
       ctx.beginPath()
-      ctx.arc((pad + 6) * s.k, y, 6 * s.k, 0, Math.PI * 2)
+      ctx.arc((pad + 6) * s.k, y, 7 * s.k, 0, Math.PI * 2)
       ctx.fill()
+      const img = icons.get(safeIcon(l.icon ?? ''))
+      if (img) ctx.drawImage(img, (pad + 1.5) * s.k, y - 4.5 * s.k, 9 * s.k, 9 * s.k)
       ctx.fillStyle = t.legend
       ctx.fillText(l.label, (pad + 18) * s.k, y)
     })

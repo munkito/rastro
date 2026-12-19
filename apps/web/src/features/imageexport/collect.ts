@@ -9,6 +9,8 @@ export interface Collected {
   viewport: { width: number; height: number }
   /** Tipo de cada entidad visible, para la leyenda. */
   typeIds: string[]
+  /** Icono de cada tipo visible. */
+  iconOf: Record<string, string>
 }
 
 /**
@@ -27,6 +29,7 @@ export function collectFromSigma(
   const ratio = scope === 'graph' ? 1 : sigma.getCamera().getState().ratio
   const nodes: SceneNode[] = []
   const typeIds: string[] = []
+  const iconOf: Record<string, string> = {}
   const shown = new Set<string>()
   g.forEachNode((id, a) => {
     const d = sigma.getNodeDisplayData(id)
@@ -35,6 +38,7 @@ export function collectFromSigma(
     shown.add(id)
     const ty = typeOf(id)
     if (ty) typeIds.push(ty)
+    if (ty && typeof a.image === 'string' && a.image) iconOf[ty] = a.image
     nodes.push({
       id,
       x: p.x,
@@ -55,5 +59,5 @@ export function collectFromSigma(
     // el color neutro lo pone el tema de la imagen; el propio del enlace se respeta
     edges.push({ source, target, color: typeof a.color === 'string' ? a.color : '', width: d.size, head: a.head === 'arrow', tail: a.tail === 'arrow' })
   })
-  return { raw: { nodes, edges }, viewport: sigma.getDimensions(), typeIds }
+  return { raw: { nodes, edges }, viewport: sigma.getDimensions(), typeIds, iconOf }
 }

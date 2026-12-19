@@ -98,7 +98,7 @@ export function ReportDialog({ open, selected, total, onClose, onGenerate }: { o
           </p>
         )}
         {/* en un móvil bajo, los botones siguen a la vista mientras se desplazan las opciones */}
-        <div className="sticky bottom-0 -mx-s6 -mb-s6 flex gap-s2 border-t border-line bg-panel px-s6 py-s4">
+        <div className="sticky -bottom-s6 -mx-s6 -mb-s6 flex gap-s2 border-t border-line bg-panel px-s6 py-s4">
           <Button type="submit" variant="primary" size="lg" disabled={tooMany} aria-describedby={hint}>
             {t('report.confirm')}
           </Button>

@@ -64,7 +64,9 @@ export function sceneToSvg(s: Scene): string {
     out.push(`<g data-legend="" fill="${t.legend}" dominant-baseline="middle">`)
     s.legend.forEach((l, i) => {
       const y = s.legendY + (pad / 2 + row * i + row / 2) * s.k
-      out.push(`<circle cx="${n2((pad + 6) * s.k)}" cy="${n2(y)}" r="${n2(6 * s.k)}" fill="${safeColor(l.color)}"/>`)
+      out.push(`<circle cx="${n2((pad + 6) * s.k)}" cy="${n2(y)}" r="${n2(7 * s.k)}" fill="${safeColor(l.color)}"/>`)
+      const icon = safeIcon(l.icon ?? '')
+      if (icon) out.push(`<image href="${esc(icon)}" x="${n2((pad + 1.5) * s.k)}" y="${n2(y - 4.5 * s.k)}" width="${n2(9 * s.k)}" height="${n2(9 * s.k)}"/>`)
       out.push(`<text x="${n2((pad + 18) * s.k)}" y="${n2(y)}">${esc(l.label)}</text>`)
     })
     if (s.legendMore > 0) {

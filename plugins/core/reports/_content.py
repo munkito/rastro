@@ -6,6 +6,7 @@ formato; nunca interpretan un valor como HTML, CSS ni XML.
 
 from collections import Counter
 from dataclasses import dataclass, field
+from datetime import UTC, datetime
 from typing import Any
 
 from rastro_sdk.reports import ReportData, clean_text
@@ -168,6 +169,19 @@ def _props(props: Any) -> str:
     return clean_text("; ".join(f"{k}: {_prop(props[k])}" for k in sorted(props, key=str)))
 
 
+
+def when(value: Any, lang: str) -> str:
+    """Fecha ISO en UTC y a minutos («19/12/2026 20:09 UTC»); si no lo es, limpia y tal cual."""
+    text = clean_text(value, 40)
+    try:
+        d = datetime.fromisoformat(text)
+    except ValueError:
+        return text
+    if d.tzinfo is not None:
+        d = d.astimezone(UTC)
+    return d.strftime("%d/%m/%Y %H:%M UTC" if lang == "es" else "%Y-%m-%d %H:%M UTC")
+
+
 def build(report: ReportData) -> Content:
     t = TEXTS[report.lang]
     g = report.graph
@@ -210,14 +224,14 @@ def build(report: ReportData) -> Content:
                     entity=value,
                     source=clean_text(p.get("source_name"), 200),
                     transform=clean_text(transform, 250),
-                    when=clean_text(p.get("executed_at"), 40),
+                    when=when(p.get("executed_at"), report.lang),
                     who=clean_text(p.get("executed_by"), 64),
                     url=clean_text(p.get("source_url"), 500),
                     sha256=clean_text(p.get("raw_response_sha256"), 64),
                 )
             )
     case_name = clean_text(case.get("name"), 200)
-    generated = clean_text(report.generated_at, 40)
+    generated = when(report.generated_at, report.lang)
     cover = [
         (t["purpose"], clean_text(case.get("purpose"))),
         (t["legal_basis"], clean_text(case.get("legal_basis"))),
@@ -233,7 +247,7 @@ def build(report: ReportData) -> Content:
         t=t,
         title=t["title"].format(case=case_name),
         mark=mark,
-        footer=f"{case_name} · {generated[:10]}",
+        footer=f"{case_name} · {clean_text(report.generated_at, 40)[:10]}",
         cover=[(k, v) for k, v in cover if v],
         summary=sorted(counts.items()),
         n_entities=len(ents),

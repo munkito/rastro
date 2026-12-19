@@ -18,6 +18,7 @@ from typing import Any
 
 from rastro_api.core.graph.model import Effect, Entity, Link, link_key
 from rastro_api.core.graph.typeinfo import CatalogLike
+from rastro_api.core.graph.validate import check_entity_size, check_link_size
 
 
 class NeedMore(Exception):
@@ -184,6 +185,7 @@ class GraphState:
     def put_entity(self, new: Entity, before: Entity | None) -> None:
         eid = new["id"]
         old = self.entities.get(eid)
+        check_entity_size(new, old)
         if old is not None:
             self.by_norm[old["value_norm"]].discard(eid)
         else:
@@ -227,6 +229,7 @@ class GraphState:
     def put_link(self, new: Link, before: Link | None) -> None:
         lid = new["id"]
         old = self.links.get(lid)
+        check_link_size(new, old)
         if old is not None:
             self._unindex_link(old)
         else:

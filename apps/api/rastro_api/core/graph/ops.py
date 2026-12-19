@@ -7,6 +7,7 @@ En una transacción con el grafo bloqueado (`FOR UPDATE`):
    registro con `seq` consecutivos; `graphs.version` pasa a ser el último `seq`.
 """
 
+import asyncio
 import uuid
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
@@ -31,7 +32,12 @@ from rastro_api.core.graph.typeinfo import CatalogLike
 from rastro_api.core.graph.validate import Problem
 from rastro_api.db.models import Graph
 
+# Cada `NeedMore` repite el lote entero (auditoría F13): las vueltas se limitan por el trabajo
+# total (vueltas por peso del lote), con un mínimo para los lotes grandes y un máximo para los
+# pequeños. Pasado el tope, 422 `batch_too_complex` (quien envía puede partir el lote).
+MIN_RERUNS = 4
 MAX_RERUNS = 50
+RERUN_WORK_BUDGET = 250_000
 
 
 class GraphNotFound(Exception):
@@ -48,6 +54,12 @@ class VersionConflict(Exception):
 @dataclass
 class InvalidOps(Exception):
     errors: list[dict[str, Any]]
+
+
+class BatchTooComplex(InvalidOps):
+    def __init__(self) -> None:
+        msg = "El lote necesita demasiadas cargas; envíalo en lotes más pequeños"
+        super().__init__([_err(("ops",), msg, "batch_too_complex")])
 
 
 class QuotaExceeded(Exception):
@@ -69,6 +81,28 @@ class OpIn:
     payload: dict[str, Any]
 
 
+def batch_weight(ops: list[IndexedOp]) -> int:
+    """Trabajo aproximado de una vuelta: una unidad por operación y por elemento de sus listas."""
+    weight = 0
+    for op in ops:
+        weight += 1
+        for v in op.payload.values():
+            if isinstance(v, list):
+                weight += len(v)
+    return weight
+
+
+def max_attempts(ops: list[IndexedOp]) -> int:
+    return max(MIN_RERUNS, min(MAX_RERUNS, RERUN_WORK_BUDGET // max(1, batch_weight(ops))))
+
+
+def _attempt(
+    snap: Snapshot, fresh: list[IndexedOp], catalog: CatalogLike, author: str, now: str
+) -> tuple[GraphState, list[list[Effect]]]:
+    st = GraphState(snap, catalog, author=author, now=now, new_id=lambda: str(uuid.uuid4()))
+    return st, run_batch(st, fresh)
+
+
 async def _run(
     db: AsyncSession,
     graph_id: uuid.UUID,
@@ -80,13 +114,13 @@ async def _run(
     snap = Snapshot()
     snap.entity_count, snap.link_count = await store.counts(db, graph_id)
     await store.fill(db, graph_id, snap, first_need(fresh, catalog))
-    for _ in range(MAX_RERUNS):
-        st = GraphState(snap, catalog, author=author, now=now, new_id=lambda: str(uuid.uuid4()))
+    for _ in range(max_attempts(fresh)):
         try:
-            return st, run_batch(st, fresh)
+            # CPU pura: en un hilo, para no parar el bucle de eventos de los demás usuarios
+            return await asyncio.to_thread(_attempt, snap, fresh, catalog, author, now)
         except NeedMore as need:
             await store.fill(db, graph_id, snap, need)
-    raise RuntimeError("el lote necesita demasiadas cargas")  # pragma: no cover
+    raise BatchTooComplex
 
 
 async def submit_ops(
@@ -113,8 +147,8 @@ async def submit_ops(
         or await oplog.foreign_since(db, graph_id, base_version, op_ids)
     ):
         since = min(base_version, graph.version)
-        body, upto = await oplog.ops_json(db, graph_id, since, MAX_OPS_PER_REQUEST)
-        raise VersionConflict(upto, body, upto < graph.version)
+        body, upto, more = await oplog.ops_json(db, graph_id, since, MAX_OPS_PER_REQUEST)
+        raise VersionConflict(upto, body, more)
     known = await oplog.known_results(db, graph_id, op_ids)
     fresh = [
         IndexedOp(i, op.type, op.payload) for i, op in enumerate(ops) if str(op.op_id) not in known

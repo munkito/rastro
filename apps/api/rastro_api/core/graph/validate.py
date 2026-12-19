@@ -7,6 +7,7 @@ from datetime import date, datetime
 from typing import Any
 
 from rastro_api.core.graph.model import (
+    MAX_DISPLAY_OVERRIDES_BYTES,
     MAX_PROPERTIES,
     MAX_PROPERTIES_BYTES,
     MAX_VALUE_CHARS,
@@ -96,3 +97,27 @@ def check_properties(info: TypeInfo, props: dict[str, Any], value_norm: str) -> 
     if len(json.dumps(out, ensure_ascii=False)) > MAX_PROPERTIES_BYTES:
         raise Problem(("properties",), "Las propiedades ocupan demasiado", "too_large")
     return out
+
+
+def json_bytes(value: Any) -> int:
+    """Tamaño en bytes UTF-8 de `value` en JSON (lo que ocupa al servirlo)."""
+    return len(json.dumps(value, ensure_ascii=False, separators=(",", ":")).encode())
+
+
+def check_bytes(value: Any, limit: int, field: str) -> None:
+    if json_bytes(value) > limit:
+        raise Problem(("payload",), f"{field} ocupa demasiado", "too_large")
+
+
+def check_entity_size(new: dict[str, Any], old: dict[str, Any] | None) -> None:
+    """`display_overrides` con tope en bytes; solo se mide si cambió (un `move` no lo paga)."""
+    overrides = new.get("display_overrides")
+    if overrides and (old is None or overrides is not old.get("display_overrides")):
+        check_bytes(overrides, MAX_DISPLAY_OVERRIDES_BYTES, "display_overrides")
+
+
+def check_link_size(new: dict[str, Any], old: dict[str, Any] | None) -> None:
+    """Las propiedades de un enlace, con el mismo tope que las de una entidad."""
+    props = new.get("properties")
+    if props and (old is None or props is not old.get("properties")):
+        check_bytes(props, MAX_PROPERTIES_BYTES, "properties")

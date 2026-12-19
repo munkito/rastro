@@ -110,7 +110,8 @@ class G:
             if not b["ops"] or b["version"] == v:
                 return out, b["version"]
             v = b["version"]
-            if len(b["ops"]) < limit:
+            # `more`: la página se cortó (por número o, con ops grandes, por bytes)
+            if not b.get("more", len(b["ops"]) >= limit):
                 return out, v
 
     def version_now(self):

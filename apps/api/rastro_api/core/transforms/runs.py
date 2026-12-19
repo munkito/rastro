@@ -7,11 +7,11 @@ entidad y lo audita (F2-15). Quien llama confirma y después encola los jobs.
 
 import hashlib
 import uuid
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 from typing import Any
 
 from redis.asyncio import Redis
-from sqlalchemy import select, update
+from sqlalchemy import func, select, text, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from rastro_api.core.audit.log import record
@@ -32,6 +32,11 @@ from rastro_sdk.transform import SETTING_TYPES
 LIMITS = (12, 50, 256, 1000, 10000)
 MAX_INPUTS = 1000
 CANCEL_TTL = 24 * 3600
+# Tope de jobs en cola o en marcha por usuario (auditoría F7): la cola de arq es una sola y la
+# comparten transforms, importaciones e informes. Dos ejecuciones completas (2 * MAX_INPUTS).
+# Los jobs de ejecuciones de hace más de un día no cuentan: un worker caído no bloquea al usuario.
+MAX_PENDING_JOBS_PER_USER = 2 * MAX_INPUTS
+PENDING_WINDOW = timedelta(hours=24)
 
 
 class RunRejected(Exception):
@@ -95,6 +100,26 @@ def merge_settings(
     return {**spec.settings_defaults(), **known, **given}
 
 
+async def pending_jobs(db: AsyncSession, user_id: uuid.UUID) -> int:
+    """Jobs del usuario en cola o en marcha. Bloquea hasta el `commit` a las demás altas de
+    ejecuciones del mismo usuario, para que dos peticiones a la vez no pasen las dos el tope."""
+    lock = text("SELECT pg_advisory_xact_lock(hashtextextended(:k, 0))")
+    await db.execute(lock, {"k": f"transform_runs:{user_id}"})
+    since = datetime.now(UTC) - PENDING_WINDOW
+    stmt = (
+        select(func.count())
+        .select_from(TransformJob)
+        .join(TransformRun, TransformRun.id == TransformJob.run_id)
+        .where(
+            TransformRun.created_by == user_id,
+            TransformRun.created_at >= since,
+            TransformRun.status.in_(("queued", "running")),
+            TransformJob.status.in_(("queued", "running")),
+        )
+    )
+    return int(await db.scalar(stmt) or 0)
+
+
 async def create_run(
     db: AsyncSession,
     redis: Redis,
@@ -150,6 +175,9 @@ async def create_run(
         and await keys.resolve_key(db, master, spec.requires_api_key, user.id) is None
     ):
         raise RunRejected(409, "api_key_missing", spec.requires_api_key)
+    pending = await pending_jobs(db, user.id)
+    if pending + len(ids) > MAX_PENDING_JOBS_PER_USER:
+        raise RunRejected(429, "too_many_pending_jobs", f"{pending}:{MAX_PENDING_JOBS_PER_USER}")
     try:
         await quota.consume(
             redis,

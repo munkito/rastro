@@ -26,7 +26,10 @@ MAX_NOTE_CHARS = 100_000
 MAX_OVERLAYS = 8
 MAX_LABEL_CHARS = 200
 MAX_PROPERTIES = 100
-MAX_PROPERTIES_BYTES = 64 * 1024
+MAX_PROPERTIES_BYTES = 64 * 1024  # también las de un enlace (en bytes UTF-8 del JSON)
+# Solo ajustes de presentación: con tope en bytes para que el estado del grafo no crezca sin
+# límite (auditoría de seguridad, F8).
+MAX_DISPLAY_OVERRIDES_BYTES = 16 * 1024
 MAX_COORD = 1e9
 
 BOOKMARKS = ("red", "orange", "yellow", "green", "blue", "purple")

@@ -13,16 +13,32 @@ from rastro_api.db.graph_models import EntityHistory, GraphOp
 # Mismo formato que `model.ts`: las fechas salen iguales en `effects` y en las lecturas.
 TS_SQL = """to_char({col} AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"+00:00"')"""
 
+# Página de operaciones con tope de número (`:lim`) y de bytes (`:budget`, auditoría F11). La
+# CTE recursiva recorre por `seq` y para en cuanto se pasa del presupuesto: no mide (ni serializa)
+# más filas de las que entran. Siempre entra al menos una, aunque ella sola pase del presupuesto.
 _OPS_SQL = f"""
+WITH RECURSIVE pick AS (
+  SELECT f.seq, octet_length(f.payload::text) + octet_length(f.effects::text) AS used, 1 AS n
+  FROM (SELECT seq, payload, effects FROM graph_ops
+        WHERE graph_id = :gid AND seq > :since ORDER BY seq LIMIT 1) f
+  UNION ALL
+  SELECT o.seq, p.used + octet_length(o.payload::text) + octet_length(o.effects::text), p.n + 1
+  FROM pick p CROSS JOIN LATERAL (
+    SELECT seq, payload, effects FROM graph_ops
+    WHERE graph_id = :gid AND seq > p.seq ORDER BY seq LIMIT 1
+  ) o
+  WHERE p.used < :budget AND p.n < :lim
+)
 SELECT coalesce(json_agg(json_build_object(
     'seq', seq, 'op_id', op_id, 'type', type, 'payload', payload, 'effects', effects,
     'author', author, 'author_kind', author_kind, 'created_at', {TS_SQL.format(col="created_at")}
   ) ORDER BY seq), '[]')::text, count(*), max(seq),
   (SELECT version FROM graphs WHERE id = :gid)
-FROM (
-  SELECT * FROM graph_ops WHERE graph_id = :gid AND seq > :since ORDER BY seq LIMIT :lim
-) s
+FROM graph_ops WHERE graph_id = :gid AND seq IN (SELECT seq FROM pick)
 """  # noqa: S608
+
+# Bytes de `payload` y `effects` por página de `GET /ops` (y del cuerpo de un 409).
+OPS_PAGE_MAX_BYTES = 16 * 1024 * 1024
 
 
 # Estados anteriores registrados: `before` de `entity_delete`, `link_delete` y de los `link_upsert`
@@ -55,13 +71,18 @@ async def recorded_states(
 
 async def ops_json(
     db: AsyncSession, graph_id: uuid.UUID, since: int, limit: int
-) -> tuple[str, int]:
-    """`CommittedOp[]` con `seq > since` (como mucho `limit`) ya en JSON, y la versión a la que
-    llega quien las aplica: la del grafo o, si se cortó por `limit`, el `seq` de la última.
-    Todo sale de una sola sentencia, así que es coherente aunque otro escriba a la vez."""
-    row = (await db.execute(text(_OPS_SQL), {"gid": graph_id, "since": since, "lim": limit})).one()
+) -> tuple[str, int, bool]:
+    """`CommittedOp[]` con `seq > since` ya en JSON (como mucho `limit` y unos
+    `OPS_PAGE_MAX_BYTES`), la versión a la que llega quien las aplica y si quedan más.
+
+    La versión es la del grafo o, si la página se cortó, el `seq` de la última. Todo sale de una
+    sola sentencia, así que es coherente aunque otro escriba a la vez."""
+    params = {"gid": graph_id, "since": since, "lim": limit, "budget": OPS_PAGE_MAX_BYTES}
+    row = (await db.execute(text(_OPS_SQL), params)).one()
     body, count, last, version = str(row[0]), int(row[1]), row[2], int(row[3] or 0)
-    return body, int(last) if count == limit else max(version, since)
+    if count and int(last) < version:
+        return body, int(last), True
+    return body, max(version, since), False
 
 
 async def known_results(

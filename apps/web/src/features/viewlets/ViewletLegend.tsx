@@ -22,9 +22,10 @@ export function ViewletLegend() {
     <section
       data-canvas-overlay
       aria-label={t('viewlet.legend', { name: title })}
-      className="absolute bottom-s4 right-s4 z-20 grid max-h-[176px] w-[min(18rem,calc(100%-2rem))] overflow-y-auto gap-s2 rounded-md border border-line bg-panel p-s3 text-13 text-ink shadow-float"
+      // alto máximo = LEGEND_MAX_PX (legendSize.ts), lo que reservan las distribuciones; solo la lista se desplaza
+      className="absolute bottom-s4 right-s4 z-20 flex max-h-[176px] w-[min(18rem,calc(100%-2rem))] flex-col gap-s2 overflow-hidden rounded-md border border-line bg-panel p-s3 text-13 text-ink shadow-float"
     >
-      <div className="flex min-w-0 items-center justify-between gap-s2">
+      <div className="flex min-w-0 shrink-0 items-center justify-between gap-s2">
         <h3 className="min-w-0 break-words font-medium">{title}</h3>
         <button
           type="button"
@@ -61,7 +62,7 @@ export function ViewletLegend() {
         </div>
       )}
       {!busy && legend?.kind === 'groups' && (
-        <ul className="grid grid-cols-2 gap-x-s2 gap-y-s1" aria-label={t('viewlet.groups_label')}>
+        <ul className="-m-s1 grid min-h-0 grid-cols-2 gap-x-s2 gap-y-s1 overflow-y-auto overscroll-contain p-s1" aria-label={t('viewlet.groups_label')}>
           {legend.groups.map((g, i) => (
             <li key={g.color}>
               <button

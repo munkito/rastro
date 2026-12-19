@@ -12,6 +12,7 @@ import { TYPES } from '../graph/testTypes'
 import { CATEGORICAL, SIZE_MAX, SIZE_MIN } from './scale'
 import { recompute, resetViewlets, setViewlet, useViewletStore } from './store'
 import { ViewDialog } from './ViewDialog'
+import { LEGEND_MAX_PX } from './legendSize'
 import { ViewletLegend } from './ViewletLegend'
 import { ViewletMenu } from './ViewletMenu'
 
@@ -112,6 +113,8 @@ describe('menú, leyenda y nueva vista', () => {
     await u.click(screen.getByRole('button', { name: 'Ver por' }))
     await u.click(screen.getByRole('menuitemradio', { name: 'Enlaces en total' }))
     const legend = await screen.findByRole('region', { name: 'Leyenda: Enlaces en total' })
+    // el alto máximo es el que reservan las distribuciones (dos sitios: Tailwind no lee la constante)
+    expect(legend.className).toContain(`max-h-[${LEGEND_MAX_PX}px]`)
     await waitFor(() => expect(within(legend).getByText('Más grande y más intenso, más valor.')).toBeInTheDocument())
     await u.click(within(legend).getByRole('button', { name: 'Quitar «Ver por»' }))
     expect(screen.queryByRole('region', { name: /Leyenda/ })).toBeNull()

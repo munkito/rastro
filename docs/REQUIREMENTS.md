@@ -99,6 +99,14 @@ Decisiones de F3a tras las pruebas adversariales (19/12/2026), verificables:
 | F3b-01 | Vistas guardadas | Filtros, vistas, viewlet y colecciones se guardan por grafo y usuario (`docs/api/F3b.md`). Nadie lee ni escribe las de otro; sin acceso al caso, 404; más de 64 KiB, 413 |
 | F3b-02 | Búsqueda global | Solo en casos abiertos de los que el usuario es miembro (también admin). Cada búsqueda auditada. 30 por minuto y usuario; la 31.ª, 429. `%` y `_` no son comodines |
 
+## 5d. F6c — Detalle por tipo y consulta manual (aprobado el 19/12/2026, tras F6b)
+
+| Id | Requisito | Criterio de aceptación |
+|---|---|---|
+| F6c-01 | Panel de detalle por tipo (Dominio, IP, AS, Correo, Persona y Organización; ver PLAN, «Ampliaciones aprobadas») | Muestra solo datos ya guardados por transforms; abrirlo no hace ninguna petición a fuentes (prueba que cuenta las peticiones); lo que falta se indica como «sin datos» con la opción de consultarlo |
+| F6c-02 | Consultar una entidad a mano | Un botón lanza los transforms de datos aplicables a esa entidad, tras un aviso con la cuota que gasta; solo si alguno es activo, el aviso dice que deja rastro en el objetivo; cancelar no lanza nada; cada ejecución se audita como las demás |
+| F6c-03 | Contrato `active` | Todo transform declara `active: bool` (el verificador del SDK rechaza el que no lo declare, desde F6); la interfaz y la API lo exponen |
+
 ## 6. Requisitos no funcionales (aplican al MVP)
 
 | Id | Requisito | Criterio de aceptación |

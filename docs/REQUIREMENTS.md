@@ -130,7 +130,7 @@ Decisiones de F3a tras las pruebas adversariales (19/12/2026), verificables:
 - **F4:** importar y exportar CSV/XLSX, GraphML, `.rastro`, `.mtgx`, PNG/SVG e informes.
 - **F5:** machines en YAML.
 - **F6:** transforms 7–12, correo → dominio, paquetes instalables, transforms remotos y adaptador TRX XML (con interfaz preparada para JSON).
-- **F6b:** fuentes 13–33 y asistente de credenciales que abre URLs y valida.
+- **F6b** (en tres subfases, aprobado el 19/12/2026): **F6b-1**, infraestructura y reputación sin clave (fuentes 13–25, LeakIX, XposedOrNot); **F6b-2**, fuentes con clave y asistente de credenciales que abre URLs y valida; **F6b-3**, personas y organizaciones con datos personales (WHOIS inverso, GitHub, Gravatar, Hunter.io, Have I Been Pwned), revisadas juntas por RGPD.
   - **Correo → filtraciones** (aprobado el 19/12/2026). Criterios de aceptación:
     - usa XposedOrNot (activada por defecto) y Have I Been Pwned (solo con la clave del usuario);
     - es `personal_data=true`: se rechaza en un caso sin base jurídica o con la revisión vencida;

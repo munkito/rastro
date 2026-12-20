@@ -27,7 +27,7 @@ describe('aviso de pegado', () => {
   it('si se omitió la detección de un paquete instalado, lo dice tras el resultado', () => {
     render(<NoticeToast />)
     flash({ code: 'pasted', created: 2, merged: 0, ignored: 0, duplicates: 0, degraded: true })
-    expect(screen.getByText(/Pegado: 2 entidades nuevas\. La detección de tipos de un paquete instalado tardaba demasiado y se ha omitido en este pegado\.$/)).toBeInTheDocument()
+    expect(screen.getByText(/Pegado: 2 entidades nuevas\. La detección de tipos de un paquete instalado no se pudo completar y se ha omitido en este pegado\.$/)).toBeInTheDocument()
   })
 
   it('mientras un pegado tarda, enseña «Analizando lo pegado…»', () => {

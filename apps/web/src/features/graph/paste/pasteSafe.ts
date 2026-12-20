@@ -34,30 +34,47 @@ export const pasteConfig: { runner: PasteRunner; budgetMs: number } = { runner: 
 
 export interface SafeParse {
   result: ParseResult
-  /** Se omitieron los detectores de paquetes instalados (tardaron demasiado o no hubo worker). */
+  /** Se omitieron los detectores de paquetes instalados (tardaron demasiado, fallaron o no hubo worker). */
   degraded: boolean
 }
+
+// Identidades de `detectors` (las que fija `buildDetectors` en `open`) que ya agotaron el presupuesto:
+// las siguientes vistas previas y pegados no esperan otros 2 s para llegar a lo mismo.
+const overBudget = new WeakSet<readonly Detector[]>()
+export const isOverBudget = (detectors: readonly Detector[]): boolean => overBudget.has(detectors)
 
 /**
  * Como `parsePaste`, pero sin colgar la interfaz. Solo el núcleo: en el hilo principal. Con algún
  * detector de paquete: en un worker con presupuesto; si se pasa o falla, se termina y se repite
  * aquí con los detectores del núcleo. Nunca se evalúa una expresión de paquete en el hilo principal.
+ * Con `signal` abortado se cancela el trabajo y la promesa se rechaza con `AbortError`.
  */
-export async function parsePasteSafe(text: string, detectors: readonly Detector[], hasPhrase: boolean): Promise<SafeParse> {
+export async function parsePasteSafe(
+  text: string, detectors: readonly Detector[], hasPhrase: boolean, signal?: AbortSignal,
+): Promise<SafeParse> {
   if (!hasUntrusted(detectors)) return { result: parsePaste(text, detectors, hasPhrase), degraded: false }
+  const degrade = (): SafeParse => ({ result: parsePaste(text, trustedOnly(detectors), hasPhrase), degraded: true })
+  if (overBudget.has(detectors)) return degrade()
+  if (signal?.aborted) throw new DOMException('aborted', 'AbortError')
   const { runner, budgetMs } = pasteConfig
   let job: PasteJob | null = null
   let timer: ReturnType<typeof setTimeout> | undefined
+  let onAbort: (() => void) | undefined
   try {
     job = runner({ text, detectors: toSpecs(detectors), hasPhrase })
-    const timeout = new Promise<never>((_, reject) => {
+    const stop = new Promise<never>((_, reject) => {
       timer = setTimeout(() => reject(new Error('budget')), budgetMs)
+      onAbort = () => reject(new DOMException('aborted', 'AbortError'))
+      signal?.addEventListener('abort', onAbort, { once: true })
     })
-    return { result: await Promise.race([job.promise, timeout]), degraded: false }
-  } catch {
+    return { result: await Promise.race([job.promise, stop]), degraded: false }
+  } catch (err) {
     job?.cancel()
-    return { result: parsePaste(text, trustedOnly(detectors), hasPhrase), degraded: true }
+    if (err instanceof DOMException && err.name === 'AbortError') throw err
+    if (err instanceof Error && err.message === 'budget') overBudget.add(detectors)
+    return degrade()
   } finally {
     clearTimeout(timer)
+    if (onAbort) signal?.removeEventListener('abort', onAbort)
   }
 }

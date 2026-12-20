@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { useEffect, type ReactNode } from 'react'
 import type { TFunction } from 'i18next'
 import { X } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
@@ -25,6 +25,15 @@ function pastedText(t: TFunction, n: Pasted): string {
     .join(' ')
 }
 
+/** Contenedor fijo abajo a la derecha; región viva siempre montada: solo cambia su contenido. */
+function ToastShell({ children }: { children?: ReactNode }) {
+  return (
+    <div aria-live="polite" className="absolute bottom-s4 right-s4 z-30">
+      {children}
+    </div>
+  )
+}
+
 /**
  * Aviso de lo que se descartó, rechazó o hizo (pegar, fijar). Los errores no se cierran solos
  * (DESIGN_SYSTEM §7); los informativos sí, a los 6 s.
@@ -40,14 +49,17 @@ export function NoticeToast() {
     return () => clearTimeout(h)
   }, [n, info, dismiss])
   const pasting = useGraphStore((s) => s.pasting)
-  if (!n && pasting) {
+  if (!n) {
     return (
-      <div className="absolute bottom-s4 right-s4 z-30 max-w-sm shadow-float">
-        <Alert kind="info">{t('graph.paste.working')}</Alert>
-      </div>
+      <ToastShell>
+        {pasting && (
+          <div className="max-w-sm shadow-float">
+            <Alert kind="info">{t('graph.paste.working')}</Alert>
+          </div>
+        )}
+      </ToastShell>
     )
   }
-  if (!n) return null
   const text =
     n.code === 'rejected'
       ? n.reason && KNOWN_REASONS.includes(n.reason)
@@ -69,18 +81,20 @@ export function NoticeToast() {
                   ? t('graph.notice.collection_opened', { count: n.count })
                 : t('graph.notice.dropped')
   return (
-    <div className="absolute bottom-s4 right-s4 z-30 flex max-w-sm items-start gap-s1 shadow-float">
-      <Alert kind={n.code === 'pasted' && n.created + n.merged > 0 ? 'ok' : info ? 'info' : 'error'} className="min-w-0">
-        {text}
-      </Alert>
-      <button
-        type="button"
-        aria-label={t('graph.notice.close')}
-        onClick={dismiss}
-        className="inline-flex size-11 shrink-0 items-center justify-center rounded-md bg-panel hover:bg-panel-2 pointer-fine:size-8"
-      >
-        <X size={16} strokeWidth={1.75} aria-hidden />
-      </button>
-    </div>
+    <ToastShell>
+      <div className="flex max-w-sm items-start gap-s1 shadow-float">
+        <Alert kind={n.code === 'pasted' && n.created + n.merged > 0 ? 'ok' : info ? 'info' : 'error'} className="min-w-0">
+          {text}
+        </Alert>
+        <button
+          type="button"
+          aria-label={t('graph.notice.close')}
+          onClick={dismiss}
+          className="inline-flex size-11 shrink-0 items-center justify-center rounded-md bg-panel hover:bg-panel-2 pointer-fine:size-8"
+        >
+          <X size={16} strokeWidth={1.75} aria-hidden />
+        </button>
+      </div>
+    </ToastShell>
   )
 }

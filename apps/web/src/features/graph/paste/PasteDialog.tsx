@@ -1,4 +1,5 @@
 import { useDeferredValue, useMemo, useState } from 'react'
+import { TriangleAlert } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/ui/Button'
 import { Dialog } from '@/ui/Dialog'
@@ -29,7 +30,7 @@ export function PasteDialog({ open, onClose, center }: { open: boolean; onClose:
     onClose()
   }
   const go = () => {
-    useGraphStore.getState().pasteText(text, center())
+    void useGraphStore.getState().pasteText(text, center()).catch(() => undefined)
     close()
   }
   return (
@@ -49,7 +50,7 @@ export function PasteDialog({ open, onClose, center }: { open: boolean; onClose:
           className="w-full rounded-sm border border-line-strong bg-panel px-s2 py-s1 font-mono text-14 text-ink"
         />
         <div aria-live="polite" className="min-h-10 text-13">
-          {deferred.trim() && pending && <p className="text-ink-2">{t('graph.paste.working')}</p>}
+          {deferred.trim() && pending && <p className="text-ink-2">{t('graph.paste.analyzing')}</p>}
           {deferred.trim() && !pending && (
             <>
               <p className="font-medium">{t('graph.paste.preview', { count: r.items.length })}</p>
@@ -60,7 +61,12 @@ export function PasteDialog({ open, onClose, center }: { open: boolean; onClose:
                   </li>
                 ))}
               </ul>
-              {degraded && <p className="text-warn">{t('graph.notice.detect_skipped')}</p>}
+              {degraded && (
+                <p className="flex items-start gap-s1 text-warn">
+                  <TriangleAlert size={16} strokeWidth={1.75} className="mt-0.5 shrink-0" aria-hidden />
+                  {t('graph.notice.detect_skipped')}
+                </p>
+              )}
               {(r.ignored > 0 || r.duplicates > 0) && <p className="text-ink-2">{skippedSummary(t, r.ignored, r.duplicates)}.</p>}
             </>
           )}

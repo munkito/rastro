@@ -102,6 +102,7 @@ let noticeN = 0
 /** Altas del último pegado que aún esperan al servidor: distingue las nuevas de las fundidas con existentes. */
 let pasteWatch: { n: number; ids: Set<string>; total: number; merged: number; duplicates: number; ignored: number; degraded: boolean } | null = null
 let pasteQueue: Promise<unknown> = Promise.resolve()
+let pasteActive = 0
 let lastPinNotice = 0
 const PIN_NOTICE_MS = 2500
 
@@ -349,6 +350,8 @@ export const useGraphStore = create<GraphStore>((set, get) => {
       let r: ParseResult
       let degraded = false
       if (hasUntrusted(detectors)) {
+        // varios pegados en cola comparten el indicador: no se apaga entre uno y el siguiente
+        pasteActive++
         const busy = setTimeout(() => set({ pasting: true }), PASTE_BUSY_MS)
         // en cola: dos pegados seguidos se aplican en el orden en que se hicieron
         const run = pasteQueue.then(() => parsePasteSafe(text, detectors, hasPhrase))
@@ -359,7 +362,7 @@ export const useGraphStore = create<GraphStore>((set, get) => {
           degraded = s.degraded
         } finally {
           clearTimeout(busy)
-          set({ pasting: false })
+          if (--pasteActive === 0) set({ pasting: false })
         }
         // el grafo se cerró o pasó a solo lectura mientras se analizaba
         if (get().engine !== e || !mutating()) return null

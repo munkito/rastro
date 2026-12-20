@@ -4,7 +4,7 @@ import { useGraphStore } from '../store'
 import { FakeServer } from '../sync/fakeServer'
 import { buildDetectors, hasUntrusted, parsePaste } from './detect'
 import { DETECT_TYPES } from './detectFixtures'
-import { PASTE_BUDGET_MS, parsePasteSafe, pasteConfig, workerRunner } from './pasteSafe'
+import { PASTE_BUDGET_MS, isOverBudget, parsePasteSafe, pasteConfig, workerRunner } from './pasteSafe'
 import type { PasteJob, PasteRunner } from './pasteSafe'
 
 const HOSTILE = { ...DETECT_TYPES[0]!, id: 'acme.Evil', display_name: 'Evil', regex_detect: '^(a+)+$', detect_priority: 99 } as unknown as EntityType
@@ -85,6 +85,35 @@ describe('parsePasteSafe', () => {
   })
 })
 
+describe('parsePasteSafe: cancelar y recordar', () => {
+  it('al abortar cancela el trabajo y rechaza con AbortError', async () => {
+    const { runner, cancel } = hangingRunner()
+    pasteConfig.runner = runner
+    const ctl = new AbortController()
+    const p = parsePasteSafe('a', buildDetectors(MIXED), true, ctl.signal)
+    const caught = p.catch((e: unknown) => e)
+    ctl.abort()
+    expect(((await caught) as Error).name).toBe('AbortError')
+    expect(cancel).toHaveBeenCalledTimes(1)
+    expect(vi.getTimerCount()).toBe(0)
+  })
+
+  it('tras agotar el presupuesto con unos detectores, los siguientes pegados van directos a degradado', async () => {
+    const { runner } = hangingRunner()
+    pasteConfig.runner = runner
+    const ds = buildDetectors(MIXED)
+    const p = parsePasteSafe('a', ds, true)
+    await vi.advanceTimersByTimeAsync(PASTE_BUDGET_MS + 1)
+    await p
+    expect(isOverBudget(ds)).toBe(true)
+    const again = await parsePasteSafe('b', ds, true)
+    expect(again.degraded).toBe(true)
+    expect(runner).toHaveBeenCalledTimes(1)
+    // otros detectores (otro catálogo) vuelven a intentarlo
+    expect(isOverBudget(buildDetectors(MIXED))).toBe(false)
+  })
+})
+
 describe('pegar con detectores de paquetes (store)', () => {
   const open = async () => {
     await st().open({ transport: new FakeServer(), types: MIXED, icons: {}, readOnly: false })
@@ -141,4 +170,24 @@ describe('pegar con detectores de paquetes (store)', () => {
     await vi.advanceTimersByTimeAsync(PASTE_BUDGET_MS + 1)
     expect(await p).toBeNull()
   })
+
+  it('con dos pegados en cola, «pegando» no se apaga entre uno y otro', async () => {
+    pasteConfig.runner = (req) => ({
+      promise: new Promise((res) => setTimeout(() => res({ items: [{ value: req.text, typeId: 'rastro.Phrase' }], ignored: 0, duplicates: 0 }), 400)),
+      cancel: () => {},
+    })
+    await open()
+    const seen: boolean[] = []
+    const unsub = useGraphStore.subscribe((s) => seen.push(s.pasting))
+    const a = st().pasteText('uno', { x: 0, y: 0 })
+    const b = st().pasteText('dos', { x: 0, y: 0 })
+    await vi.advanceTimersByTimeAsync(2000)
+    await Promise.all([a, b])
+    unsub()
+    // se enciende una vez y se apaga una vez, al terminar los dos
+    const changes = seen.filter((v, i) => v !== (i ? seen[i - 1] : false))
+    expect(changes).toEqual([true, false])
+    expect(st().pasting).toBe(false)
+  })
 })
+

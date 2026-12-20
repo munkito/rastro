@@ -110,7 +110,8 @@ export function useGraphShortcuts(root: RefObject<HTMLElement | null>, actions: 
       const text = e.clipboardData?.getData('text/plain') ?? ''
       if (!text.trim()) return
       e.preventDefault()
-      useGraphStore.getState().pasteText(text, ref.current.api()?.center() ?? { x: 0, y: 0 })
+      // un fallo del análisis no debe quedar sin recoger: no se crea nada
+      void useGraphStore.getState().pasteText(text, ref.current.api()?.center() ?? { x: 0, y: 0 }).catch(() => undefined)
     }
     document.addEventListener('keydown', onKey)
     document.addEventListener('paste', onPaste)

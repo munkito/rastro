@@ -141,3 +141,21 @@ def test_f6sec_f39_el_worker_no_guarda_resultados_de_arq() -> None:
     assert WorkerSettings.keep_result == 0
     names = {getattr(f, "name", getattr(f, "__name__", "")) for f in WorkerSettings.functions}
     assert "run_transform" in names
+
+
+async def test_f6sec_quitar_de_la_cola_si_redis_falla_no_rompe_la_peticion() -> None:
+    """La BD ya está confirmada cuando se limpia Redis: si Redis falla se registra y se sigue; el
+    worker descarta luego los jobs sin fila en la BD."""
+    import uuid as _uuid
+
+    from redis.exceptions import ConnectionError as RedisConnectionError
+
+    from rastro_api.core.transforms import queue as q
+
+    class Broken:
+        default_queue_name = "arq:queue"
+
+        def pipeline(self, **kw: object) -> object:
+            raise RedisConnectionError("redis caído")
+
+    await q.remove(Broken(), [_uuid.uuid4()])  # type: ignore[arg-type]

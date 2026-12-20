@@ -10,6 +10,9 @@ from typing import Any
 
 from arq.connections import ArqRedis, RedisSettings, create_pool
 from arq.constants import job_key_prefix, retry_key_prefix
+from redis.exceptions import RedisError
+
+from rastro_api.logging_setup import log
 
 JOB_FUNCTION = "run_transform"
 
@@ -46,14 +49,19 @@ async def remove(pool: ArqRedis, job_ids: Iterable[uuid.UUID]) -> None:
     sin ficha, el worker lo descarta. Como la API cuenta en la BD el tope de jobs pendientes, lo
     que se cancela o se borra de la BD debe salir también de Redis: si no, el tope se evade."""
     ids = [f"tj:{j}" for j in job_ids]
-    for start in range(0, len(ids), REMOVE_CHUNK):
-        chunk = ids[start : start + REMOVE_CHUNK]
-        async with pool.pipeline(transaction=False) as pipe:
-            pipe.zrem(pool.default_queue_name, *chunk)
-            pipe.delete(
-                *[job_key_prefix + i for i in chunk], *[retry_key_prefix + i for i in chunk]
-            )
-            await pipe.execute()
+    try:
+        for start in range(0, len(ids), REMOVE_CHUNK):
+            chunk = ids[start : start + REMOVE_CHUNK]
+            async with pool.pipeline(transaction=False) as pipe:
+                pipe.zrem(pool.default_queue_name, *chunk)
+                pipe.delete(
+                    *[job_key_prefix + i for i in chunk], *[retry_key_prefix + i for i in chunk]
+                )
+                await pipe.execute()
+    except (RedisError, OSError) as exc:
+        # La BD ya está confirmada: no se convierte en un 500. Lo que quede en la cola, el worker
+        # lo descarta al tomarlo (el job ya no está en la BD o no está «queued»).
+        log.warning("queue.remove_failed", jobs=len(ids), error=type(exc).__name__)
 
 
 def channel(run_id: uuid.UUID | str) -> str:

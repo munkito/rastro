@@ -15,6 +15,7 @@ from redis.asyncio import Redis
 from sqlalchemy import update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from rastro_api.core.cases.access import READ_ONLY_GLOBAL, WRITE_CASE_ROLES, member_role
 from rastro_api.core.catalog.generation import CatalogChanged
 from rastro_api.core.graph.ops import InvalidOps, QuotaExceeded
 from rastro_api.core.packages.runtime import refresh_ctx
@@ -201,6 +202,17 @@ async def _apply_current(
     return await apply_results(db, results=kept, catalog=catalog, **kw), len(kept)
 
 
+async def still_allowed(db: AsyncSession, user: User | None, case: Case | None) -> bool:
+    """El autor del run puede seguir escribiendo en el caso al empezar el job: entre encolar y
+    ejecutar pudo desactivarse, perder el rol o salir del caso (pista del escaneo F6)."""
+    if user is None or case is None or user.disabled:
+        return False
+    if user.role == "admin":
+        return True
+    role = await member_role(db, case.id, user.id)
+    return user.role not in READ_ONLY_GLOBAL and role in WRITE_CASE_ROLES
+
+
 async def run_transform(ctx: dict[str, Any], job_id: str) -> str:
     """Punto de entrada de arq. Devuelve el estado final del job."""
     redis: Redis = ctx["redis"]
@@ -234,6 +246,8 @@ async def run_transform(ctx: dict[str, Any], job_id: str) -> str:
         case = await db.get(Case, run.case_id)
         user = await db.get(User, run.created_by)
         try:
+            if not await still_allowed(db, user, case):
+                raise JobFailed("el usuario ya no tiene acceso de escritura al caso")
             if spec is None or run.transform_id not in await registry.enabled_ids(db):
                 raise JobFailed("el transform ya no está instalado o está desactivado")
             if entity is None or entity.graph_id != run.graph_id:

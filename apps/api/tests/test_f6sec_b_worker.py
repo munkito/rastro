@@ -113,3 +113,57 @@ async def test_f6sec_f23_client_is_built_without_allow_for_local_transforms(
     st = {**ctx(reg), "allow": PRIVATE}
     assert await run_transform(st, run["jobs"][0]["id"]) == "done"
     assert seen == [()]
+
+
+async def _set_root(**values: Any) -> None:
+    from sqlalchemy import update
+    from sqlalchemy.ext.asyncio import AsyncSession
+
+    from rastro_api.db.base import get_engine
+    from rastro_api.db.models import User
+
+    async with AsyncSession(get_engine()) as db:
+        await db.execute(update(User).where(User.username == "root").values(**values))
+        await db.commit()
+
+
+async def test_f6sec_lead_job_de_usuario_desactivado_no_se_ejecuta(
+    admin: Client, reg: TransformRegistry, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Pista sin seguimiento del escaneo F6 (execute.py:230): al empezar el job se vuelve a
+    comprobar el acceso; un usuario desactivado mientras el job esperaba no gasta red ni escribe."""
+    called: list[Any] = []
+
+    async def func(entity: Any, c: Any) -> list[Any]:
+        called.append(entity)
+        return []
+
+    swap(reg, "demo.x.any", func)
+    _, run = await launch(admin, "demo.x.any", ("rastro.Unknown", "x"))
+    await _set_root(disabled=True)
+    try:
+        assert await run_transform(ctx(reg), run["jobs"][0]["id"]) == "error"
+    finally:
+        await _set_root(disabled=False)
+    assert called == []
+    got = (await admin.get(f"/api/runs/{run['id']}")).json()
+    assert "acceso" in got["jobs"][0]["error"]
+
+
+async def test_f6sec_lead_job_sin_permiso_de_escritura_no_se_ejecuta(
+    admin: Client, reg: TransformRegistry, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    called: list[Any] = []
+
+    async def func(entity: Any, c: Any) -> list[Any]:
+        called.append(entity)
+        return []
+
+    swap(reg, "demo.x.any", func)
+    _, run = await launch(admin, "demo.x.any", ("rastro.Unknown", "x"))
+    await _set_root(role="viewer")  # rol global de solo lectura
+    try:
+        assert await run_transform(ctx(reg), run["jobs"][0]["id"]) == "error"
+    finally:
+        await _set_root(role="admin")
+    assert called == []

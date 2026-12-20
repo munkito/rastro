@@ -5,6 +5,7 @@ primero las entidades (la fusión del servidor une las repetidas), luego los enl
 reales, después la procedencia y las evidencias. Quien llama confirma o deshace.
 """
 
+import asyncio
 import gzip
 import uuid
 from collections.abc import Awaitable, Callable
@@ -58,6 +59,14 @@ def _relink_evidence(built: Built, kept: dict[str, uuid.UUID]) -> None:
             rec["raw_response_ref"] = f"evidence:{kept[sha]}" if sha in kept else None
 
 
+async def compress_evidences(evidences: dict[str, bytes]) -> dict[str, bytes]:
+    """Comprime las evidencias en un hilo: un `.rastro` puede traer hasta 200 MiB y gzip bloquearía
+    el bucle de eventos del worker, que comparten todos los jobs (pista del escaneo F6)."""
+    return await asyncio.to_thread(
+        lambda: {sha: gzip.compress(b, 6) for sha, b in evidences.items()}
+    )
+
+
 async def apply_import(
     db: AsyncSession,
     *,
@@ -74,7 +83,7 @@ async def apply_import(
     out = Outcome()
     kept: dict[str, uuid.UUID] = {}
     if evidences and keep_evidence:
-        for sha, body in evidences.items():
+        for sha, body_gz in (await compress_evidences(evidences)).items():
             kept[sha] = eid = uuid.uuid4()
             db.add(
                 Evidence(
@@ -83,7 +92,7 @@ async def apply_import(
                     run_id=job_id,
                     sha256=sha,
                     url=f"import:{filename}"[:2000],
-                    body_gz=gzip.compress(body),
+                    body_gz=body_gz,
                 )
             )
         out.evidences_kept = len(kept)

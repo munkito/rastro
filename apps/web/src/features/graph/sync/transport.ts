@@ -46,9 +46,27 @@ export function prefetchState(graphId: string): () => void {
   }
 }
 
+/**
+ * Esperas antes de reintentar un `GET /state` que el servidor rechaza por ocupado (429 `state_busy`:
+ * un estado a la vez por usuario, auditoría F6 · F35), p. ej. al abrir el grafo en dos pestañas.
+ */
+export const STATE_RETRY_MS = [1_000, 2_000, 4_000] as const
+
+const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms))
+
 /** El estado en filas (`format=columns`): la mitad de JSON que generar, enviar y leer (F1.md §2). */
-const fetchState = (graphId: string) =>
-  api<ColumnsState>(`/graphs/${graphId}/state`, { query: { format: 'columns' } }).then(fromColumns)
+async function fetchState(graphId: string): Promise<GraphState> {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      const cols = await api<ColumnsState>(`/graphs/${graphId}/state`, { query: { format: 'columns' } })
+      return fromColumns(cols)
+    } catch (e) {
+      const busy = e instanceof ApiError && e.status === 429 && e.code === 'state_busy'
+      if (!busy || attempt >= STATE_RETRY_MS.length) throw e
+      await sleep(STATE_RETRY_MS[attempt] ?? 0)
+    }
+  }
+}
 
 function takeEarly(graphId: string): Promise<GraphState> | null {
   const e = early.get(graphId)

@@ -6,6 +6,7 @@ import json
 import math
 import zipfile
 import zlib
+from collections.abc import Iterator
 from typing import Any
 
 from rastro_sdk.safe_io import FormatError
@@ -104,3 +105,22 @@ def json_container(text: str) -> Any:
         if isinstance(val, dict | list):
             return val
     return text
+
+
+def local_name(tag: Any) -> str:
+    return tag.rsplit("}", 1)[-1] if isinstance(tag, str) else ""
+
+
+def bounded_iter(
+    root: Any, depth: int = 6, stop: tuple[str, ...] = ("node", "edge", "graph")
+) -> Iterator[Any]:
+    """Descendientes de `root` hasta `depth` niveles, sin entrar en nodos, enlaces ni grafos
+    anidados: cada elemento lo recorre como mucho `depth` ancestros, así que leer todos los nodos
+    de un fichero cuesta lo mismo que leerlos una vez (un `iter()` completo por nodo es
+    cuadrático con nodos anidados; hallazgo F5 de la auditoría)."""
+    stack = [(child, 1) for child in reversed(list(root))]
+    while stack:
+        el, level = stack.pop()
+        yield el
+        if level < depth and local_name(el.tag) not in stop:
+            stack.extend((c, level + 1) for c in reversed(list(el)))

@@ -15,6 +15,7 @@ from typing import Any
 
 from pydantic import ValidationError
 
+from rastro_api.core.graph.model import MAX_PROPERTIES
 from rastro_api.core.graph.schemas import EntitySet, NewEntity, NewLink
 from rastro_api.core.graph.typeinfo import CatalogLike, type_info
 from rastro_api.core.graph.validate import Problem, check_properties, check_value
@@ -25,6 +26,12 @@ UNKNOWN = "rastro.Unknown"
 ORIGIN_PROP = "tipo_origen"
 GRID_STEP = 140.0
 MAX_SKIPPED_LISTED = 100
+# Propiedades que se aceptan en bruto por entidad o enlace, antes de sanear (las vacías se
+# descartan después, así que el tope es holgado: 10 veces el de después). Una tabla de 1000
+# columnas sigue entrando; un `properties` con millones de claves se salta sin tocarlo (F8).
+MAX_RAW_PROPERTIES = 10 * MAX_PROPERTIES
+# La procedencia que declara el fichero no es del servidor: va con esta marca (F48).
+IMPORTED_PREFIX = "Declarado en el fichero importado: "
 _BAD_CHARS = re.compile(r"[^a-z0-9_]+")
 
 
@@ -53,25 +60,39 @@ class Built:
             self.skipped.append({"row": row, "reason": reason, **detail})
 
 
-def prop_name(raw: str, taken: set[str]) -> str:
-    """Un nombre válido de propiedad (`[a-z][a-z0-9_]{0,63}`) que no choca con los ya usados."""
+class TooManyProperties(Exception):
+    pass
+
+
+def prop_name(raw: str, taken: set[str], counters: dict[str, int] | None = None) -> str:
+    """Un nombre válido de propiedad (`[a-z][a-z0-9_]{0,63}`) que no choca con los ya usados.
+    `counters` recuerda el siguiente sufijo de cada nombre base: con muchas colisiones el coste
+    total sigue siendo lineal."""
     base = _BAD_CHARS.sub("_", raw.strip().lower()).strip("_") or "propiedad"
     if not base[0].isalpha():
         base = "p_" + base
     base = base[:64]
-    name, n = base, 2
+    name, n = base, counters.get(base, 2) if counters is not None else 2
     while name in taken:
         suffix = f"_{n}"
         name, n = base[: 64 - len(suffix)] + suffix, n + 1
+    if counters is not None:
+        counters[base] = n
     return name
 
 
 def _properties(raw: dict[str, Any]) -> dict[str, Any]:
+    if len(raw) > MAX_RAW_PROPERTIES:
+        raise TooManyProperties
     out: dict[str, Any] = {}
+    taken: set[str] = set()  # un solo conjunto que crece: copiarlo por clave era cuadrático
+    counters: dict[str, int] = {}
     for k, v in raw.items():
         if v is None or (isinstance(v, str) and not v.strip()):
             continue
-        out[prop_name(str(k), set(out))] = v
+        name = prop_name(str(k), taken, counters)
+        taken.add(name)
+        out[name] = v
     return out
 
 
@@ -81,8 +102,13 @@ def _first_error(exc: ValidationError) -> str:
     return f"{where}: {err['msg']}" if where else str(err["msg"])
 
 
-def _renew(records: list[dict[str, Any]], built: Built) -> list[dict[str, Any]]:
-    """La procedencia que trae el fichero, con ids nuevos (los originales pueden existir ya)."""
+def _renew(
+    records: list[dict[str, Any]], record: dict[str, Any], built: Built
+) -> list[dict[str, Any]]:
+    """La procedencia que trae el fichero, como lo que es: algo que el fichero declara. Se
+    guarda con el actor, la fecha y el hash de ESTA importación (quien subió el fichero); lo que
+    el fichero dice va aparte, en `parameters.declared_in_file`, y el nombre de la fuente lleva
+    la marca. Nunca como un registro que el servidor hubiera escrito (F48)."""
     out = []
     for rec in records:
         clean = clean_record(rec) if isinstance(rec, dict) else None
@@ -91,7 +117,27 @@ def _renew(records: list[dict[str, Any]], built: Built) -> list[dict[str, Any]]:
                 "Se ha descartado un registro de procedencia incompleto o no válido"
             )
             continue
-        out.append({**clean, "id": str(uuid.uuid4())})
+        declared = {
+            k: clean[k]
+            for k in (
+                "transform_id",
+                "transform_version",
+                "executed_by",
+                "executed_at",
+                "source_name",
+                "source_url",
+                "raw_response_sha256",
+                "parameters",
+            )
+        }
+        out.append(
+            {
+                **record,
+                "id": str(uuid.uuid4()),
+                "source_name": (IMPORTED_PREFIX + clean["source_name"])[:200],
+                "parameters": {**record.get("parameters", {}), "declared_in_file": declared},
+            }
+        )
     return out
 
 
@@ -102,7 +148,15 @@ def _with_record(base: dict[str, Any]) -> dict[str, Any]:
 def _entity(
     e: ParsedEntity, tmp: str, catalog: CatalogLike, record: dict[str, Any], built: Built
 ) -> dict[str, Any] | None:
-    type_id, props = e.type_id, _properties(e.properties)
+    try:
+        type_id, props = e.type_id, _properties(e.properties)
+    except TooManyProperties:
+        built.skip(
+            e.row,
+            f"{e.value[:80]!r}: demasiadas propiedades",
+            code="too_many_properties",
+        )
+        return None
     px, py = e.x if e.x is not None else math.nan, e.y if e.y is not None else math.nan
     placed = math.isfinite(px) and math.isfinite(py)
     if type_info(catalog, type_id) is None:
@@ -155,7 +209,7 @@ def _entity(
         "weight": e.weight,
         "bookmark": e.bookmark,
         "pinned": e.pinned,
-        "_provenance": [*_renew(e.provenance, built), _with_record(record)],
+        "_provenance": [*_renew(e.provenance, record, built), _with_record(record)],
     }
     if placed:
         item["x"], item["y"] = px, py
@@ -174,7 +228,11 @@ def _link(
         built.skip(None, f"Enlace {n + 1}: falta uno de sus extremos")
         return None
     tmp = f"l{n}"
-    props = _properties(lk.properties)
+    try:
+        props = _properties(lk.properties)
+    except TooManyProperties:
+        built.skip(None, f"Enlace {n + 1}: demasiadas propiedades", code="too_many_properties")
+        return None
     try:
         NewLink(
             tmp_id=tmp,
@@ -201,7 +259,7 @@ def _link(
         "properties": props,
         "_count": max(1, min(int(lk.count), 1_000_000_000)),
         "_manual": bool(lk.manual),
-        "_provenance": [*_renew(lk.provenance, built), _with_record(record)],
+        "_provenance": [*_renew(lk.provenance, record, built), _with_record(record)],
     }
     if lk.color:
         item["color"] = lk.color

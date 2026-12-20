@@ -179,7 +179,9 @@ def test_procedencia_original_con_ids_nuevos_y_la_incompleta_se_descarta() -> No
     e = ParsedEntity("a", "rastro.Phrase", "v", provenance=[orig, {"id": "x"}])
     out = run(ParsedGraph(entities=[e]))
     provs = out.entities[0]["_provenance"]
-    assert [p["transform_id"] for p in provs] == ["core.dns.x", "import.core.table"]
+    # lo que declara el fichero se conserva, pero marcado (F6 · F48)
+    assert [p["transform_id"] for p in provs] == ["import.core.table"] * 2
+    assert provs[0]["parameters"]["declared_in_file"]["transform_id"] == "core.dns.x"
     assert provs[0]["id"] != orig["id"]
     assert any("incompleto" in w for w in out.warnings)
 

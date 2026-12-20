@@ -100,6 +100,17 @@ había y con las etiquetas separadas; sus movimientos no entran en deshacer, mod
 apila en deshacer la inversa de las operaciones que ocupó. Un `.rastro` limita `manifest.json` (8 MiB) y `graph.json` (64 MiB) antes de leerlos y deduplica las referencias de procedencia (100 por objeto, 100.000 por importación); las evidencias comparten el presupuesto único del ZIP (200 MiB; pendiente en F8 bajarlo a lo que cabe en el worker). Exige base jurídica
 válida en el caso, como un transform. Contrato en `docs/api/F4a.md`; decisiones en ADR 0010 y 0011.
 
+
+**Topes de la importación (auditoría F6 · lote a; «Decidido por Claude; revisable»).**
+- **ZIP** (`safe_guard`, `safe_io.open_zip`): antes de que `zipfile` cree un `ZipInfo` por registro se lee el EOCD (y el ZIP64) y se rechaza si declara más de `zip_max_files` entradas o un directorio central de más de `zip_max_files` KiB (`zip_too_many`). Solo se admiten los métodos STORED y DEFLATED (`zip_method`): BZIP2 y LZMA se expanden sin tope por lectura.
+- **XML** (`parse_xml`, partes de XLSX, vista previa de `.mtgx`): se mide antes de construir nada el número de marcas `<` (1.000.000), el de `=` como cota de atributos (2.000.000) y los `=` entre dos `<` seguidos, es decir, por etiqueta (10.000); `xml_too_big`. En XLSX, las hojas (que openpyxl lee en streaming) admiten 12 millones de marcas pero no más de 16.384 celdas por fila (`too_many_columns`) ni 1.048.576 filas; el resto de partes (cadenas compartidas, estilos), el tope normal.
+- **CSV**: una línea con más de `max_columns × 100` separadores se rechaza antes de que `csv` cree su lista de campos.
+- **GraphML y `.mtgx`**: los datos de cada nodo se leen con un recorrido acotado (6 niveles, sin entrar en nodos, enlaces ni grafos anidados), así que el coste es lineal aunque se aniden nodos.
+- **Saneado de propiedades** (`build`): más de 1.000 claves en bruto por entidad o enlace se salta (`too_many_properties`) sin sanear; el saneado es lineal (un solo conjunto de nombres y un contador por nombre base) y `build` corre en un hilo, no en el bucle de eventos del worker.
+- **Reparto entre usuarios** (`core/imports/limits.py`, 429 `import_busy`): una vista previa viva por usuario (cuenta el hilo que ya dio `preview_timeout` y sigue vivo), 2 subidas a la vez por usuario, presupuesto de bytes en vuelo de 2 × `RASTRO_IMPORT_MAX_BYTES` (se reserva el `Content-Length`, o el tope entero si no viene) y 3 importaciones sin terminar (`awaiting_mapping`) por usuario, comprobadas bajo el bloqueo de su fila. Los contadores son del proceso de la API.
+- **Worker**: el hueco de importación no se libera hasta que el hilo de análisis acaba de verdad, y con `MAX_PARALLEL` hilos vivos no se arranca otro (se aplaza). No se mata el hilo: se acota cuántos pueden quedar.
+- **Procedencia importada**: lo que trae un `.rastro` se conserva pero no como registro del servidor. Cada registro entra con el actor, la fecha, el transform y el hash de la importación (quien subió el fichero), con `source_name` precedido de «Declarado en el fichero importado: » y lo que dice el fichero en `parameters.declared_in_file` (texto, nunca resuelto a un usuario local).
+
 ### 2.9 Imagen e informes (F4b)
 
 **Imagen.** La dibuja el navegador (`features/imageexport/`): `collect.ts` lee de sigma lo visible (lo oculto,

@@ -26,10 +26,16 @@ from rastro_api.core.graph.read import StateFormat, state_json
 from rastro_api.core.graph.schemas import MAX_VERSION, OpsIn
 from rastro_api.core.jsonlimits import TOO_DEEP_DETAIL
 from rastro_api.core.packages.runtime import refresh_state
+from rastro_api.core.slots import UserSlots
 from rastro_api.schemas import _has_nul
 
 router = APIRouter(tags=["graph"])
 JSON = "application/json"
+# `/state` guarda hasta STATE_MAX_BYTES (128 MiB) por petición en memoria: dos huecos para todo el
+# proceso (256 MiB de 512) y uno por usuario; sin hueco tras STATE_WAIT s, 429 `state_busy` (F35).
+# Decidido por Claude; revisable.
+STATE_SLOTS = UserSlots(2, 1)
+STATE_WAIT = 3.0
 
 
 @router.get("/api/graphs/{graph_id}/state")
@@ -40,7 +46,13 @@ async def get_state(
     format: Annotated[StateFormat, Query()] = "objects",
 ) -> Response:
     graph, _ = await load_graph(db, user, graph_id)
-    body = await state_json(db, graph.id, format)
+    slots, uid = STATE_SLOTS, user.id
+    if not await slots.acquire(uid, STATE_WAIT):
+        return JSONResponse({"detail": "state_busy"}, status_code=429)
+    try:
+        body = await state_json(db, graph.id, format)
+    finally:
+        slots.release(uid)
     if body is None:
         raise HTTPException(404, "not_found")
     return Response(body, media_type=JSON)

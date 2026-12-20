@@ -2,7 +2,7 @@
 
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from pydantic import ValidationError
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
@@ -10,6 +10,8 @@ from sqlalchemy.exc import IntegrityError
 from rastro_api.core.audit.log import record
 from rastro_api.core.auth.deps import DB, CurrentUser, require_roles
 from rastro_api.core.cases.access import ensure_can_write, ensure_owner, load_case, parse_id
+from rastro_api.core.transforms import queue
+from rastro_api.core.transforms.runs import queued_job_ids
 from rastro_api.db.models import Case, CaseMember, Graph, User
 from rastro_api.schemas import CaseFields, CaseOut, MemberIn, MemberOut
 
@@ -102,7 +104,9 @@ async def update_case(case_id: str, patch: dict[str, object], user: CurrentUser,
 
 
 @router.delete("/{case_id}", status_code=204)
-async def delete_case(case_id: str, confirm: str, user: CurrentUser, db: DB) -> None:
+async def delete_case(
+    case_id: str, confirm: str, request: Request, user: CurrentUser, db: DB
+) -> None:
     case, role = await load_case(db, user, case_id)
     ensure_owner(user, role)
     if confirm != case.name:
@@ -115,9 +119,11 @@ async def delete_case(case_id: str, confirm: str, user: CurrentUser, db: DB) -> 
     still = await db.scalar(select(Case.id).where(Case.id == case.id).with_for_update())
     if still is None:  # otro borrado concurrente llegó antes
         raise HTTPException(404, "not_found")
+    queued = await queued_job_ids(db, case_id=case.id)  # F24: salen también de la cola de arq
     record(db, actor=user.username, action="case.deleted", case_id=case.id, target=case.name)
     await db.delete(case)
     await db.commit()
+    await queue.remove(request.app.state.arq, queued)
 
 
 @router.get("/{case_id}/members", response_model=list[MemberOut])

@@ -6,6 +6,7 @@ que va dentro de la operación (`_provenance`, campo que la API no acepta de los
 tabla `provenance`, en la misma transacción. Quien llama confirma la transacción.
 """
 
+import asyncio
 import gzip
 import math
 import uuid
@@ -14,7 +15,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any
 
-from sqlalchemy import insert, select
+from sqlalchemy import func, insert, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from rastro_api.core.graph.model import MAX_ITEMS_PER_OP, parse_ts, ts
@@ -29,6 +30,9 @@ RING = 12  # resultados por anillo alrededor de la entrada
 RADIUS = 220.0
 RING_STEP = 160.0
 MIN_GAP = 110.0  # distancia mínima entre un resultado y cualquier otra entidad
+# Entidades vecinas que se tienen en cuenta al colocar los resultados (las más cercanas a la
+# entrada): un grafo de 100.000 entidades amontonadas no vuelve el cálculo caro (F27).
+MAX_NEAR_ENTITIES = 5000
 OP_NS = uuid.UUID("5b0c9f1e-6a43-4a57-9d7e-3f1f0e2a7c11")
 
 
@@ -63,22 +67,46 @@ def fan_positions(
     Un hueco a menos de `MIN_GAP` de una entidad existente o de otro resultado se salta; si el
     anillo se llena, sigue en el siguiente. Sin nada alrededor, los n primeros huecos se reparten
     por igual en el anillo (como antes).
+
+    Lo ocupado va en una rejilla de celdas de `MIN_GAP`: cada hueco solo mira las 9 celdas de
+    alrededor, no todo lo ocupado (antes era cuadrático: auditoría F6, F14 y F27).
     """
-    taken = list(occupied)
+    cells: dict[tuple[int, int], list[tuple[float, float]]] = {}
+    count_taken = 0
+
+    def cell(p: tuple[float, float]) -> tuple[int, int]:
+        return math.floor(p[0] / MIN_GAP), math.floor(p[1] / MIN_GAP)
+
+    def add(p: tuple[float, float]) -> None:
+        nonlocal count_taken
+        cells.setdefault(cell(p), []).append(p)
+        count_taken += 1
+
+    def free(p: tuple[float, float]) -> bool:
+        cx, cy = cell(p)
+        return all(
+            math.dist(p, t) >= MIN_GAP
+            for dx in (-1, 0, 1)
+            for dy in (-1, 0, 1)
+            for t in cells.get((cx + dx, cy + dy), ())
+        )
+
+    for p in occupied:
+        add(p)
     out: list[tuple[float, float]] = []
     ring = 0
     while len(out) < n:
         left = n - len(out)
-        count = RING if taken else min(RING, left)
+        count = RING if count_taken else min(RING, left)
         r = RADIUS + ring * RING_STEP
         for k in range(count):
             if len(out) == n:
                 break
             angle = 2 * math.pi * k / count - math.pi / 2
             p = (x + r * math.cos(angle), y + r * math.sin(angle))
-            if all(math.dist(p, t) >= MIN_GAP for t in taken):
+            if free(p):
                 out.append(p)
-                taken.append(p)
+                add(p)
         ring += 1
     return out
 
@@ -141,14 +169,20 @@ async def apply_results(
     reach = RADIUS + RING_STEP * (len(results) // RING + 2) + MIN_GAP
     near = (
         await db.execute(
-            select(Entity.x, Entity.y).where(
+            select(Entity.x, Entity.y)
+            .where(
                 Entity.graph_id == info.graph_id,
                 Entity.x.between(x0 - reach, x0 + reach),
                 Entity.y.between(y0 - reach, y0 + reach),
             )
+            .order_by(func.power(Entity.x - x0, 2) + func.power(Entity.y - y0, 2))
+            .limit(MAX_NEAR_ENTITIES)
         )
     ).all()
-    pos = fan_positions(x0, y0, len(results), occupied=[(float(a), float(b)) for a, b in near])
+    # fuera del bucle de eventos: el worker comparte el bucle con todos los jobs (F14)
+    pos = await asyncio.to_thread(
+        fan_positions, x0, y0, len(results), [(float(a), float(b)) for a, b in near]
+    )
     ents, links, records = [], [], []
     for i, r in enumerate(results):
         er = _record(spec, info, input_id, last, now, evidence_id)

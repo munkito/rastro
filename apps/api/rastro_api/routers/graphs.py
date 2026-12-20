@@ -2,13 +2,15 @@
 
 from typing import Annotated
 
-from fastapi import APIRouter, HTTPException, Query
+from fastapi import APIRouter, HTTPException, Query, Request
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 
 from rastro_api.core.audit.log import record
 from rastro_api.core.auth.deps import DB, CurrentUser
 from rastro_api.core.cases.access import ensure_can_write, load_case, parse_id
+from rastro_api.core.transforms import queue
+from rastro_api.core.transforms.runs import queued_job_ids
 from rastro_api.db.models import Graph
 from rastro_api.schemas import GraphIn, GraphOut
 
@@ -84,11 +86,13 @@ async def rename_graph(graph_id: str, body: GraphIn, user: CurrentUser, db: DB) 
 
 
 @router.delete("/api/graphs/{graph_id}", status_code=204)
-async def delete_graph(graph_id: str, user: CurrentUser, db: DB) -> None:
+async def delete_graph(graph_id: str, request: Request, user: CurrentUser, db: DB) -> None:
     graph, role = await _load_graph(db, user, graph_id)
     ensure_can_write(user, role)
+    queued = await queued_job_ids(db, graph_id=graph.id)  # F24: salen también de la cola de arq
     record(
         db, actor=user.username, action="graph.deleted", case_id=graph.case_id, target=graph.name
     )
     await db.delete(graph)
     await db.commit()
+    await queue.remove(request.app.state.arq, queued)

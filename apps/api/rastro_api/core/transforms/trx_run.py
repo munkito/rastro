@@ -8,6 +8,7 @@ o un mensaje de excepción TRX hace fallar el job. El token (opcional en TRX) so
 cabecera `Authorization` y se tacha de todo lo que sale de aquí.
 """
 
+import asyncio
 from typing import Any
 from urllib.parse import quote
 
@@ -51,11 +52,11 @@ def request_body(entity: InEntity, settings: dict[str, Any], limit: int) -> byte
     )
 
 
-def _status_error(response: httpx.Response) -> str:
+async def _status_error(response: httpx.Response) -> str:
     if response.status_code in (401, 403):
         return TOKEN_REJECTED
     try:
-        parse_response(response.content)
+        await asyncio.to_thread(parse_response, response.content)
     except TrxServerError as exc:
         return str(exc)
     except TrxError:
@@ -96,11 +97,12 @@ def make_trx_runner(
         if len(response.content) > MAX_RESPONSE_BYTES:
             raise RemoteError(TOO_LARGE)
         if response.status_code >= 400:
-            raise RemoteError(redact_token(_status_error(response), token)[:MAX_ERROR_CHARS])
+            raise RemoteError(redact_token(await _status_error(response), token)[:MAX_ERROR_CHARS])
         if response.status_code != 200:
             raise RemoteError(f"respuesta inesperada del servidor TRX ({response.status_code})")
         try:
-            parsed = parse_response(response.content)
+            # fuera del bucle de eventos: un XML grande no para a los demás jobs (F44)
+            parsed = await asyncio.to_thread(parse_response, response.content)
         except TrxError as exc:
             raise RemoteError(redact_token(str(exc), token)[:MAX_ERROR_CHARS]) from None
         ctx.raw(response.content, url)

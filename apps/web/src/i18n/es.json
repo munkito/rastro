@@ -236,7 +236,8 @@
         "delete_title": "Borrar clave de API",
         "delete_confirm": "Vas a borrar la clave de la fuente {{source}}. Los transforms que la usen dejarán de funcionar hasta que se añada otra.",
         "delete_action": "Borrar clave"
-      }
+      },
+      "remote_group": "Servidor remoto {{name}}"
     }
   },
   "account": {
@@ -352,7 +353,9 @@
       "entity_not_found": "Alguna entidad ya no está en el grafo. Vuelve a seleccionarlas.",
       "generic": "No se pudo lanzar. Vuelve a intentarlo."
     },
-    "shortcut": "Menú de transforms de la selección"
+    "shortcut": "Menú de transforms de la selección",
+    "remote_chip": "remoto",
+    "remote_label": "Remoto: servidor {{server}}"
   },
   "graph": {
     "property": {
@@ -1082,5 +1085,177 @@
     "e_image": "La imagen del grafo no es válida. Prueba sin imagen.",
     "e_timeout": "El informe tarda demasiado. Prueba con una selección más pequeña.",
     "e_failed": "No se pudo generar el informe."
+  },
+  "remote": {
+    "nav": "Extensiones",
+    "page_title": "Extensiones",
+    "tabs": "Secciones de extensiones",
+    "tab_servers": "Servidores remotos",
+    "tab_packages": "Paquetes",
+    "title": "Servidores remotos",
+    "intro": "Un servidor remoto ejecuta transforms fuera de Rastro. Sus transforms salen como remote.<nombre>.<id> y se activan en Transforms. El token se guarda cifrado y no se vuelve a mostrar.",
+    "add": "Añadir servidor",
+    "empty": "Todavía no hay servidores remotos.",
+    "cancel": "Cancelar",
+    "close": "Cerrar",
+    "switch": "Activar el servidor {{name}}",
+    "token_yes": "Con token",
+    "token_no": "Sin token",
+    "read_at": "Leído el {{when}}",
+    "never_read": "Sin leer todavía",
+    "problems_one": "{{count}} aviso de la última lectura",
+    "problems_other": "{{count}} avisos de la última lectura",
+    "from_package": "Del paquete {{id}}",
+    "col": {
+      "name": "Nombre",
+      "url": "URL",
+      "enabled": "Activo",
+      "token": "Token",
+      "transforms": "Transforms",
+      "manifest": "Manifiesto",
+      "actions": "Acciones"
+    },
+    "kind": {
+      "rastro": "Rastro",
+      "trx": "TRX"
+    },
+    "action": {
+      "manifest": "Leer manifiesto",
+      "test": "Probar",
+      "trx": "Transforms TRX",
+      "edit": "Editar",
+      "delete": "Borrar"
+    },
+    "form": {
+      "create_title": "Añadir servidor remoto",
+      "edit_title": "Editar servidor remoto",
+      "name": "Nombre",
+      "name_hint": "Solo minúsculas, cifras y «_» (hasta 32). Sus transforms se llamarán remote.<nombre>.<id>.",
+      "name_invalid": "Usa solo minúsculas, cifras y «_», de 1 a 32 caracteres.",
+      "kind": "Tipo",
+      "kind_hint": "Rastro lee su manifiesto; TRX usa una lista de transforms que escribes tú.",
+      "url": "URL",
+      "url_hint": "http o https, sin usuario, contraseña, consulta ni fragmento. Puede llevar ruta.",
+      "url_required": "Escribe la URL del servidor.",
+      "url_invalid": "La URL debe ser http o https con servidor, y sin usuario, contraseña, consulta ni fragmento.",
+      "token": "Token",
+      "token_hint": "De 16 a 4.096 caracteres, sin espacios. Se guarda cifrado y no se vuelve a mostrar.",
+      "token_optional": "Opcional en TRX. Sin token no se envía la cabecera Authorization. No se vuelve a mostrar.",
+      "token_required": "Escribe el token del servidor.",
+      "token_invalid": "El token debe tener de 16 a 4.096 caracteres visibles, sin espacios.",
+      "token_new": "Token nuevo",
+      "token_keep": "Déjalo vacío para conservar el actual. No se vuelve a mostrar.",
+      "token_none": "Este servidor no tiene token. Si escribes uno, se guardará cifrado y no se volverá a mostrar.",
+      "enabled": "Servidor activo",
+      "create": "Añadir servidor",
+      "save": "Guardar cambios"
+    },
+    "delete": {
+      "title": "Borrar servidor remoto",
+      "confirm": "Vas a borrar el servidor «{{name}}». Sus transforms dejarán de estar disponibles y los trabajos en cola acabarán con error.",
+      "action": "Borrar servidor"
+    },
+    "result": {
+      "manifest_title": "Manifiesto de {{name}}",
+      "test_title": "Prueba de {{name}}",
+      "accepted_one": "{{count}} transform aceptado",
+      "accepted_other": "{{count}} transforms aceptados",
+      "none_accepted": "El servidor no ha aceptado ningún transform.",
+      "warnings_one": "{{count}} aviso",
+      "warnings_other": "{{count}} avisos",
+      "test_ok_one": "El servidor responde. {{count}} transform.",
+      "test_ok_other": "El servidor responde. {{count}} transforms.",
+      "status": "HTTP {{status}}"
+    },
+    "trx": {
+      "title": "Transforms TRX de {{name}}",
+      "intro": "TRX no tiene listado estándar: escribe la lista de transforms del servidor. Sustituye a la anterior y, si una declaración falla, no se guarda ninguna.",
+      "label": "Lista de transforms (JSON)",
+      "hint": "Cada transform lleva id, trx_name, display_name, input, outputs, active y personal_data; como mucho 200.",
+      "syntax": "El JSON no es válido: {{message}}",
+      "not_list": "Debe ser una lista de transforms: [ … ].",
+      "rejected": "El servidor ha rechazado la lista. Corrige estos transforms:",
+      "issue": "Transform «{{id}}»: {{reason}}",
+      "save": "Guardar lista"
+    },
+    "errors": {
+      "name_taken": "Ya hay un servidor con ese nombre.",
+      "manifest_rejected": "El manifiesto no es válido o el servidor no ha respondido bien.",
+      "trx_no_manifest": "Un servidor TRX no tiene manifiesto: escribe su lista de transforms.",
+      "not_trx": "Solo los servidores TRX tienen una lista escrita a mano.",
+      "transforms_invalid": "Alguna declaración de transform no es válida.",
+      "package_in_use": "Hay entidades que usan los tipos del paquete.",
+      "package_builtin": "Un paquete incluido no se puede desinstalar.",
+      "package_exists": "Ese paquete ya está instalado. Para actualizarlo, desinstálalo y vuelve a instalarlo.",
+      "package_id_reserved": "El id del paquete está reservado.",
+      "server_name_taken": "Un servidor del paquete ya usa un nombre existente.",
+      "signature_required": "El paquete no lleva firma.",
+      "signature_invalid": "La firma no es válida o no es de una clave de confianza.",
+      "package_too_large": "El fichero es demasiado grande.",
+      "signature_too_large": "La firma es demasiado grande.",
+      "catalog_changed": "El catálogo cambió mientras se instalaba. Inténtalo otra vez.",
+      "rejected": "El servidor ha rechazado la petición ({{code}})."
+    }
+  },
+  "packages": {
+    "title": "Paquetes",
+    "intro": "Los paquetes incluidos vienen con Rastro. Los instalados solo añaden tipos de entidad, iconos y servidores remotos: nunca código.",
+    "install_button": "Instalar paquete",
+    "no_trusted_keys": "No hay claves de confianza configuradas: solo se pueden instalar paquetes sin firma.",
+    "installed": "Paquete «{{name}}» instalado.",
+    "uninstalled": "Paquete «{{id}}» desinstalado.",
+    "col": {
+      "id": "Paquete",
+      "version": "Versión",
+      "source": "Origen",
+      "signer": "Firma",
+      "sha": "SHA-256",
+      "types": "Tipos",
+      "servers": "Servidores",
+      "actions": "Acciones"
+    },
+    "source": {
+      "builtin": "Incluido",
+      "upload": "Subido",
+      "url": "URL"
+    },
+    "signer_builtin": "Incluido en Rastro",
+    "unsigned": "sin firma",
+    "sha_full": "SHA-256 completo {{sha}}",
+    "broken": "No carga",
+    "install": {
+      "title": "Instalar paquete",
+      "source": "Origen del paquete",
+      "mode_upload": "Subir un .zip",
+      "mode_url": "Desde una URL",
+      "file": "Fichero .zip",
+      "file_required": "Elige el fichero .zip del paquete.",
+      "sig": "Firma (.sig), opcional",
+      "sig_hint": "Ed25519 sobre el SHA-256 del zip, de una clave de confianza.",
+      "url": "URL del .zip",
+      "url_hint": "http o https. La descarga pasa por la protección contra SSRF.",
+      "sig_url": "URL de la firma, opcional",
+      "unsigned": "Instalar sin firma",
+      "unsigned_warn": "Riesgo: sin firma no se puede comprobar quién publicó el paquete ni que no lo hayan modificado. Los tipos y los servidores remotos que declare quedarán instalados. Márcalo solo si confías en el origen.",
+      "signature_help": "Adjunta la firma del paquete o marca «Instalar sin firma» si confías en el origen.",
+      "terms_title": "Términos del paquete",
+      "license": "licencia {{license}}",
+      "docs": "Documentación",
+      "accept": "Acepto los términos",
+      "terms_required": "Acepta los términos para instalar el paquete.",
+      "terms_audit": "Queda registrado en la auditoría, con el SHA-256 del paquete.",
+      "action": "Instalar",
+      "url_required": "Escribe la URL del paquete."
+    },
+    "uninstall": {
+      "button": "Desinstalar",
+      "title": "Desinstalar paquete",
+      "confirm": "Vas a desinstalar «{{id}}» {{version}}. Se borran sus tipos, sus iconos y sus servidores remotos.",
+      "servers_one": "Se borrará también {{count}} servidor remoto del paquete.",
+      "servers_other": "Se borrarán también {{count}} servidores remotos del paquete.",
+      "in_use_one": "No se puede desinstalar: {{count}} entidad de algún grafo usa sus tipos. Bórrala o cámbiale el tipo y vuelve a intentarlo.",
+      "in_use_other": "No se puede desinstalar: {{count}} entidades de algún grafo usan sus tipos. Bórralas o cámbiales el tipo y vuelve a intentarlo.",
+      "action": "Desinstalar paquete"
+    }
   }
 }

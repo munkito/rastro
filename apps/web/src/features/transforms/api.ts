@@ -23,6 +23,9 @@ export interface TransformInfo {
   personal_data: boolean
   /** Deja rastro en el objetivo: contacta directamente con él (F6c-03). */
   active: boolean
+  /** Viene de un servidor remoto (F6 · E3): `server` es su nombre. */
+  remote?: boolean
+  server?: string | null
   disclaimer: string | null
   disclaimer_accepted: boolean
   requires_api_key: string | null

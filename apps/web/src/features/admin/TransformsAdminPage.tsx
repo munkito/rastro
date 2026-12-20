@@ -6,6 +6,7 @@ import { Alert } from '@/ui/Alert'
 import { Button } from '@/ui/Button'
 import { Page, Panel, TableWrap, td, th } from '@/ui/Page'
 import { errorText } from '@/lib/errors'
+import { RemoteChip } from '@/features/transforms/RemoteChip'
 import { ApiKeysPanel } from './ApiKeysPanel'
 import { Switch } from './Switch'
 import { TransformSettingsForm } from './TransformSettingsForm'
@@ -82,49 +83,94 @@ export function TransformsAdminPage() {
             </ul>
           </Panel>
           {data.data.packages.map((p) => {
-            const items = data.data.transforms.filter((x) => x.package === p.id)
+            const items = data.data.transforms.filter((x) => x.package === p.id && !x.remote)
             if (items.length === 0) return null
             return (
               <Panel key={p.id} title={t('admin.transforms.package_group', { name: p.name })}>
                 {!p.enabled && <p className="mb-s2 text-13 text-ink-2">{t('admin.transforms.package_off')}</p>}
-                {groupBySet(items).map(([set, trs]) => (
-                  <div key={set} className="mb-s3">
-                    <h3 className="mb-s1 text-13 font-semibold text-ink-2">{t('admin.transforms.set', { name: set })}</h3>
-                    <TableWrap label={`${p.name} / ${set}`}>
-                      <thead>
-                        <tr>
-                          <th className={th}>{t('admin.transforms.transform')}</th>
-                          <th className={th}>{t('admin.transforms.source')}</th>
-                          <th className={th}>{t('admin.transforms.flags')}</th>
-                          <th className={th}>{t('admin.transforms.enabled')}</th>
-                          <th className={th}>
-                            <span className="sr-only">{t('admin.transforms.actions')}</span>
-                          </th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {trs.map((tr) => (
-                          <TransformRow
-                            key={tr.id}
-                            tr={tr}
-                            open={editing === tr.id}
-                            onToggle={(on) => toggleTr.mutate({ id: tr.id, on })}
-                            onEdit={() => setEditing(editing === tr.id ? null : tr.id)}
-                            onDone={() => setEditing(null)}
-                            busy={busyTr === tr.id}
-                          />
-                        ))}
-                      </tbody>
-                    </TableWrap>
-                  </div>
-                ))}
+                <SetTables
+                  label={p.name}
+                  items={items}
+                  editing={editing}
+                  setEditing={setEditing}
+                  onToggle={(id, on) => toggleTr.mutate({ id, on })}
+                  busyTr={busyTr}
+                />
               </Panel>
             )
           })}
+          {[...groupRemote(data.data.transforms)].map(([server, items]) => (
+            <Panel key={server} title={t('admin.transforms.remote_group', { name: server })}>
+              <SetTables
+                label={server}
+                items={items}
+                editing={editing}
+                setEditing={setEditing}
+                onToggle={(id, on) => toggleTr.mutate({ id, on })}
+                busyTr={busyTr}
+              />
+            </Panel>
+          ))}
         </>
       )}
       <ApiKeysPanel scope="org" />
     </Page>
+  )
+}
+
+/** Los transforms de servidores remotos, por servidor (su set es `remote.<servidor>`). */
+function groupRemote(items: AdminTransform[]): Map<string, AdminTransform[]> {
+  const map = new Map<string, AdminTransform[]>()
+  for (const tr of items) if (tr.remote) map.set(tr.server ?? tr.package, [...(map.get(tr.server ?? tr.package) ?? []), tr])
+  return new Map([...map.entries()].sort(([a], [b]) => a.localeCompare(b)))
+}
+
+interface SetTablesProps {
+  label: string
+  items: AdminTransform[]
+  editing: string | null
+  setEditing: (id: string | null) => void
+  onToggle: (id: string, on: boolean) => void
+  busyTr: string | undefined
+}
+
+/** Una tabla por set con los transforms de un paquete o de un servidor remoto. */
+function SetTables({ label, items, editing, setEditing, onToggle, busyTr }: SetTablesProps) {
+  const { t } = useTranslation()
+  return (
+    <>
+      {groupBySet(items).map(([set, trs]) => (
+        <div key={set} className="mb-s3">
+          <h3 className="mb-s1 text-13 font-semibold text-ink-2">{t('admin.transforms.set', { name: set })}</h3>
+          <TableWrap label={`${label} / ${set}`}>
+            <thead>
+              <tr>
+                <th className={th}>{t('admin.transforms.transform')}</th>
+                <th className={th}>{t('admin.transforms.source')}</th>
+                <th className={th}>{t('admin.transforms.flags')}</th>
+                <th className={th}>{t('admin.transforms.enabled')}</th>
+                <th className={th}>
+                  <span className="sr-only">{t('admin.transforms.actions')}</span>
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {trs.map((tr) => (
+                <TransformRow
+                  key={tr.id}
+                  tr={tr}
+                  open={editing === tr.id}
+                  onToggle={(on) => onToggle(tr.id, on)}
+                  onEdit={() => setEditing(editing === tr.id ? null : tr.id)}
+                  onDone={() => setEditing(null)}
+                  busy={busyTr === tr.id}
+                />
+              ))}
+            </tbody>
+          </TableWrap>
+        </div>
+      ))}
+    </>
   )
 }
 
@@ -141,6 +187,7 @@ function TransformRow(p: { tr: AdminTransform; open: boolean; busy: boolean; onT
         <td className={`${td} font-mono`}>{tr.source}</td>
         <td className={td}>
           <span className="inline-flex flex-wrap items-center gap-s2">
+            {tr.remote && <RemoteChip server={tr.server} className="text-13" />}
             {tr.requires_api_key && (
               <span className={chip}>
                 <Lock size={16} strokeWidth={1.75} aria-hidden />

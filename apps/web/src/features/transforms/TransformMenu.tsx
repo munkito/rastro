@@ -10,6 +10,7 @@ import { Button } from '@/ui/Button'
 import { cn } from '@/ui/cn'
 import { LIMITS, listTransforms } from './api'
 import type { Limit, TransformInfo } from './api'
+import { RemoteChip } from './RemoteChip'
 import { runErrorText } from './runError'
 import { useRuns } from './runs'
 
@@ -276,6 +277,7 @@ function Item({ tr, busy, tabbable, count, total, onRun }: ItemProps) {
           <span className="sr-only">{t('transforms.active')}</span>
         </span>
       )}
+      {tr.remote && <RemoteChip server={tr.server} />}
       {isInherited(tr) && <span className="shrink-0 rounded-sm border border-line px-s1 text-12 text-ink-2">{t('transforms.inherited')}</span>}
       {tr.requires_api_key && (
         <span className="shrink-0 text-ink-2" title={t('transforms.needs_key')}>

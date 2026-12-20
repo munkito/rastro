@@ -105,6 +105,7 @@ async def _run_spec(
         rate_limit=spec.rate_limit,
         rate_key=spec.id,
         allow=state.get("allow", ()),
+        source_stub=state.get("source_stub"),
     )
     wctx = WorkerContext(
         limit=run.limit,
@@ -219,7 +220,9 @@ async def finish(
 ) -> str:
     """Cierra el job y, si era el último, la ejecución. Publica los dos eventos."""
     job = await db.get(TransformJob, job_id, with_for_update=True, populate_existing=True)
-    assert job is not None
+    if job is None:  # se borró el grafo (y con él el job) mientras corría
+        await db.rollback()
+        return "missing"
     job.status, job.error, job.finished_at = status, error, datetime.now(UTC)
     cached, results = job.cached, job.results
     row = (

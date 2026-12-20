@@ -1,0 +1,28 @@
+# Solo para el E2E (scripts/check_full.sh, paso 4): el worker pide toda fuente externa a un servidor
+# simulado en una red aislada, para que el E2E no dependa de Internet ni de terceros.
+#   docker compose -f docker-compose.yml -f docker-compose.e2e.yml up -d --wait sources-stub worker
+# Al acabar, `docker compose up -d worker` deja el worker como estaba. Nunca en producción.
+services:
+  sources-stub:
+    image: python:3.12-alpine
+    command: ["python", "-I", "/stub/sources_stub.py", "8080"]
+    volumes: ["./scripts/e2e/sources_stub.py:/stub/sources_stub.py:ro"]
+    networks: { e2e-stub: { ipv4_address: 10.213.0.2 } }
+    read_only: true
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8080/stat.ripe.net/data/as-overview/data.json')"]
+      interval: 2s
+      retries: 15
+
+  worker:
+    networks: [backend, egress, e2e-stub]
+    environment:
+      RASTRO_SOURCE_STUB: http://10.213.0.2:8080
+      RASTRO_EGRESS_ALLOW: 10.213.0.0/29
+    depends_on:
+      sources-stub: { condition: service_healthy }
+
+networks:
+  e2e-stub:
+    internal: true
+    ipam: { config: [{ subnet: 10.213.0.0/29 }] }

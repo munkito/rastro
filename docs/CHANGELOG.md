@@ -2,6 +2,29 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 
+## [Pruebas] — 20/12/2026: el E2E de transforms ya no depende de la red
+
+- El E2E Domain → IPv4 → AS corre ahora con las fuentes simuladas.
+  - `docker-compose.e2e.yml` añade `sources-stub` en una red aislada. Ese servicio da respuestas fijas de DoH y de
+    RIPEstat, con valores de documentación: 203.0.113.10 y AS64500.
+  - Con `RASTRO_SOURCE_STUB`, el worker manda toda fuente a ese servicio, y las reglas SSRF siguen valiendo.
+  - `check_full.sh` levanta el worker así antes del E2E y lo deja como estaba al acabar.
+- La misma cadena contra Cloudflare y RIPEstat reales es la prueba `@live`. Solo corre con `RASTRO_E2E_LIVE=1`,
+  fuera de `check_full.sh`.
+- El 4.º `check_full.sh` del 20/12 falló en este E2E: no se vio la procedencia del AS en 15 s. Con fuentes en directo,
+  la red es la causa más probable, pero no está demostrada.
+  - Con el simulador ha pasado 5 de 5 veces.
+  - La prueba `@live` ha pasado 1 de 1.
+- `check_full.sh` en verde con el E2E simulado: estáticos; unitarias 789 + 2.002; web 1.210 + 13; adversariales 2.439;
+  E2E 32, más 1 `@live` saltado; fps (peor tramo) 60,0 con 50.000 entidades y 41,3 con 100.000.
+- La pasada anterior dio 1 error en una adversarial (`test_upload_blocks_manual_writes_or_stays_consistent`):
+  - el fallo no fue la prueba, sino su limpieza: el borrado del grafo de 20.000 entidades pasó de 60 s;
+  - suelto, ese borrado tarda 1,4 s, pero en la pasada en verde Postgres registró un `DELETE FROM graphs` de 34 s;
+  - borrar un grafo grande dentro de la petición es lento bajo carga: queda **pendiente para F8** hacerlo en segundo
+    plano o por lotes.
+- De paso: el worker ya no lanza un `AssertionError` si se borra el grafo mientras corre un transform; el job
+  termina como `missing`.
+
 ## [Seguridad] — 20/12/2026: escaneo de código de F4b y sus correcciones
 
 - **Auditoría** (aprobada de antemano por el propietario para todas las fases; informe fuera de git en
@@ -73,7 +96,8 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
   - bajar el presupuesto total de importación (200 MiB) a lo que cabe en el worker;
   - un tope del texto total del informe;
   - colas separadas para importaciones, informes y transforms;
-  - un tope de bytes acumulado por grafo al escribir.
+  - un tope de bytes acumulado por grafo al escribir;
+  - borrar los grafos grandes en segundo plano o por lotes.
 
 ## [F4b] — terminada (19/12/2026): imagen del grafo e informes PDF/DOCX
 

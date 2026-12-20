@@ -173,3 +173,12 @@ async def test_job_repetido_o_inexistente(admin: Client, reg: TransformRegistry)
     assert await run_transform(ctx(reg), jid) == "done"  # no se vuelve a ejecutar
     assert await run_transform(ctx(reg), str(uuid.uuid4())) == "missing"
     await asyncio.sleep(0)
+
+
+async def test_job_borrado_mientras_corre(admin: Client, reg: TransformRegistry) -> None:
+    """Si se borra el grafo (y con él el job) a mitad, el worker termina sin AssertionError."""
+    from rastro_worker.execute import finish
+
+    async with AsyncSession(get_engine()) as db:
+        out = await finish(db, app.state.redis, uuid.uuid4(), uuid.uuid4(), "done")
+    assert out == "missing"

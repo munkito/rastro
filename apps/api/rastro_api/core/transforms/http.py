@@ -306,6 +306,23 @@ def _backoff(attempt: int) -> float:
 _RETRYABLE_ERRORS = (httpx.TimeoutException, httpx.NetworkError, httpx.RemoteProtocolError)
 
 
+def _parse_stub(url: str) -> httpx.URL:
+    """URL base de las fuentes simuladas (solo E2E): http(s) con host, sin ruta ni consulta."""
+    try:
+        parsed = httpx.URL(url)
+    except (httpx.InvalidURL, TypeError) as exc:
+        raise ValueError("RASTRO_SOURCE_STUB mal formada") from exc
+    if parsed.scheme not in ("http", "https") or not parsed.host:
+        raise ValueError("RASTRO_SOURCE_STUB debe ser http(s)://host[:puerto]")
+    return parsed
+
+
+def _to_stub(stub: httpx.URL, url: httpx.URL) -> httpx.URL:
+    """`https://host:puerto/ruta?c` → `<stub>/host:puerto/ruta?c` (con SSRF)."""
+    netloc = url.netloc.decode("ascii")
+    return stub.copy_with(raw_path=f"/{netloc}{url.raw_path.decode('ascii')}".encode("ascii"))
+
+
 class SafeClient:
     """Cliente HTTP saliente de los transforms. Úsalo con `async with`."""
 
@@ -321,10 +338,12 @@ class SafeClient:
         user_agent: str = DEFAULT_USER_AGENT,
         max_redirects: int = 5,
         max_bytes: int = 20 * 1024 * 1024,
+        source_stub: str | None = None,
     ) -> None:
         if retries < 0 or max_redirects < 0 or max_bytes < 1:
             raise ValueError("retries, max_redirects y max_bytes deben ser positivos")
         self._allow = _parse_allow(allow)
+        self._stub = _parse_stub(source_stub) if source_stub else None
         self._bucket = _bucket_for(rate_limit, rate_key) if rate_limit else None
         self._retries = retries
         self._max_bytes = max_bytes
@@ -406,6 +425,8 @@ class SafeClient:
         data: Mapping[str, str] | None = None,
     ) -> httpx.Response:
         parsed = self._validate_url(url)
+        if self._stub is not None:
+            parsed = _to_stub(self._stub, parsed)
         attempt = 0
         while True:
             if self._bucket is not None:

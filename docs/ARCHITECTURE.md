@@ -192,6 +192,11 @@ Volúmenes: `pgdata` y `evidence`. Límites de memoria pensados para el PC de re
 - **Transforms:** respx con cassettes grabadas; nunca red en CI.
 - **Contrato:** `rastro-sdk verify` sobre cada paquete.
 - **Frontend:** Vitest + Testing Library; E2E con Playwright (`--trace off`).
+- **E2E sin red:** `check_full.sh` levanta el worker con `docker-compose.e2e.yml`, que añade `sources-stub`
+  (`scripts/e2e/sources_stub.py`, respuestas fijas de DoH y RIPEstat) en la red aislada `e2e-stub` (10.213.0.0/29) y fija
+  `RASTRO_SOURCE_STUB`: `SafeClient` reescribe toda petición a `<stub>/<host original>/<ruta>`, con las reglas SSRF de
+  siempre. Al acabar, el worker vuelve a su configuración. Nunca en producción. La prueba contra las fuentes reales
+  (`@live`) solo corre con `RASTRO_E2E_LIVE=1`, fuera de `check_full.sh`.
 - **Adversariales:** agentes que no ven la implementación escriben pruebas desde REQUIREMENTS.md.
 
 ## 8. Catálogo de tipos de entidad (F1, bloque B1)

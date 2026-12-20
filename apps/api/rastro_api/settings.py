@@ -29,6 +29,8 @@ class Settings(BaseSettings):
     log_level: str = Field(default="INFO", alias="RASTRO_LOG_LEVEL")
     # rangos privados que el admin permite a los transforms (F2-11), separados por comas
     egress_allow_raw: str = Field(default="", alias="RASTRO_EGRESS_ALLOW")
+    # solo para el E2E (docker-compose.e2e.yml): toda fuente se pide a este servidor simulado
+    source_stub: str | None = Field(default=None, alias="RASTRO_SOURCE_STUB")
 
     @property
     def egress_allow(self) -> list[str]:

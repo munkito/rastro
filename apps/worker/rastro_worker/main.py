@@ -34,6 +34,9 @@ async def startup(ctx: dict[str, Any]) -> None:
     ctx["formats"] = load_format_registry(settings.plugins_dir)
     ctx["reports"] = load_report_registry(settings.plugins_dir)
     ctx["allow"] = tuple(settings.egress_allow)
+    ctx["source_stub"] = settings.source_stub or None
+    if ctx["source_stub"]:
+        log.warning("worker.source_stub", url=ctx["source_stub"], note="fuentes simuladas (E2E)")
     await fail_running_jobs()
     # arq pone en ctx["redis"] su propio cliente: sirve también para publicar eventos
     log.info("worker.started", transforms=len(ctx["registry"]))

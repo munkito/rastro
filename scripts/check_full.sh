@@ -58,10 +58,15 @@ for v in DATABASE_URL REDIS_URL RASTRO_MASTER_KEY RASTRO_BOOTSTRAP_ADMIN_USER RA
   RASTRO_TEST_ADMIN_USER RASTRO_TEST_ADMIN_PASSWORD RASTRO_PLUGINS_DIR RASTRO_EGRESS_ALLOW RASTRO_TEST_DOH; do unset "$v"; done
 
 if [ "${SKIP_E2E:-}" != 1 ]; then
-  step "4. E2E (pila Docker en marcha)"
+  step "4. E2E (pila Docker en marcha, fuentes simuladas)"
+  # el worker pide las fuentes externas a scripts/e2e/sources_stub.py; al salir vuelve a su configuración
+  docker compose -f docker-compose.yml -f docker-compose.e2e.yml up -d --wait sources-stub worker
+  restore_worker() { docker compose up -d --wait worker >/dev/null 2>&1 || true; docker compose -f docker-compose.yml -f docker-compose.e2e.yml rm -sf sources-stub >/dev/null 2>&1 || true; }
+  trap 'cleanup; restore_worker' EXIT
   set -a; . ./.env; set +a
   (cd apps/web && RASTRO_E2E_USER="$RASTRO_BOOTSTRAP_ADMIN_USER" RASTRO_E2E_PASSWORD="$RASTRO_BOOTSTRAP_ADMIN_PASSWORD" \
     npx playwright test -c e2e/playwright.config.ts --trace off)
+  restore_worker
   step "5. Banco de fps (50.000 y 100.000 entidades)"
   for n in 50000 100000; do
     (cd apps/web && RASTRO_E2E_USER="$RASTRO_BOOTSTRAP_ADMIN_USER" RASTRO_E2E_PASSWORD="$RASTRO_BOOTSTRAP_ADMIN_PASSWORD" \

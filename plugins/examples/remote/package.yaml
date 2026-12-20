@@ -1,0 +1,9 @@
+id: ejemplo
+version: 1.0.0
+contract: 1
+name: Servidor remoto de ejemplo (rastro-remote/1)
+author: Rastro
+license: MIT
+depends: [{id: core, version: ">=1.0.0"}]
+transforms:
+  - transforms/saludo.py

@@ -1176,13 +1176,24 @@ dependencies = [
     { name = "pyyaml" },
 ]
 
+[package.optional-dependencies]
+serve = [
+    { name = "httpx" },
+    { name = "starlette" },
+    { name = "uvicorn" },
+]
+
 [package.metadata]
 requires-dist = [
     { name = "defusedxml", specifier = ">=0.7.1" },
+    { name = "httpx", marker = "extra == 'serve'", specifier = ">=0.28" },
     { name = "jsonschema", specifier = ">=4.23" },
     { name = "openpyxl", specifier = ">=3.1" },
     { name = "pyyaml", specifier = ">=6.0" },
+    { name = "starlette", marker = "extra == 'serve'", specifier = ">=0.40" },
+    { name = "uvicorn", marker = "extra == 'serve'", specifier = ">=0.32" },
 ]
+provides-extras = ["serve"]
 
 [[package]]
 name = "rastro-worker"

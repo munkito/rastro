@@ -119,4 +119,9 @@ async def nvd_cve(entity: Any, ctx: Any) -> list[Any]:
         "vuln_status": str(cve.get("vulnStatus", "")),
     }
     clean = {k: v for k, v in props.items() if v != ""}
+    # Las propiedades que ya declara rastro.CVE (summary, cvss) también se rellenan.
+    if "description" in clean:
+        clean["summary"] = clean["description"]
+    if "cvss_score" in clean:
+        clean["cvss"] = clean["cvss_score"]
     return [ctx.entity("rastro.CVE", cve_id, properties=clean)]

@@ -57,6 +57,8 @@ transforms:
   - transforms/phone.py
   - transforms/virustotal.py
   - transforms/abuseipdb.py
+  - transforms/web.py
+  - transforms/web_contacts.py
 formats:
   - formats/rastro_native.py
   - formats/graphml.py

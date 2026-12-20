@@ -107,6 +107,7 @@ async def test_nvd_ficha_completa_y_misma_entidad() -> None:
     p = e.properties
     assert p["description"].startswith("Apache Log4j2")
     assert (p["cvss_score"], p["cvss_severity"], p["cvss_version"]) == (10.0, "CRITICAL", "3.1")
+    assert p["cvss"] == 10.0 and p["summary"] == p["description"]
     assert p["cvss_vector"].startswith("CVSS:3.1/")
     assert p["published"] == "2021-12-10T10:15:09.143"
     assert p["last_modified"] == "2025-10-27T16:15:10.087"

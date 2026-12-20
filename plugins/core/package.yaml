@@ -32,6 +32,18 @@ sources:
     license: Términos de RIPEstat; sin redistribución ni uso comercial
     quota: Registro a partir de 1.000 peticiones diarias; 8 simultáneas
     test_call: core.ripestat.ip_to_as
+  - id: virustotal
+    auth: api_key
+    docs_url: https://docs.virustotal.com/reference/overview
+    license: API pública solo para uso no comercial; sin uso en productos o servicios comerciales
+    quota: 4 peticiones por minuto y 500 al día (429 al agotarla; se reinicia a las 00:00 UTC)
+    test_call: core.virustotal.ip
+  - id: abuseipdb
+    auth: api_key
+    docs_url: https://docs.abuseipdb.com/
+    license: Términos de AbuseIPDB
+    quota: Cuenta gratuita de 1.000 comprobaciones al día (429 con Retry-After)
+    test_call: core.abuseipdb.ip
 transforms:
   - transforms/dns.py
   - transforms/rdap.py
@@ -41,6 +53,8 @@ transforms:
   - transforms/email.py
   - transforms/parse.py
   - transforms/phone.py
+  - transforms/virustotal.py
+  - transforms/abuseipdb.py
 formats:
   - formats/rastro_native.py
   - formats/graphml.py

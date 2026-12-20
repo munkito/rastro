@@ -34,9 +34,9 @@ from rastro_api.db.models import User
 from rastro_api.db.package_models import InstalledPackage, InstalledPackageFile
 from rastro_api.db.remote_models import RemoteServer
 from rastro_sdk.package_archive import PackageArchive, PackageError, read_package
+from rastro_sdk.package_cli import RESERVED_IDS
 
 # ids que no puede usar un paquete: los prefijos de tipos y transforms del núcleo
-RESERVED_IDS = frozenset({"core", "rastro", "remote", "import", "transform", "maltego"})
 
 
 @dataclass(frozen=True)

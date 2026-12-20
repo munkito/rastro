@@ -11,8 +11,7 @@ from pydantic import BaseModel, ConfigDict
 from sqlalchemy.orm import undefer
 
 from rastro_api.core.audit.log import record
-from rastro_api.core.auth import ratelimit
-from rastro_api.core.auth.deps import DB, CurrentUser, RedisDep
+from rastro_api.core.auth.deps import DB, CurrentUser
 from rastro_api.core.cases.access import ensure_can_write, load_case, load_graph, parse_id
 from rastro_api.core.catalog import CatalogDep
 from rastro_api.core.formats.registry import FormatRegistry
@@ -196,7 +195,6 @@ async def export(
     request: Request,
     user: CurrentUser,
     db: DB,
-    redis: RedisDep,
     catalog: CatalogDep,
     format: Annotated[str, Query(max_length=64)],
     evidences: bool = False,
@@ -211,8 +209,6 @@ async def export(
         raise HTTPException(404, "unknown_format")
     case, _ = await load_case(db, user, str(graph.case_id))
     with_ev = evidences and spec.id == "core.rastro"
-    if await ratelimit.export_attempt(redis, str(user.id)):
-        raise HTTPException(429, "rate_limited")
 
     async def _gather() -> ExportGraph:
         return await gather(

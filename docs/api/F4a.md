@@ -12,7 +12,12 @@ ese caso es solo lector (`viewer`) también exporta (decisión del usuario, 19/1
 exportador: `core.rastro`, `core.graphml` o `core.csv` (404 `unknown_format` si no existe). `evidences=1` solo
 cuenta en `core.rastro`. Cabeceras: `Content-Disposition: attachment; filename="<grafo>.<ext>"` (nombre en ASCII),
 `X-Rastro-SHA256` y `X-Content-Type-Options: nosniff`. Se audita como `graph.export` (formato, entidades, enlaces,
-evidencias, bytes y SHA-256). Más de 120 s generando: 503 `export_timeout`.
+evidencias, bytes y SHA-256). Más de 120 s generando: 503 `export_timeout`. Con `evidences=1` las evidencias pueden sumar
+48 MiB comprimidos (se mide antes de leer) y 64 MiB descomprimidos: si no, 413 `evidences_too_large`. Antes de leer nada se
+estima con SQL el tamaño del estado: por encima de 48 MiB, 413 `export_too_large`. Solo se genera una exportación a la vez por
+proceso, de cualquier formato (429 `export_busy`; el hueco se libera al acabar el hilo). Pendiente en F8: exportar en un proceso hijo que se pueda matar. En `core.csv`, `entities.csv` y `links.csv` van entrecomillados y toda
+celda que empiece, o contenga tras `;`, retorno o salto de línea, un `=`, `+`, `-`, `@` (también de ancho completo),
+tabulador, retorno o apóstrofo lleva un apóstrofo delante; al importar se quita uno.
 
 ## `POST /api/graphs/{graph_id}/imports?filename=<nombre>[&format=<id>][&sheet=<hoja>]` → 201
 
@@ -22,7 +27,9 @@ el caso (403 `legal_basis_required`), que se vuelve a comprobar al empezar y en 
 `core.mtgx`) o de la extensión de `filename` (415 `unsupported_format`). Un `filename`, `format` o `sheet` con
 caracteres de control da 422 (`bad_filename`, `bad_sheet`). Más de `RASTRO_IMPORT_MAX_BYTES` (50 MiB): 413 `file_too_large`, cortado al leer. Fichero
 vacío: 422 `empty_file`. Otra importación activa en el grafo: 409 `import_running` (`info` = su id). Si la vista
-previa no puede leer el fichero: 422 con el código del formato (`zip_bomb`, `xml_forbidden`, `too_many_columns`…).
+previa no puede leer el fichero: 422 con el código del formato (`zip_bomb`, `xml_forbidden`, `xml_too_big`, `too_many_columns`…). La
+vista previa del `.mtgx` se lee en streaming con tope (64 MiB descomprimidos, 2 millones de elementos, profundidad 200 y 20 s);
+hay como mucho 2 a la vez por proceso (429 `preview_busy`; el hueco se libera al acabar el hilo).
 
 ```json
 {"import": {"id": "…", "graph_id": "…", "format": "core.table", "filename": "datos.csv", "size": 1234,
@@ -49,7 +56,11 @@ Otra hoja del mismo XLSX, sin volver a subirlo. Solo en `awaiting_mapping` (409 
 - `.mtgx`: `{"types": {"<tipo del fichero>": "rastro.<Tipo>"}}`.
 
 Un mapeo inválido, también con campos desconocidos o de tipo equivocado, deja la importación en `error` con el
-motivo.
+motivo. Un fallo inesperado al aplicar también la deja en `error`. Una importación cancelada pasa a `error` en vez de quedarse en curso 24 h, y al arrancar el worker pasa a `error` las que quedaron en curso (supone un solo worker por despliegue). Los análisis simultáneos usan huecos (`imports:slots`, con
+caducidad de 1200 s): sin hueco, la importación espera en cola; pedirlo sin conseguirlo no lo renueva. Un fichero que pasa de
+`MAX_XML_ELEMENTS` (1.000.000) da `xml_too_big`, y al pasar de los topes de entidades o enlaces, `too_many_items` (`.rastro`
+limita `graph.json` a 64 MiB y `manifest.json` a 8 MiB, comprobados antes de leer el JSON: `member_too_large`; las evidencias comparten con el resto el presupuesto único del ZIP, 200 MiB; pendiente en F8 bajarlo a lo que cabe en el worker). Las referencias de procedencia de un `.rastro` se deduplican y se admiten 100 por entidad o enlace y 100.000 por importación (lo que sobra se descarta con aviso). La procedencia de una entidad o enlace se guarda como lista de registros (con id): el `.rastro` sigue llevando los ids en `graph.json` y los registros en el mapa `provenance` La procedencia importada se valida (UUID, fechas ISO, tipos, NUL, longitudes): lo inválido se
+descarta con un aviso en `warnings`.
 
 ## `GET /api/imports/{id}` → 200
 

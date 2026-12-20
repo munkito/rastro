@@ -27,7 +27,7 @@ Navegador (React + sigma v4)
 2. La API verifica Argon2id en un hilo aparte, como mucho 4 a la vez, sin bloquear el event loop.
 3. Si falla, se audita `auth.login_failed`. El actor es el usuario si existe y `unknown` si no: el texto recibido no se guarda.
 4. Si tiene MFA y falta el código, se devuelve `mfa_required` y se audita `auth.login_mfa_required` con la IP. El intento no cuenta como fallo.
-5. El código TOTP tiene su propio contador por usuario: 5 fallos bloquean ese paso 15 min y se audita `auth.mfa_failed`. Un código válido se marca como usado en su ventana.
+5. El código TOTP tiene su propio contador por usuario: 5 fallos bloquean ese paso 15 min y se audita `auth.mfa_failed`. Activar el MFA comparte ese límite y audita sus fallos como `auth.mfa_enable_failed`. Un código válido se marca como usado en su ventana.
 6. Se crea una sesión nueva: cookie `HttpOnly`, `Secure`, `SameSite=Strict` y id rotado. Un login correcto pone a cero el par y devuelve la plaza de la IP. Toda petición que cambia estado lleva la cabecera `X-Rastro-CSRF: 1`.
 7. Se audita `auth.login` (sin la contraseña).
 
@@ -58,17 +58,17 @@ Navegador (React + sigma v4)
 3. `op_id` es idempotente: si llega repetida, se responde con la confirmación original (sus `effects` y su `seq`), también con una `base_version` antigua.
 4. Los `move` se agrupan en el cliente (debounce de 500 ms por nodo) y se envían como una operación con varias posiciones.
 5. **Deshacer** genera la operación inversa a partir de los `before` de los `effects` (no borra del registro). Rehacer vuelve a aplicar la operación original. `restore` no fusiona, para que deshacer deje el grafo como estaba, y solo recrea estados que el registro del grafo conoce (`before` de `entity_delete`, `link_delete` y `link_upsert`): el servidor toma de ellos autor, fechas, valor, `count` y extremos, y rechaza con 422 `not_restorable` lo que no coincide (F1-09, F1.md §3.1).
-6. `GET /state` y `GET /ops?since=` leen versión y datos en una sola sentencia SQL, así que son coherentes aunque otro escriba a la vez.
+6. `GET /state` y `GET /ops?since=` leen versión y datos en una sola sentencia SQL, así que son coherentes aunque otro escriba a la vez. El JSON de `/state` lo construye Postgres y, si pasa de 128 MiB, responde 413 `graph_too_large`. `GET /ops` pagina también por bytes (16 MiB), con `more` en la respuesta, y el 409 corta igual. En `POST /ops`, los relanzados del lote se acotan por su peso (entre 4 y 50; más, 422 `batch_too_complex`) y cada intento corre en un hilo. `display_overrides` admite 16 KiB y las propiedades de un enlace 64 KiB (422 `too_large`, en bytes UTF-8).
 
 ### 2.4 Pegar texto
 El cliente recorre las expresiones `regex_detect` del catálogo, ordenadas de más específica a más general (el orden lo define el YAML con `detect_priority`: **se prueba primero el número más alto**, así que una URL (90) va antes que un email (88), un hash SHA-256 (75) y un dominio (30). Dos tipos detectables no pueden repetir prioridad). Crea las entidades en una sola operación por lotes `add_entities` y las pinta como provisionales. El servidor aplica la fusión y devuelve el resultado, que sustituye a las provisionales.
 
 ### 2.5 Ejecutar un transform (cadena Domain → IP → AS)
 1. Clic derecho, elegir transform y límite. El cliente llama a `POST /runs` con las entidades, el transform y los settings.
-2. La API comprueba permisos (escritura en el caso), que el transform esté activo y aplique al tipo de cada entidad, los settings, el límite (12, 50, 256, 1000 o 10 000), el disclaimer aceptado (una vez por usuario, transform y texto, auditado; 428 si falta), `personal_data` frente a la base jurídica del caso (403 `legal_basis_required`, auditado), la clave de API (409 si falta) y la cuota del usuario (429). Crea `transform_runs` (estado `queued`) y un `transform_jobs` por entidad, audita `transform.run` y encola un job arq por entidad, con el id del job como id de arq.
-3. El worker consulta la caché (PostgreSQL, TTL 24 h por defecto) por (transform, versión, valor normalizado, hash de settings). Si acierta, devuelve el resultado guardado y lo marca como `cached`.
+2. La API comprueba permisos (escritura en el caso), que el transform esté activo y aplique al tipo de cada entidad, los settings, el límite (12, 50, 256, 1000 o 10 000), el disclaimer aceptado (una vez por usuario, transform y texto, auditado; 428 si falta), `personal_data` frente a la base jurídica del caso (403 `legal_basis_required`, auditado), la clave de API (409 si falta) y la cuota del usuario (429). Antes de la cuota se comprueba que los jobs en cola y en marcha del usuario (últimas 24 h) no pasen de 2.000 con los nuevos (429 `too_many_pending_jobs`). Un setting `admin_only` que traiga un usuario no admin da 403 `admin_only_setting`. Crea `transform_runs` (estado `queued`) y un `transform_jobs` por entidad, audita `transform.run` y encola un job arq por entidad, con el id del job como id de arq.
+3. El worker consulta la caché (PostgreSQL, TTL 24 h por defecto) por (transform, versión, valor exacto, hash de settings, caso): la caché es por caso y no se comparte entre casos. Si acierta, devuelve el resultado guardado y lo marca como `cached`.
 4. Si no acierta, ejecuta el transform con su `TransformContext`. El cliente HTTP aplica la protección SSRF, el rate limit y los reintentos. `ctx.raw()` calcula el SHA-256 y, si el caso conserva evidencias, guarda la respuesta comprimida.
-5. El worker aplica cada lote con el motor de operaciones (`add_entities` y `add_links`, autor `transform:{id}@{versión}`, fusión en el servidor) y escribe la `provenance` en la misma transacción. Primero añade las entidades y después los enlaces, para no unir una entidad consigo misma cuando un resultado se funde con la entrada. Después publica los efectos en el canal Redis `run:{run_id}:events` y la API los retransmite por `GET /api/ws/runs/{id}` (cookie de sesión y `Origin` del sitio; primero un `snapshot` del estado y luego `job`, `log`, `progress`, `ops` y `done`) ([ADR 0004](adr/0004-el-worker-aplica-resultados.md)).
+5. El worker aplica cada lote con el motor de operaciones (`add_entities` y `add_links`, autor `transform:{id}@{versión}`, fusión en el servidor) y escribe la `provenance` en la misma transacción. La procedencia de una entidad o enlace es una lista de registros (con id); el motor guarda como mucho 1.000 por objeto (los más recientes; todos siguen en la tabla `provenance`). Primero añade las entidades y después los enlaces, para no unir una entidad consigo misma cuando un resultado se funde con la entrada. Después publica los efectos en el canal Redis `run:{run_id}:events` y la API los retransmite por `GET /api/ws/runs/{id}` (cookie de sesión y `Origin` del sitio; primero un `snapshot` del estado y luego `job`, `log`, `progress`, `ops` y `done`). Como mucho 32 conexiones por usuario (cierre 4429) y 512 por proceso (4503), con arrendamientos en Redis de 90 s. Cada 10 s se reautoriza (sesión, usuario activo y pertenencia al caso; cierre 4401 o 4404) sin alargar la sesión ([ADR 0004](adr/0004-el-worker-aplica-resultados.md)).
 6. El cliente inserta según llegan. El panel de salida muestra el progreso, los logs y los errores.
 7. Cancelar pone una marca en Redis y cancela los jobs aún en cola. El worker la vigila mientras corre el transform (cancelación cooperativa, `ctx.cancelled()`) y no aplica lo que devuelva. Al vencer el timeout, el job termina con error sin afectar a los demás del lote.
 
@@ -90,13 +90,13 @@ minuto y usuario en Redis, como el del login. Contrato en `docs/api/F3b.md`.
 
 ### 2.8 Importar y exportar (F4a)
 
-Exportar (`GET /api/graphs/{id}/export`) genera el fichero en un hilo de la API con el estado del grafo y lo audita
+Exportar (`GET /api/graphs/{id}/export`) estima antes con SQL el tamaño del estado (más de 48 MiB, 413 `export_too_large`), admite una exportación a la vez por proceso (429 `export_busy`), genera el fichero en un hilo de la API con el estado del grafo (pendiente en F8: en un proceso hijo que se pueda matar) y lo audita
 (`graph.export`, con SHA-256). Importar: el navegador sube el fichero en crudo, la API lo guarda en `import_jobs` y,
-si pide mapeo (CSV/XLSX, `.mtgx`), devuelve la vista previa; con el mapeo, el worker (`run_import`) lo analiza con el
+si pide mapeo (CSV/XLSX, `.mtgx`), devuelve la vista previa (el `.mtgx` en streaming y con tope; 2 a la vez como mucho, 429 `preview_busy`); con el mapeo, el worker (`run_import`) lo analiza con el
 plugin del formato, valida y aplica todo con `submit_ops` en una transacción, y lo audita (`graph.import`). El
 navegador consulta el estado, coloca las entidades nuevas (layout orgánico solo de ellas, a la derecha de lo que
 había y con las etiquetas separadas; sus movimientos no entran en deshacer, modo `quiet` del motor), encuadra todo y
-apila en deshacer la inversa de las operaciones que ocupó. Exige base jurídica
+apila en deshacer la inversa de las operaciones que ocupó. Un `.rastro` limita `manifest.json` (8 MiB) y `graph.json` (64 MiB) antes de leerlos y deduplica las referencias de procedencia (100 por objeto, 100.000 por importación); las evidencias comparten el presupuesto único del ZIP (200 MiB; pendiente en F8 bajarlo a lo que cabe en el worker). Exige base jurídica
 válida en el caso, como un transform. Contrato en `docs/api/F4a.md`; decisiones en ADR 0010 y 0011.
 
 ### 2.9 Imagen e informes (F4b)
@@ -108,10 +108,13 @@ etiquetas hasta 2.000 entidades); `svg.ts` y `png.ts` (Canvas 2D aparte, no WebG
 «Ver por» activo o los tipos presentes. Antes de descargar se anuncia en `POST /api/graphs/{id}/image-exports`
 (`graph.export_image`); si falla, no hay descarga. Un SVG con más de 5.000 entidades visibles no se ofrece.
 
-**Informe.** `POST /api/graphs/{id}/reports` comprueba rol (`analyst`/`admin`), base jurídica, el tope de 2.000
-entidades y la imagen (Pillow), y deja el pedido en `report_jobs`. El worker (`run_report`) vuelve a comprobar base
-jurídica y tope, reúne los datos (`core/reports/gather.py`, la misma consulta que la exportación) y llama al plugin
-del formato en un hilo (300 s como mucho). El fichero se descarga una vez (`GET /api/reports/{id}/file`, auditado
+**Informe.** `POST /api/graphs/{id}/reports` comprueba, por este orden, rol (`analyst`/`admin`), base jurídica, que no haya
+ya un informe en marcha (409 `report_running`, antes de descodificar) y el tope de 2.000 entidades; luego descodifica la
+imagen (Pillow, en un hilo y de una en una; 20 MiB, 8.000 px por lado y 16 Mpx) y deja el pedido en `report_jobs`. El worker
+(`run_report`) vuelve a comprobar base jurídica y tope, reúne los datos (`core/reports/gather.py`, la misma consulta que la
+exportación) y compone el documento en un proceso hijo (`python -m rastro_worker.report_child`) con la memoria limitada
+(`RASTRO_REPORT_MEM_MB`, 768 por defecto): se mata al vencer los 300 s, al cancelar o al fallar, y el job pasa a error solo
+con el hijo muerto. Un informe a la vez por worker. El worker lee por SQL solo las entidades del alcance, los enlaces entre ellas y su procedencia, y comprueba el tope de 2.000 antes de cargar nada; esperar turno de render tiene tope (300 s). Un informe o importación cancelados pasan a error, y al arrancar el worker pasa a error los que quedaron en curso (supone un solo worker por despliegue). Pendiente en F8: tope de texto total del informe. El fichero se descarga una vez (`GET /api/reports/{id}/file`, auditado
 como `graph.report` con su SHA-256) y se borra; a las 24 h se borra lo que quede. Contrato en `docs/api/F4b.md`;
 decisión en ADR 0012.
 
@@ -134,14 +137,14 @@ decisión en ADR 0012.
 | `api_keys` | id, source_id, owner_user_id (vacío = de la organización), ciphertext, daily_quota, monthly_quota, created_by | AES-256-GCM con la clave maestra; el id va como dato asociado (el cifrado de una fila no vale en otra). Una por fuente y dueño (índices únicos parciales) |
 | `transform_runs` | id, graph_id, case_id, transform_id, transform_version, settings (sin secretos), limit, status, total, finished, failed, created_by, created_at, finished_at | |
 | `transform_jobs` | id, run_id, input_entity_id, status, cached, results, error, started_at, finished_at | Un job de arq por entidad de entrada |
-| `transform_cache` | key (sha256 de transform, versión, valor normalizado y settings), transform_id, results (JSONB `{results, raws}`), created_at, expires_at | Guarda la salida del transform y el SHA-256 y la URL de cada respuesta (para que lo cacheado conserve su procedencia), nunca la respuesta en bruto. TTL 24 h por defecto |
+| `transform_cache` | key (sha256 de transform, versión, valor exacto, settings y caso), transform_id, results (JSONB `{results, raws}`), created_at, expires_at | Guarda la salida del transform y el SHA-256 y la URL de cada respuesta (para que lo cacheado conserve su procedencia), nunca la respuesta en bruto. TTL 24 h por defecto |
 | `disclaimer_acceptances` | user_id, transform_id, text_sha256, accepted_at | Disclaimer aceptado por un usuario (PROMPT §6.1). Si cambia el texto, cambia el hash y se vuelve a pedir |
 | `evidence` | id, graph_id, run_id, sha256, url, body_gz, created_at | Solo si el caso tiene `keep_evidence` (desactivado por defecto). Se borra en cascada con el grafo |
 
 Las cuotas (F2-07) son contadores en Redis por ámbito y por día o mes de calendario UTC (`quota:<ámbito>:d:AAAAMMDD`), con caducidad; se comprueban y suman en un solo paso (script Lua), así que un lote que no cabe no gasta nada.
 | `graph_prefs` | graph_id, user_id, data (JSONB ≤ 64 KiB), updated_at | F3b. Filtros, vistas, viewlet y colecciones de cada usuario en cada grafo; no son operaciones ni se auditan. PK (graph_id, user_id); en cascada con el grafo y el usuario |
 | `import_jobs` | id, graph_id, user_id, username, format_id, filename, size, sha256, data (bytea), status, mapping, options, summary, progress, error, seq_from, seq_to, created_at, finished_at | F4a. El fichero subido vive aquí hasta que la importación acaba (24 h como mucho); `seq_from`/`seq_to` son las operaciones que ocupó. En cascada con el grafo |
-| `report_jobs` | id, graph_id, user_id, username, format_id, scope, entity_ids, lang, classification, image (bytea), status, progress, entities, error, file (bytea), size, sha256, info, created_at, finished_at, downloaded_at | F4b. Un informe por pedido: la imagen se borra al generarlo y el fichero al descargarlo (24 h como mucho). En cascada con el grafo |
+| `report_jobs` | id, graph_id, user_id, username, format_id, scope, entity_ids, lang, classification, image (bytea), status, progress, entities, error, file (bytea), size, sha256, info, created_at, finished_at, downloaded_at | F4b. `image` y `file` son columnas diferidas (el sondeo de estado no las carga; `has_file` da `available`), igual que `import_jobs.data`. Un informe por pedido: la imagen se borra al generarlo y el fichero al descargarlo (24 h como mucho). En cascada con el grafo |
 | `import_templates` | id, user_id, name, columns, mapping, updated_at | F4a. Plantillas de mapeo del asistente, 50 por usuario, nombre único por usuario |
 | `audit_log` | id, at, actor, actor_kind, action, case_id, target, details (JSONB) | Append-only: rol de BD sin UPDATE/DELETE y trigger que los rechaza |
 

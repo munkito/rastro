@@ -36,16 +36,16 @@ Todas las rutas piden sesión y la cabecera CSRF en las peticiones que escriben 
 | `entity_ids` | con `selection`: ids del grafo (2.000 como mucho) | — |
 | `lang` | `es` \| `en` | `es` |
 | `classification` | `none` \| `internal` \| `confidential` | `confidential` |
-| `image_png` | PNG en base64, 20 MiB y 8.000 × 8.000 px como mucho | sin imagen |
+| `image_png` | PNG en base64, 20 MiB, 8.000 px por lado y 16 Mpx en total como mucho (p. ej. 4.000 × 4.000) | sin imagen |
 
 Respuestas:
 
 - `202` con el informe (abajo), en `queued`.
 - `403 forbidden` (rol), `403 legal_basis_required` (caso cerrado o revisión vencida).
 - `404 unknown_format`.
-- `409 report_running` (ya hay uno en marcha de ese usuario; `info` es su id).
+- `409 report_running` (ya hay uno en marcha de ese usuario; `info` es su id). Se comprueba antes de descodificar la imagen.
 - `422 too_many_entities` con `info: {"entities": n, "max": 2000}`: proponer una selección o el CSV.
-- `422 unknown_entities` (un id que no es del grafo), `422 empty_selection`, `422 bad_image`.
+- `422 unknown_entities` (un id que no es del grafo), `422 empty_selection`, `422 bad_image` (también por superar el tamaño, el lado o los 16 Mpx; el cliente web reencuadra a menor escala para caber).
 - `413 body_too_large` por encima de 28 MiB.
 
 ## 3. Estado y descarga
@@ -60,7 +60,7 @@ Respuestas:
 }
 ```
 
-`status`: `queued` → `running` → `done` | `error` (con `error` en texto). El worker vuelve a comprobar la base jurídica
+`available` es verdadero si el fichero sigue guardado (sin cargarlo). El anexo de procedencia lee los registros de procedencia de cada entidad y enlace (antes salía vacío). Un informe cancelado pasa a `error`; al arrancar el worker pasa a `error` los que quedaron en curso (un solo worker por despliegue). El worker lee por SQL solo las entidades del alcance, los enlaces entre ellas y su procedencia, y comprueba el tope de 2.000 antes de cargar nada; esperar turno de render tiene tope (300 s). Pendiente en F8: tope de texto total del informe. `status`: `queued` → `running` → `done` | `error` (con `error` en texto). El worker vuelve a comprobar la base jurídica
 y el tope al generarlo.
 
 `GET /api/reports/{id}/file` — una sola vez: `200` con el documento (`Content-Disposition` con el nombre del grafo,

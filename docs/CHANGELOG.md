@@ -2,6 +2,79 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 
+## [Seguridad] — 20/12/2026: escaneo de código de F4b y sus correcciones
+
+- **Auditoría** (aprobada de antemano por el propietario para todas las fases; informe fuera de git en
+  `CLAUDE-SECURITY-20261219-215559/`). Escaneo de código de claude-security con esfuerzo medio, con `--scope` sobre las
+  carpetas de F4b y su entorno:
+  - qué se leyó: `core/reports`, todos los routers, el worker, `plugins/core/reports`, el SDK y la web de imagen e
+    informes, 70 ficheros;
+  - cómo: 8 componentes, 44 investigadores y panel de verificación;
+  - cuánto: 43 min, 138 agentes sin errores;
+  - resultado: **22 hallazgos verificados**, 13 medios y 9 bajos, sin críticos ni altos.
+  - Sustituye a la revisión de cambios del 19/12, que no se dio por válida.
+- **Corregidos los 22 con TDD**, en cinco grupos en paralelo (cada uno en su worktree y con su BD de prueba; Opus en
+  grafo y WebSocket, Sonnet en el resto):
+  - **Informes:**
+    - imagen de 16 Mpx como máximo; se descodifica fuera del bucle, de una en una, y después del 409 `report_running`;
+    - el informe se compone en un proceso hijo con 768 MB, que se mata al vencer el plazo; un informe a la vez;
+    - `clean_text` quita U+FFFE, U+FFFF y los sustitutos sueltos.
+  - **Importar y exportar:**
+    - columnas de ficheros diferidas: los sondeos de estado no cargan el fichero;
+    - la vista previa del `.mtgx` va en streaming, con topes y como mucho 2 a la vez;
+    - exportar con evidencias: 64 MiB como máximo, una a la vez;
+    - la procedencia importada se valida;
+    - las entradas ZIP con nombre de carpeta cuentan para los topes;
+    - topes de elementos XML y de entidades mientras se construye;
+    - los huecos de importación caducan si el worker muere;
+    - el CSV se neutraliza por tramo y va entrecomillado.
+  - **Grafo, cola y WebSocket:**
+    - 2.000 jobs pendientes por usuario;
+    - topes de bytes: `display_overrides` 16 KiB, propiedades de enlace 64 KiB y `/state` 128 MiB (413);
+    - `/ops` se pagina por bytes (campo `more`);
+    - los relanzados de un lote están acotados (422 `batch_too_complex`);
+    - WebSocket: 32 por usuario y 512 por proceso, con reautorización cada 10 s.
+  - **Transforms y cuentas:**
+    - los ajustes `admin_only` (el `resolver` DNS) solo los pone un admin;
+    - la caché es por caso: ni se envenena ni revela consultas de otro caso;
+    - activar el MFA tiene el mismo límite de intentos que el login, y los fallos se auditan.
+- **Las 16 pistas sin revisor de seguimiento** se revisaron en una pasada dirigida (Opus, solo lectura):
+  - resultado: 5 confirmadas (3 medias), 3 ya corregidas por lo anterior y 8 descartadas;
+  - corregidas con TDD:
+    - `.rastro` tiene topes de tamaño antes de leer el JSON, un presupuesto único con las evidencias y la procedencia
+      deduplicada y acotada (100 por objeto y 100.000 por importación; 1.000 por objeto en el motor);
+    - exportar: una a la vez y 413 por encima de 48 MiB;
+    - el informe lee solo lo que necesita;
+    - los trabajos cancelados pasan a error y el worker limpia al arrancar lo que quedó en curso.
+- **Fallo funcional encontrado de paso y corregido:**
+  - el anexo de procedencia de los informes salía vacío;
+  - la ida y vuelta por `.rastro` perdía las entidades con procedencia;
+  - las pruebas no lo veían porque sus datos usaban otra forma de la procedencia; ahora usan la del motor.
+- **Primer `check_full.sh` con todo fusionado:** 3 adversariales en rojo.
+  - Un fallo real: con `{"resolver", "extra"}`, la clave `admin_only` daba 403 antes del 422 de la desconocida.
+  - Dos fallos de las pruebas (explicado): calculaban «ayer» con la fecha local, y entre la medianoche de Madrid y la
+    de UTC la revisión aún no había vencido para el servidor, que fecha en UTC. Ahora usan UTC.
+- **Segundo y tercer `check_full.sh`:** adversariales de exportación en rojo, todos por 429 `rate_limited`.
+  - Causa: el tope de exportaciones por usuario (primero 10 y luego 60 cada 5 min). Una tanda normal de pruebas lo
+    pasa, igual que un uso intenso legítimo.
+  - Decisión: se quita ese tope. La memoria ya la acotan el hueco único de exportación (429 `export_busy`) y la
+    estimación de tamaño (413); acaparar el hueco solo retrasa las exportaciones de otros, que reintentan.
+- **Cuarto `check_full.sh`:**
+  - en verde: estáticos; unitarias 789 + 1993; web 1210 + 13; adversariales 2439;
+  - E2E: 31 de 32. Falló el de Domain → IPv4 → AS, que llama a RIPEstat en directo: con la caché ya por caso, la
+    consulta va a la red y pasó del plazo de 15 s. Repetido, pasan los 32;
+  - banco de fps: con 50.000 entidades, el peor tramo da 59,3; con 100.000, 40,3 (el mínimo es 30).
+- **Cambios de comportamiento a tener en cuenta:**
+  - la caché de transforms ya no se comparte entre casos (F2-06);
+  - una imagen de informe de más de 16 Mpx se reencuadra en el cliente;
+  - lanzar «todos los transforms» sobre muchas entidades puede dar 429.
+- **Pendiente para F8:**
+  - exportar en un proceso hijo que se pueda matar;
+  - bajar el presupuesto total de importación (200 MiB) a lo que cabe en el worker;
+  - un tope del texto total del informe;
+  - colas separadas para importaciones, informes y transforms;
+  - un tope de bytes acumulado por grafo al escribir.
+
 ## [F4b] — terminada (19/12/2026): imagen del grafo e informes PDF/DOCX
 
 - **Decisiones del usuario (19/12/2026):** como mucho 2.000 entidades por informe (más: selección o CSV); marca de
@@ -44,7 +117,7 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
   claude-security, esfuerzo medio, 5 investigadores; informe fuera de git en `CLAUDE-SECURITY-20261219-213309/`):
   **0 hallazgos**, estado «verified». **No se da por válida:** la revisión tardó 77 s y cada investigador hizo entre 4
   y 8 llamadas; recibieron el diff, pero no leyeron a fondo la API, el worker ni la web. Se repitió como escaneo de
-  código (ver abajo).
+  código (ver «[Seguridad] — 20/12/2026»).
 
 ## [F4a] — terminada (19/12/2026): importar y exportar datos
 

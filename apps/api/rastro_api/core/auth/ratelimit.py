@@ -116,13 +116,3 @@ async def search_attempt(redis: Redis, user_id: str) -> bool:
     """Cuenta una búsqueda global. True si el usuario pasa de 30 en el último minuto."""
     key = f"rl:search:{user_id}"
     return (await _hit(redis, (key,), SEARCH_WINDOW))[0] > SEARCH_MAX_PER_MINUTE
-
-
-EXPORT_MAX_PER_WINDOW = 10
-EXPORT_WINDOW = 300
-
-
-async def export_attempt(redis: Redis, user_id: str) -> bool:
-    """Cuenta una exportación. True si el usuario pasa del tope en la ventana de 5 minutos."""
-    key = f"rl:export:{user_id}"
-    return (await _hit(redis, (key,), EXPORT_WINDOW))[0] > EXPORT_MAX_PER_WINDOW

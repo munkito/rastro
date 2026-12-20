@@ -75,20 +75,6 @@ async def test_la_api_contesta_429_con_el_hueco_ocupado(
     assert r.status_code == 429 and r.json()["detail"] == "export_busy"
 
 
-async def test_un_usuario_no_puede_exportar_sin_freno(
-    admin: Client, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    from rastro_api.core.auth import ratelimit
-
-    monkeypatch.setattr(ratelimit, "EXPORT_MAX_PER_WINDOW", 2)
-    _, gid = await new_graph(admin)
-    codes = [
-        (await admin.get(f"/api/graphs/{gid}/export", params={"format": "core.csv"})).status_code
-        for _ in range(3)
-    ]
-    assert codes == [200, 200, 429]
-
-
 async def test_el_tamano_se_estima_antes_de_leer_el_estado(
     admin: Client, monkeypatch: pytest.MonkeyPatch
 ) -> None:

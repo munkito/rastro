@@ -25,6 +25,10 @@ uv run python scripts/check_file_size.py
 uv run rastro-sdk verify plugins/core
 uv run python packages/schema/gen_ts.py --check
 uv run pytest -q packages plugins
+# La BD de prueba de las unitarias se migra aquí: una rama con migraciones nuevas no depende de que
+# alguien la haya migrado a mano.
+(cd apps/api && DATABASE_URL="${TEST_DATABASE_URL:-postgresql+asyncpg://rastro:test@localhost:55432/rastro}" \
+  RASTRO_MASTER_KEY=a2tra2tra2tra2tra2tra2tra2tra2tra2tra2tra2s= ../../.venv/bin/alembic upgrade head)
 uv run pytest -q
 
 step "2. Web"

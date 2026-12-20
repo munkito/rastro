@@ -11,6 +11,7 @@ from rastro_api.core.auth.deps import DB, CurrentUser, RedisDep
 from rastro_api.core.cases.access import ensure_can_write, load_case, load_graph, parse_id
 from rastro_api.core.transforms import queue, quota
 from rastro_api.core.transforms.registry import TransformRegistry
+from rastro_api.core.transforms.remote import remote_fields, with_remotes
 from rastro_api.core.transforms.runs import (
     RunRejected,
     accepted_disclaimers,
@@ -58,6 +59,7 @@ def spec_out(spec: TransformSpec, types: list[str], accepted: bool = False) -> d
         "requires_api_key": spec.requires_api_key,
         "optional_api_key": spec.optional_api_key,
         "applies_to": types,
+        **remote_fields(spec),
     }
 
 
@@ -70,7 +72,7 @@ async def list_transforms(
     type: Annotated[list[str], Query(max_length=100)] = [],  # noqa: B006
 ) -> list[dict[str, Any]]:
     """Los transforms activos; con `type`, solo los que aplican a alguno, y a cuáles."""
-    reg = registry(request)
+    reg = await with_remotes(db, registry(request))
     enabled = await reg.enabled_ids(db)
     accepted = await accepted_disclaimers(db, user)
     out = []
@@ -130,7 +132,7 @@ async def start_run(
         run, jobs = await create_run(
             db,
             redis,
-            registry=registry(request),
+            registry=await with_remotes(db, registry(request)),
             master=master_key(),
             user=user,
             graph=graph,

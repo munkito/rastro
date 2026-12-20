@@ -34,13 +34,21 @@ import httpx
 for _name in ("httpx", "httpcore"):
     logging.getLogger(_name).setLevel(logging.WARNING)
 
-__all__ = ["BlockedAddress", "ResponseTooLarge", "SafeClient", "is_blocked", "parse_rate"]
+__all__ = [
+    "DEFAULT_MAX_BYTES",
+    "BlockedAddress",
+    "ResponseTooLarge",
+    "SafeClient",
+    "is_blocked",
+    "parse_rate",
+]
 
 Resolver = Callable[[str, int], Awaitable[list[str]]]
 IPAddress = ipaddress.IPv4Address | ipaddress.IPv6Address
 IPNetwork = ipaddress.IPv4Network | ipaddress.IPv6Network
 
 DEFAULT_USER_AGENT = "Rastro/0.1 (+https://github.com/munkito/Rastro)"
+DEFAULT_MAX_BYTES = 20 * 1024 * 1024
 RETRY_STATUSES = frozenset({429, 502, 503, 504})
 BACKOFF_BASE = 0.5
 BACKOFF_CAP = 8.0
@@ -339,7 +347,7 @@ class SafeClient:
         resolver: Resolver | None = None,
         user_agent: str = DEFAULT_USER_AGENT,
         max_redirects: int = 5,
-        max_bytes: int = 20 * 1024 * 1024,
+        max_bytes: int = DEFAULT_MAX_BYTES,
         source_stub: str | None = None,
     ) -> None:
         if retries < 0 or max_redirects < 0 or max_bytes < 1:

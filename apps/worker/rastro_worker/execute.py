@@ -18,9 +18,11 @@ from rastro_api.core.graph.ops import InvalidOps, QuotaExceeded
 from rastro_api.core.secrets import keys
 from rastro_api.core.transforms import cache, quota
 from rastro_api.core.transforms.apply import RawResponse, RunInfo, apply_results
-from rastro_api.core.transforms.http import BlockedAddress, SafeClient
+from rastro_api.core.transforms.http import DEFAULT_MAX_BYTES, BlockedAddress, SafeClient
 from rastro_api.core.transforms.queue import channel
 from rastro_api.core.transforms.registry import TransformRegistry
+from rastro_api.core.transforms.remote import is_remote, with_remotes
+from rastro_api.core.transforms.remote_run import MAX_RESPONSE_BYTES, RemoteError
 from rastro_api.core.transforms.runs import cancel_key
 from rastro_api.db.base import get_engine
 from rastro_api.db.graph_models import Entity
@@ -101,12 +103,14 @@ async def _run_spec(
         except quota.QuotaExceeded as exc:
             raise JobFailed(f"cuota {exc.period} de la clave agotada ({exc.limit})") from None
     timeout = float(admin.timeout) if admin and admin.timeout else spec.timeout
+    remote = is_remote(spec)  # un servidor remoto no pasa por las fuentes simuladas del E2E
     http = SafeClient(
         timeout=min(timeout, 60.0),
         rate_limit=spec.rate_limit,
         rate_key=spec.id,
         allow=state.get("allow", ()),
-        source_stub=state.get("source_stub"),
+        source_stub=None if remote else state.get("source_stub"),
+        max_bytes=MAX_RESPONSE_BYTES if remote else DEFAULT_MAX_BYTES,
     )
     wctx = WorkerContext(
         limit=run.limit,
@@ -127,6 +131,8 @@ async def _run_spec(
         raise JobFailed(f"destino bloqueado: {exc.host}") from None
     except JobFailed:
         raise
+    except RemoteError as exc:
+        raise JobFailed(str(exc)[:MAX_ERROR_CHARS]) from None
     except Exception as exc:
         msg = redact(f"{type(exc).__name__}: {exc}", secret)[:MAX_ERROR_CHARS]
         raise JobFailed(msg) from None
@@ -160,6 +166,9 @@ async def run_transform(ctx: dict[str, Any], job_id: str) -> str:
             run.status = "running"
         await db.commit()
         await _publish(redis, run.id, {"type": "job", "job_id": job_id, "status": "running"})
+        registry = await with_remotes(
+            db, registry, master=ctx["master"], case_id=run.case_id, only=run.transform_id
+        )
         spec = registry.get(run.transform_id)
         entity = await db.get(Entity, job.input_entity_id)
         case = await db.get(Case, run.case_id)

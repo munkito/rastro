@@ -17,6 +17,7 @@ from rastro_api.core.audit.log import record
 from rastro_api.core.auth.deps import DB, CurrentUser, require_roles
 from rastro_api.core.secrets import keys
 from rastro_api.core.transforms.registry import TransformRegistry
+from rastro_api.core.transforms.remote import remote_fields, with_remotes
 from rastro_api.core.transforms.runs import RunRejected, merge_settings
 from rastro_api.db.models import User
 from rastro_api.db.transform_models import PackageState, TransformSettings
@@ -99,7 +100,7 @@ def _require_source(reg: TransformRegistry, source_id: str) -> None:
 
 @router.get("/api/admin/transforms")
 async def list_admin(request: Request, _: Admin, db: DB) -> dict[str, Any]:
-    reg = registry(request)
+    reg = await with_remotes(db, registry(request))
     pkg_rows = {r.id: r for r in (await db.scalars(select(PackageState))).all()}
     tr_rows = {r.transform_id: r for r in (await db.scalars(select(TransformSettings))).all()}
     pkg_on = {
@@ -128,7 +129,7 @@ async def list_admin(request: Request, _: Admin, db: DB) -> dict[str, Any]:
                 "set": spec.transform_set,
                 "source": spec.source,
                 "package": pkg,
-                "enabled": pkg_on[pkg] and own,
+                "enabled": pkg_on.get(pkg, True) and own,  # un remoto no tiene paquete
                 "own_enabled": own,
                 "personal_data": spec.personal_data,
                 "active": spec.active,
@@ -142,6 +143,7 @@ async def list_admin(request: Request, _: Admin, db: DB) -> dict[str, Any]:
                 "timeout": row.timeout if row else None,
                 "user_daily_quota": row.user_daily_quota if row else None,
                 "user_monthly_quota": row.user_monthly_quota if row else None,
+                **remote_fields(spec),
             }
         )
     return {"packages": packages, "transforms": transforms}
@@ -174,7 +176,7 @@ async def set_package(
 async def set_transform(
     transform_id: str, body: TransformIn, request: Request, admin: Admin, db: DB
 ) -> dict[str, Any]:
-    spec = registry(request).get(transform_id)
+    spec = (await with_remotes(db, registry(request))).get(transform_id)
     if spec is None:
         raise HTTPException(404, "not_found")
     sent = body.model_fields_set

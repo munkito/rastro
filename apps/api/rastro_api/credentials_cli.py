@@ -20,6 +20,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from rastro_api.core.audit.log import record
 from rastro_api.core.secrets import keys
 from rastro_api.core.secrets.crypto import MasterKeyError, load_master_key
+from rastro_api.core.transforms import remote_tokens
 from rastro_api.db.base import get_db, init_engine
 from rastro_api.db.models import User
 from rastro_api.db.transform_models import ApiKey
@@ -90,15 +91,16 @@ async def _rotate(new_b64: str) -> None:
     new = load_master_key(new_b64)
     async for db in get_db():
         n = await keys.rotate_master(db, old, new)
+        tokens = await remote_tokens.rotate_master(db, old, new)
         record(
             db,
             actor="cli",
             actor_kind="system",
             action="api_key.master_rotated",
-            details={"keys": n},
+            details={"keys": n, "remote_tokens": tokens},
         )
         await db.commit()
-    print(f"{n} claves cifradas con la nueva clave maestra.")
+    print(f"{n} claves y {tokens} tokens de servidores remotos cifrados con la nueva clave.")
     print("Pon la nueva en RASTRO_MASTER_KEY (.env) y reinicia api y worker.")
 
 

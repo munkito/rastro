@@ -8,6 +8,19 @@ from typing import Any
 from rastro_sdk.package_archive import ALLOWED, PackageError, pack, read_package
 
 SKIP_DIRS = {"tests", "__pycache__", ".git", ".venv", "node_modules"}
+# Las mismas reglas de identidad que aplica la API al instalar (F6-24).
+RESERVED_IDS = frozenset({"core", "rastro", "remote", "import", "transform", "maltego"})
+
+
+def identity_problems(pkg_id: str, type_ids: list[str]) -> list[str]:
+    """Lo que la API rechazaría por el id del paquete o el espacio de nombres de sus tipos."""
+    out = []
+    if pkg_id in RESERVED_IDS:
+        out.append(f"package_id_reserved: el id {pkg_id!r} es del núcleo o reservado")
+    bad = [t for t in type_ids if not t.startswith(f"{pkg_id}.")]
+    if bad:
+        out.append(f"type_namespace: los tipos deben empezar por {pkg_id}. ({', '.join(bad[:5])})")
+    return out
 
 
 def collect(root: Path) -> tuple[dict[str, bytes], list[str]]:
@@ -38,6 +51,11 @@ def _build(args: argparse.Namespace) -> int:
     except PackageError as exc:
         print(f"ERROR {exc.code}: {exc.message}", file=sys.stderr)
         return 1
+    problems = identity_problems(pkg.id, [str(t.get("id", "")) for t in pkg.types])
+    for problem in problems:
+        print(f"ERROR {problem}", file=sys.stderr)
+    if problems:
+        return 1
     out = Path(args.output) if args.output else Path(f"{pkg.id}-{pkg.version}.zip")
     out.write_bytes(data)
     for name in skipped:
@@ -66,7 +84,12 @@ def _sign(args: argparse.Namespace) -> int:
         return 1
     zip_path = Path(args.zip)
     out = Path(args.output) if args.output else zip_path.with_name(zip_path.name + ".sig")
-    out.write_bytes(mod.sign(zip_path.read_bytes(), key))
+    try:
+        data = zip_path.read_bytes()
+    except OSError as exc:
+        print(f"ERROR no se pudo leer {zip_path}: {type(exc).__name__}", file=sys.stderr)
+        return 1
+    out.write_bytes(mod.sign(data, key))
     pub = key.public_key()
     print(f"OK {out}: firmado con {mod.fingerprint(pub)} (clave pública {mod.public_text(pub)})")
     return 0

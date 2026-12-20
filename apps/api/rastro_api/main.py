@@ -22,6 +22,7 @@ from rastro_api.logging_setup import configure_logging, log
 from rastro_api.middleware import JsonDepthLimit, make_middleware
 from rastro_api.routers import (
     admin_remote,
+    admin_remote_trx,
     admin_transforms,
     audit,
     auth,
@@ -96,6 +97,7 @@ def create_app() -> FastAPI:
         runs,
         admin_transforms,
         admin_remote,
+        admin_remote_trx,
         ws,
         imports,
         import_templates,

@@ -234,8 +234,9 @@ async def test_campos_de_mas_dan_422(admin: Client, extra: dict[str, Any]) -> No
     assert TOKEN not in r.text
 
 
-async def test_kind_trx_o_desconocido_se_rechaza(admin: Client) -> None:
-    for kind in ("trx", "TRX", "", "otro", None):
+async def test_kind_desconocido_se_rechaza(admin: Client) -> None:
+    # `trx` se admite desde F6 · E4 (test_trx_admin.py); el resto sigue rechazándose
+    for kind in ("TRX", "", "otro", None):
         r = await add_server(admin, "k", kind=kind)
         assert r.status_code == 422, kind
         assert TOKEN not in r.text

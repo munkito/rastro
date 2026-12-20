@@ -146,6 +146,28 @@ services:
     mem_limit: 256m
     restart: unless-stopped
 
+  # Servidor TRX de prueba (F6 · E4, biblioteca estándar). Solo con el perfil `examples`.
+  # Sin puerto publicado: el worker lo alcanza por la red backend (http://trx-example:8091) y el
+  # operador debe permitir esa subred en RASTRO_EGRESS_ALLOW (plugins/examples/trx/README.md).
+  trx-example:
+    profiles: [examples]
+    build: { context: ., dockerfile: Dockerfile.python }
+    command: ["python", "/app/plugins/examples/trx/server.py", "--host", "0.0.0.0", "--port", "8091"]
+    networks: [backend]
+    environment:
+      # Opcional: con valor, el servidor exige `Authorization: Bearer <token>`. `:-` para que
+      # compose no falle al interpolar el fichero sin el perfil.
+      TRX_EXAMPLE_TOKEN: ${TRX_EXAMPLE_TOKEN:-}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import socket,sys; socket.create_connection(('127.0.0.1', 8091), 2); sys.exit(0)"]
+      interval: 10s
+      retries: 6
+      start_period: 10s
+    read_only: true
+    tmpfs: [/tmp]
+    mem_limit: 128m
+    restart: unless-stopped
+
 networks:
   # caddy, web y api. Es la única con salida al exterior.
   edge: {}

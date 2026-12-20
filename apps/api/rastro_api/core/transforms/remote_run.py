@@ -91,7 +91,7 @@ def parse_response(body: bytes) -> _Response:
         raise RemoteError("respuesta del servidor remoto no válida") from None
 
 
-def _entity(raw: Any, outputs: frozenset[str]) -> tuple[OutEntity | None, str | None]:
+def validate_entity(raw: Any, outputs: frozenset[str]) -> tuple[OutEntity | None, str | None]:
     """(resultado, None) o (None, motivo por el que se descarta)."""
     try:
         e = _Entity.model_validate(raw)
@@ -159,7 +159,7 @@ def make_runner(
         out: list[OutEntity] = []
         dropped: dict[str, int] = {}
         for raw in parsed.entities:
-            result, why = _entity(raw, allowed)
+            result, why = validate_entity(raw, allowed)
             if result is None:
                 assert why is not None
                 dropped[why] = dropped.get(why, 0) + 1

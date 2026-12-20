@@ -3,6 +3,8 @@
 - `remote/`: servidor remoto de ejemplo (protocolo `rastro-remote/1`, docs/api/remotos.md). Dos transforms
   pasivos y sin red. **No es un plugin del servidor**: Rastro solo carga las carpetas directas de `plugins/`
   que tienen `package.yaml`, y `plugins/examples/` no lo tiene.
+- `trx/`: servidor TRX de prueba (biblioteca estándar, F6 · E4), servicio `trx-example` del mismo perfil. Ver
+  [trx/README.md](trx/README.md).
 
 ## Ejecutarlo
 

@@ -24,13 +24,16 @@ def set_token(master: bytes, row: RemoteServer, token: str) -> None:
 
 
 def decrypt_token(master: bytes, row: RemoteServer) -> str:
+    """El token en claro; "" si el servidor no tiene (solo TRX, F6 · E4)."""
+    if not row.token_enc:
+        return ""
     return decrypt(master, row.token_enc, _aad(row))
 
 
 async def rotate_master(db: AsyncSession, old: bytes, new: bytes) -> int:
     """Vuelve a cifrar los tokens con `new`. Todo o nada, como `keys.rotate_master`."""
     rows = (await db.scalars(select(RemoteServer).with_for_update())).all()
-    plain = [(r, decrypt_token(old, r)) for r in rows]
+    plain = [(r, decrypt_token(old, r)) for r in rows if r.token_enc]  # TRX sin token: ""
     for r, token in plain:
         set_token(new, r, token)
     await db.flush()

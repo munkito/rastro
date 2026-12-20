@@ -22,6 +22,7 @@ dependencies = [
   "httpx>=0.28",
   "arq>=0.26",
   "pillow>=11",
+  "defusedxml>=0.7.1",  # respuestas TRX (F6 · E4): solo se leen con defusedxml
 ]
 
 [tool.uv.sources]

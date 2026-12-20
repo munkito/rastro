@@ -3,7 +3,8 @@
 El registro de transforms locales se carga al arrancar; los remotos salen de la BD (manifiesto
 guardado de cada servidor activo) en cada consulta. `with_remotes` devuelve un registro que suma
 los dos, con la misma interfaz: la API lo usa para listar y lanzar, y el worker para ejecutar
-(con el token descifrado y el `case_id_hash` del caso). Un remoto se llama
+(con el token descifrado y el `case_id_hash` del caso). Los servidores TRX (F6 · E4) entran igual,
+con su lista de transforms escrita a mano y `trx_run` como `func`. Un remoto se llama
 `remote.<servidor>.<id>`; si choca con un id local, gana el local.
 """
 
@@ -18,6 +19,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from rastro_api.core.transforms.registry import TransformRegistry
 from rastro_api.core.transforms.remote_run import case_id_hash, make_runner
 from rastro_api.core.transforms.remote_tokens import decrypt_token
+from rastro_api.core.transforms.trx_run import make_trx_runner
 from rastro_api.db.remote_models import RemoteServer
 from rastro_api.db.transform_models import TransformSettings
 from rastro_api.logging_setup import log
@@ -158,7 +160,7 @@ async def with_remotes(
     """
     stmt = select(RemoteServer).where(
         RemoteServer.enabled.is_(True),
-        RemoteServer.kind == "rastro",
+        RemoteServer.kind.in_(("rastro", "trx")),
         RemoteServer.manifest.is_not(None),
     )
     if only is not None:
@@ -173,7 +175,7 @@ async def with_remotes(
     specs: list[RemoteSpec] = []
     for row in rows:
         token, token_error = None, None
-        if master is not None and case_id is not None:
+        if master is not None and case_id is not None and row.token_enc:
             try:
                 token = decrypt_token(master, row)
             except (InvalidTag, ValueError):
@@ -183,6 +185,16 @@ async def with_remotes(
         def func_for(
             t: dict[str, Any], row: RemoteServer = row, tok: Any = token, err: Any = token_error
         ) -> TransformFunc:
+            if row.kind == "trx":
+                return make_trx_runner(
+                    base_url=row.url,
+                    trx_name=t["trx_name"],
+                    token=tok,
+                    ready=case_hash is not None,
+                    outputs=tuple(t["outputs"]),
+                    catalog=base._catalog,
+                    token_error=err,
+                )
             return make_runner(
                 base_url=row.url,
                 remote_id=t["id"],

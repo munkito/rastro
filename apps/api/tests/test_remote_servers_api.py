@@ -84,7 +84,8 @@ async def test_alta_lista_y_token_que_nunca_sale(admin: Client, audit_log: Audit
         {"name": "ok", "url": URL, "token": "corto"},
         {"name": "ok", "url": URL, "token": TOKEN + "\r\nX: y"},
         {"name": "ok", "url": URL, "token": TOKEN + " espacio"},
-        {"name": "ok", "kind": "trx", "url": URL, "token": TOKEN},
+        {"name": "ok", "kind": "trx", "url": URL, "token": "corto"},  # trx: opcional, no corto
+        {"name": "ok", "kind": "rastro", "url": URL},  # rastro: token obligatorio
         {"name": "ok", "url": URL, "token": TOKEN, "extra": 1},
     ],
 )

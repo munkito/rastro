@@ -138,6 +138,38 @@ decisión en ADR 0012.
    lo que sale. Lo válido se aplica con la caché (1 h por defecto), la fusión y la procedencia de §2.5 (fuente
    «Remoto: <servidor>», URL `/run/{id}`).
 
+### 2.11 Servidores TRX (F6 · E4)
+Compatibilidad con el protocolo XML TRX, detrás de la misma interfaz que los remotos de §2.10 (un `RemoteSpec` con
+otra `func`). Solo compatibilidad de protocolo: no se usa ningún fichero, icono, texto ni nombre de la marca; los
+nombres de elemento y de tipo del formato de cable solo aparecen dentro del adaptador y sus pruebas.
+
+1. Un `admin` da de alta el servidor con `kind: "trx"`, URL y token opcional (muchos servidores TRX no tienen). TRX no
+   tiene listado estándar: el admin escribe la lista de transforms (`PUT …/transforms`, [API](api/F6.md)) con los
+   campos del manifiesto más `trx_name`; se valida con las mismas reglas y se guarda en `manifest` con la misma forma.
+   A diferencia del manifiesto leído, la lista la escribe una persona: un error la rechaza entera, con los motivos.
+2. «Probar» solo comprueba que la URL base responde (`GET`): lanzar un transform de prueba tendría efectos (consultas
+   a terceros) que nadie ha pedido.
+3. El worker resuelve el transform como en §2.10. Su `func` (`trx_run.py`) traduce la entidad de entrada al tipo TRX,
+   construye la petición con `xml.etree` y hace `POST <url>/run/<trx_name>` por el cliente con protección SSRF
+   (5 MiB como mucho). Sin token no manda `Authorization`. No se manda `case_id_hash`: TRX no tiene ese campo.
+4. La respuesta se lee **solo** con `defusedxml` (sin DTD, entidades ni referencias externas), tras comprobar el
+   tamaño y antes de recorrerla se comprueba la profundidad (32 niveles). `DisplayInformation` e iconos se ignoran.
+   La etiqueta del enlace sale del campo de etiqueta de enlace TRX; el resto de campos son propiedades. Después se
+   valida con los mismos helpers que `rastro-remote/1` (tipos entre los `outputs`, topes del grafo, límite).
+5. Mensajes: `Inform` → info, `PartialError` → aviso, `Debug` → depuración; `FatalError` y el mensaje de excepción TRX
+   hacen fallar el job con su texto (sin el token, ≤ 500 caracteres).
+
+**Equivalencias de tipos (`trx_types.py`).** Tabla «tipo TRX X» ↔ `rastro.X` para los tipos comunes que existen en
+`plugins/core`: AS, Alias, Banner, Company, DNSName, Device, Document, Domain, EmailAddress, File, Hash, IPv4Address,
+IPv6Address, Image, Location, MXRecord, NSRecord, Netblock, Organization, Person, PhoneNumber, Phrase, Port, Service,
+URL y Website. Al salir, además, los subtipos sin tipo TRX propio: hashes MD5/SHA-1/SHA-256 → Hash, Username → Alias,
+Computer y MobilePhone → Device, Address y Country → Location.
+- **Entrante sin equivalencia** (o con equivalencia fuera del catálogo): Frase con la propiedad `trx_type` = tipo
+  original. Como cualquier resultado, solo se acepta si `rastro.Phrase` está entre los `outputs` declarados.
+- **Saliente sin equivalencia:** se manda como la Frase de TRX con el campo `rastro_type` = tipo de Rastro. Motivo:
+  casi todos los servidores TRX aceptan una frase y el campo les deja distinguir; inventar un tipo TRX que el
+  servidor no declara haría fallar la petición sin explicación.
+
 ## 3. Datos (PostgreSQL)
 
 | Tabla | Campos clave | Notas |
@@ -166,7 +198,7 @@ Las cuotas (F2-07) son contadores en Redis por ámbito y por día o mes de calen
 | `import_jobs` | id, graph_id, user_id, username, format_id, filename, size, sha256, data (bytea), status, mapping, options, summary, progress, error, seq_from, seq_to, created_at, finished_at | F4a. El fichero subido vive aquí hasta que la importación acaba (24 h como mucho); `seq_from`/`seq_to` son las operaciones que ocupó. En cascada con el grafo |
 | `report_jobs` | id, graph_id, user_id, username, format_id, scope, entity_ids, lang, classification, image (bytea), status, progress, entities, error, file (bytea), size, sha256, info, created_at, finished_at, downloaded_at | F4b. `image` y `file` son columnas diferidas (el sondeo de estado no las carga; `has_file` da `available`), igual que `import_jobs.data`. Un informe por pedido: la imagen se borra al generarlo y el fichero al descargarlo (24 h como mucho). En cascada con el grafo |
 | `import_templates` | id, user_id, name, columns, mapping, updated_at | F4a. Plantillas de mapeo del asistente, 50 por usuario, nombre único por usuario |
-| `remote_servers` | id, name (único, `^[a-z0-9_]{1,32}$`), kind (`rastro`; `trx` reservado para E4), url, token_enc, enabled, manifest (JSONB), manifest_read_at, manifest_error, created_by, created_at | F6 · E3. El token va cifrado (AES-256-GCM, id como dato asociado) y se vuelve a cifrar al rotar la clave maestra. `manifest` guarda solo los transforms aceptados, ya normalizados |
+| `remote_servers` | id, name (único, `^[a-z0-9_]{1,32}$`), kind (`rastro` o `trx`), url, token_enc, enabled, manifest (JSONB), manifest_read_at, manifest_error, created_by, created_at | F6 · E3. El token va cifrado (AES-256-GCM, id como dato asociado) y se vuelve a cifrar al rotar la clave maestra. `manifest` guarda solo los transforms aceptados, ya normalizados. En `trx` (F6 · E4) el token es opcional (`token_enc` vacío) y `manifest` es la lista escrita por el admin, con `trx_name` |
 | `audit_log` | id, at, actor, actor_kind, action, case_id, target, details (JSONB) | Append-only: rol de BD sin UPDATE/DELETE y trigger que los rechaza |
 
 Toda clave foránea tiene un índice que empieza por su columna (migración 0004 y `tests/test_db_fk_indexes.py`), para que los borrados en cascada no recorran tablas enteras.

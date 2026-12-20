@@ -1,5 +1,6 @@
 """Informes PDF/DOCX e imagen del grafo (F4b, docs/api/F4b.md)."""
 
+import asyncio
 from datetime import UTC, datetime
 from typing import Annotated, Any, Literal
 
@@ -15,12 +16,20 @@ from rastro_api.core.cases.access import load_case, load_graph, parse_id
 from rastro_api.core.reports import jobs
 from rastro_api.core.reports.image import REPORT_MAX_BODY_BYTES, BadImage, decode_png_async
 from rastro_api.core.reports.registry import ReportRegistry
+from rastro_api.core.slots import UserSlots
 from rastro_api.core.transforms.runs import legal_basis_ok
 from rastro_api.db.models import Graph
 from rastro_api.db.report_models import ReportJob
 from rastro_api.routers.imports import EXPORT_ROLES, _download_name, read_capped
 
 router = APIRouter(tags=["reports"])
+# Un informe guarda en memoria hasta 3 copias de un cuerpo de 28 MiB: dos huecos para todo el
+# proceso y uno por usuario; sin hueco tras REPORT_WAIT s, 429 `report_busy` (F15). El cuerpo se
+# lee con un plazo (REPORT_BODY_TIMEOUT) para que un envío lento no retenga el hueco.
+# Decidido por Claude; revisable.
+REPORT_SLOTS = UserSlots(2, 1)
+REPORT_WAIT = 3.0
+REPORT_BODY_TIMEOUT = 60.0
 
 
 class ReportIn(BaseModel):
@@ -62,10 +71,25 @@ async def _report_body(request: Request) -> ReportIn:
 @router.post("/api/graphs/{graph_id}/reports", status_code=202)
 async def create(graph_id: str, request: Request, user: CurrentUser, db: DB) -> Any:
     graph, _ = await load_graph(db, user, graph_id)  # 404 sin acceso al caso
-    body = await _report_body(request)
-    # datos completos: manda el rol global, como al exportar (F4a-01, decisión del usuario)
+    # datos completos: manda el rol global, como al exportar (F4a-01, decisión del usuario);
+    # antes de leer el cuerpo, para que quien no puede pedir informes no gaste memoria (F15)
     if user.role not in EXPORT_ROLES:
         raise HTTPException(403, "forbidden")
+    slots, uid = REPORT_SLOTS, user.id  # el id, antes: tras `commit` el usuario se recarga
+    if not await slots.acquire(uid, REPORT_WAIT):
+        return JSONResponse({"detail": "report_busy", "info": None}, status_code=429)
+    try:
+        return await _create(graph, request, user, db)
+    finally:
+        slots.release(uid)
+
+
+async def _create(graph: Graph, request: Request, user: CurrentUser, db: DB) -> Any:
+    try:
+        async with asyncio.timeout(REPORT_BODY_TIMEOUT):
+            body = await _report_body(request)
+    except TimeoutError:
+        raise HTTPException(408, "body_timeout") from None
     spec = registry(request).writers.get(body.format)
     if spec is None:
         raise HTTPException(404, "unknown_format")

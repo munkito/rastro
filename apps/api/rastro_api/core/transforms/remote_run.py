@@ -6,6 +6,7 @@ token va solo en la cabecera `Authorization` y se tacha de todo lo que sale de a
 mensajes del registro). La respuesta se valida antes de convertirse en resultados.
 """
 
+import asyncio
 import hashlib
 import hmac
 import json
@@ -17,6 +18,7 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from rastro_api.core.graph.model import MAX_LABEL_CHARS, MAX_PROPERTIES, MAX_VALUE_CHARS
 from rastro_api.core.transforms.http import BlockedAddress, ResponseTooLarge
+from rastro_api.core.transforms.trx_xml import MAX_ENTITIES  # mismo tope que la vía TRX (F45)
 from rastro_sdk import InEntity, OutEntity
 from rastro_sdk.transform import TransformFunc
 
@@ -80,6 +82,22 @@ def _error_text(response: httpx.Response) -> str:
     if isinstance(error, str) and error.strip():
         return error.strip()
     return f"el servidor remoto respondió {response.status_code}"
+
+
+def _validate_all(
+    entities: list[Any], allowed: frozenset[str]
+) -> tuple[list[OutEntity], dict[str, int]]:
+    """Valida las entidades de la respuesta; cuenta las descartadas por motivo."""
+    out: list[OutEntity] = []
+    dropped: dict[str, int] = {}
+    for raw in entities:
+        result, why = validate_entity(raw, allowed)
+        if result is None:
+            assert why is not None
+            dropped[why] = dropped.get(why, 0) + 1
+            continue
+        out.append(result)
+    return out, dropped
 
 
 def parse_response(body: bytes) -> _Response:
@@ -156,15 +174,13 @@ def make_runner(
             except ValidationError:
                 continue
             ctx.log(m.level, redact_token(m.text, token))
-        out: list[OutEntity] = []
-        dropped: dict[str, int] = {}
-        for raw in parsed.entities:
-            result, why = validate_entity(raw, allowed)
-            if result is None:
-                assert why is not None
-                dropped[why] = dropped.get(why, 0) + 1
-                continue
-            out.append(result)
+        if len(parsed.entities) > MAX_ENTITIES:  # antes de validar una a una (F45)
+            ctx.log(
+                "warning", f"{len(parsed.entities) - MAX_ENTITIES} entidad(es) por encima del tope"
+            )
+        out, dropped = await asyncio.to_thread(
+            _validate_all, parsed.entities[:MAX_ENTITIES], allowed
+        )
         for why, n in dropped.items():
             ctx.log("warning", redact_token(f"{n} resultado(s) descartado(s): {why}", token))
         if len(out) > ctx.limit:

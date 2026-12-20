@@ -240,13 +240,36 @@ def cancel_key(run_id: uuid.UUID) -> str:
     return f"run:{run_id}:cancel"
 
 
-async def cancel_run(db: AsyncSession, redis: Redis, run: TransformRun) -> None:
-    """Marca para el worker (cancelación cooperativa) y cancela los jobs que aún no empezaron."""
+async def cancel_run(db: AsyncSession, redis: Redis, run: TransformRun) -> list[uuid.UUID]:
+    """Marca para el worker (cancelación cooperativa) y cancela los jobs que aún no empezaron.
+
+    Devuelve los ids de esos jobs: quien llama, tras confirmar, los quita de la cola de arq
+    (`queue.remove`) para que cancelar no deje entradas huérfanas en Redis (F13)."""
     await redis.set(cancel_key(run.id), "1", ex=CANCEL_TTL)
-    await db.execute(
-        update(TransformJob)
-        .where(TransformJob.run_id == run.id, TransformJob.status == "queued")
-        .values(status="cancelled", finished_at=datetime.now(UTC))
-    )
+    cancelled = (
+        await db.scalars(
+            update(TransformJob)
+            .where(TransformJob.run_id == run.id, TransformJob.status == "queued")
+            .values(status="cancelled", finished_at=datetime.now(UTC))
+            .returning(TransformJob.id)
+        )
+    ).all()
     if run.status in ("queued", "running"):
         run.status = "cancelled"
+    return list(cancelled)
+
+
+async def queued_job_ids(
+    db: AsyncSession, *, graph_id: uuid.UUID | None = None, case_id: uuid.UUID | None = None
+) -> list[uuid.UUID]:
+    """Jobs aún en cola de un grafo o de un caso, para quitarlos de arq antes de borrarlos (F24)."""
+    stmt = (
+        select(TransformJob.id)
+        .join(TransformRun, TransformRun.id == TransformJob.run_id)
+        .where(TransformJob.status == "queued")
+    )
+    if graph_id is not None:
+        stmt = stmt.where(TransformRun.graph_id == graph_id)
+    if case_id is not None:
+        stmt = stmt.where(TransformRun.case_id == case_id)
+    return list((await db.scalars(stmt)).all())

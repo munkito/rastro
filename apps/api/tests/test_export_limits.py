@@ -8,6 +8,7 @@ import pytest
 
 from rastro_api.core.imports import export as export_mod
 from rastro_api.core.imports import export_run
+from rastro_api.core.slots import UserSlots
 from rastro_sdk.formats import ExporterSpec
 from tests.conftest import Client
 from tests.graph_api_helpers import add, new_graph, post_ok
@@ -38,7 +39,7 @@ async def test_el_hueco_no_se_libera_hasta_que_acaba_el_hilo(
         return b"ok"
 
     monkeypatch.setattr(export_run, "EXPORT_TIMEOUT", 0.2)
-    monkeypatch.setattr(export_run, "_SLOTS", asyncio.Semaphore(1))
+    monkeypatch.setattr(export_run, "_SLOTS", UserSlots(1, 1))
     with pytest.raises(export_run.ExportRejected) as first:
         await _run(_spec(slow))
     assert first.value.code == "export_timeout" and started.is_set()
@@ -54,7 +55,7 @@ async def test_el_hueco_no_se_libera_hasta_que_acaba_el_hilo(
 async def test_el_hueco_se_libera_si_falla_la_reunion_de_datos(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.setattr(export_run, "_SLOTS", asyncio.Semaphore(1))
+    monkeypatch.setattr(export_run, "_SLOTS", UserSlots(1, 1))
 
     async def boom() -> Any:
         raise RuntimeError("bd")
@@ -68,8 +69,8 @@ async def test_la_api_contesta_429_con_el_hueco_ocupado(
     admin: Client, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     _, gid = await new_graph(admin)
-    sem = asyncio.Semaphore(1)
-    await sem.acquire()
+    sem = UserSlots(1, 1)
+    assert sem.try_acquire("otro")
     monkeypatch.setattr(export_run, "_SLOTS", sem)
     r = await admin.get(f"/api/graphs/{gid}/export", params={"format": "core.csv"})
     assert r.status_code == 429 and r.json()["detail"] == "export_busy"

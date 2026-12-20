@@ -3,6 +3,7 @@ informes (F4b)."""
 
 from typing import Any, ClassVar
 
+from arq import func
 from arq.connections import RedisSettings
 
 from rastro_api.core.catalog import load_catalog_service
@@ -16,6 +17,7 @@ from rastro_api.db.base import get_engine, init_engine
 from rastro_api.logging_setup import configure_logging, log
 from rastro_api.settings import get_settings
 from rastro_worker.execute import run_transform
+from rastro_worker.fair_share import DEFER_MAX_TRIES
 from rastro_worker.imports import run_import
 from rastro_worker.recovery import fail_running_jobs
 from rastro_worker.reports import run_report
@@ -57,13 +59,21 @@ async def shutdown(ctx: dict[str, Any]) -> None:
 
 
 class WorkerSettings:
-    functions: ClassVar[list[Any]] = [ping, run_transform, run_import, run_report]
+    functions: ClassVar[list[Any]] = [
+        ping,
+        # los aplazamientos por reparto justo (F38) cuentan como intentos: más margen que el resto
+        func(run_transform, max_tries=DEFER_MAX_TRIES),
+        run_import,
+        run_report,
+    ]
     on_startup = startup
     on_shutdown = shutdown
     redis_settings = RedisSettings.from_dsn(get_settings().redis_url)
     health_check_interval = 10
     max_jobs = 10
     job_timeout = 15 * 60
+    # nadie lee el resultado de un job (el estado vive en la BD): arq no lo guarda en Redis (F39)
+    keep_result = 0
     max_tries = 1  # un job que falla no se repite solo: el error se ve en el panel de salida
     job_serializer = staticmethod(job_serializer)
     job_deserializer = staticmethod(job_deserializer)

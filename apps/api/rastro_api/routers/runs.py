@@ -166,11 +166,14 @@ async def get_run(run_id: str, user: CurrentUser, db: DB) -> dict[str, Any]:
 
 
 @router.post("/api/runs/{run_id}/cancel", status_code=202)
-async def cancel(run_id: str, user: CurrentUser, db: DB, redis: RedisDep) -> dict[str, str]:
+async def cancel(
+    run_id: str, request: Request, user: CurrentUser, db: DB, redis: RedisDep
+) -> dict[str, str]:
     run = await _load_run(db, user, run_id)
     _, role = await load_graph(db, user, str(run.graph_id))
     ensure_can_write(user, role)
-    await cancel_run(db, redis, run)
+    cancelled = await cancel_run(db, redis, run)
     await db.commit()
+    await queue.remove(request.app.state.arq, cancelled)
     await redis.publish(queue.channel(run.id), '{"type":"cancelled"}')
     return {"status": run.status}

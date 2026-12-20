@@ -10,6 +10,7 @@ import uuid
 from datetime import UTC, datetime
 from typing import Any
 
+from arq import Retry
 from redis.asyncio import Redis
 from sqlalchemy import update
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -32,6 +33,7 @@ from rastro_api.db.models import Case, User
 from rastro_api.db.transform_models import ApiKey, TransformJob, TransformRun, TransformSettings
 from rastro_api.logging_setup import log
 from rastro_sdk import InEntity, OutEntity, TransformSpec
+from rastro_worker import fair_share
 from rastro_worker.context import WorkerContext, event_json, redact
 from rastro_worker.sanitize import clean_result, clean_text
 
@@ -216,6 +218,9 @@ async def run_transform(ctx: dict[str, Any], job_id: str) -> str:
         run_id = run.id
         if await redis.exists(cancel_key(run.id)):
             return await finish(db, redis, run_id, jid, "cancelled")
+        if await fair_share.over_share(db, run.created_by):
+            await db.rollback()  # suelta el cerrojo; el job sigue «queued»
+            raise Retry(defer=fair_share.defer_seconds())
         job.status, job.started_at = "running", datetime.now(UTC)
         if run.status == "queued":
             run.status = "running"

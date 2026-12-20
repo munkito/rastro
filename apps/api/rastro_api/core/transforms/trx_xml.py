@@ -17,6 +17,10 @@ from defusedxml import DefusedXmlException
 
 MAX_RESPONSE_BYTES = 5 * 1024 * 1024
 MAX_DEPTH = 32
+# Tope de `<` de la respuesta (cada elemento pone 2 o más): 500.000 son unos 250.000 elementos, el
+# triple de lo que ocupan 10.000 entidades con sus campos. Se cuenta antes de parsear: defusedxml
+# usa el parser de Python y 5 MiB de `<a/>` (1,3 M de elementos) son segundos de CPU (F44).
+MAX_XML_TAGS = 500_000
 MAX_ENTITIES = 10_000
 MAX_MESSAGES = 500
 MAX_FIELDS = 100
@@ -101,6 +105,8 @@ def _parse_xml(body: bytes) -> ET.Element:
         raise TrxError("la respuesta del servidor TRX pasa de 5 MiB")
     if not body.strip():
         raise TrxError("respuesta TRX vacía")
+    if body.count(b"<") > MAX_XML_TAGS:
+        raise TrxError("la respuesta del servidor TRX tiene demasiados elementos")
     try:
         root: ET.Element = SafeET.fromstring(
             body, forbid_dtd=True, forbid_entities=True, forbid_external=True

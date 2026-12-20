@@ -230,7 +230,7 @@ async def export(
         )
 
     try:
-        eg, body = await run_export(_gather, spec)
+        eg, body = await run_export(_gather, spec, user.id)
     except EvidencesTooLarge:
         raise HTTPException(413, "evidences_too_large") from None
     except ExportRejected as exc:

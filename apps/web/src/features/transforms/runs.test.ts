@@ -21,7 +21,7 @@ class FakeSocket {
 
 const info: TransformInfo = {
   id: 'core.dns.domain_to_ipv4', version: '1.0.0', display_name: 'A Direcciones IPv4', description: '', set: 'core.dns',
-  source: 'DNS', inputs: ['rastro.DNSName'], outputs: ['rastro.IPv4Address'], settings: {}, personal_data: false,
+  source: 'DNS', inputs: ['rastro.DNSName'], outputs: ['rastro.IPv4Address'], settings: {}, personal_data: false, active: false,
   disclaimer: null, disclaimer_accepted: false, requires_api_key: null, applies_to: ['rastro.Domain'],
   quota: { daily: null, monthly: null, used: { day: 0, month: 0 } },
 }

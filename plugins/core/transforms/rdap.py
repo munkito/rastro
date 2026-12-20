@@ -93,6 +93,7 @@ def _contacts(ctx: Any, data: dict[str, Any], *, registrar: bool) -> list[Any]:
 
 @transform(
     id="core.rdap.domain",
+    active=False,
     input="rastro.Domain",
     outputs=["rastro.Organization", "rastro.Person", "rastro.EmailAddress", "rastro.NSRecord"],
     display_name="RDAP del dominio",
@@ -141,6 +142,7 @@ def _cidrs(data: dict[str, Any]) -> list[str]:
 
 @transform(
     id="core.rdap.ip",
+    active=False,
     input=["rastro.IPv4Address", "rastro.IPv6Address"],
     outputs=["rastro.Netblock", "rastro.Organization", "rastro.Person", "rastro.EmailAddress"],
     display_name="RDAP de la IP",

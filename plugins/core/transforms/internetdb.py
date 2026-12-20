@@ -15,6 +15,7 @@ URL = "https://internetdb.shodan.io/{ip}"
 
 @transform(
     id="core.internetdb.ip",
+    active=False,
     input="rastro.IPv4Address",
     outputs=["rastro.Port", "rastro.CVE", "rastro.DNSName"],
     version="1.0.0",

@@ -14,7 +14,7 @@ const tr = (over: Partial<AdminTransform>): AdminTransform => ({
   package: 'demo',
   enabled: true,
   own_enabled: true,
-  personal_data: true,
+  personal_data: true, active: false,
   requires_api_key: 'demokey',
   settings_schema: { n: { type: 'integer', default: 2 } },
   default_cache_ttl: 86400,

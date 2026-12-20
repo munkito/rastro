@@ -38,6 +38,9 @@ transforms:
   - transforms/crtsh.py
   - transforms/internetdb.py
   - transforms/ripestat.py
+  - transforms/email.py
+  - transforms/parse.py
+  - transforms/phone.py
 formats:
   - formats/rastro_native.py
   - formats/graphml.py

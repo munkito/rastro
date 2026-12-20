@@ -20,7 +20,7 @@ SETTING_TYPES: dict[str, tuple[type, ...]] = {
     "number": (int, float),
     "boolean": (bool,),
 }
-REQUIRED = ("id", "input", "version")
+REQUIRED = ("id", "input", "version", "active")
 ATTR = "__rastro_transform__"
 
 
@@ -42,6 +42,7 @@ class TransformSpec:
     disclaimer: str | None
     rate_limit: str | None
     personal_data: bool
+    active: bool
     timeout: float
     cache_ttl: int
     transform_set: str
@@ -97,18 +98,21 @@ def transform(
     disclaimer: str | None = None,
     rate_limit: str | None = None,
     personal_data: bool = False,
+    active: bool | None = None,
     timeout: float = 30.0,
     cache_ttl: int = 86400,
     transform_set: str | None = None,
 ) -> Callable[[TransformFunc], TransformFunc]:
     """Marca una función `async (entity, ctx) -> list[OutEntity]` como transform del paquete."""
-    given = {"id": id, "input": input, "version": version}
+    given = {"id": id, "input": input, "version": version, "active": active}
     for name in REQUIRED:
         if given[name] is None:
             raise _fail(name, "es obligatorio")
     assert id is not None and version is not None
     if not ID_RE.match(id):
         raise _fail("id", f"{id!r} no sigue paquete.fuente.accion en minúsculas")
+    if not isinstance(active, bool):
+        raise _fail("active", "debe ser True (deja rastro en el objetivo) o False")
     if not SEMVER_RE.match(version):
         raise _fail("version", f"{version!r} no es semver (x.y.z)")
     inputs = _types("input", input, allow_empty=False)
@@ -137,6 +141,7 @@ def transform(
             disclaimer=disclaimer,
             rate_limit=rate_limit,
             personal_data=bool(personal_data),
+            active=active,
             timeout=float(timeout),
             cache_ttl=cache_ttl,
             transform_set=transform_set or id.rsplit(".", 1)[0],

@@ -21,6 +21,7 @@ from tests.graph_api_helpers import add, id_map, new_graph, post_ok, state
 
 @transform(
     id="core.demo.domain_to_ip",
+    active=False,
     input="rastro.Domain",
     outputs=["rastro.IPv4Address"],
     version="1.2.3",
@@ -134,6 +135,28 @@ async def test_se_funde_con_lo_que_ya_habia(admin: Client) -> None:
     st = await state(admin, gid)
     assert len(st["entities"]) == 1  # el resultado es la propia entrada: se funde
     assert st["entities"][0]["provenance"][0]["transform_id"] == "core.demo.domain_to_ip"
+
+
+async def test_enriquecer_la_entrada_suma_propiedades_sin_enlace_ni_moverla(admin: Client) -> None:
+    """F6: un resultado con el tipo y el valor de la entrada se aplica como propiedades de ella."""
+    gid, eid, ent = await setup(admin)
+    props = {"country": "ES", "line_type": "mobile"}
+    out = await apply(
+        info(gid),
+        ent,
+        [
+            OutEntity("rastro.Domain", "ejemplo.com", properties=props),
+            OutEntity("rastro.IPv4Address", "192.0.2.1"),
+        ],
+    )
+    assert out is not None
+    st = await state(admin, gid)
+    me = next(e for e in st["entities"] if e["id"] == eid)
+    assert {k: me["properties"].get(k) for k in props} == props
+    assert (me["x"], me["y"]) == (ent["x"], ent["y"])
+    assert all(lk["target_id"] != eid for lk in st["links"])  # nunca se enlaza consigo misma
+    assert len(st["links"]) == 1
+    assert {p["transform_id"] for p in me["provenance"]} == {"core.demo.domain_to_ip"}
 
 
 async def test_sin_resultados_no_hace_nada(admin: Client) -> None:

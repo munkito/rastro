@@ -49,6 +49,7 @@ async def test_lista_aplicables_por_herencia(admin: Client) -> None:
     assert by_id["demo.x.any"]["applies_to"] == ["rastro.MXRecord", "rastro.IPv4Address"]
     assert "demo.x.personal" not in by_id
     assert by_id["demo.x.dns_to_ip"]["settings"] == {"n": {"type": "integer", "default": 2}}
+    assert by_id["demo.x.dns_to_ip"]["active"] is False
 
 
 async def test_lanzar_crea_jobs_encola_y_audita(admin: Client, audit_log: AuditReader) -> None:

@@ -2,7 +2,7 @@ import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 're
 import type { FocusEvent as ReactFocusEvent, KeyboardEvent as ReactKeyboardEvent } from 'react'
 import { createPortal } from 'react-dom'
 import { useQuery } from '@tanstack/react-query'
-import { Lock, Play, RotateCw, Search, ShieldAlert } from 'lucide-react'
+import { Lock, Play, Radar, RotateCw, Search, ShieldAlert } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { useGraphStore } from '@/features/graph/store'
 import { Alert } from '@/ui/Alert'
@@ -274,6 +274,12 @@ function Item({ tr, busy, tabbable, count, total, onRun }: ItemProps) {
         <span className="shrink-0 text-ink-2" title={t('transforms.needs_key')}>
           <Lock size={16} strokeWidth={1.75} aria-hidden />
           <span className="sr-only">{t('transforms.needs_key')}</span>
+        </span>
+      )}
+      {tr.active && (
+        <span className="shrink-0 text-warn" title={t('transforms.active')}>
+          <Radar size={16} strokeWidth={1.75} aria-hidden />
+          <span className="sr-only">{t('transforms.active')}</span>
         </span>
       )}
       {tr.personal_data && (

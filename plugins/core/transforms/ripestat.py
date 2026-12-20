@@ -37,6 +37,7 @@ async def call(ctx: Any, name: str, resource: str) -> dict[str, Any]:
 
 @transform(
     id="core.ripestat.ip_to_as",
+    active=False,
     input=["rastro.IPv4Address", "rastro.IPv6Address"],
     outputs=["rastro.AS", "rastro.Netblock"],
     display_name="Sistema autónomo de la IP",
@@ -70,6 +71,7 @@ async def ip_to_as(entity: Any, ctx: Any) -> list[Any]:
 
 @transform(
     id="core.ripestat.as_to_netblocks",
+    active=False,
     input="rastro.AS",
     outputs=["rastro.Netblock"],
     display_name="Prefijos anunciados por el AS",

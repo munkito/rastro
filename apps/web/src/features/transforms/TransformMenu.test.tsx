@@ -13,12 +13,12 @@ import { groupBySet, isInherited, targetsOf, TransformMenu } from './TransformMe
 
 const tr = (over: Partial<TransformInfo>): TransformInfo => ({
   id: 'core.dns.domain_to_ipv4', version: '1.0.0', display_name: 'A Direcciones IPv4', description: '', set: 'core.dns', source: 'DNS',
-  inputs: ['rastro.DNSName'], outputs: ['rastro.IPv4Address'], settings: {}, personal_data: false, disclaimer: null,
+  inputs: ['rastro.DNSName'], outputs: ['rastro.IPv4Address'], settings: {}, personal_data: false, active: false, disclaimer: null,
   disclaimer_accepted: false, requires_api_key: null, applies_to: ['rastro.Domain'],
   quota: { daily: null, monthly: null, used: { day: 0, month: 0 } }, ...over,
 })
 const A = tr({})
-const MX = tr({ id: 'core.dns.domain_to_mx', display_name: 'MX Servidores de correo' })
+const MX = tr({ id: 'core.dns.domain_to_mx', display_name: 'MX Servidores de correo', active: true })
 const RDAP = tr({
   id: 'core.rdap.domain', display_name: 'RDAP del dominio', set: 'core.rdap', source: 'RDAP', inputs: ['rastro.Domain'],
   personal_data: true, disclaimer: 'Condiciones de los registros', requires_api_key: 'x',
@@ -70,6 +70,8 @@ describe('menú contextual de transforms', () => {
     expect(await screen.findByRole('menuitem', { name: /A Direcciones IPv4/ })).toBeInTheDocument()
     expect(String(fetch.mock.calls[0]![0])).toContain('type=rastro.Domain')
     expect(screen.getByRole('menuitem', { name: /RDAP del dominio/ })).toHaveAccessibleName(/clave de API.*datos personales/i)
+    expect(screen.getByRole('menuitem', { name: /MX Servidores de correo/ })).toHaveAccessibleName(/deja rastro en el objetivo/i)
+    expect(screen.getByRole('menuitem', { name: /A Direcciones IPv4/ })).not.toHaveAccessibleName(/deja rastro/i)
     expect(screen.getAllByText('heredado')).toHaveLength(2)
     expect(screen.getByText(/quedan 6 de 10 hoy/)).toBeInTheDocument()
     expect(screen.getAllByText(/aplica a 1 de 2/).length).toBeGreaterThan(0)

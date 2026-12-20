@@ -53,6 +53,7 @@ def _limit(ctx: Any, items: list[Any]) -> list[Any]:
 
 @transform(
     id="core.dns.domain_to_ipv4",
+    active=False,
     input="rastro.DNSName",
     outputs=["rastro.IPv4Address"],
     display_name="A Direcciones IPv4",
@@ -66,6 +67,7 @@ async def domain_to_ipv4(entity: Any, ctx: Any) -> list[Any]:
 
 @transform(
     id="core.dns.domain_to_ipv6",
+    active=False,
     input="rastro.DNSName",
     outputs=["rastro.IPv6Address"],
     display_name="AAAA Direcciones IPv6",
@@ -83,6 +85,7 @@ async def domain_to_ipv6(entity: Any, ctx: Any) -> list[Any]:
 
 @transform(
     id="core.dns.domain_to_mx",
+    active=False,
     input="rastro.DNSName",
     outputs=["rastro.MXRecord"],
     display_name="MX Servidores de correo",
@@ -105,6 +108,7 @@ async def domain_to_mx(entity: Any, ctx: Any) -> list[Any]:
 
 @transform(
     id="core.dns.domain_to_ns",
+    active=False,
     input="rastro.DNSName",
     outputs=["rastro.NSRecord"],
     display_name="NS Servidores de nombres",
@@ -118,6 +122,7 @@ async def domain_to_ns(entity: Any, ctx: Any) -> list[Any]:
 
 @transform(
     id="core.dns.domain_to_txt",
+    active=False,
     input="rastro.DNSName",
     outputs=["rastro.Phrase"],
     display_name="TXT Registros de texto",
@@ -131,6 +136,7 @@ async def domain_to_txt(entity: Any, ctx: Any) -> list[Any]:
 
 @transform(
     id="core.dns.dnsname_to_cname",
+    active=False,
     input="rastro.DNSName",
     outputs=["rastro.DNSName"],
     display_name="CNAME Alias",
@@ -144,6 +150,7 @@ async def dnsname_to_cname(entity: Any, ctx: Any) -> list[Any]:
 
 @transform(
     id="core.dns.domain_to_soa",
+    active=False,
     input="rastro.DNSName",
     outputs=["rastro.NSRecord", "rastro.Phrase"],
     display_name="SOA Autoridad de la zona",
@@ -166,6 +173,7 @@ async def domain_to_soa(entity: Any, ctx: Any) -> list[Any]:
 
 @transform(
     id="core.dns.ip_to_dnsname",
+    active=False,
     input=["rastro.IPv4Address", "rastro.IPv6Address"],
     outputs=["rastro.DNSName"],
     display_name="PTR DNS inverso",

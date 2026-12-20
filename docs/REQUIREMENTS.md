@@ -125,6 +125,16 @@ Decisiones de F3a tras las pruebas adversariales (19/12/2026), verificables:
 | F4b-05 | Quién saca informe | `analyst` y `admin` con acceso al caso (manda el rol global, como F4a-01); `viewer` y `auditor`, 403; sin acceso, 404. Exige base jurídica válida. Como mucho 2.000 entidades (más: 422 con un mensaje que propone una selección o CSV). Una generación a la vez por usuario. Se descarga una vez, durante 24 h. Auditado (`graph.report`, con SHA-256) |
 | F4b-06 | Informe seguro | Un valor con HTML, CSS, `file://` o una URL interna sale como texto y no se resuelve (sin red ni disco al componer). Un carácter de control no rompe el documento. El anexo de procedencia lista los registros de cada entidad y enlace. Pendiente en F8: tope de texto total del informe. El PNG que manda el navegador: como mucho 20 MiB, 8.000 px por lado y 16 Mpx en total (el cliente reencuadra a menor escala para caber), validado y recodificado; si no, 422. El informe se compone en un proceso hijo con memoria limitada que se mata al vencer el tiempo, cancelar o fallar |
 
+## 5c-quater. F6 — Fuentes nuevas, servidores remotos y paquetes (plan en F6-PLAN.md)
+
+| ID | Requisito | Criterio de aceptación |
+|---|---|---|
+| F6-01 | Contrato `active` (F6c-03) | `@transform` sin `active`, o con un valor que no sea booleano, falla al cargar el paquete con un error que lo nombra. Las fuentes de F2 y las locales son `active=False`. La API lo devuelve en `GET /api/transforms` y `GET /api/admin/transforms`. El menú marca los activos con un icono y el texto accesible «Activo: deja rastro en el objetivo» |
+| F6-02 | Enriquecer la propia entidad | Un resultado con el tipo y el valor de la entrada se funde con ella. Sus propiedades se suman a la entrada, que no se mueve ni se enlaza consigo misma, y la procedencia del transform queda en la entrada |
+| F6-03 | Correo → dominio (`core.email.to_domain`) | `ana@Sub.Example.COM` da el dominio `sub.example.com`, con el enlace «dominio». No hace ninguna petición. Un correo sin dominio válido da un error que lo dice |
+| F6-04 | Texto → indicadores (`core.parse.phrase`) | De una frase saca, sin repetir: IPv4 e IPv6 válidas, dominios, correos, URL, hashes MD5, SHA-1 y SHA-256, y CVE. Entiende `hxxp://` y `[.]`. No confunde un fichero como `informe.pdf` con un dominio. Respeta el límite y avisa al recortar. Analiza el primer millón de caracteres. Pide base jurídica (`personal_data`, porque puede sacar correos) |
+| F6-05 | Teléfono (`core.phone.parse`) | Añade a la propia entrada las propiedades país, tipo de línea, operador original, validez y formatos E.164, internacional y nacional. Sin prefijo, toma España. Un número imposible da un error claro. Pide base jurídica |
+
 ## 5d. F6c — Detalle por tipo y consulta manual (aprobado el 19/12/2026, tras F6b)
 
 | Id | Requisito | Criterio de aceptación |

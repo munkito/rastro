@@ -52,6 +52,7 @@ def spec_out(spec: TransformSpec, types: list[str], accepted: bool = False) -> d
         "outputs": list(spec.outputs),
         "settings": {k: dict(v) for k, v in spec.settings.items()},
         "personal_data": spec.personal_data,
+        "active": spec.active,
         "disclaimer": spec.disclaimer,
         "disclaimer_accepted": accepted,
         "requires_api_key": spec.requires_api_key,

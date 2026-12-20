@@ -15,6 +15,7 @@ URL = "https://crt.sh/"
 
 @transform(
     id="core.crtsh.domain_to_subdomains",
+    active=False,
     input="rastro.Domain",
     outputs=["rastro.DNSName"],
     version="1.0.0",

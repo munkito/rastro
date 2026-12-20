@@ -21,6 +21,8 @@ export interface TransformInfo {
   outputs: string[]
   settings: Record<string, SettingDecl>
   personal_data: boolean
+  /** Deja rastro en el objetivo: contacta directamente con él (F6c-03). */
+  active: boolean
   disclaimer: string | null
   disclaimer_accepted: boolean
   requires_api_key: string | null

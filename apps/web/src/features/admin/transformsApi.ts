@@ -26,6 +26,8 @@ export interface AdminTransform {
   enabled: boolean
   own_enabled: boolean
   personal_data: boolean
+  /** Deja rastro en el objetivo: contacta directamente con él (F6c-03). */
+  active: boolean
   requires_api_key: string | null
   settings_schema: Record<string, SettingDecl>
   default_cache_ttl: number

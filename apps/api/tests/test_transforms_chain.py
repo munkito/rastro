@@ -85,3 +85,23 @@ async def test_dominio_ip_as(admin: Client) -> None:
     assert (dom, ip["id"], "A") in links
     assert (ip["id"], by_type["rastro.AS"]["id"], "anunciada por") in links
     assert all(not lk["manual"] for lk in st["links"])
+
+
+async def test_telefono_enriquece_la_entrada_y_correo_da_su_dominio(admin: Client) -> None:
+    """F6: transforms locales con el registro real; el teléfono se enriquece a sí mismo."""
+    _, gid, [tel, mail] = await graph_with(
+        admin,
+        ("rastro.PhoneNumber", "+34 600 12 34 56"),
+        ("rastro.EmailAddress", "ana@Sub.Example.COM"),
+    )
+    await run_one(admin, gid, "core.phone.parse", tel)
+    await run_one(admin, gid, "core.email.to_domain", mail)
+    st = await state(admin, gid)
+    phone = next(e for e in st["entities"] if e["id"] == tel)
+    assert phone["properties"]["line_type"] == "mobile"
+    assert phone["properties"]["country_code"] == "ES"
+    assert phone["provenance"][-1]["transform_id"] == "core.phone.parse"
+    dom = next(e for e in st["entities"] if e["type_id"] == "rastro.Domain")
+    assert dom["value"] == "sub.example.com"
+    assert {(lk["source_id"], lk["label"]) for lk in st["links"]} == {(mail, "dominio")}
+    assert len(st["entities"]) == 3

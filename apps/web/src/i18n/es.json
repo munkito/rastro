@@ -299,6 +299,7 @@
     "inherited": "heredado",
     "needs_key": "Necesita clave de API",
     "personal_data": "Maneja datos personales",
+    "active": "Activo: deja rastro en el objetivo",
     "applies_to": "aplica a {{count}} de {{total}}",
     "quota_left": "quedan {{left}} de {{daily}} hoy",
     "needs_disclaimer": "{{name}}: ejecútalo por separado para aceptar su aviso.",

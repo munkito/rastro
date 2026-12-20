@@ -20,6 +20,7 @@ FULL = dict(
     disclaimer=None,
     rate_limit="20/s",
     personal_data=False,
+    active=False,
     version="1.0.0",
 )
 
@@ -38,10 +39,11 @@ def test_decorador_completo_registra_la_especificacion() -> None:
     assert spec.timeout == 30.0
     assert spec.cache_ttl == 86400
     assert spec.transform_set == "demo.dns"
+    assert spec.active is False
     assert spec.func is fn
 
 
-@pytest.mark.parametrize("missing", ["id", "input", "version"])
+@pytest.mark.parametrize("missing", ["id", "input", "version", "active"])
 def test_sin_campo_obligatorio_falla_con_su_nombre(missing: str) -> None:
     kw = {k: v for k, v in FULL.items() if k != missing}
     with pytest.raises(TransformSpecError, match=missing):
@@ -63,6 +65,8 @@ def test_sin_campo_obligatorio_falla_con_su_nombre(missing: str) -> None:
         ("outputs", []),
         ("timeout", 0),
         ("cache_ttl", -1),
+        ("active", "sí"),
+        ("active", 1),
     ],
 )
 def test_valores_invalidos_se_rechazan(field: str, value: object) -> None:

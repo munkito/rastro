@@ -79,6 +79,7 @@ async def test_lista_paquetes_y_transforms(admin: Client) -> None:
     t = by_id(data["transforms"])
     assert t["demo.x.dns_to_ip"]["settings_schema"] == {"n": {"type": "integer", "default": 2}}
     assert t["demo.x.personal"]["personal_data"] is True
+    assert t["demo.x.personal"]["active"] is True and t["demo.x.keyed"]["active"] is False
     assert t["demo.x.keyed"]["requires_api_key"] == "demokey"
     assert t["demo.x.keyed"]["package"] == "demo" and t["demo.x.keyed"]["enabled"] is True
 

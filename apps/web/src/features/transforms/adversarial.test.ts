@@ -181,7 +181,7 @@ class FakeSocket {
 }
 const info: TransformInfo = {
   id: 't', version: '1.0.0', display_name: 'T', description: '', set: 's', source: 'S', inputs: [], outputs: [], settings: {},
-  personal_data: false, disclaimer: null, disclaimer_accepted: false, requires_api_key: null, applies_to: [],
+  personal_data: false, active: false, disclaimer: null, disclaimer_accepted: false, requires_api_key: null, applies_to: [],
   quota: { daily: null, monthly: null, used: { day: 0, month: 0 } },
 }
 const reply = (r: RunInfo) => new Response(JSON.stringify(r), { status: 202 })

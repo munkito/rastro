@@ -131,6 +131,7 @@ async def list_admin(request: Request, _: Admin, db: DB) -> dict[str, Any]:
                 "enabled": pkg_on[pkg] and own,
                 "own_enabled": own,
                 "personal_data": spec.personal_data,
+                "active": spec.active,
                 "requires_api_key": spec.requires_api_key,
                 "settings_schema": {k: dict(v) for k, v in spec.settings.items()},
                 "default_cache_ttl": spec.cache_ttl,

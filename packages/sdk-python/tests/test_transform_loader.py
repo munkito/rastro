@@ -15,7 +15,9 @@ from rastro_sdk import transform
 from ._helpers import LABEL
 
 
-@transform(id="t.demo.a_to_b", input="rastro.A", outputs=["rastro.B"], version="1.0.0")
+@transform(
+    id="t.demo.a_to_b", active=False, input="rastro.A", outputs=["rastro.B"], version="1.0.0"
+)
 async def a_to_b(entity, ctx):
     return [ctx.entity("rastro.B", entity.value + "-b", link_label=LABEL)]
 """

@@ -50,12 +50,12 @@ K = dict(input="rastro.Domain", outputs=["rastro.Phrase"], version="1.0.0",
          requires_api_key="advkey", settings={"url": {"type": "string", "default": ""}})
 
 
-@transform(id="advsec.x.msg", **K)
+@transform(id="advsec.x.msg", active=False, **K)
 async def msg(entity, ctx):
     raise RuntimeError("la fuente rechazó la clave " + ctx.api_key)
 
 
-@transform(id="advsec.x.cause", **K)
+@transform(id="advsec.x.cause", active=False, **K)
 async def cause(entity, ctx):
     try:
         raise ValueError(ctx.api_key)
@@ -63,17 +63,17 @@ async def cause(entity, ctx):
         raise RuntimeError("envuelto") from exc
 
 
-@transform(id="advsec.x.keyerror", **K)
+@transform(id="advsec.x.keyerror", active=False, **K)
 async def keyerror(entity, ctx):
     raise KeyError(ctx.api_key)
 
 
-@transform(id="advsec.x.encoded", **K)
+@transform(id="advsec.x.encoded", active=False, **K)
 async def encoded(entity, ctx):
     raise RuntimeError("GET https://api.example/v1?key=" + quote(ctx.api_key, safe=""))
 
 
-@transform(id="advsec.x.logs", **K)
+@transform(id="advsec.x.logs", active=False, **K)
 async def logs(entity, ctx):
     for level in ("debug", "info", "warning", "error"):
         ctx.log(level, f"usando la clave {ctx.api_key} con {entity.value}")
@@ -81,14 +81,14 @@ async def logs(entity, ctx):
     return [ctx.entity("rastro.Phrase", "ok-logs")]
 
 
-@transform(id="advsec.x.rawurl", **K)
+@transform(id="advsec.x.rawurl", active=False, **K)
 async def rawurl(entity, ctx):
     ctx.raw(b"cuerpo", "https://api.example/v1?apikey=" + ctx.api_key + "&q=" + entity.value)
     ctx.raw(b"cuerpo2", "https://api.example/v1?k=" + quote(ctx.api_key, safe=""))
     return [ctx.entity("rastro.Phrase", "ok-raw", link_label="hallado")]
 
 
-@transform(id="advsec.x.httpq", **K)
+@transform(id="advsec.x.httpq", active=False, **K)
 async def httpq(entity, ctx):
     r = await ctx.http.get(ctx.settings["url"], params={"apikey": ctx.api_key},
                            headers={"X-Api-Key": ctx.api_key})
@@ -97,13 +97,13 @@ async def httpq(entity, ctx):
     return [ctx.entity("rastro.Phrase", "ok-http")]
 
 
-@transform(id="advsec.x.blocked", **K)
+@transform(id="advsec.x.blocked", active=False, **K)
 async def blocked(entity, ctx):
     await ctx.http.get("http://10.0.0.1/v1?apikey=" + ctx.api_key)
     return []
 
 
-@transform(id="advsec.x.ssrf", input="rastro.Domain", outputs=["rastro.Phrase"],
+@transform(id="advsec.x.ssrf", active=False, input="rastro.Domain", outputs=["rastro.Phrase"],
            version="1.0.0", settings={"url": {"type": "string", "default": ""}})
 async def ssrf(entity, ctx):
     await ctx.http.get(ctx.settings["url"])

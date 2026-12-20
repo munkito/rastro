@@ -52,6 +52,19 @@ async def _watch_cancel(redis: Redis, run_id: uuid.UUID, wctx: WorkerContext) ->
         await asyncio.sleep(CANCEL_POLL)
 
 
+def _has_nul(obj: Any, depth: int = 0) -> bool:
+    """Postgres no guarda U+0000 en texto ni JSONB: un resultado que lo lleve se descarta."""
+    if isinstance(obj, str):
+        return "\x00" in obj
+    if depth > 32:
+        return True
+    if isinstance(obj, dict):
+        return any(_has_nul(k, depth + 1) or _has_nul(v, depth + 1) for k, v in obj.items())
+    if isinstance(obj, list | tuple):
+        return any(_has_nul(v, depth + 1) for v in obj)
+    return False
+
+
 def _valid_results(
     out: Any, spec: TransformSpec, known: Any, limit: int, wctx: WorkerContext
 ) -> list[OutEntity]:
@@ -61,6 +74,10 @@ def _valid_results(
     for r in out:
         if not isinstance(r, OutEntity) or r.type_id not in known or not isinstance(r.value, str):
             wctx.log("warning", f"resultado descartado: {type(r).__name__}")
+            continue
+        texts = (r.value, r.link_label, r.note, r.link_color, r.properties, r.link_properties)
+        if _has_nul(texts):
+            wctx.log("warning", f"resultado descartado: {r.type_id} con el carácter nulo (U+0000)")
             continue
         good.append(r)
     if len(good) > limit:
@@ -229,6 +246,7 @@ async def finish(
     error: str | None = None,
 ) -> str:
     """Cierra el job y, si era el último, la ejecución. Publica los dos eventos."""
+    error = error.replace("\x00", "") if error else error  # Postgres no guarda U+0000
     job = await db.get(TransformJob, job_id, with_for_update=True, populate_existing=True)
     if job is None:  # se borró el grafo (y con él el job) mientras corría
         await db.rollback()

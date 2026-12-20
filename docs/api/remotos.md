@@ -39,8 +39,11 @@ queda para F8.
   rechaza con el resto del manifiesto aceptado y un aviso.
 - `input` y `outputs` tienen que ser tipos del catálogo; los que no existan hacen que ese transform se rechace.
 - `settings` sigue el formato de `@transform` (`type`: `string`, `int`, `float`, `bool`; `default`; sin
-  `admin_only`).
-- `timeout` en segundos, como mucho 60 (por defecto 30).
+  `admin_only`). Rastro los guarda con los nombres de `@transform` (`int` → `integer`, `float` → `number`,
+  `bool` → `boolean`; también acepta esos nombres) y valida los ajustes de un remoto igual que los de un local. Un
+  tipo desconocido rechaza ese transform.
+- `timeout` en segundos, como mucho 60 (por defecto 30). La caché de Rastro para un remoto es de 1 h (el admin
+  la cambia por transform).
 - El manifiesto pesa como mucho 1 MiB y lista como mucho 200 transforms.
 
 ## `POST /run/{id}`

@@ -119,6 +119,25 @@ con el hijo muerto. Un informe a la vez por worker. El worker lee por SQL solo l
 como `graph.report` con su SHA-256) y se borra; a las 24 h se borra lo que quede. Contrato en `docs/api/F4b.md`;
 decisión en ADR 0012.
 
+### 2.10 Transforms remotos (F6 · E3)
+1. Un `admin` da de alta el servidor (`/api/admin/remote-servers`, [API](api/F6.md)): nombre, URL y token, que se
+   cifra con la clave maestra (como las claves de API) y no vuelve a salir. «Leer manifiesto» pide `GET /manifest`
+   con el token por el cliente con protección SSRF, lo valida ([protocolo](api/remotos.md)) y guarda solo los
+   transforms aceptados; los rechazados quedan como avisos en `manifest_error`. Si la lectura falla, se conserva el
+   manifiesto anterior.
+2. La API no registra los remotos al arrancar: en cada lista y lanzamiento suma al registro local los transforms de
+   los servidores activos con manifiesto (`with_remotes`), como `remote.<servidor>.<id>`. Desde ahí siguen el mismo
+   camino que un local (§2.5): activación y ajustes del admin, base jurídica, cuotas y límite.
+3. El worker resuelve el transform igual, por job, y descifra solo el token de ese servidor. Su `func` hace
+   `POST /run/{id}` con la entidad, los ajustes, el límite y `case_id_hash` (HMAC-SHA256 del id del caso con una
+   clave derivada de la maestra, para que el servidor agrupe por caso sin conocerlo), por el mismo cliente con
+   protección SSRF (5 MiB como mucho, sin fuentes simuladas).
+4. La respuesta se valida (Pydantic): tipos entre los `outputs` declarados, valor y propiedades dentro de los topes
+   del grafo; lo demás se descarta con aviso y lo que pase del límite también. Los `messages` van al registro del
+   job. Un 401 se explica como token rechazado; otro error, con su texto (500 caracteres). El token se tacha de todo
+   lo que sale. Lo válido se aplica con la caché (1 h por defecto), la fusión y la procedencia de §2.5 (fuente
+   «Remoto: <servidor>», URL `/run/{id}`).
+
 ## 3. Datos (PostgreSQL)
 
 | Tabla | Campos clave | Notas |
@@ -147,6 +166,7 @@ Las cuotas (F2-07) son contadores en Redis por ámbito y por día o mes de calen
 | `import_jobs` | id, graph_id, user_id, username, format_id, filename, size, sha256, data (bytea), status, mapping, options, summary, progress, error, seq_from, seq_to, created_at, finished_at | F4a. El fichero subido vive aquí hasta que la importación acaba (24 h como mucho); `seq_from`/`seq_to` son las operaciones que ocupó. En cascada con el grafo |
 | `report_jobs` | id, graph_id, user_id, username, format_id, scope, entity_ids, lang, classification, image (bytea), status, progress, entities, error, file (bytea), size, sha256, info, created_at, finished_at, downloaded_at | F4b. `image` y `file` son columnas diferidas (el sondeo de estado no las carga; `has_file` da `available`), igual que `import_jobs.data`. Un informe por pedido: la imagen se borra al generarlo y el fichero al descargarlo (24 h como mucho). En cascada con el grafo |
 | `import_templates` | id, user_id, name, columns, mapping, updated_at | F4a. Plantillas de mapeo del asistente, 50 por usuario, nombre único por usuario |
+| `remote_servers` | id, name (único, `^[a-z0-9_]{1,32}$`), kind (`rastro`; `trx` reservado para E4), url, token_enc, enabled, manifest (JSONB), manifest_read_at, manifest_error, created_by, created_at | F6 · E3. El token va cifrado (AES-256-GCM, id como dato asociado) y se vuelve a cifrar al rotar la clave maestra. `manifest` guarda solo los transforms aceptados, ya normalizados |
 | `audit_log` | id, at, actor, actor_kind, action, case_id, target, details (JSONB) | Append-only: rol de BD sin UPDATE/DELETE y trigger que los rechaza |
 
 Toda clave foránea tiene un índice que empieza por su columna (migración 0004 y `tests/test_db_fk_indexes.py`), para que los borrados en cascada no recorran tablas enteras.

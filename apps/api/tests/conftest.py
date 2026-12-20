@@ -33,7 +33,8 @@ MakeClient = Callable[..., Awaitable[httpx.AsyncClient]]
 
 @pytest.fixture(scope="session")
 async def started_app() -> AsyncIterator[None]:
-    async with LifespanManager(app):
+    # con la máquina cargada, cargar plugins y transforms pasa de los 5 s por defecto
+    async with LifespanManager(app, startup_timeout=60):
         yield
 
 
@@ -46,7 +47,7 @@ async def clean(started_app: None) -> AsyncIterator[None]:
         await conn.execute(
             text(
                 "TRUNCATE users, cases, case_members, graphs, packages, transform_settings,"
-                " transform_cache CASCADE"
+                " transform_cache, remote_servers CASCADE"
             )
         )
     await app.state.redis.flushdb()

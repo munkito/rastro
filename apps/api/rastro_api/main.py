@@ -21,6 +21,7 @@ from rastro_api.db.base import get_engine, init_engine
 from rastro_api.logging_setup import configure_logging, log
 from rastro_api.middleware import JsonDepthLimit, make_middleware
 from rastro_api.routers import (
+    admin_remote,
     admin_transforms,
     audit,
     auth,
@@ -94,6 +95,7 @@ def create_app() -> FastAPI:
         catalog,
         runs,
         admin_transforms,
+        admin_remote,
         ws,
         imports,
         import_templates,

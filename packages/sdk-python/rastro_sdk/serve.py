@@ -242,14 +242,22 @@ def create_app(package_dir: Path | str, token: str) -> Starlette:
         problem = _validate(spec, body)
         if problem:
             return _error(422, problem)
-        return await _execute(spec, body, http)
+        resp = await _execute(spec, body, http)
+        raw = bytes(resp.body)
+        if resp.status_code >= 500 and token.encode() in raw:
+            # El texto de una excepción del transform podría llevar el token: nunca sale.
+            text = str(json.loads(raw).get("error", "")).replace(token, "[token]")
+            return _error(resp.status_code, text)
+        return resp
 
     @asynccontextmanager
     async def lifespan(_: Starlette) -> AsyncIterator[None]:
         yield
         await http.aclose()
 
-    return Starlette(
+    app = Starlette(
         routes=[Route("/manifest", get_manifest), Route("/run/{id}", run, methods=["POST"])],
         lifespan=lifespan,
     )
+    app.router.redirect_slashes = False  # sin 307 antes de autenticar: lo desconocido es 404
+    return app

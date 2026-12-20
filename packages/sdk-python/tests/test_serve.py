@@ -266,3 +266,26 @@ def test_paquete_inexistente_o_sin_transforms(tmp_path: Path) -> None:
     empty = make_package(tmp_path / "vacio", "x = 1\n")
     with pytest.raises(ServeError):
         create_app(empty, TOKEN)
+
+
+async def test_el_token_no_sale_en_el_error_de_un_transform(tmp_path: Path) -> None:
+    module = """
+from rastro_sdk import transform
+
+
+@transform(id="demo.x.chivato", active=False, input="rastro.Domain",
+           outputs=["rastro.Phrase"], version="1.0.0")
+async def chivato(entity, ctx):
+    import os
+    raise RuntimeError("token=" + os.environ["FUGA"])
+"""
+    import os
+
+    os.environ["FUGA"] = TOKEN
+    try:
+        async with client_for(make_package(tmp_path, module=module)) as c:
+            r = await c.post("/run/chivato", headers=AUTH, json=run_body())
+    finally:
+        del os.environ["FUGA"]
+    assert r.status_code == 500
+    assert TOKEN not in r.text and "[token]" in r.json()["error"]

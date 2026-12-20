@@ -70,7 +70,7 @@ class WorkerContext:
         if self._lines >= MAX_LOG_LINES:
             return
         self._lines += 1
-        text = redact(str(message), self.api_key)[:MAX_LOG_CHARS]
+        text = redact(str(message), self.api_key).replace("\x00", "")[:MAX_LOG_CHARS]
         self._emit(
             {
                 "type": "log",

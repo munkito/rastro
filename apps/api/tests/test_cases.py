@@ -40,10 +40,11 @@ async def test_case_validation(make_user: MakeClient, over: dict[str, object]) -
 
 
 async def test_retention_today_rejected(make_user: MakeClient) -> None:
-    from datetime import date
+    from datetime import UTC, datetime
 
     c = await make_user("ana")
-    r = await c.post("/api/cases", json=case_body(retention_until=date.today().isoformat()))
+    today = datetime.now(UTC).date().isoformat()  # el servidor fecha en UTC
+    r = await c.post("/api/cases", json=case_body(retention_until=today))
     assert r.status_code == 422
 
 
@@ -97,3 +98,19 @@ async def test_admin_sees_all_cases(admin: Client, make_user: MakeClient) -> Non
     await c.post("/api/cases", json=case_body())
     cases = (await admin.get("/api/cases")).json()
     assert len(cases) == 1 and cases[0]["my_role"] is None
+
+
+def test_retencion_se_compara_con_la_fecha_utc(monkeypatch: pytest.MonkeyPatch) -> None:
+    """La retención se fecha en UTC, como la base jurídica (`legal_basis_ok`): cerca de medianoche
+    la fecha local del contenedor y la UTC no coinciden y un caso válido se rechazaba."""
+    import datetime as dt
+
+    from rastro_api import schemas
+
+    utc_today = dt.date(2026, 12, 20)
+    monkeypatch.setattr(schemas, "utc_today", lambda: utc_today)
+    base = {"name": "c", "purpose": "Investigar fraude en pagos", "legal_basis": "consent"}
+    ok = {**base, "retention_until": (utc_today + dt.timedelta(days=1)).isoformat()}
+    schemas.CaseFields.model_validate(ok)
+    with pytest.raises(ValueError):
+        schemas.CaseFields.model_validate({**base, "retention_until": utc_today.isoformat()})

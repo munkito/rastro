@@ -2,7 +2,7 @@
 
 import re
 import uuid
-from datetime import date, datetime
+from datetime import UTC, date, datetime
 from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
@@ -111,6 +111,12 @@ class UserPatchIn(Strict):
     disabled: bool | None = None
 
 
+def utc_today() -> date:
+    """Fecha de hoy en UTC: la misma que usa la base jurídica (`legal_basis_ok`), sea cual sea la
+    zona horaria del contenedor."""
+    return datetime.now(UTC).date()
+
+
 class CaseFields(Strict):
     name: str = Field(min_length=1, max_length=200)
     description: str = Field(default="", max_length=10_000)
@@ -146,7 +152,7 @@ class CaseFields(Strict):
 
     @model_validator(mode="after")
     def legal_rules(self) -> "CaseFields":
-        if self.retention_until <= date.today():
+        if self.retention_until <= utc_today():
             raise ValueError("retention_until debe ser posterior a hoy")
         if self.legal_basis == "legitimate_interest":
             text = (self.balancing_text or "").strip()

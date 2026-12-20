@@ -12,7 +12,7 @@ from rastro_sdk import transform
 from ._common import SourceError, dedupe, get_json
 
 URL = "https://services.nvd.nist.gov/rest/json/cves/2.0"
-CVE_RE = re.compile(r"^CVE-\d{4}-\d{4,}$", re.IGNORECASE)
+CVE_RE = re.compile(r"CVE-[0-9]{4}-[0-9]{4,}", re.IGNORECASE)
 # Orden de preferencia de las métricas CVSS.
 METRICS = ("cvssMetricV40", "cvssMetricV31", "cvssMetricV30", "cvssMetricV2")
 MAX_CPE = 20
@@ -96,8 +96,8 @@ def _cpes(configurations: Any) -> list[str]:
     cache_ttl=604800,
 )
 async def nvd_cve(entity: Any, ctx: Any) -> list[Any]:
-    cve_id = entity.value.strip().upper()
-    if not CVE_RE.match(cve_id):
+    cve_id = entity.value.strip(" ").upper()  # espacios de un pegado sí; saltos de línea no
+    if not CVE_RE.fullmatch(cve_id):
         raise SourceError(f"{entity.value!r} no es un identificador CVE")
     headers = {"apiKey": ctx.api_key} if ctx.api_key else None
     data = await get_json(ctx, URL, params={"cveId": cve_id}, headers=headers)

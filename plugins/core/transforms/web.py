@@ -11,7 +11,15 @@ from urllib.parse import urljoin, urlsplit
 from rastro_sdk import transform
 
 from ._common import dedupe
-from ._web import MAX_FAVICON_BYTES, Page, absolute_links, fetch_page, link_host, same_site
+from ._web import (
+    MAX_FAVICON_BYTES,
+    Page,
+    absolute_links,
+    fetch_page,
+    link_host,
+    robots_allows,
+    same_site,
+)
 
 PROPS = {"server": "server", "powered_by": "x-powered-by", "content_type": "content-type"}
 
@@ -27,8 +35,15 @@ async def favicon_sha256(ctx: Any, page: Page) -> str | None:
         parts = urlsplit(url)
         if parts.scheme not in ("http", "https") or parts.netloc != host:
             continue
+        cap = (
+            {"read_at_most": MAX_FAVICON_BYTES}
+            if getattr(ctx.http, "supports_read_cap", False)
+            else {}
+        )
         try:
-            resp = await ctx.http.get(url)
+            if not await robots_allows(ctx, url, page.robots):
+                continue
+            resp = await ctx.http.get(url, follow_redirects=False, **cap)
         except Exception as exc:
             ctx.log("info", f"favicon omitido ({type(exc).__name__})")
             continue

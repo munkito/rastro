@@ -326,6 +326,8 @@ def _to_stub(stub: httpx.URL, url: httpx.URL) -> httpx.URL:
 class SafeClient:
     """Cliente HTTP saliente de los transforms. Úsalo con `async with`."""
 
+    supports_read_cap = True  # `get(..., read_at_most=)`: los transforms lo consultan
+
     def __init__(
         self,
         *,
@@ -378,8 +380,19 @@ class SafeClient:
         *,
         params: Mapping[str, str] | None = None,
         headers: Mapping[str, str] | None = None,
+        follow_redirects: bool = True,
+        read_at_most: int | None = None,
     ) -> httpx.Response:
-        return await self._request("GET", url, params=params, headers=headers)
+        """`follow_redirects=False` devuelve la 3xx; `read_at_most` deja de leer pasado ese
+        tamaño sin error (el cuerpo trae un byte más para que se note el recorte)."""
+        return await self._request(
+            "GET",
+            url,
+            params=params,
+            headers=headers,
+            follow=follow_redirects,
+            read_at_most=read_at_most,
+        )
 
     async def post(
         self,
@@ -423,6 +436,8 @@ class SafeClient:
         headers: Mapping[str, str] | None = None,
         json: Any = None,
         data: Mapping[str, str] | None = None,
+        follow: bool = True,
+        read_at_most: int | None = None,
     ) -> httpx.Response:
         parsed = self._validate_url(url)
         if self._stub is not None:
@@ -437,7 +452,7 @@ class SafeClient:
                 method, parsed, params=params, headers=headers, json=json, data=data
             )
             try:
-                response = await self._send(request)
+                response = await self._send(request, follow, read_at_most)
             except _RETRYABLE_ERRORS:
                 if attempt >= self._retries:
                     raise
@@ -450,12 +465,14 @@ class SafeClient:
             await _sleep(_backoff(attempt) if delay is None else delay)
             attempt += 1
 
-    async def _send(self, request: httpx.Request) -> httpx.Response:
-        """Envía siguiendo redirecciones y lee el cuerpo con el tope de `max_bytes`."""
-        response = await self._client.send(request, stream=True)
+    async def _send(
+        self, request: httpx.Request, follow: bool = True, read_at_most: int | None = None
+    ) -> httpx.Response:
+        """Envía (y sigue redirecciones si `follow`); lee el cuerpo con el tope de `max_bytes`."""
+        response = await self._client.send(request, stream=True, follow_redirects=follow)
         try:
             declared = response.headers.get("Content-Length", "")
-            if declared.isdigit() and int(declared) > self._max_bytes:
+            if read_at_most is None and declared.isdigit() and int(declared) > self._max_bytes:
                 raise ResponseTooLarge(response.url.host, self._max_bytes)
             chunks: list[bytes] = []
             size = 0
@@ -465,8 +482,13 @@ class SafeClient:
                 if size > self._max_bytes:
                     raise ResponseTooLarge(response.url.host, self._max_bytes)
                 chunks.append(chunk)
+                if read_at_most is not None and size > read_at_most:
+                    break  # recorte pedido: se deja de leer y se cierra la conexión
             # Igual que `Response.aread()`, pero con el tope ya aplicado.
-            response._content = b"".join(chunks)
+            body = b"".join(chunks)
+            if read_at_most is not None:
+                body = body[: read_at_most + 1]
+            response._content = body
         finally:
             await response.aclose()
         return response

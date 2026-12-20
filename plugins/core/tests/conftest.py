@@ -33,7 +33,7 @@ async def run(
 ) -> tuple[list[tuple[str, str, str]], FakeContext]:
     """Ejecuta el transform y devuelve (tipo, valor, etiqueta del enlace) de cada resultado."""
     s = spec(tid)
-    async with httpx.AsyncClient() as http:
+    async with httpx.AsyncClient(follow_redirects=True) as http:
         ctx = FakeContext(
             limit=limit, api_key=api_key, settings={**s.settings_defaults(), **settings}, http=http
         )

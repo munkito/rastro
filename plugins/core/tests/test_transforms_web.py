@@ -83,7 +83,7 @@ async def test_robots_solo_otro_agente_no_bloquea(run: Run) -> None:
 async def test_robots_404_permite(run: Run) -> None:
     mock_page("<title>Ok</title>")
     out, ctx = await run(PAGE_ID, "rastro.URL", f"{SITE}/")
-    assert out and not [m for lvl, m in ctx.logs if lvl == "warn"]
+    assert out and not [m for lvl, m in ctx.logs if lvl == "warning"]
 
 
 @respx.mock
@@ -92,7 +92,7 @@ async def test_robots_error_permite_con_aviso(run: Run) -> None:
     respx.get(f"{SITE}/").mock(return_value=httpx.Response(200, text="x", headers=HTML))
     out, ctx = await run(PAGE_ID, "rastro.URL", f"{SITE}/")
     assert out
-    assert any(lvl == "warn" and "robots.txt" in m for lvl, m in ctx.logs)
+    assert any(lvl == "warning" and "robots.txt" in m for lvl, m in ctx.logs)
 
 
 @respx.mock
@@ -100,7 +100,7 @@ async def test_robots_500_permite_con_aviso(run: Run) -> None:
     respx.get(f"{SITE}/robots.txt").mock(return_value=httpx.Response(503))
     respx.get(f"{SITE}/").mock(return_value=httpx.Response(200, text="x", headers=HTML))
     out, ctx = await run(PAGE_ID, "rastro.URL", f"{SITE}/")
-    assert out and any(lvl == "warn" for lvl, _ in ctx.logs)
+    assert out and any(lvl == "warning" for lvl, _ in ctx.logs)
 
 
 @respx.mock

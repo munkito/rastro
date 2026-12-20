@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Lock, ShieldAlert } from 'lucide-react'
+import { Footprints, Lock, ShieldAlert } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Alert } from '@/ui/Alert'
 import { Button } from '@/ui/Button'
@@ -96,7 +96,7 @@ export function TransformsAdminPage() {
                           <th className={th}>{t('admin.transforms.transform')}</th>
                           <th className={th}>{t('admin.transforms.source')}</th>
                           <th className={th}>{t('admin.transforms.flags')}</th>
-                          <th className={th}>{t('admin.transforms.active')}</th>
+                          <th className={th}>{t('admin.transforms.enabled')}</th>
                           <th className={th}>
                             <span className="sr-only">{t('admin.transforms.actions')}</span>
                           </th>
@@ -150,6 +150,13 @@ function TransformRow(p: { tr: AdminTransform; open: boolean; busy: boolean; onT
                     source: tr.requires_api_key,
                   })}
                 </span>
+              </span>
+            )}
+            {tr.active && (
+              <span className={chip}>
+                <Footprints size={16} strokeWidth={1.75} className="text-warn" aria-hidden />
+                <span aria-hidden>{t('admin.transforms.chip_active')}</span>
+                <span className="sr-only">{t('admin.transforms.active_flag')}</span>
               </span>
             )}
             {tr.personal_data && (

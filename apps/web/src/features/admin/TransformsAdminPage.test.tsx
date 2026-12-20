@@ -14,7 +14,8 @@ const tr = (over: Partial<AdminTransform>): AdminTransform => ({
   package: 'demo',
   enabled: true,
   own_enabled: true,
-  personal_data: true, active: false,
+  personal_data: true,
+  active: true,
   requires_api_key: 'demokey',
   settings_schema: { n: { type: 'integer', default: 2 } },
   default_cache_ttl: 86400,
@@ -155,7 +156,9 @@ describe('Administración de transforms', () => {
     expect(screen.getByText('Clave', { selector: 'span[aria-hidden]' })).toBeInTheDocument()
     expect(screen.getByText('Datos personales', { selector: 'span[aria-hidden]' })).toBeInTheDocument()
     const sw = screen.getByRole('switch', { name: 'Activar el transform Consulta con clave' })
-    expect(sw.closest('span.inline-flex')).toHaveTextContent('Activo')
+    expect(sw.closest('span.inline-flex')).toHaveTextContent('Habilitado')
+    expect(screen.getByText('Deja rastro', { selector: 'span[aria-hidden]' })).toBeInTheDocument()
+    expect(screen.getByText('Activo: deja rastro en el objetivo')).toHaveClass('sr-only')
     expect(sw.closest('label')).toHaveClass('min-h-[44px]', 'min-w-[44px]')
   })
 

@@ -72,6 +72,7 @@ describe('menú contextual de transforms', () => {
     expect(screen.getByRole('menuitem', { name: /RDAP del dominio/ })).toHaveAccessibleName(/clave de API.*datos personales/i)
     expect(screen.getByRole('menuitem', { name: /MX Servidores de correo/ })).toHaveAccessibleName(/deja rastro en el objetivo/i)
     expect(screen.getByRole('menuitem', { name: /A Direcciones IPv4/ })).not.toHaveAccessibleName(/deja rastro/i)
+    expect(screen.getAllByText('activo', { selector: 'span[aria-hidden]' })).toHaveLength(1)
     expect(screen.getAllByText('heredado')).toHaveLength(2)
     expect(screen.getByText(/quedan 6 de 10 hoy/)).toBeInTheDocument()
     expect(screen.getAllByText(/aplica a 1 de 2/).length).toBeGreaterThan(0)

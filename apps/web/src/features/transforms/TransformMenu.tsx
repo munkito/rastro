@@ -2,7 +2,7 @@ import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 're
 import type { FocusEvent as ReactFocusEvent, KeyboardEvent as ReactKeyboardEvent } from 'react'
 import { createPortal } from 'react-dom'
 import { useQuery } from '@tanstack/react-query'
-import { Lock, Play, Radar, RotateCw, Search, ShieldAlert } from 'lucide-react'
+import { Footprints, Lock, Play, RotateCw, Search, ShieldAlert } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { useGraphStore } from '@/features/graph/store'
 import { Alert } from '@/ui/Alert'
@@ -269,17 +269,18 @@ function Item({ tr, busy, tabbable, count, total, onRun }: ItemProps) {
           </span>
         )}
       </span>
+      {tr.active && (
+        <span className="inline-flex shrink-0 items-center gap-s1 rounded-sm border border-line px-s1 text-12 text-warn" title={t('transforms.active')}>
+          <Footprints size={14} strokeWidth={1.75} aria-hidden />
+          <span aria-hidden>{t('transforms.active_chip')}</span>
+          <span className="sr-only">{t('transforms.active')}</span>
+        </span>
+      )}
       {isInherited(tr) && <span className="shrink-0 rounded-sm border border-line px-s1 text-12 text-ink-2">{t('transforms.inherited')}</span>}
       {tr.requires_api_key && (
         <span className="shrink-0 text-ink-2" title={t('transforms.needs_key')}>
           <Lock size={16} strokeWidth={1.75} aria-hidden />
           <span className="sr-only">{t('transforms.needs_key')}</span>
-        </span>
-      )}
-      {tr.active && (
-        <span className="shrink-0 text-warn" title={t('transforms.active')}>
-          <Radar size={16} strokeWidth={1.75} aria-hidden />
-          <span className="sr-only">{t('transforms.active')}</span>
         </span>
       )}
       {tr.personal_data && (

@@ -22,6 +22,13 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
   - suelto, ese borrado tarda 1,4 s, pero en la pasada en verde Postgres registró un `DELETE FROM graphs` de 34 s;
   - borrar un grafo grande dentro de la petición es lento bajo carga: queda **pendiente para F8** hacerlo en segundo
     plano o por lotes.
+  - Diagnóstico de la pasada en verde, con `log_lock_waits` activado y `deadlock_timeout` de 1 s:
+    - **no es una espera de bloqueo:** Postgres no registró ninguna;
+    - **no falta ningún índice:** `test_db_fk_indexes.py` recorre todas las claves foráneas del esquema, incluidas
+      las de F4a y F4b, y todas tienen índice;
+    - el trigger append-only de `graph_ops` solo hace una búsqueda por clave primaria en cada fila;
+    - **coincidió con un checkpoint de Postgres** que escribió durante 269 s. Lo más probable es que el borrado en
+      cascada de unas 20.000 filas de cada tabla del grafo, con el disco ocupado, sea lo que tarda.
 - De paso: el worker ya no lanza un `AssertionError` si se borra el grafo mientras corre un transform; el job
   termina como `missing`.
 

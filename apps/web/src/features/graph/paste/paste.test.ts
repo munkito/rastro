@@ -36,7 +36,7 @@ describe('pegar texto (F1-07)', () => {
     await open()
     const { text, expect: want } = mixed(1000)
     const t0 = performance.now()
-    const r = st().pasteText(text, { x: 0, y: 0 })
+    const r = await st().pasteText(text, { x: 0, y: 0 })
     const ms = performance.now() - t0
     console.info(`[F1-07] pegar 1.000 entidades en el cliente: ${ms.toFixed(0)} ms (análisis + alta provisional + espejo de graphology)`)
     expect(r!.items).toHaveLength(1000)
@@ -54,7 +54,7 @@ describe('pegar texto (F1-07)', () => {
   it('con el servidor, las 1.000 acaban confirmadas y la selección sigue sobre ellas', async () => {
     const server = new FakeServer()
     await open(server)
-    st().pasteText(mixed(1000).text, { x: 0, y: 0 })
+    await st().pasteText(mixed(1000).text, { x: 0, y: 0 })
     const t0 = performance.now()
     await st().engine!.drain()
     console.info(`[F1-07] 1.000 entidades confirmadas por el servidor falso: ${(performance.now() - t0).toFixed(0)} ms`)
@@ -66,7 +66,7 @@ describe('pegar texto (F1-07)', () => {
 
   it('se colocan en una rejilla alrededor del centro de la vista', async () => {
     await open()
-    st().pasteText(mixed(100).text, { x: 500, y: -300 })
+    await st().pasteText(mixed(100).text, { x: 500, y: -300 })
     const es = [...st().engine!.model.entities.values()]
     const mx = es.reduce((a, e) => a + e.x, 0) / es.length
     const my = es.reduce((a, e) => a + e.y, 0) / es.length
@@ -85,7 +85,7 @@ describe('pegar texto (F1-07)', () => {
       },
     }
     await open(transport)
-    st().pasteText(mixed(12_000).text, { x: 0, y: 0 })
+    await st().pasteText(mixed(12_000).text, { x: 0, y: 0 })
     await st().engine!.drain()
     const sizes = posts.flat().map((o) => (o.type === 'add_entities' ? o.payload.entities.length : -1))
     expect(sizes).toEqual([PASTE_CHUNK, PASTE_CHUNK, 2000])
@@ -95,7 +95,7 @@ describe('pegar texto (F1-07)', () => {
   it('todo el pegado es una sola acción: un deshacer lo quita entero', async () => {
     const server = new FakeServer()
     await open(server)
-    st().pasteText(mixed(300).text, { x: 0, y: 0 })
+    await st().pasteText(mixed(300).text, { x: 0, y: 0 })
     await st().engine!.drain()
     expect(st().canUndo).toBe(true)
     await st().engine!.undo()
@@ -105,11 +105,11 @@ describe('pegar texto (F1-07)', () => {
 
   it('en solo lectura no hace nada; sin nada que pegar avisa', async () => {
     await open(new FakeServer(), true)
-    expect(st().pasteText('192.0.2.1', { x: 0, y: 0 })).toBeNull()
+    expect(await st().pasteText('192.0.2.1', { x: 0, y: 0 })).toBeNull()
     expect(st().entityCount).toBe(0)
     st().close()
     await open()
-    st().pasteText('   \n  ', { x: 0, y: 0 })
+    await st().pasteText('   \n  ', { x: 0, y: 0 })
     expect(st().notice).toMatchObject({ code: 'pasted', created: 0 })
   })
 })

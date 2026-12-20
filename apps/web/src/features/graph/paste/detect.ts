@@ -1,4 +1,4 @@
-import type { EntityType } from '@/lib/catalog.generated'
+import { ENTITY_TYPE_IDS, type EntityType } from '@/lib/catalog.generated'
 import { MAX_VALUE } from '../sync/optimistic'
 
 /** Tipo que recibe lo que no casa con ningún `regex_detect` (decisión B4: frases, no descarte). */
@@ -9,8 +9,22 @@ export const MAX_PASTE = 100_000
 export interface Detector {
   typeId: string
   priority: number
+  /** Texto de la expresión: es lo que viaja al Web Worker (un `RegExp` no se clona). */
+  source: string
+  /**
+   * `true` si el tipo viene del paquete `core` (su regex es nuestra y se probó): corre en el hilo
+   * principal. Un tipo de un paquete instalado no es de fiar (CWE-1333) y solo corre en el worker.
+   */
+  trusted: boolean
   re: RegExp
 }
+
+/** Lo que cruza al worker: sin el `RegExp` ni el indicador de confianza. */
+export type DetectorSpec = Pick<Detector, 'typeId' | 'priority' | 'source'>
+
+// Un paquete instalado solo puede declarar tipos con su propio prefijo (`type_namespace` en la API)
+// y el id del núcleo ya existe (`package_exists`): estar en el catálogo estático basta para fiarse.
+const CORE_IDS: ReadonlySet<string> = new Set(ENTITY_TYPE_IDS)
 
 export interface Parsed {
   value: string
@@ -35,12 +49,32 @@ export function buildDetectors(types: readonly EntityType[]): Detector[] {
   for (const t of types) {
     if (!t.regex_detect) continue
     try {
-      out.push({ typeId: t.id, priority: t.detect_priority, re: new RegExp(t.regex_detect) })
+      out.push({
+        typeId: t.id, priority: t.detect_priority, source: t.regex_detect, trusted: CORE_IDS.has(t.id), re: new RegExp(t.regex_detect),
+      })
     } catch {
       /* regex inválida en el catálogo */
     }
   }
   return out.sort((a, b) => b.priority - a.priority || a.typeId.localeCompare(b.typeId))
+}
+
+/** Detectores de fiar (los del núcleo): los únicos que pueden correr en el hilo principal. */
+export const trustedOnly = (ds: readonly Detector[]): Detector[] => ds.filter((d) => d.trusted)
+export const hasUntrusted = (ds: readonly Detector[]): boolean => ds.some((d) => !d.trusted)
+export const toSpecs = (ds: readonly Detector[]): DetectorSpec[] => ds.map(({ typeId, priority, source }) => ({ typeId, priority, source }))
+
+/** Recompone detectores (ya ordenados) a partir de sus especificaciones; salta las inválidas. */
+export function compileDetectors(specs: readonly DetectorSpec[], trusted = false): Detector[] {
+  const out: Detector[] = []
+  for (const sp of specs) {
+    try {
+      out.push({ ...sp, trusted, re: new RegExp(sp.source) })
+    } catch {
+      /* regex inválida */
+    }
+  }
+  return out
 }
 
 export function detectType(token: string, detectors: readonly Detector[]): string | null {

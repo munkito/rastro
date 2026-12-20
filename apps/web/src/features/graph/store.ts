@@ -6,7 +6,8 @@ import { attachMirror, newGraph } from './mirror'
 import { GraphEngine } from './sync/engine'
 import type { Notice, SyncStatus } from './sync/engine'
 import { opAddEntities, opAddLinks, opDelete, opUpdateEntity, opUpdateLink } from './sync/ops'
-import { buildDetectors, FALLBACK_TYPE, gridPositions, parsePaste, spacingFor } from './paste/detect'
+import { buildDetectors, FALLBACK_TYPE, gridPositions, hasUntrusted, parsePaste, spacingFor } from './paste/detect'
+import { parsePasteSafe } from './paste/pasteSafe'
 import { avoidOverlap } from './paste/placement'
 import type { Detector, ParseResult } from './paste/detect'
 import { uuidv7 } from './sync/uuid7'
@@ -22,13 +23,15 @@ export interface OpenOptions {
 /** Avisos del motor y los propios del cliente (pegar y fijar no son errores). */
 export type StoreNotice =
   | Notice
-  | { code: 'pasted'; created: number; merged: number; duplicates: number; ignored: number }
+  | { code: 'pasted'; created: number; merged: number; duplicates: number; ignored: number; degraded?: boolean }
   | { code: 'pinned' }
   | { code: 'entity_missing' }
   | { code: 'collection_opened'; count: number }
 
 /** Cuántas entidades caben en una operación `add_entities` (docs/api/F1.md §3.1). */
 export const PASTE_CHUNK = 5000
+/** Pasado este tiempo, un pegado en el worker enseña «Analizando…». */
+export const PASTE_BUSY_MS = 300
 
 export interface GraphStore {
   phase: 'idle' | 'loading' | 'ready' | 'error'
@@ -76,7 +79,10 @@ export interface GraphStore {
   patchEntities(ids: string[], set: Partial<Entity>): void
   patchLinks(ids: string[], set: Partial<Link>): void
   /** Pegar texto (F1-07): detecta tipos, coloca en rejilla y envía en lotes. */
-  pasteText(text: string, center: { x: number; y: number }): ParseResult | null
+  /** Con detectores de paquetes instalados el análisis es asíncrono (worker con presupuesto). */
+  pasteText(text: string, center: { x: number; y: number }): Promise<ParseResult | null>
+  /** Un pegado tarda más de `PASTE_BUSY_MS`: la interfaz muestra «Analizando…». */
+  pasting: boolean
   flash(n: StoreNotice): void
   /** Arrastre de una entidad: una fijada no se mueve y se avisa (una vez cada 2,5 s). Devuelve si se movió. */
   moveNode(id: string, x: number, y: number): boolean
@@ -94,7 +100,8 @@ export interface GraphStore {
 
 let noticeN = 0
 /** Altas del último pegado que aún esperan al servidor: distingue las nuevas de las fundidas con existentes. */
-let pasteWatch: { n: number; ids: Set<string>; total: number; merged: number; duplicates: number; ignored: number } | null = null
+let pasteWatch: { n: number; ids: Set<string>; total: number; merged: number; duplicates: number; ignored: number; degraded: boolean } | null = null
+let pasteQueue: Promise<unknown> = Promise.resolve()
 let lastPinNotice = 0
 const PIN_NOTICE_MS = 2500
 
@@ -124,7 +131,7 @@ export const useGraphStore = create<GraphStore>((set, get) => {
     for (const id of merged) if (w.ids.delete(id)) hit++
     if (!hit) return
     w.merged += hit
-    set({ notice: { code: 'pasted', created: w.total - w.merged, merged: w.merged, duplicates: w.duplicates, ignored: w.ignored, n: w.n } })
+    set({ notice: { code: 'pasted', created: w.total - w.merged, merged: w.merged, duplicates: w.duplicates, ignored: w.ignored, degraded: w.degraded, n: w.n } })
   }
   const mutating = () => {
     const { engine, readOnly } = get()
@@ -146,6 +153,7 @@ export const useGraphStore = create<GraphStore>((set, get) => {
     selectMode: false,
     rev: 0,
     detectors: [],
+    pasting: false,
     hasPhrase: false,
     editing: null,
     canUndo: false,
@@ -334,10 +342,28 @@ export const useGraphStore = create<GraphStore>((set, get) => {
       if (ops.length) e.submit(ops)
     },
 
-    pasteText(text, center) {
+    async pasteText(text, center) {
       const e = mutating()
       if (!e) return null
-      const r = parsePaste(text, get().detectors, get().hasPhrase)
+      const { detectors, hasPhrase } = get()
+      let r: ParseResult
+      let degraded = false
+      if (hasUntrusted(detectors)) {
+        const busy = setTimeout(() => set({ pasting: true }), PASTE_BUSY_MS)
+        // en cola: dos pegados seguidos se aplican en el orden en que se hicieron
+        const run = pasteQueue.then(() => parsePasteSafe(text, detectors, hasPhrase))
+        pasteQueue = run.catch(() => undefined)
+        try {
+          const s = await run
+          r = s.result
+          degraded = s.degraded
+        } finally {
+          clearTimeout(busy)
+          set({ pasting: false })
+        }
+        // el grafo se cerró o pasó a solo lectura mientras se analizaba
+        if (get().engine !== e || !mutating()) return null
+      } else r = parsePaste(text, detectors, hasPhrase)
       const spacing = spacingFor(r.items.map((it) => it.value))
       // la rejilla no tapa entidades que ya estaban en el grafo
       const grid = gridPositions(r.items.length, center.x, center.y, spacing)
@@ -353,8 +379,8 @@ export const useGraphStore = create<GraphStore>((set, get) => {
       // si el bloque se apartó, la cámara lo sigue para que no quede fuera de la vista
       if (ok && shifted) set({ focusRequest: { ids: news.map((n) => n.tmp_id), n: (get().focusRequest?.n ?? 0) + 1 } })
       const created = ok ? news.length : 0
-      get().flash({ code: 'pasted', created, merged: 0, duplicates: r.duplicates, ignored: r.ignored })
-      pasteWatch = { n: noticeN, ids: new Set(news.map((x) => x.tmp_id)), total: created, merged: 0, duplicates: r.duplicates, ignored: r.ignored }
+      get().flash({ code: 'pasted', created, merged: 0, duplicates: r.duplicates, ignored: r.ignored, degraded })
+      pasteWatch = { n: noticeN, ids: new Set(news.map((x) => x.tmp_id)), total: created, merged: 0, duplicates: r.duplicates, ignored: r.ignored, degraded }
       return r
     },
 

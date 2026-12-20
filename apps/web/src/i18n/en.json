@@ -462,6 +462,7 @@
       "undo_failed": "Could not undo or redo: the graph has changed.",
       "fatal": "Your changes could not be saved ({{detail}}). They were rolled back.",
       "close": "Dismiss notice",
+      "detect_skipped": "Type detection from an installed package took too long and was skipped for this paste.",
       "pasted_none": "Nothing found to paste.",
       "pinned": "The entity is pinned: unpin it to move it.",
       "reason": {
@@ -566,6 +567,7 @@
       }
     },
     "paste": {
+      "working": "Analyzing the pasted text…",
       "title": "Paste entities",
       "help": "One entity per line, or several separated by spaces or commas. Each gets the type the catalog detects; anything that does not match is saved as a phrase.",
       "label": "Text with the entities",

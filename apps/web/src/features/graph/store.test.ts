@@ -113,7 +113,7 @@ describe('store del grafo', () => {
     const server = new FakeServer()
     server.seed([entity('x', { value: 'ejemplo.com', value_norm: 'ejemplo.com' })])
     await st().open({ transport: server, types: TYPES, icons: {}, readOnly: false })
-    st().pasteText('ejemplo.com\n192.0.2.9\nejemplo.org', { x: 0, y: 0 })
+    await st().pasteText('ejemplo.com\n192.0.2.9\nejemplo.org', { x: 0, y: 0 })
     expect(st().notice).toMatchObject({ code: 'pasted', created: 3, merged: 0 })
     await st().engine!.drain()
     expect(st().notice).toMatchObject({ code: 'pasted', created: 2, merged: 1, duplicates: 0, ignored: 0 })
@@ -145,7 +145,7 @@ describe('pegado que se aparta para no tapar entidades', () => {
   it('si el centro está ocupado, pide al lienzo encuadrar lo pegado', async () => {
     await open(0, 0)
     // una sola entidad cae justo en el centro, encima de la que ya estaba
-    st().pasteText('192.0.2.9', { x: 0, y: 0 })
+    await st().pasteText('192.0.2.9', { x: 0, y: 0 })
     const req = st().focusRequest
     expect(req?.ids).toHaveLength(1)
     expect(req?.ids).toEqual(st().selection)
@@ -153,7 +153,7 @@ describe('pegado que se aparta para no tapar entidades', () => {
 
   it('si el centro está libre, la cámara no se mueve', async () => {
     await open(5000, 5000)
-    st().pasteText('192.0.2.9\nejemplo.org', { x: 0, y: 0 })
+    await st().pasteText('192.0.2.9\nejemplo.org', { x: 0, y: 0 })
     expect(st().focusRequest).toBeNull()
   })
 })

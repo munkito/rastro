@@ -462,6 +462,7 @@
       "undo_failed": "No se pudo deshacer o rehacer: el grafo ha cambiado.",
       "fatal": "No se pudieron guardar los cambios ({{detail}}). Se han revertido.",
       "close": "Cerrar aviso",
+      "detect_skipped": "La detección de tipos de un paquete instalado tardaba demasiado y se ha omitido en este pegado.",
       "pasted_none": "No se encontró nada que pegar.",
       "pinned": "La entidad está fijada: suéltala para moverla.",
       "reason": {
@@ -566,6 +567,7 @@
       }
     },
     "paste": {
+      "working": "Analizando lo pegado…",
       "title": "Pegar entidades",
       "help": "Una entidad por línea, o varias separadas por espacios o comas. Cada una toma el tipo que detecta el catálogo; lo que no casa se guarda como frase.",
       "label": "Texto con las entidades",

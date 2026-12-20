@@ -5,7 +5,7 @@ import { Dialog } from '@/ui/Dialog'
 import { typeName } from '../catalog'
 import { skippedSummary } from '../counts'
 import { useGraphStore } from '../store'
-import { parsePaste } from './detect'
+import { usePasteParse } from './usePasteParse'
 
 /**
  * «Pegar entidades» (F1-07): un cuadro de texto con vista previa del tipo detectado. Es la
@@ -18,7 +18,7 @@ export function PasteDialog({ open, onClose, center }: { open: boolean; onClose:
   const detectors = useGraphStore((s) => s.detectors)
   const hasPhrase = useGraphStore((s) => s.hasPhrase)
   const types = useGraphStore((s) => s.types)
-  const r = useMemo(() => parsePaste(deferred, detectors, hasPhrase), [deferred, detectors, hasPhrase])
+  const { r, pending, degraded } = usePasteParse(deferred, detectors, hasPhrase)
   const byType = useMemo(() => {
     const m = new Map<string, number>()
     for (const it of r.items) m.set(it.typeId, (m.get(it.typeId) ?? 0) + 1)
@@ -49,7 +49,8 @@ export function PasteDialog({ open, onClose, center }: { open: boolean; onClose:
           className="w-full rounded-sm border border-line-strong bg-panel px-s2 py-s1 font-mono text-14 text-ink"
         />
         <div aria-live="polite" className="min-h-10 text-13">
-          {deferred.trim() && (
+          {deferred.trim() && pending && <p className="text-ink-2">{t('graph.paste.working')}</p>}
+          {deferred.trim() && !pending && (
             <>
               <p className="font-medium">{t('graph.paste.preview', { count: r.items.length })}</p>
               <ul className="mt-s1 flex flex-wrap gap-x-s3 text-ink-2">
@@ -59,13 +60,14 @@ export function PasteDialog({ open, onClose, center }: { open: boolean; onClose:
                   </li>
                 ))}
               </ul>
+              {degraded && <p className="text-warn">{t('graph.notice.detect_skipped')}</p>}
               {(r.ignored > 0 || r.duplicates > 0) && <p className="text-ink-2">{skippedSummary(t, r.ignored, r.duplicates)}.</p>}
             </>
           )}
         </div>
         <div className="flex justify-end gap-s2">
           <Button onClick={close}>{t('common.cancel')}</Button>
-          <Button variant="primary" disabled={r.items.length === 0 || deferred !== text} onClick={go}>
+          <Button variant="primary" disabled={pending || r.items.length === 0 || deferred !== text} onClick={go}>
             {t('graph.paste.create', { count: r.items.length })}
           </Button>
         </div>

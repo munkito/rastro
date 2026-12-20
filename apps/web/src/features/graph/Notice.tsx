@@ -39,6 +39,14 @@ export function NoticeToast() {
     const h = setTimeout(dismiss, AUTO_CLOSE_MS)
     return () => clearTimeout(h)
   }, [n, info, dismiss])
+  const pasting = useGraphStore((s) => s.pasting)
+  if (!n && pasting) {
+    return (
+      <div className="absolute bottom-s4 right-s4 z-30 max-w-sm shadow-float">
+        <Alert kind="info">{t('graph.paste.working')}</Alert>
+      </div>
+    )
+  }
   if (!n) return null
   const text =
     n.code === 'rejected'
@@ -50,9 +58,9 @@ export function NoticeToast() {
         : n.code === 'undo_failed'
           ? t('graph.notice.undo_failed')
           : n.code === 'pasted'
-            ? n.created || n.merged
-              ? pastedText(t, n)
-              : t('graph.notice.pasted_none')
+            ? [n.created || n.merged ? pastedText(t, n) : t('graph.notice.pasted_none'), n.degraded && t('graph.notice.detect_skipped')]
+                .filter(Boolean)
+                .join(' ')
             : n.code === 'pinned'
               ? t('graph.notice.pinned')
               : n.code === 'entity_missing'

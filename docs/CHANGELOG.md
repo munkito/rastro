@@ -9,7 +9,9 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 - Un patrón que RE2 no admite (referencias hacia atrás, anticipación, retrospección) se rechaza al instalar con
   422 `type_regex_unsupported`, en `rastro-sdk package build` y al construir el catálogo. Los patrones del núcleo dan
   el mismo resultado que antes (prueba de equivalencia con `re`).
-- Pendiente: la web sigue evaluando `regex_detect` con `RegExp` de JavaScript al pegar.
+- La web ya no evalúa en el hilo principal el `regex_detect` de un paquete instalado (F6-32): corre en un Web Worker con
+  2 s de presupuesto; si se pasa, se termina y el pegado sigue con los detectores del núcleo y un aviso. Los del núcleo
+  siguen en el hilo principal. La vista previa del diálogo «Pegar» usa el mismo camino.
 
 ## [Pruebas] — 20/12/2026: el E2E de transforms ya no depende de la red
 

@@ -22,12 +22,14 @@ import logging
 import socket
 import time
 from collections.abc import Awaitable, Callable, Iterable, Mapping, Sequence
-from dataclasses import dataclass
 from types import TracebackType
 from typing import Any, Self
 
 import httpcore
 import httpx
+
+from .http_body import ACCEPT_ENCODING, decoded_chunks
+from .http_rate import RateLimitBusy, TokenBucket, parse_rate
 
 # httpx registra cada petición en INFO con la URL completa, y la URL puede llevar la API key de
 # la fuente (F2-02, «nunca se registran secretos»): sus loggers solo hablan a partir de WARNING.
@@ -37,6 +39,7 @@ for _name in ("httpx", "httpcore"):
 __all__ = [
     "DEFAULT_MAX_BYTES",
     "BlockedAddress",
+    "RateLimitBusy",
     "ResponseTooLarge",
     "SafeClient",
     "is_blocked",
@@ -148,50 +151,16 @@ def is_blocked(ip: str, allow: Sequence[str] = ()) -> bool:
     return _blocked(addr, _parse_allow(allow))
 
 
-_UNITS = {"s": 1.0, "m": 60.0, "h": 3600.0}
+_BUCKETS: dict[str, TokenBucket] = {}
 
 
-def parse_rate(spec: str) -> tuple[int, float]:
-    """`"20/s"` → `(20, 1.0)`; `"60/m"` → `(60, 60.0)`. ValueError si no es válido."""
-    count, sep, unit = spec.partition("/")
-    count, unit = count.strip(), unit.strip()
-    if not sep or not count.isdigit() or unit not in _UNITS or int(count) < 1:
-        raise ValueError(f"rate_limit no válido: {spec!r} (formato N/s, N/m o N/h)")
-    return int(count), _UNITS[unit]
-
-
-# ---------------------------------------------------------------- rate limit
-
-
-@dataclass
-class _TokenBucket:
-    """Cubo de fichas con reservas: sin locks, porque reservar no tiene `await` en medio."""
-
-    capacity: int
-    period: float
-    tokens: float
-    last: float
-
-    def reserve(self) -> float:
-        """Toma una ficha y devuelve cuánto hay que esperar (0 si había)."""
-        now = _monotonic()
-        rate = self.capacity / self.period
-        self.tokens = min(self.capacity, self.tokens + (now - self.last) * rate)
-        self.last = now
-        self.tokens -= 1
-        return 0.0 if self.tokens >= 0 else -self.tokens / rate
-
-
-_BUCKETS: dict[str, _TokenBucket] = {}
-
-
-def _bucket_for(spec: str, key: str | None) -> _TokenBucket:
+def _bucket_for(spec: str, key: str | None) -> TokenBucket:
     count, period = parse_rate(spec)
     if key is None:
-        return _TokenBucket(count, period, float(count), _monotonic())
+        return TokenBucket(count, period, float(count), _monotonic())
     bucket = _BUCKETS.get(key)
     if bucket is None:
-        bucket = _BUCKETS[key] = _TokenBucket(count, period, float(count), _monotonic())
+        bucket = _BUCKETS[key] = TokenBucket(count, period, float(count), _monotonic())
     else:  # la misma clave con otra cadencia: manda la última configuración
         bucket.capacity, bucket.period = count, period
     return bucket
@@ -357,14 +326,14 @@ class SafeClient:
         self._bucket = _bucket_for(rate_limit, rate_key) if rate_limit else None
         self._retries = retries
         self._max_bytes = max_bytes
+        self._max_redirects = max_redirects
         backend = _PinnedBackend(resolver or _default_resolver, self._allow, _inner_backend())
         self._client = httpx.AsyncClient(
             transport=_PinnedTransport(backend),
             timeout=httpx.Timeout(timeout),
-            follow_redirects=True,
-            max_redirects=max_redirects,
+            follow_redirects=False,  # las redirecciones las sigue `_send` (F6 seg. F2)
             trust_env=False,
-            headers={"User-Agent": user_agent},
+            headers={"User-Agent": user_agent, "Accept-Encoding": ACCEPT_ENCODING},
             event_hooks={"request": [self._check_request]},
         )
 
@@ -457,9 +426,13 @@ class SafeClient:
         attempt = 0
         while True:
             if self._bucket is not None:
-                wait = self._bucket.reserve()
+                wait = self._bucket.reserve(_monotonic())
                 if wait > 0:
-                    await _sleep(wait)
+                    try:
+                        await _sleep(wait)
+                    except BaseException:  # cancelada o vencida: la ficha no se usó (F6 seg. F50)
+                        self._bucket.refund()
+                        raise
             request = self._client.build_request(
                 method,
                 parsed,
@@ -486,16 +459,32 @@ class SafeClient:
     async def _send(
         self, request: httpx.Request, follow: bool = True, read_at_most: int | None = None
     ) -> httpx.Response:
-        """Envía (y sigue redirecciones si `follow`); lee el cuerpo con el tope de `max_bytes`."""
-        response = await self._client.send(request, stream=True, follow_redirects=follow)
+        """Envía (y sigue redirecciones si `follow`); lee el cuerpo con el tope de `max_bytes`.
+
+        Las redirecciones se siguen aquí y no en httpx: httpx lee entero el cuerpo de cada
+        salto 3xx sin tope (F6 seg. F2). Un salto se cierra sin leer su cuerpo.
+        """
+        history: list[httpx.Response] = []
+        while True:
+            response = await self._client.send(request, stream=True, follow_redirects=False)
+            response.history = list(history)
+            nxt = response.next_request
+            if not follow or nxt is None:
+                break
+            await response.aclose()
+            response._content = b""  # el cuerpo del salto no se leyó ni se necesita
+            history.append(response)
+            if len(history) > self._max_redirects:
+                raise httpx.TooManyRedirects("Exceeded maximum allowed redirects.", request=request)
+            request = nxt
         try:
             declared = response.headers.get("Content-Length", "")
             if read_at_most is None and declared.isdigit() and int(declared) > self._max_bytes:
                 raise ResponseTooLarge(response.url.host, self._max_bytes)
             chunks: list[bytes] = []
             size = 0
-            # Se cuentan los bytes ya descomprimidos: también frena las bombas gzip.
-            async for chunk in response.aiter_bytes():
+            # Se cuentan los bytes ya descomprimidos y de trozo en trozo: frena las bombas.
+            async for chunk in decoded_chunks(response):
                 size += len(chunk)
                 if size > self._max_bytes:
                     raise ResponseTooLarge(response.url.host, self._max_bytes)

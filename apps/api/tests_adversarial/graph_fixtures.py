@@ -20,7 +20,9 @@ def g(gcase, analyst, admin):
     assert r.status_code == 201, r.text
     gr = r.json()
     yield G(analyst.api, gcase["id"], gr["id"])
-    admin.delete(f"/api/graphs/{gr['id']}")
+    # Un grafo de 20.000 entidades puede tardar más de 60 s en borrarse (diagnóstico en
+    # CHANGELOG, 20/12; borrado por lotes en F8): la limpieza tiene más margen.
+    admin.delete(f"/api/graphs/{gr['id']}", timeout=300)
 
 
 @pytest.fixture

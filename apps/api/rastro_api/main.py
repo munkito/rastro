@@ -2,6 +2,7 @@
 
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from typing import Any
 
 from fastapi import FastAPI, Request, Response
 from fastapi.exceptions import RequestValidationError
@@ -13,6 +14,7 @@ from sqlalchemy import text
 from rastro_api.bootstrap import ensure_bootstrap_admin
 from rastro_api.core.catalog import load_catalog_service
 from rastro_api.core.formats.registry import load_format_registry
+from rastro_api.core.packages.runtime import CatalogRuntime, refresh_state
 from rastro_api.core.reports.registry import load_report_registry
 from rastro_api.core.secrets.crypto import load_master_key
 from rastro_api.core.transforms import queue
@@ -21,6 +23,7 @@ from rastro_api.db.base import get_engine, init_engine
 from rastro_api.logging_setup import configure_logging, log
 from rastro_api.middleware import JsonDepthLimit, make_middleware
 from rastro_api.routers import (
+    admin_packages,
     admin_remote,
     admin_remote_trx,
     admin_transforms,
@@ -52,6 +55,15 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     app.state.formats = load_format_registry(settings.plugins_dir)
     app.state.reports = load_report_registry(settings.plugins_dir)
     init_engine(settings.database_url)
+    # paquetes instalados (F6 · E5): se cargan de la BD y se recargan si cambia la generación
+    app.state.catalog_rt = rt = CatalogRuntime(
+        app.state.catalog,
+        app.state.transforms,
+        plugins_dir=settings.plugins_dir,
+        check_seconds=settings.catalog_check_seconds,
+    )
+    await rt.refresh(force=True)
+    app.state.catalog, app.state.transforms = rt.catalog, rt.registry
     app.state.redis = Redis.from_url(settings.redis_url)
     app.state.arq = await queue.open_pool(settings.redis_url)
     await ensure_bootstrap_admin()
@@ -60,6 +72,15 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     await app.state.arq.aclose()
     await app.state.redis.aclose()
     await get_engine().dispose()
+
+
+async def catalog_refresh(request: Request, call_next: Any) -> Response:
+    """Antes de cada petición a la API, el catálogo de la generación actual (F6 · E5): como mucho
+    una consulta cada `RASTRO_CATALOG_CHECK_SECONDS`."""
+    if request.url.path.startswith("/api/") and request.url.path != "/api/health":
+        await refresh_state(request.app.state)
+    response: Response = await call_next(request)
+    return response
 
 
 def create_app() -> FastAPI:
@@ -76,6 +97,7 @@ def create_app() -> FastAPI:
     # que su error salga en la ruta (al leer el cuerpo) y lo convierta en 422 el manejador de
     # `HTTPException`, no dentro del grupo de tareas de `BaseHTTPMiddleware`.
     app.add_middleware(JsonDepthLimit)
+    app.middleware("http")(catalog_refresh)
     app.middleware("http")(make_middleware(settings.max_body_bytes))
 
     @app.exception_handler(RequestValidationError)
@@ -98,6 +120,7 @@ def create_app() -> FastAPI:
         admin_transforms,
         admin_remote,
         admin_remote_trx,
+        admin_packages,
         ws,
         imports,
         import_templates,

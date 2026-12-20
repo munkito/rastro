@@ -13,6 +13,7 @@ from typing import Any
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import undefer
 
+from rastro_api.core.packages.runtime import refresh_ctx
 from rastro_api.core.reports import jobs
 from rastro_api.core.reports.gather import TooManyEntities, report_data
 from rastro_api.core.transforms.runs import legal_basis_ok
@@ -61,6 +62,7 @@ async def run_report(ctx: dict[str, Any], report_id: str) -> str:
 
 async def _run_report(ctx: dict[str, Any], report_id: str) -> str:
     job_id = uuid.UUID(report_id)
+    await refresh_ctx(ctx)  # nombres e iconos de los tipos de paquetes instalados (F6 · E5)
     async with AsyncSession(get_engine(), expire_on_commit=False) as db:
         job = await db.get(
             ReportJob, job_id, with_for_update=True, options=[undefer(ReportJob.image)]

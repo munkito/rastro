@@ -38,7 +38,7 @@ export function Field({ label, error, hint, required, children }: FieldProps) {
       </label>
       {children({ id, describedBy: describedBy || undefined, invalid: Boolean(error) })}
       {hint && (
-        <p id={hintId} className="text-12 text-ink-2">
+        <p id={hintId} className="text-13 text-ink-2">
           {hint}
         </p>
       )}
@@ -108,14 +108,15 @@ export function TextArea({
   error,
   hint,
   className,
+  describedByExtra,
   ...rest
-}: CommonProps & TextareaHTMLAttributes<HTMLTextAreaElement>) {
+}: CommonProps & { describedByExtra?: string } & TextareaHTMLAttributes<HTMLTextAreaElement>) {
   return (
     <Field label={label} error={error} hint={hint} required={rest.required}>
       {({ id, describedBy, invalid }) => (
         <textarea
           id={id}
-          aria-describedby={describedBy}
+          aria-describedby={[describedBy, describedByExtra].filter(Boolean).join(' ') || undefined}
           aria-invalid={invalid || undefined}
           className={cn(control, 'py-s1', invalid ? 'border-err' : 'border-line-strong', className)}
           rows={3}

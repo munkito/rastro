@@ -31,6 +31,11 @@ class Settings(BaseSettings):
     egress_allow_raw: str = Field(default="", alias="RASTRO_EGRESS_ALLOW")
     # solo para el E2E (docker-compose.e2e.yml): toda fuente se pide a este servidor simulado
     source_stub: str | None = Field(default=None, alias="RASTRO_SOURCE_STUB")
+    # paquetes instalables (F6 · E5): claves públicas Ed25519 de confianza (base64, por comas),
+    # tope del .zip y cada cuántos segundos la API y el worker miran si el catálogo cambió
+    package_trusted_keys_raw: str = Field(default="", alias="RASTRO_PACKAGE_TRUSTED_KEYS")
+    package_max_bytes: int = Field(default=5 * 1024 * 1024, alias="RASTRO_PACKAGE_MAX_BYTES")
+    catalog_check_seconds: float = Field(default=2.0, alias="RASTRO_CATALOG_CHECK_SECONDS")
 
     @property
     def egress_allow(self) -> list[str]:

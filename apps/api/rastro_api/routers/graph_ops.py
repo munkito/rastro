@@ -11,6 +11,7 @@ from rastro_api.core.audit.log import record
 from rastro_api.core.auth.deps import DB, CurrentUser
 from rastro_api.core.cases.access import ensure_can_write, load_graph
 from rastro_api.core.catalog import CatalogDep
+from rastro_api.core.catalog.generation import CatalogChanged
 from rastro_api.core.graph.model import MAX_OPS_PER_REQUEST, OPS_MAX_BODY_BYTES
 from rastro_api.core.graph.oplog import ops_json
 from rastro_api.core.graph.ops import (
@@ -24,6 +25,7 @@ from rastro_api.core.graph.ops import (
 from rastro_api.core.graph.read import StateFormat, state_json
 from rastro_api.core.graph.schemas import MAX_VERSION, OpsIn
 from rastro_api.core.jsonlimits import TOO_DEEP_DETAIL
+from rastro_api.core.packages.runtime import refresh_state
 from rastro_api.schemas import _has_nul
 
 router = APIRouter(tags=["graph"])
@@ -110,10 +112,23 @@ async def post_ops(
     if isinstance(parsed, JSONResponse):
         return parsed
     ops = [OpIn(op.op_id, op.type, parsed.payload_of(i)) for i, op in enumerate(parsed.ops)]
+    # tras un rollback, `graph` y `user` caducan: lo que hace falta, antes
+    gid, case_id, author = graph.id, graph.case_id, user.username
     try:
-        outcome = await submit_ops(
-            db, graph.id, parsed.base_version, ops, catalog=catalog, author=user.username
-        )
+        try:
+            outcome = await submit_ops(
+                db, gid, parsed.base_version, ops, catalog=catalog, author=author
+            )
+        except CatalogChanged:
+            # se instaló o desinstaló un paquete (F6 · E5): una vez más con el catálogo nuevo
+            await db.rollback()
+            await refresh_state(request.app.state, force=True)
+            outcome = await submit_ops(
+                db, gid, parsed.base_version, ops, catalog=request.app.state.catalog, author=author
+            )
+    except CatalogChanged as exc:
+        await db.rollback()
+        raise HTTPException(409, "catalog_changed") from exc
     except GraphNotFound as exc:
         raise HTTPException(404, "not_found") from exc
     except VersionConflict as conflict:
@@ -132,12 +147,12 @@ async def post_ops(
         raise HTTPException(409, "quota_exceeded") from exc
     record(
         db,
-        actor=user.username,
+        actor=author,
         action="graph.ops",
-        case_id=graph.case_id,
-        target=str(graph.id),
+        case_id=case_id,
+        target=str(gid),
         details={
-            "graph_id": str(graph.id),
+            "graph_id": str(gid),
             "count": len(ops),
             "applied": outcome.applied,
             "types": sorted({op.type for op in ops}),

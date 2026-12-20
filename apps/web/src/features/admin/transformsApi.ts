@@ -28,6 +28,9 @@ export interface AdminTransform {
   personal_data: boolean
   /** Deja rastro en el objetivo: contacta directamente con él (F6c-03). */
   active: boolean
+  /** Viene de un servidor remoto (F6 · E3): `server` es su nombre y `package` es `remote.<servidor>`. */
+  remote?: boolean
+  server?: string | null
   requires_api_key: string | null
   settings_schema: Record<string, SettingDecl>
   default_cache_ttl: number

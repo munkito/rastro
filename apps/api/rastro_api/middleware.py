@@ -35,6 +35,8 @@ BODY_LIMITS = (
     (re.compile(r"/api/graphs/[^/]+/prefs"), 2 * PREFS_MAX_BYTES),
     # la ruta corta al leer con el tope de la configuración (RASTRO_IMPORT_MAX_BYTES)
     (re.compile(r"/api/graphs/[^/]+/imports"), 1 << 40),
+    # paquete instalable (F6 · E5): la ruta corta al leer con RASTRO_PACKAGE_MAX_BYTES
+    (re.compile(r"/api/admin/packages"), 1 << 40),
     # el informe lleva la imagen del grafo en base64 (20 MiB como mucho, F4b-06)
     (re.compile(r"/api/graphs/[^/]+/reports"), REPORT_MAX_BODY_BYTES),
 )

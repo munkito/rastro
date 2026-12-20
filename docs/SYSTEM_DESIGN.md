@@ -170,6 +170,48 @@ Computer y MobilePhone → Device, Address y Country → Location.
   casi todos los servidores TRX aceptan una frase y el campo les deja distinguir; inventar un tipo TRX que el
   servidor no declara haría fallar la petición sin explicación.
 
+### 2.12 Paquetes instalables (F6 · E5)
+Un paquete que se instala desde Administración es **solo declarativo**: tipos de entidad, iconos y declaraciones de
+servidores remotos. Nunca código: ejecutar Python subido por la web daría ejecución remota a quien suba el fichero.
+El código sigue entrando como carpeta en `plugins/` al desplegar. API en [api/F6.md §6](api/F6.md).
+
+1. **Entrada.** `POST /api/admin/packages` (multipart: `file`, `sig` opcional, `accept_terms`, `allow_unsigned`) o
+   `POST /api/admin/packages/from-url` (`url`, `sig_url` opcional), que descarga por el cliente con protección SSRF.
+   El cuerpo se lee con tope (`RASTRO_PACKAGE_MAX_BYTES` + 64 KiB) antes de partir el multipart.
+2. **Firma.** Ed25519 sobre el SHA-256 de los bytes del zip, en un fichero aparte (base64 o 64 bytes en bruto),
+   contra `RASTRO_PACKAGE_TRUSTED_KEYS`. Sin firma solo con «Instalar sin firma»; una firma presente que no vale,
+   nunca. Se comprueba primero: no se abre un zip con una firma mala.
+3. **Zip.** `rastro_sdk.package_archive.read_package`: `safe_io.open_zip` con topes propios (200 ficheros, 20 MiB,
+   proporción 100), lista blanca de rutas, nada que sea otro archivo comprimido, YAML sin alias y SVG con
+   `svg_bytes_problems`. Admite una carpeta raíz única (`acme-1.0.0/package.yaml`).
+4. **Identidad y términos.** Id no reservado ni del núcleo; tipos `<paquete>.<Tipo>`; `disclaimer` y licencias de
+   `sources` aceptados.
+5. **Con la generación bloqueada** (`UPDATE catalog_state … RETURNING`, que pone en fila instalaciones y
+   desinstalaciones): que no esté instalado, que el catálogo resultante (núcleo + instalados + el nuevo) valide y
+   que sus servidores remotos valgan. Se guardan el paquete, sus ficheros y sus servidores (sin token) y se audita,
+   todo en una transacción.
+6. **Recarga.** Esta instancia recarga en el acto; las demás API y el worker, cuando ven otra generación.
+
+**Recarga en caliente.** `CatalogRuntime` (API en `app.state`, worker en `ctx`) mira la generación como mucho cada
+`RASTRO_CATALOG_CHECK_SECONDS` (2 s): un middleware antes de cada petición `/api/*` y el worker al empezar cada job.
+Si cambió, lee los paquetes de la BD, los copia a una carpeta temporal, carga el catálogo con el cargador de
+siempre (las mismas validaciones que `core`), deja los iconos en memoria y borra la carpeta. El registro de
+transforms locales no se vuelve a importar (`with_catalog`): un paquete instalable no trae código.
+
+**Carrera con lo que está en marcha.** Toda escritura en un grafo (`submit_ops`: ediciones, transforms e
+importaciones) lee la generación con `FOR SHARE` en su transacción. Si no es la del catálogo con el que validó, lanza
+`CatalogChanged`: la API recarga y reintenta una vez; un transform recarga, descarta los resultados de tipos que ya no
+existen (con aviso) y aplica el resto; una importación falla pidiendo relanzarla. El bloqueo compartido dura hasta
+el commit, así que una desinstalación (que bloquea la fila en exclusiva y luego cuenta entidades) o ve las entidades
+nuevas y se niega, o el lote ve la generación nueva. Un job sigue con el transform que tomó al empezar.
+
+**Desinstalar.** Con la generación bloqueada, cuenta las entidades de sus tipos en todos los grafos (409 con el
+número si hay); si no hay, borra el paquete (sus ficheros en cascada) y sus servidores remotos.
+
+**Actualizar.** No hay actualización en sitio: se desinstala y se instala la versión nueva (lo que exige que no haya
+entidades de sus tipos). Motivo: una actualización que quite tipos en uso o cambie servidores con token necesita
+reglas propias; se deja para cuando haga falta.
+
 ## 3. Datos (PostgreSQL)
 
 | Tabla | Campos clave | Notas |
@@ -198,7 +240,9 @@ Las cuotas (F2-07) son contadores en Redis por ámbito y por día o mes de calen
 | `import_jobs` | id, graph_id, user_id, username, format_id, filename, size, sha256, data (bytea), status, mapping, options, summary, progress, error, seq_from, seq_to, created_at, finished_at | F4a. El fichero subido vive aquí hasta que la importación acaba (24 h como mucho); `seq_from`/`seq_to` son las operaciones que ocupó. En cascada con el grafo |
 | `report_jobs` | id, graph_id, user_id, username, format_id, scope, entity_ids, lang, classification, image (bytea), status, progress, entities, error, file (bytea), size, sha256, info, created_at, finished_at, downloaded_at | F4b. `image` y `file` son columnas diferidas (el sondeo de estado no las carga; `has_file` da `available`), igual que `import_jobs.data`. Un informe por pedido: la imagen se borra al generarlo y el fichero al descargarlo (24 h como mucho). En cascada con el grafo |
 | `import_templates` | id, user_id, name, columns, mapping, updated_at | F4a. Plantillas de mapeo del asistente, 50 por usuario, nombre único por usuario |
-| `remote_servers` | id, name (único, `^[a-z0-9_]{1,32}$`), kind (`rastro` o `trx`), url, token_enc, enabled, manifest (JSONB), manifest_read_at, manifest_error, created_by, created_at | F6 · E3. El token va cifrado (AES-256-GCM, id como dato asociado) y se vuelve a cifrar al rotar la clave maestra. `manifest` guarda solo los transforms aceptados, ya normalizados. En `trx` (F6 · E4) el token es opcional (`token_enc` vacío) y `manifest` es la lista escrita por el admin, con `trx_name` |
+| `remote_servers` | id, name (único, `^[a-z0-9_]{1,32}$`), kind (`rastro` o `trx`), url, token_enc, enabled, manifest (JSONB), manifest_read_at, manifest_error, created_by, created_at | F6 · E3. El token va cifrado (AES-256-GCM, id como dato asociado) y se vuelve a cifrar al rotar la clave maestra. `manifest` guarda solo los transforms aceptados, ya normalizados. En `trx` (F6 · E4) el token es opcional (`token_enc` vacío) y `manifest` es la lista escrita por el admin, con `trx_name`. `package_id` (F6 · E5): paquete que lo declaró; se borra con él |
+| `installed_packages` | id (`^[a-z][a-z0-9_]{0,31}$`), version, name, sha256, size, signer (huella o vacío), source (`upload`/`url`), source_url (sin consulta), terms_sha256, manifest (JSONB), type_ids[], installed_by, installed_at | F6 · E5. Paquetes instalados desde la web. Los ficheros, ya revisados, en `installed_package_files` (package_id, path, data), en cascada: la API y el worker los comparten sin volumen común |
+| `catalog_state` | id (= 1), generation | F6 · E5. Una fila; sube al instalar o desinstalar. La API y el worker la comparan para recargar el catálogo y toda escritura en un grafo la lee con `FOR SHARE` |
 | `audit_log` | id, at, actor, actor_kind, action, case_id, target, details (JSONB) | Append-only: rol de BD sin UPDATE/DELETE y trigger que los rechaza |
 
 Toda clave foránea tiene un índice que empieza por su columna (migración 0004 y `tests/test_db_fk_indexes.py`), para que los borrados en cascada no recorran tablas enteras.
@@ -231,10 +275,13 @@ Las condiciones de cada fuente se **verifican en su documentación oficial al im
 | Sin OIDC en el MVP | Uso personal; queda opcional (abierto A1) |
 | Evidencias en el sistema de ficheros, no en BD | Las respuestas grandes no inflan PostgreSQL; el hash en la procedencia garantiza integridad |
 | Caché de transforms en PostgreSQL | Sobrevive a reinicios de Redis; las respuestas pagadas no se pierden |
+| Paquetes instalables solo declarativos, guardados en la BD (F6 · E5) | Sin código no hay ejecución remota por subir un fichero; en la BD, la API y el worker los comparten sin un volumen común y se borran en la misma transacción que los desinstala |
+| Firma Ed25519 aparte del zip, sobre su SHA-256 (F6 · E5) | Firmar los bytes exactos evita canonizar el contenido del zip; ir aparte deja el zip intacto. `cryptography` ya era dependencia. Revisable: el aviso de diciembre de 2026 sobre criptografía poscuántica sugiere ML-DSA a medio plazo |
+| Generación del catálogo en la BD, comprobada como mucho cada 2 s (F6 · E5) | Recarga sin reiniciar con una consulta barata; el `FOR SHARE` al escribir cierra la carrera con una desinstalación sin bloquear las escrituras entre sí |
 
 ## 6. Configuración (variables de entorno)
 
-En F0: `DATABASE_URL`, `REDIS_URL`, `RASTRO_MASTER_KEY` (32 bytes en base64), `RASTRO_PUBLIC_URL`, `RASTRO_TRUST_PROXY` (solo detrás de caddy; se toma el último salto de `X-Forwarded-For`), `RASTRO_SESSION_TTL` (12 h, deslizante), `RASTRO_SESSION_MAX_AGE` (7 días, vida absoluta de una sesión), `RASTRO_LOGIN_MAX_FAILURES` (10) y `RASTRO_LOGIN_WINDOW` (300 s), `RASTRO_BOOTSTRAP_ADMIN_USER` y `RASTRO_BOOTSTRAP_ADMIN_PASSWORD` (primer admin si no hay usuarios), `RASTRO_MAX_BODY_BYTES` (1 MiB) y `RASTRO_LOG_LEVEL`. Desde F4a, `RASTRO_IMPORT_MAX_BYTES` (50 MiB, tope de un fichero a importar). En Compose: `POSTGRES_PASSWORD`, `REDIS_PASSWORD` (Redis arranca con `--requirepass`; va dentro de `REDIS_URL`, así que debe ser URL-safe), `RASTRO_SITE_ADDRESS`, `RASTRO_HTTP_PORT` y `RASTRO_HTTPS_PORT`. Previstas para F2: `RASTRO_EVIDENCE_DIR`, `RASTRO_ALLOW_PRIVATE_RANGES` y `RASTRO_HTTP_USER_AGENT`. Todas están en `.env.example`.
+En F0: `DATABASE_URL`, `REDIS_URL`, `RASTRO_MASTER_KEY` (32 bytes en base64), `RASTRO_PUBLIC_URL`, `RASTRO_TRUST_PROXY` (solo detrás de caddy; se toma el último salto de `X-Forwarded-For`), `RASTRO_SESSION_TTL` (12 h, deslizante), `RASTRO_SESSION_MAX_AGE` (7 días, vida absoluta de una sesión), `RASTRO_LOGIN_MAX_FAILURES` (10) y `RASTRO_LOGIN_WINDOW` (300 s), `RASTRO_BOOTSTRAP_ADMIN_USER` y `RASTRO_BOOTSTRAP_ADMIN_PASSWORD` (primer admin si no hay usuarios), `RASTRO_MAX_BODY_BYTES` (1 MiB) y `RASTRO_LOG_LEVEL`. Desde F4a, `RASTRO_IMPORT_MAX_BYTES` (50 MiB, tope de un fichero a importar). Desde F6 · E5, `RASTRO_PACKAGE_TRUSTED_KEYS` (claves públicas Ed25519 en base64, por comas; una mal escrita se ignora con aviso), `RASTRO_PACKAGE_MAX_BYTES` (5 MiB) y `RASTRO_CATALOG_CHECK_SECONDS` (2). En Compose: `POSTGRES_PASSWORD`, `REDIS_PASSWORD` (Redis arranca con `--requirepass`; va dentro de `REDIS_URL`, así que debe ser URL-safe), `RASTRO_SITE_ADDRESS`, `RASTRO_HTTP_PORT` y `RASTRO_HTTPS_PORT`. Previstas para F2: `RASTRO_EVIDENCE_DIR`, `RASTRO_ALLOW_PRIVATE_RANGES` y `RASTRO_HTTP_USER_AGENT`. Todas están en `.env.example`.
 
 Las sesiones no usan un secreto de firma: la cookie es un token aleatorio de 256 bits y Redis guarda su SHA-256.
 

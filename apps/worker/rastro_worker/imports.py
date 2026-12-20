@@ -16,11 +16,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import undefer
 
 from rastro_api.core.audit.log import record
+from rastro_api.core.catalog.generation import CatalogChanged
 from rastro_api.core.graph.model import MAX_ENTITIES_PER_GRAPH, MAX_LINKS_PER_GRAPH, ts
 from rastro_api.core.graph.ops import InvalidOps, QuotaExceeded, VersionConflict
 from rastro_api.core.imports import jobs
 from rastro_api.core.imports.apply import apply_import, free_space
 from rastro_api.core.imports.build import TooMany, build
+from rastro_api.core.packages.runtime import refresh_ctx
 from rastro_api.core.transforms.runs import legal_basis_ok
 from rastro_api.db.base import get_engine
 from rastro_api.db.graph_models import Entity, Link
@@ -142,6 +144,7 @@ async def _parse(ctx: dict[str, Any], job: ImportJob) -> ParsedGraph:
 
 async def _run(ctx: dict[str, Any], job_id: uuid.UUID) -> str:
     redis = ctx["redis"]
+    await refresh_ctx(ctx)  # paquetes instalados o desinstalados (F6 · E5)
     async with AsyncSession(get_engine(), expire_on_commit=False) as db:
         job = await db.get(
             ImportJob, job_id, with_for_update=True, options=[undefer(ImportJob.data)]
@@ -173,6 +176,11 @@ async def _run(ctx: dict[str, Any], job_id: uuid.UUID) -> str:
     except Cancelled:
         await _finish(job_id, "cancelled")
         return "cancelled"
+    except CatalogChanged:
+        await refresh_ctx(ctx, force=True)
+        msg = "Se instaló o desinstaló un paquete durante la importación: vuelve a lanzarla"
+        await _finish(job_id, "error", error=msg)
+        return "error"
     except NoLegalBasis:
         await _finish(job_id, "error", error="El caso ya no tiene base jurídica válida")
         return "error"

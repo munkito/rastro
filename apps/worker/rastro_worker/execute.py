@@ -14,7 +14,9 @@ from redis.asyncio import Redis
 from sqlalchemy import update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from rastro_api.core.catalog.generation import CatalogChanged
 from rastro_api.core.graph.ops import InvalidOps, QuotaExceeded
+from rastro_api.core.packages.runtime import refresh_ctx
 from rastro_api.core.secrets import keys
 from rastro_api.core.transforms import cache, quota
 from rastro_api.core.transforms.apply import RawResponse, RunInfo, apply_results
@@ -164,10 +166,32 @@ async def _run_spec(
     return results, wctx, False
 
 
+async def _apply_current(
+    db: AsyncSession, ctx: dict[str, Any], catalog: Any, results: list[OutEntity], **kw: Any
+) -> tuple[Any, int]:
+    """`apply_results` con el catálogo del job, y cuántos resultados entraron. Si entretanto se
+    instaló o desinstaló un paquete (F6 · E5), recarga y aplica con el catálogo nuevo lo que siga
+    existiendo: el transform corrió con el que tenía al empezar, pero en el grafo no entra un
+    tipo que ya no está."""
+    try:
+        return await apply_results(db, results=results, catalog=catalog, **kw), len(results)
+    except CatalogChanged:
+        await db.rollback()
+    await refresh_ctx(ctx, force=True)
+    catalog = ctx["catalog"]
+    kept = [r for r in results if r.type_id in catalog]
+    if len(kept) < len(results):
+        log.warning("transform.types_gone", dropped=len(results) - len(kept))
+    return await apply_results(db, results=kept, catalog=catalog, **kw), len(kept)
+
+
 async def run_transform(ctx: dict[str, Any], job_id: str) -> str:
     """Punto de entrada de arq. Devuelve el estado final del job."""
     redis: Redis = ctx["redis"]
+    await refresh_ctx(ctx)  # paquetes instalados o desinstalados (F6 · E5)
+    # el job sigue con el catálogo y el registro que tenía al empezar (ctx es de todos los jobs)
     registry: TransformRegistry = ctx["registry"]
+    catalog = ctx["catalog"]
     jid = uuid.UUID(job_id)
     async with AsyncSession(get_engine(), expire_on_commit=False) as db:
         job = await db.get(TransformJob, jid, with_for_update=True)
@@ -195,8 +219,9 @@ async def run_transform(ctx: dict[str, Any], job_id: str) -> str:
                 raise JobFailed("el transform ya no está instalado o está desactivado")
             if entity is None or entity.graph_id != run.graph_id:
                 raise JobFailed("la entidad de entrada ya no existe")
+            state = {**ctx, "catalog": catalog}
             results, origin, cached = await _run_spec(
-                db, redis, ctx, spec, run, entity, bool(case and case.keep_evidence), jid
+                db, redis, state, spec, run, entity, bool(case and case.keep_evidence), jid
             )
             wctx = origin if isinstance(origin, WorkerContext) else None
             raws = wctx.raws if wctx is not None else origin if isinstance(origin, list) else []
@@ -204,21 +229,22 @@ async def run_transform(ctx: dict[str, Any], job_id: str) -> str:
                 return await finish(db, redis, run_id, jid, "cancelled")
             info = RunInfo(run.id, jid, run.graph_id, user.username if user else "?", run.settings)
             input_entity = {"id": str(entity.id), "x": entity.x, "y": entity.y}
-            applied = await apply_results(
+            applied, n_results = await _apply_current(
                 db,
+                ctx,
+                catalog,
+                results,
                 spec=spec,
                 info=info,
                 input_entity=input_entity,
-                results=results,
                 raws=raws,
-                catalog=ctx["catalog"],
             )
-            job.cached, job.results = cached, len(results)
+            job.cached, job.results = cached, n_results
             await db.commit()
             if applied is not None:
                 await _publish(
                     redis,
-                    run.id,
+                    run_id,
                     {
                         "type": "ops",
                         "job_id": job_id,

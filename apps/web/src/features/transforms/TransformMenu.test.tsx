@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useGraphStore } from '@/features/graph/store'
@@ -81,6 +81,19 @@ describe('menú contextual de transforms', () => {
     await waitFor(() => expect(useRuns.getState().menu).toBeNull())
     const post = fetch.mock.calls.find(([url]) => url === '/api/graphs/g1/runs')!
     expect(JSON.parse(String(post[1]!.body))).toEqual({ transform_id: A.id, entity_ids: ['a'], limit: 256 })
+  })
+
+  it('marca los transforms remotos con «remoto» y el servidor en el nombre accesible, junto a «activo»', async () => {
+    const R = tr({ id: 'remote.ejemplo.saludo', display_name: 'Saludo remoto', set: 'remote.ejemplo', source: 'Remoto: ejemplo', remote: true, server: 'ejemplo', active: true })
+    mockFetch(() => ({ body: [A, R] }))
+    renderApp(<TransformMenu />)
+    const item = await screen.findByRole('menuitem', { name: /Saludo remoto/ })
+    expect(item).toHaveAccessibleName(/Remoto: servidor ejemplo/)
+    expect(item).toHaveAccessibleName(/deja rastro en el objetivo/i)
+    expect(within(item).getByText('remoto', { selector: 'span[aria-hidden]' })).toBeInTheDocument()
+    expect(within(item).getByText('activo', { selector: 'span[aria-hidden]' })).toBeInTheDocument()
+    expect(screen.getByRole('menuitem', { name: /A Direcciones IPv4/ })).not.toHaveAccessibleName(/Remoto/)
+    expect(screen.getByText('remote.ejemplo')).toBeInTheDocument()
   })
 
   it('el teclado recorre los elementos y Escape cierra', async () => {

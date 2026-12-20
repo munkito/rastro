@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import type { ReactNode, Ref } from 'react'
 import { cn } from './cn'
 import { useDocumentTitle } from '@/lib/useDocumentTitle'
 
@@ -15,12 +15,14 @@ export function Page({ title, actions, children }: { title: string; actions?: Re
   )
 }
 
-export function Panel({ title, actions, children }: { title?: string; actions?: ReactNode; children: ReactNode }) {
+export function Panel({ title, actions, titleRef, children }: { title?: string; actions?: ReactNode; titleRef?: Ref<HTMLHeadingElement>; children: ReactNode }) {
   return (
     <div className="mb-s4 rounded-md border border-line bg-panel">
       {title && (
         <div className="flex min-h-9 flex-wrap items-center justify-between gap-s2 border-b border-line bg-panel-2 px-s3 py-s1">
-          <h2 className="text-14 font-semibold">{title}</h2>
+          <h2 ref={titleRef} tabIndex={titleRef ? -1 : undefined} className="text-14 font-semibold outline-none">
+            {title}
+          </h2>
           {actions}
         </div>
       )}

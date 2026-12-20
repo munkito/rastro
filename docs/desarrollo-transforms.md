@@ -31,3 +31,45 @@ rastro-sdk serve <carpeta del paquete> --host 127.0.0.1 --port 8090
 Ejemplo completo y listo para ejecutar: `plugins/examples/remote/` (ver su README y el servicio `remote-example`
 del perfil `examples` de Docker Compose). Rastro lo alcanza desde el worker, así que el operador debe permitir la
 subred del servicio en `RASTRO_EGRESS_ALLOW`.
+
+## Paquete instalable (sin código)
+
+Un paquete que el admin instala desde Administración (F6 · E5, formato en `docs/api/F6.md` §6) lleva solo
+`package.yaml`, `entities/*.yaml`, `icons/*.svg` y, si quieres, `README.md` y licencias. Sus tipos se llaman
+`<paquete>.<Tipo>` y sus servidores remotos `<paquete>_…`, sin token. Los transforms en Python no se instalan así:
+van como carpeta en `plugins/` al desplegar, o en un servidor remoto (sección anterior) que el paquete declara.
+
+```bash
+rastro-sdk verify mi_paquete --with plugins/core   # contrato (pide tests/, que no entra en el zip)
+rastro-sdk package build mi_paquete -o mi_paquete-1.0.0.zip   # solo los ficheros permitidos, revisados
+```
+
+`build` avisa de lo que deja fuera y falla si el resultado no lo aceptaría la API.
+
+### Firmar
+
+La firma es Ed25519 sobre el SHA-256 de los bytes del `.zip` y va en un fichero aparte (`<zip>.sig`, base64).
+
+```bash
+pip install 'rastro-sdk[sign]'                       # cryptography
+openssl genpkey -algorithm ed25519 -out clave.pem    # guárdala fuera del repositorio
+rastro-sdk package sign mi_paquete-1.0.0.zip --key clave.pem    # escribe mi_paquete-1.0.0.zip.sig
+rastro-sdk package pubkey --key clave.pem            # la clave pública, para RASTRO_PACKAGE_TRUSTED_KEYS
+```
+
+El operador añade la clave pública a `RASTRO_PACKAGE_TRUSTED_KEYS` (varias, separadas por comas). Un paquete con una
+firma válida se instala sin marcar «Instalar sin firma»; con una firma que no valida no se instala nunca. Sin el
+SDK, el mismo `.sig` sale así:
+
+```python
+import base64, hashlib, pathlib
+from cryptography.hazmat.primitives.serialization import load_pem_private_key
+
+key = load_pem_private_key(pathlib.Path("clave.pem").read_bytes(), password=None)
+data = pathlib.Path("mi_paquete-1.0.0.zip").read_bytes()
+sig = key.sign(hashlib.sha256(data).digest())
+pathlib.Path("mi_paquete-1.0.0.zip.sig").write_bytes(base64.b64encode(sig) + b"\n")
+```
+
+Para publicarlo por URL, sirve el `.zip` y el `.sig` por HTTPS e indica las dos URL al instalar. Para actualizar un
+paquete instalado, se desinstala (no puede haber entidades de sus tipos) y se instala la versión nueva.

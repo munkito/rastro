@@ -7,6 +7,7 @@ from arq.connections import RedisSettings
 
 from rastro_api.core.catalog import load_catalog_service
 from rastro_api.core.formats.registry import load_format_registry
+from rastro_api.core.packages.runtime import CatalogRuntime
 from rastro_api.core.reports.registry import load_report_registry
 from rastro_api.core.secrets.crypto import load_master_key
 from rastro_api.core.transforms.queue import job_deserializer, job_serializer
@@ -31,6 +32,15 @@ async def startup(ctx: dict[str, Any]) -> None:
     ctx["master"] = load_master_key(settings.master_key.get_secret_value())
     ctx["catalog"] = load_catalog_service(settings.plugins_dir)
     ctx["registry"] = load_registry(ctx["catalog"], settings.plugins_dir)
+    # paquetes instalados (F6 · E5): de la BD, recargados al empezar cada job si cambiaron
+    ctx["catalog_rt"] = rt = CatalogRuntime(
+        ctx["catalog"],
+        ctx["registry"],
+        plugins_dir=settings.plugins_dir,
+        check_seconds=settings.catalog_check_seconds,
+    )
+    await rt.refresh(force=True)
+    ctx["catalog"], ctx["registry"] = rt.catalog, rt.registry
     ctx["formats"] = load_format_registry(settings.plugins_dir)
     ctx["reports"] = load_report_registry(settings.plugins_dir)
     ctx["allow"] = tuple(settings.egress_allow)

@@ -62,6 +62,13 @@ enabled_by_default: true       # false en las fuentes con licencia restringida
 
 Activar o desactivar un paquete es un cambio de estado en BD (`packages.enabled`) que el worker recarga sin tocar el código de otros paquetes.
 
+**Paquetes instalables (F6 · E5).** Además de las carpetas de `plugins/`, un `admin` puede instalar desde la web un
+paquete **solo declarativo**: `package.yaml`, `entities/*.yaml`, `icons/*.svg` (más `README.md` y licencias) y, en el
+manifiesto, `remote_servers` (servidores `rastro` o `trx` sin token; los `trx` con su lista de transforms). No puede
+declarar `transforms`, `formats` ni `reports`, ni traer ningún otro fichero. Sus tipos se llaman `<paquete>.<Tipo>`
+y sus servidores `<paquete>_…`. Se guarda en la BD y se carga junto a los de `plugins/` con el mismo cargador y las
+mismas validaciones. Se prepara y firma con `rastro-sdk package build|sign|pubkey` (`docs/desarrollo-transforms.md`).
+
 ## 3. Módulos
 
 ### 3.1 Backend (`apps/api`, `apps/worker`)
@@ -90,12 +97,20 @@ apps/api/rastro_api/
                         #     XML de petición y lectura con defusedxml (trx_xml.py), equivalencias
                         #     de tipos (trx_types.py), ejecución (trx_run.py), lista escrita por el
                         #     admin (trx_manifest.py) y prueba de alcance (trx_probe.py)
+    packages/           # F6 · E5, paquetes instalables: instalar y desinstalar (install.py), firma contra
+                        #     RASTRO_PACKAGE_TRUSTED_KEYS (signature.py), descarga por URL con SafeClient
+                        #     (fetch.py), servidores que declara (servers.py), ficheros en la BD (stored.py)
+                        #     y catálogo en uso con recarga por generación (runtime.py: CatalogRuntime,
+                        #     refresh_state para la API, refresh_ctx para el worker). La generación y
+                        #     `CatalogChanged` viven en catalog/generation.py (las usa graph/ops.py)
   routers/              # una capa fina por recurso, sin lógica de negocio (catalog.py: /api/catalog/*,
                         #     runs.py: /api/transforms y /api/runs, ws.py: WebSocket de una ejecución,
                         #     prefs.py: vistas guardadas por grafo y usuario, search.py: búsqueda global auditada,
                         #     admin_remote.py: /api/admin/remote-servers;
-                        #     admin_remote_trx.py: PUT …/transforms de los servidores TRX)
-  db/                   # modelos SQLAlchemy (models.py, graph_models.py, transform_models.py, remote_models.py) y migraciones
+                        #     admin_remote_trx.py: PUT …/transforms de los servidores TRX;
+                        #     admin_packages.py: /api/admin/packages, listar, instalar y desinstalar)
+  db/                   # modelos SQLAlchemy (models.py, graph_models.py, transform_models.py, remote_models.py,
+                        #     package_models.py) y migraciones
   credentials_cli.py    # claves de las fuentes desde la terminal (scripts/credenciales.py lo llama en el contenedor)
 apps/worker/rastro_worker/
   main.py               # WorkerSettings de arq: carga catálogo, registro y clave maestra al arrancar
@@ -105,6 +120,7 @@ packages/sdk-python/rastro_sdk/
   schemas.py, catalog.py, catalog_build.py, loader.py, svg.py, verify.py, cli.py   # F1: catálogo y verificador
   transform.py (@transform), results.py, context.py, testing.py (FakeContext), transforms_loader.py   # F2
   serve.py (F6)
+  package_archive.py (zip declarativo revisado), package_sign.py (Ed25519), package_cli.py (F6 · E5)
 ```
 
 Reglas de dependencia: `routers` → `core`; `core` no conoce `routers` ni `plugins/`; los paquetes solo importan `rastro_sdk`, nunca `rastro_api`. Una prueba de arquitectura (import-linter) lo comprueba en CI.
@@ -185,7 +201,7 @@ Volúmenes: `pgdata` y `evidence`. Límites de memoria pensados para el PC de re
 | api/worker → postgres y redis | Acceso desde otros contenedores o el host, ejecución de código vía la cola | Red `backend` interna; Redis con contraseña; jobs de arq en JSON, nunca pickle |
 | api → BD | Inyección y elevación | SQLAlchemy con parámetros; rol de BD de la app sin permisos de DDL; auditoría sin UPDATE/DELETE |
 | api/worker → Internet | SSRF y DNS rebinding | Cliente HTTP único: resuelve, comprueba la IP contra la lista de bloqueo, conecta a esa IP y vuelve a comprobar en cada redirección |
-| Paquetes → núcleo | Código de terceros | En el MVP solo hay paquetes propios (`core`). Los paquetes de terceros llegan en F6 con firma opcional; hasta entonces no se instala código externo |
+| Paquetes → núcleo | Código de terceros | El código (transforms, formatos, informes) solo entra como carpeta de `plugins/` al desplegar. Desde la web (F6 · E5) solo se instalan paquetes **declarativos**: lista blanca de rutas (sin `.py`, ejecutables ni archivos anidados), manifiesto sin `transforms`/`formats`/`reports`, `safe_io` (rutas, enlaces, nombres repetidos o no UTF-8, 200 ficheros, 20 MiB, proporción ≤ 100), YAML sin alias, SVG sin contenido activo ni referencias externas (y servidos con CSP `sandbox`), 5 MiB. Firma Ed25519 opcional contra `RASTRO_PACKAGE_TRUSTED_KEYS` (una firma mala se rechaza siempre; sin firma solo marcándolo); términos aceptados; tipos y servidores con el espacio de nombres del paquete y sin tocar los del núcleo; servidores sin token (lo pone el admin). Por URL, por el cliente con protección SSRF. Solo `admin`, con CSRF y auditado (SHA-256, huella o «sin firma») |
 | Secretos | Fuga de claves | AES-256-GCM con clave maestra en variable de entorno; las claves nunca salen en logs, errores, procedencia ni respuestas de API (solo los últimos 4 caracteres) |
 | Ficheros importados | ZIP bomba, rutas con `..`, XXE, hojas enormes, fórmulas | 50 MiB por fichero (Caddy y la API, contado al leer); ZIP con topes de ficheros, tamaño total y proporción comprobados al descomprimir, sin rutas ni enlaces (cuentan también las entradas con nombre de carpeta que traen datos) (en un XLSX, en **todas** sus partes, se llamen como se llamen: openpyxl las busca por `[Content_Types].xml`); XML sin DTD ni entidades (defusedxml); CSV/XLSX con topes de filas, columnas y celda; XML de hasta 1.000.000 de elementos (`MAX_XML_ELEMENTS`); un importador (graphml, mtgx, `.rastro`) para al pasar de `MAX_PARSED_ENTITIES`/`MAX_PARSED_LINKS` (SDK) mientras construye, antes de llenar la memoria, y `.rastro` limita `manifest.json` a 8 MiB y `graph.json` a 64 MiB antes de leer el JSON (`member_too_large`), deduplica las referencias de procedencia (100 por objeto, 100.000 por importación) y sus evidencias comparten el presupuesto único del ZIP, 200 MiB (pendiente en F8 bajarlo a lo que cabe en el worker); vista previa del `.mtgx` en streaming (64 MiB descomprimidos, 2 millones de elementos, 20 s, 2 a la vez); exportar: estado estimado por SQL de hasta 48 MiB (413 `export_too_large`), una a la vez por proceso de cualquier formato (429 `export_busy`), y con evidencias 48 MiB comprimidos y 64 MiB descomprimidos (pendiente en F8: exportar en un proceso hijo que se pueda matar); trabajos cancelados o que quedaron en curso al reiniciar el worker pasan a error (un solo worker por despliegue); un número limitado de análisis a la vez (conjunto `imports:slots` con caducidad y script Lua atómico); procedencia importada validada; análisis en el worker con 5 min como mucho; todo valida como una edición manual; el CSV exportado neutraliza fórmulas (cada tramo tras `;`, retorno o salto de línea, también con signos de ancho completo) y se escribe entrecomillado; nada del fichero se ejecuta ni se sirve |
 | Informes e imagen (F4b) | HTML/CSS o rutas `file://` en un valor que el motor del PDF resuelva, PNG malicioso o gigante, documento de un grafo enorme | WeasyPrint con un `URLFetcher` que solo admite `data:` (ni red ni disco) y plantilla Jinja con autoescape; el texto del usuario nunca va dentro del CSS (cabecera y pie como elementos «running»); caracteres de control fuera y celdas de 2.000 caracteres como mucho; el PNG del navegador: 20 MiB, 8.000 px por lado y 16 Mpx como mucho (28 MiB de cuerpo en Caddy y la API), Pillow lo valida antes de descomprimir y lo recodifica en un hilo y de una en una; `clean_text` quita también U+FFFE, U+FFFF y sustitutos sueltos (también en el autor del DOCX); 2.000 entidades por informe, 300 s por generación, una a la vez por usuario y por worker, con espera de turno acotada (300 s) y lectura por SQL solo del alcance (tope de 2.000 antes de cargar; pendiente en F8: tope de texto total); el documento se compone en un proceso hijo (`rastro_worker.report_child`) con `RLIMIT_AS` de `RASTRO_REPORT_MEM_MB` (768 por defecto), que se mata al vencer, cancelar o fallar; el fichero se descarga una vez y se borra (24 h como mucho). La imagen la dibuja el navegador desde la escena (sin WebGL): todo valor sale escapado en el SVG y solo iconos `data:` del catálogo |

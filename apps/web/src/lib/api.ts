@@ -33,6 +33,8 @@ interface RequestOptions {
   skipUnauthorized?: boolean
   /** Cuerpo en crudo (subida de ficheros): va como `application/octet-stream`, sin JSON. */
   raw?: Blob
+  /** Formulario multipart (subida de un paquete): el navegador pone el `Content-Type` con su límite. */
+  form?: FormData
 }
 
 function parseIssues(detail: unknown): FieldIssue[] {
@@ -52,7 +54,7 @@ export async function apiRaw(path: string, opts: RequestOptions = {}): Promise<R
   const headers: Record<string, string> = { Accept: 'application/json' }
   if (method !== 'GET') headers['X-Rastro-CSRF'] = '1'
   if (opts.raw !== undefined) headers['Content-Type'] = 'application/octet-stream'
-  else if (opts.body !== undefined) headers['Content-Type'] = 'application/json'
+  else if (opts.body !== undefined && opts.form === undefined) headers['Content-Type'] = 'application/json'
 
   const params = new URLSearchParams()
   for (const [k, v] of Object.entries(opts.query ?? {})) {
@@ -67,7 +69,7 @@ export async function apiRaw(path: string, opts: RequestOptions = {}): Promise<R
       method,
       headers,
       credentials: 'include',
-      body: opts.raw ?? (opts.body !== undefined ? JSON.stringify(opts.body) : undefined),
+      body: opts.raw ?? opts.form ?? (opts.body !== undefined ? JSON.stringify(opts.body) : undefined),
     })
   } catch {
     throw new ApiError(0, 'network')

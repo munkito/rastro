@@ -88,6 +88,10 @@ class SafeZip:
     def names(self) -> list[str]:
         return list(self._infos)
 
+    def entries(self) -> list[zipfile.ZipInfo]:
+        """Todas las entradas tal como vienen (directorios incluidos), ya revisadas."""
+        return self._zf.infolist()
+
     def read(self, name: str) -> bytes:
         info = self._infos.get(name)
         if info is None:

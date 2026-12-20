@@ -10,6 +10,7 @@ from rastro_api.db import (  # noqa: F401  (registran las tablas)
     graph_models,
     import_models,
     models,
+    package_models,
     remote_models,
     report_models,
     transform_models,

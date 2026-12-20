@@ -16,6 +16,7 @@ from rastro_api.core.transforms.apply import RawResponse
 from rastro_api.core.transforms.http import SafeClient
 from rastro_sdk import OutEntity
 from rastro_sdk.context import LogLevel
+from rastro_worker.sanitize import clean_text
 
 MAX_EVIDENCE_BYTES = 5 * 1024 * 1024
 MAX_LOG_CHARS = 2000
@@ -113,4 +114,5 @@ class WorkerContext:
 
 
 def event_json(event: dict[str, Any]) -> str:
-    return json.dumps(event, separators=(",", ":"), ensure_ascii=False, default=str)
+    text = json.dumps(event, separators=(",", ":"), ensure_ascii=False, default=str)
+    return clean_text(text)  # Redis no admite sustitutos sueltos (F6 seg. F40)

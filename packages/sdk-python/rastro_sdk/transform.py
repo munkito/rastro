@@ -48,6 +48,9 @@ class TransformSpec:
     cache_ttl: int
     transform_set: str
     func: TransformFunc = field(compare=False, repr=False)
+    # Declara que el transform necesita llegar a las redes internas que el admin abrió con
+    # `RASTRO_EGRESS_ALLOW` (por defecto no: F6 seg. F23).
+    needs_egress: bool = False
 
     def settings_defaults(self) -> dict[str, Any]:
         return {k: v["default"] for k, v in self.settings.items() if "default" in v}
@@ -104,6 +107,7 @@ def transform(
     timeout: float = 30.0,
     cache_ttl: int = 86400,
     transform_set: str | None = None,
+    needs_egress: bool = False,
 ) -> Callable[[TransformFunc], TransformFunc]:
     """Marca una función `async (entity, ctx) -> list[OutEntity]` como transform del paquete."""
     given = {"id": id, "input": input, "version": version, "active": active}
@@ -131,6 +135,8 @@ def transform(
         raise _fail("timeout", "debe ser un número de segundos mayor que 0")
     if isinstance(cache_ttl, bool) or not isinstance(cache_ttl, int) or cache_ttl < 0:
         raise _fail("cache_ttl", "debe ser un entero de segundos (0 = sin caché)")
+    if not isinstance(needs_egress, bool):
+        raise _fail("needs_egress", "debe ser True o False")
     decl = _settings(settings or {})
 
     def wrap(func: TransformFunc) -> TransformFunc:
@@ -155,6 +161,7 @@ def transform(
             cache_ttl=cache_ttl,
             transform_set=transform_set or id.rsplit(".", 1)[0],
             func=func,
+            needs_egress=needs_egress,
         )
         setattr(func, ATTR, spec)
         return func

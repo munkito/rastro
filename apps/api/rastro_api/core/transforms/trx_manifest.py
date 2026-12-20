@@ -21,7 +21,7 @@ from rastro_api.core.transforms.remote_manifest import (
 
 PROTOCOL = "trx"
 DEFAULT_VERSION = "1.0.0"
-TRX_NAME_RE = re.compile(r"^[A-Za-z0-9_.\-]{1,128}$")
+TRX_NAME_RE = re.compile(r"(?!\.{1,2}\Z)[A-Za-z0-9_.\-]{1,128}\Z")
 
 
 class TrxListError(ManifestError):
@@ -37,7 +37,10 @@ def _one(raw: Any, catalog: Container[str]) -> dict[str, Any]:
         raise ValueError("debe ser un objeto")
     trx_name = raw.get("trx_name")
     if not isinstance(trx_name, str) or not TRX_NAME_RE.match(trx_name):
-        raise ValueError("trx_name debe tener de 1 a 128 letras, cifras, '_', '.' o '-'")
+        # «.» y «..» se normalizan en la URL y el POST saldría fuera de /run/: se rechazan.
+        raise ValueError(
+            "trx_name debe tener de 1 a 128 letras, cifras, '_', '.' o '-', y no ser «.» ni «..»"
+        )
     t = normalize_transform({"version": DEFAULT_VERSION, **raw}, catalog)
     t["trx_name"] = trx_name
     return t

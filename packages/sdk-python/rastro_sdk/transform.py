@@ -39,6 +39,7 @@ class TransformSpec:
     source: str
     settings: Mapping[str, Mapping[str, Any]]
     requires_api_key: str | None
+    optional_api_key: str | None
     disclaimer: str | None
     rate_limit: str | None
     personal_data: bool
@@ -95,6 +96,7 @@ def transform(
     source: str = "",
     settings: Mapping[str, Mapping[str, Any]] | None = None,
     requires_api_key: str | None = None,
+    optional_api_key: str | None = None,
     disclaimer: str | None = None,
     rate_limit: str | None = None,
     personal_data: bool = False,
@@ -113,6 +115,12 @@ def transform(
         raise _fail("id", f"{id!r} no sigue paquete.fuente.accion en minúsculas")
     if not isinstance(active, bool):
         raise _fail("active", "debe ser True (deja rastro en el objetivo) o False")
+    if optional_api_key is not None and (
+        not isinstance(optional_api_key, str) or not optional_api_key
+    ):
+        raise _fail("optional_api_key", "debe ser el id de una fuente")
+    if optional_api_key and requires_api_key:
+        raise _fail("optional_api_key", "no se combina con requires_api_key")
     if not SEMVER_RE.match(version):
         raise _fail("version", f"{version!r} no es semver (x.y.z)")
     inputs = _types("input", input, allow_empty=False)
@@ -138,6 +146,7 @@ def transform(
             source=source,
             settings=decl,
             requires_api_key=requires_api_key,
+            optional_api_key=optional_api_key,
             disclaimer=disclaimer,
             rate_limit=rate_limit,
             personal_data=bool(personal_data),

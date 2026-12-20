@@ -3,6 +3,8 @@
 import re
 from typing import Any
 
+import idna
+
 from rastro_sdk import transform
 
 from ._common import SourceError
@@ -14,6 +16,10 @@ def domain_of(email: str) -> str:
     """Parte tras la última `@`, en minúsculas y sin punto final; error si no es un dominio."""
     local, at, host = email.strip().rpartition("@")
     host = host.strip().rstrip(".").lower()
+    try:  # IDN a punycode, como la normalización del grafo (IDNA 2008 con UTS 46)
+        host = idna.encode(host, uts46=True).decode("ascii") if host else host
+    except (idna.IDNAError, UnicodeError, ValueError):
+        raise SourceError(f"{email!r} no tiene un dominio válido") from None
     labels = host.split(".")
     if not at or not local or len(labels) < 2 or len(host) > 253:
         raise SourceError(f"{email!r} no tiene un dominio válido")

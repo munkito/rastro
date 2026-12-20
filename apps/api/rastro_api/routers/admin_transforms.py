@@ -82,7 +82,7 @@ def registry(request: Request) -> TransformRegistry:
 
 def valid_sources(reg: TransformRegistry) -> set[str]:
     """Fuentes que aceptan clave: las que piden los transforms y las de los manifiestos."""
-    out = {s.requires_api_key for s in reg.all() if s.requires_api_key}
+    out = {k for s in reg.all() for k in (s.requires_api_key, s.optional_api_key) if k}
     for info in reg.package_info.values():
         out.update(info["sources"])
     return out
@@ -133,6 +133,7 @@ async def list_admin(request: Request, _: Admin, db: DB) -> dict[str, Any]:
                 "personal_data": spec.personal_data,
                 "active": spec.active,
                 "requires_api_key": spec.requires_api_key,
+                "optional_api_key": spec.optional_api_key,
                 "settings_schema": {k: dict(v) for k, v in spec.settings.items()},
                 "default_cache_ttl": spec.cache_ttl,
                 "default_timeout": spec.timeout,

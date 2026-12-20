@@ -182,3 +182,25 @@ async def test_job_borrado_mientras_corre(admin: Client, reg: TransformRegistry)
     async with AsyncSession(get_engine()) as db:
         out = await finish(db, app.state.redis, uuid.uuid4(), uuid.uuid4(), "done")
     assert out == "missing"
+
+
+async def test_clave_opcional_se_usa_si_la_hay_y_si_no_tambien_corre(
+    admin: Client, reg: TransformRegistry
+) -> None:
+    gid, run = await launch(admin, "demo.x.optkey", ("rastro.Domain", "sin.com"))
+    assert await run_transform(ctx(reg), run["jobs"][0]["id"]) == "done"
+    assert "opcional sin clave" in [e["value"] for e in (await state(admin, gid))["entities"]]
+    async with AsyncSession(get_engine()) as db:
+        from sqlalchemy import select
+
+        from rastro_api.db.models import User
+
+        uid = await db.scalar(select(User.id).where(User.username == "root"))
+        assert uid is not None
+        await keys.store_key(db, master_key(), source_id="demokey", secret=SECRET, created_by=uid)
+        await db.commit()
+    gid, run = await launch(admin, "demo.x.optkey", ("rastro.Domain", "con.com"))
+    assert await run_transform(ctx(reg), run["jobs"][0]["id"]) == "done"
+    st = await state(admin, gid)
+    assert "opcional con clave" in [e["value"] for e in st["entities"]]
+    assert SECRET not in json.dumps(st)

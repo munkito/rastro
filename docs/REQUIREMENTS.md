@@ -131,9 +131,10 @@ Decisiones de F3a tras las pruebas adversariales (19/12/2026), verificables:
 |---|---|---|
 | F6-01 | Contrato `active` (F6c-03) | `@transform` sin `active`, o con un valor que no sea booleano, falla al cargar el paquete con un error que lo nombra. Las fuentes de F2 y las locales son `active=False`. La API lo devuelve en `GET /api/transforms` y `GET /api/admin/transforms`. El menú marca los activos con un icono y el texto accesible «Activo: deja rastro en el objetivo» |
 | F6-02 | Enriquecer la propia entidad | Un resultado con el tipo y el valor de la entrada se funde con ella. Sus propiedades se suman a la entrada, que no se mueve ni se enlaza consigo misma, y la procedencia del transform queda en la entrada |
-| F6-03 | Correo → dominio (`core.email.to_domain`) | `ana@Sub.Example.COM` da el dominio `sub.example.com`, con el enlace «dominio». No hace ninguna petición. Un correo sin dominio válido da un error que lo dice |
+| F6-03 | Correo → dominio (`core.email.to_domain`) | `ana@Sub.Example.COM` da el dominio `sub.example.com`, y un dominio internacionalizado sale en punycode, como lo normaliza el grafo, con el enlace «dominio». No hace ninguna petición. Un correo sin dominio válido da un error que lo dice |
 | F6-04 | Texto → indicadores (`core.parse.phrase`) | De una frase saca, sin repetir: IPv4 e IPv6 válidas, dominios, correos, URL, hashes MD5, SHA-1 y SHA-256, y CVE. Entiende `hxxp://` y `[.]`. No confunde un fichero como `informe.pdf` con un dominio. Respeta el límite y avisa al recortar. Analiza el primer millón de caracteres. Pide base jurídica (`personal_data`, porque puede sacar correos) |
 | F6-05 | Teléfono (`core.phone.parse`) | Añade a la propia entrada las propiedades país, tipo de línea, operador original, validez y formatos E.164, internacional y nacional. Sin prefijo, toma España. Un número imposible da un error claro. Pide base jurídica |
+| F6-06 | Clave de API opcional | Un transform puede declarar `optional_api_key` (no junto a `requires_api_key`). Sin clave corre igual. Con clave, el worker la usa y gasta su cuota. La fuente acepta clave en la administración. La API lo devuelve en las dos listas de transforms |
 
 ## 5d. F6c — Detalle por tipo y consulta manual (aprobado el 19/12/2026, tras F6b)
 

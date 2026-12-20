@@ -49,6 +49,12 @@ async def keyed(entity, ctx):
     return [ctx.entity("rastro.Phrase", "clave de " + str(len(ctx.api_key or "")))]
 
 
+@transform(id="demo.x.optkey", active=False, input="rastro.Domain", outputs=["rastro.Phrase"],
+           version="1.0.0", optional_api_key="demokey")
+async def optkey(entity, ctx):
+    return [ctx.entity("rastro.Phrase", "opcional " + ("con" if ctx.api_key else "sin") + " clave")]
+
+
 @transform(id="demo.x.slow", active=False, input="rastro.Domain", outputs=["rastro.Phrase"],
            version="1.0.0", timeout=0.2)
 async def slow(entity, ctx):

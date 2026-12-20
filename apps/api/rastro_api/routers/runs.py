@@ -56,6 +56,7 @@ def spec_out(spec: TransformSpec, types: list[str], accepted: bool = False) -> d
         "disclaimer": spec.disclaimer,
         "disclaimer_accepted": accepted,
         "requires_api_key": spec.requires_api_key,
+        "optional_api_key": spec.optional_api_key,
         "applies_to": types,
     }
 

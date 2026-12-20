@@ -127,3 +127,25 @@ def _noop_factory():  # type: ignore[no-untyped-def]
         return []
 
     return noop
+
+
+def test_clave_opcional() -> None:
+    @transform(**{**FULL, "optional_api_key": "nvd"})
+    async def fn(entity: InEntity, ctx: FakeContext) -> list[OutEntity]:
+        return []
+
+    spec = spec_of(fn)
+    assert spec.optional_api_key == "nvd" and spec.requires_api_key is None
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [
+        {"optional_api_key": ""},
+        {"optional_api_key": 3},
+        {"optional_api_key": "nvd", "requires_api_key": "nvd"},
+    ],
+)
+def test_clave_opcional_invalida(bad: dict[str, object]) -> None:
+    with pytest.raises(TransformSpecError, match="api_key"):
+        transform(**{**FULL, **bad})  # type: ignore[arg-type]

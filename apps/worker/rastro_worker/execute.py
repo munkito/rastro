@@ -84,10 +84,11 @@ async def _run_spec(
         results, raws = hit
         return results[: run.limit], [RawResponse(r["sha256"], r["url"], None) for r in raws], True
     secret = None
-    if spec.requires_api_key:
-        found = await keys.resolve_key(db, state["master"], spec.requires_api_key, run.created_by)
-        if found is None:
-            raise JobFailed(f"falta la clave de API de {spec.requires_api_key}")
+    source = spec.requires_api_key or spec.optional_api_key
+    found = await keys.resolve_key(db, state["master"], source, run.created_by) if source else None
+    if spec.requires_api_key and found is None:
+        raise JobFailed(f"falta la clave de API de {spec.requires_api_key}")
+    if found is not None:  # con clave opcional, sin ella se corre igual (con menos cuota)
         key_id, secret = found
         row = await db.get(ApiKey, key_id)
         try:

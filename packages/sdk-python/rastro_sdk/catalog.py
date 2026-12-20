@@ -2,10 +2,11 @@
 
 import hashlib
 import json
-import re
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
+
+from rastro_sdk.catalog_regex import MAX_MATCH_CHARS, CatalogRegex
 
 UNKNOWN_ID = "rastro.Unknown"
 CATEGORIES = (
@@ -27,7 +28,7 @@ class ResolvedType:
     data: dict[str, Any]  # el EntityType de F1.md, listo para serializar
     package_id: str
     icon_path: Path
-    detect: re.Pattern[str] | None = field(default=None, compare=False)
+    detect: CatalogRegex | None = field(default=None, compare=False)
 
     @property
     def id(self) -> str:
@@ -101,6 +102,8 @@ class Catalog:
     def detect(self, text: str) -> str | None:
         """Tipo detectado para un texto: gana la `detect_priority` más alta que encaje."""
         text = text.strip()
+        if len(text) > MAX_MATCH_CHARS:
+            return None
         for t in self._detectors:
             if t.detect is not None and t.detect.search(text):
                 return t.id

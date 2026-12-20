@@ -5,6 +5,7 @@ import sys
 from pathlib import Path
 from typing import Any
 
+from rastro_sdk.catalog_regex import unsupported_patterns
 from rastro_sdk.package_archive import ALLOWED, PackageError, pack, read_package
 
 SKIP_DIRS = {"tests", "__pycache__", ".git", ".venv", "node_modules"}
@@ -52,6 +53,11 @@ def _build(args: argparse.Namespace) -> int:
         print(f"ERROR {exc.code}: {exc.message}", file=sys.stderr)
         return 1
     problems = identity_problems(pkg.id, [str(t.get("id", "")) for t in pkg.types])
+    problems += [
+        f"type_regex_unsupported: {where} (RE2 no admite referencias hacia atrás ni anticipación)"
+        for t in pkg.types
+        for where in unsupported_patterns(t)
+    ]
     for problem in problems:
         print(f"ERROR {problem}", file=sys.stderr)
     if problems:

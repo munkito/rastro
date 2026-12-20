@@ -4,7 +4,8 @@ Instalar, en este orden (el primer fallo rechaza con su código):
 1. firma: válida contra una clave de confianza; sin firma solo con `allow_unsigned`; una firma
    presente que no vale se rechaza siempre;
 2. el zip, con los topes de `safe_io` y solo ficheros declarativos (`read_package`);
-3. id: ni uno del núcleo ni reservado; tipos con el espacio de nombres del paquete;
+3. id: ni uno del núcleo ni reservado; tipos con el espacio de nombres del paquete; patrones
+   (`validation`, `regex_detect`) que el motor lineal RE2 admita (CWE-1333);
 4. términos (`disclaimer` y licencias de `sources`): hay que aceptarlos;
 5. con la generación bloqueada (`bump`): que no esté ya instalado, que el catálogo resultante
    valide (herencia, iconos, prioridades de detección) y que sus servidores remotos valgan;
@@ -33,6 +34,7 @@ from rastro_api.db.graph_models import Entity
 from rastro_api.db.models import User
 from rastro_api.db.package_models import InstalledPackage, InstalledPackageFile
 from rastro_api.db.remote_models import RemoteServer
+from rastro_sdk.catalog_regex import unsupported_patterns
 from rastro_sdk.package_archive import PackageArchive, PackageError, read_package
 from rastro_sdk.package_cli import RESERVED_IDS
 
@@ -106,6 +108,18 @@ def check_identity(archive: PackageArchive, rt: CatalogRuntime) -> None:
         )
 
 
+def check_regexes(archive: PackageArchive) -> None:
+    """Los patrones se evalúan con RE2 (lineal): uno que necesite retroceso no se admite."""
+    bad = [where for t in archive.types for where in unsupported_patterns(t)]
+    if bad:
+        raise Rejected(
+            422,
+            "type_regex_unsupported",
+            "expresiones con referencias hacia atrás o anticipación: el motor lineal no las admite",
+            {"patterns": bad[:50]},
+        )
+
+
 async def install(
     db: AsyncSession, rt: CatalogRuntime, up: Upload, admin: User, *, max_bytes: int
 ) -> tuple[InstalledPackage, list[RemoteServer]]:
@@ -113,6 +127,7 @@ async def install(
     signer = check_signature(up)
     archive = read_archive(up, max_bytes)
     check_identity(archive, rt)
+    check_regexes(archive)
     terms = terms_of(archive.manifest)
     if terms is not None and not up.accept_terms:
         raise Rejected(

@@ -6,6 +6,7 @@ from pathlib import Path
 from typing import Any
 
 from rastro_sdk.catalog import CATEGORIES, UNKNOWN_ID, Catalog, ResolvedType
+from rastro_sdk.catalog_regex import CatalogRegex, RegexUnsupported, compile_catalog_regex
 from rastro_sdk.errors import CatalogError
 from rastro_sdk.schemas import schema_problems
 from rastro_sdk.svg import svg_problems
@@ -22,15 +23,19 @@ class RawType:
     source: str  # fichero de origen, para los mensajes
 
 
-def _compile(pattern: str, where: str, problems: list[str]) -> re.Pattern[str] | None:
+def _compile(pattern: str, where: str, problems: list[str]) -> CatalogRegex | None:
+    """Portable a JavaScript (la web usa los mismos patrones) y evaluable con RE2, que es lineal:
+    un paquete no puede colgar la API con un patrón de retroceso catastrófico (CWE-1333)."""
     if _NON_PORTABLE.search(pattern):
         problems.append(f"{where}: la expresión usa sintaxis que JavaScript no entiende")
         return None
     try:
-        return re.compile(pattern)
-    except re.error as exc:
+        return compile_catalog_regex(pattern)
+    except RegexUnsupported as exc:
+        problems.append(f"{where}: {exc}")
+    except ValueError as exc:
         problems.append(f"{where}: expresión regular inválida ({exc})")
-        return None
+    return None
 
 
 def _chain(raw: dict[str, RawType], type_id: str, problems: list[str]) -> list[str] | None:
@@ -70,7 +75,7 @@ def _resolve_props(
 
 def _check_type(
     rt: RawType, props: list[dict[str, Any]], problems: list[str]
-) -> re.Pattern[str] | None:
+) -> CatalogRegex | None:
     d, tid = rt.data, rt.data["id"]
     names = {p["name"] for p in props}
     for key in ("value_property", "display_property"):
@@ -79,7 +84,7 @@ def _check_type(
     own = [p["name"] for p in d["properties"]]
     if len(own) != len(set(own)):
         problems.append(f"{tid}: propiedades repetidas")
-    validators: dict[str, re.Pattern[str]] = {}
+    validators: dict[str, CatalogRegex] = {}
     for p in props:
         if p["validation"]:
             rx = _compile(p["validation"], f"{tid}.{p['name']}.validation", problems)

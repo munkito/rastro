@@ -2,6 +2,15 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 
+## [Seguridad] — 20/12/2026: las regex de los paquetes ya no pueden colgar la API
+
+- Las `validation` y `regex_detect` del catálogo (núcleo y paquetes) se evalúan con RE2, que es lineal: `^(a+)+$` contra
+  un valor hostil de 2.048 caracteres responde en milisegundos (CWE-1333).
+- Un patrón que RE2 no admite (referencias hacia atrás, anticipación, retrospección) se rechaza al instalar con
+  422 `type_regex_unsupported`, en `rastro-sdk package build` y al construir el catálogo. Los patrones del núcleo dan
+  el mismo resultado que antes (prueba de equivalencia con `re`).
+- Pendiente: la web sigue evaluando `regex_detect` con `RegExp` de JavaScript al pegar.
+
 ## [Pruebas] — 20/12/2026: el E2E de transforms ya no depende de la red
 
 - El E2E Domain → IPv4 → AS corre ahora con las fuentes simuladas.

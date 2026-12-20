@@ -105,6 +105,18 @@ def test_build_rechaza_manifiesto_con_codigo(tmp_path: Path) -> None:
     assert main(["package", "build", str(src), "-o", str(tmp_path / "a.zip")]) == 1
 
 
+def test_build_rechaza_regex_que_re2_no_admite(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    types = yaml.safe_load(files()["entities/acme.yaml"])
+    types[0]["regex_detect"] = r"^(W)\1$"
+    content = {**files(), "entities/acme.yaml": yaml.safe_dump(types).encode()}
+    src = write_dir(tmp_path / "acme", content)
+    assert main(["package", "build", str(src), "-o", str(tmp_path / "a.zip")]) == 1
+    assert "type_regex_unsupported: acme.Widget.regex_detect" in capsys.readouterr().err
+    assert not (tmp_path / "a.zip").exists()
+
+
 def test_sign_y_pubkey(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     key_path, key = pem_key(tmp_path)
     zip_path = tmp_path / "acme.zip"

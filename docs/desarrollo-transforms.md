@@ -46,6 +46,13 @@ rastro-sdk package build mi_paquete -o mi_paquete-1.0.0.zip   # solo los fichero
 
 `build` avisa de lo que deja fuera y falla si el resultado no lo aceptaría la API.
 
+Las expresiones de los tipos (`validation` y `regex_detect`) se evalúan con **RE2**, un motor de tiempo lineal, para
+que un patrón como `^(a+)+$` no pueda colgar la API. RE2 no admite referencias hacia atrás (`\1`) ni anticipación o
+retrospección (`(?=…)`, `(?!…)`, `(?<=…)`); la única excepción es una longitud total al principio de una alternativa,
+`^(?=.{1,254}$)…`, como la del dominio del núcleo. `build` y la API rechazan lo demás con `type_regex_unsupported`.
+Además, como la web usa los mismos patrones, deben ser portables a JavaScript: sin banderas en línea ni grupos con
+nombre de Python. `\d` y `\w` son ASCII y `\s` son los espacios de JavaScript.
+
 ### Firmar
 
 La firma es Ed25519 sobre el SHA-256 de los bytes del `.zip` y va en un fichero aparte (`<zip>.sig`, base64).

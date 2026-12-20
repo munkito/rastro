@@ -54,7 +54,7 @@ plugins = ["pydantic.mypy"]
 exclude = ["tests_adversarial/", "migrations/"]
 
 [[tool.mypy.overrides]]
-module = ["arq.*", "pyotp.*", "fakeredis.*"]
+module = ["arq.*", "pyotp.*", "fakeredis.*", "re2"]
 ignore_missing_imports = true
 
 [tool.pytest.ini_options]

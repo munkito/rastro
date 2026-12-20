@@ -1,10 +1,10 @@
 """Vista compacta de un tipo del catálogo para la fusión y la validación (con caché)."""
 
-import re
 from dataclasses import dataclass
 from typing import Protocol
 
 from rastro_api.core.graph.model import UNKNOWN_ID
+from rastro_sdk.catalog_regex import CatalogRegex, compile_catalog_regex
 
 
 class CatalogLike(Protocol):
@@ -22,7 +22,7 @@ class PropDef:
     name: str
     type: str
     matching: str
-    validation: re.Pattern[str] | None
+    validation: CatalogRegex | None
 
 
 @dataclass(frozen=True)
@@ -41,31 +41,11 @@ class TypeInfo:
 _CACHE: dict[tuple[str, str], TypeInfo | None] = {}
 
 
-def compile_validation(pattern: str) -> re.Pattern[str]:
-    """Compila una `validation` del catálogo con `$` = fin del texto, como en JSON Schema y en
-    JavaScript. En Python, `$` también acepta un `\\n` final: se cambia por `\\Z` cada `$` que no
-    esté escapado ni dentro de una clase `[...]`."""
-    out: list[str] = []
-    i, in_class = 0, False
-    while i < len(pattern):
-        ch = pattern[i]
-        if ch == "\\":
-            out.append(pattern[i : i + 2])
-            i += 2
-            continue
-        if in_class:
-            in_class = ch != "]" or out[-1] in ("[", "[^")
-        elif ch == "[":
-            in_class = True
-            if pattern[i + 1 : i + 2] == "^":
-                out.append("[^")
-                i += 2
-                continue
-        elif ch == "$":
-            ch = "\\Z"
-        out.append(ch)
-        i += 1
-    return re.compile("".join(out))
+def compile_validation(pattern: str) -> CatalogRegex:
+    """Compila una `validation` del catálogo con RE2 (tiempo lineal, sin retroceso: CWE-1333) y
+    `$` = fin del texto, como en JSON Schema y en JavaScript. El catálogo solo admite patrones
+    que RE2 compila; si aun así no compila, lanza `ValueError`."""
+    return compile_catalog_regex(pattern)
 
 
 def type_info(catalog: CatalogLike, type_id: str) -> TypeInfo | None:

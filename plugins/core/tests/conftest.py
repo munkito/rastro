@@ -23,12 +23,20 @@ def spec(tid: str) -> TransformSpec:
 
 
 async def run(
-    tid: str, type_id: str, value: str, *, limit: int = 12, **settings: Any
+    tid: str,
+    type_id: str,
+    value: str,
+    *,
+    limit: int = 12,
+    api_key: str | None = None,
+    **settings: Any,
 ) -> tuple[list[tuple[str, str, str]], FakeContext]:
     """Ejecuta el transform y devuelve (tipo, valor, etiqueta del enlace) de cada resultado."""
     s = spec(tid)
     async with httpx.AsyncClient() as http:
-        ctx = FakeContext(limit=limit, settings={**s.settings_defaults(), **settings}, http=http)
+        ctx = FakeContext(
+            limit=limit, api_key=api_key, settings={**s.settings_defaults(), **settings}, http=http
+        )
         out = await s.func(InEntity(type_id, value, {}, "e1"), ctx)
     return [(r.type_id, r.value, r.link_label) for r in out], ctx
 

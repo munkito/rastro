@@ -15,6 +15,7 @@ from ._common import SourceError, clean_name, dedupe
 URL = "https://web.archive.org/cdx/search/cdx"
 FIELDS = "original,timestamp,statuscode,mimetype"
 DOMAIN_RE = re.compile(r"^[a-z0-9_]([a-z0-9_-]*[a-z0-9_])?(\.[a-z0-9_]([a-z0-9_-]*[a-z0-9_])?)+$")
+MAX_URL = 2048  # el grafo rechaza valores más largos; una sola fila así no debe tumbar el lote
 URL_RE = re.compile(r"^(?:https?|ftp)://[^\s/?#]+(?:[/?#]\S*)?$")
 
 
@@ -70,12 +71,17 @@ async def domain_to_urls(entity: Any, ctx: Any) -> list[Any]:
         ctx.log("info", f"El Internet Archive no tiene URL de {domain}")
         return []
     found: list[list[str]] = []
+    skipped = 0
     for row in rows:
         if not isinstance(row, list) or len(row) < 4 or row[0] == "original":
             continue  # cabecera o fila rota
         original = str(row[0]).strip()
-        if URL_RE.match(original):
+        if len(original) > MAX_URL:
+            skipped += 1
+        elif URL_RE.match(original):
             found.append([original, *[str(c) for c in row[1:4]]])
+    if skipped:
+        ctx.log("warning", f"{skipped} URL archivadas demasiado largas (> {MAX_URL}); se omiten")
     out = []
     for original, ts, status, mime in dedupe(found, key=lambda r: r[0]):
         props = {

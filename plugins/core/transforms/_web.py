@@ -5,6 +5,7 @@ primero, 2 MiB de página como máximo, solo http/https y HTML leído con el `ht
 biblioteca estándar: nunca se ejecuta nada y el contenido de `<script>`/`<style>` se ignora.
 """
 
+import codecs
 import re
 from dataclasses import dataclass, field
 from html.parser import HTMLParser
@@ -12,7 +13,7 @@ from typing import Any
 from urllib.parse import urljoin, urlsplit
 
 from ._common import SourceError
-from ._robots import allowed
+from ._robots import MAX_ROBOTS_CHARS, allowed
 
 MAX_PAGE_BYTES = 2 * 1024 * 1024
 MAX_REDIRECTS = 5
@@ -26,6 +27,20 @@ ROBOTS_AGENT = "Rastro"
 SKIP_TAGS = frozenset({"script", "style", "noscript", "template"})
 HOST_RE = re.compile(r"^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$")
 TEXT_TYPES = ("html", "xml", "text/")
+# Límites del nombre de dominio (RFC 1035): más largo no puede ser un host real, y no se
+# codifica a IDNA (el códec de la biblioteca estándar es lento con etiquetas largas; F6 seg. F25).
+MAX_HOST = 253
+MAX_LABEL = 63
+# Juegos de caracteres con los que se decodifica una página (F6 seg. F22). Lo que ponga el sitio
+# en `charset=` y no esté aquí (punycode, idna, utf-7, unicode-escape, …: códecs lentos o que
+# fabrican sustitutos sueltos) se lee como UTF-8. Decidido por Claude; revisable.
+_CHARSET_NAMES = """
+utf-8 ascii utf-16 utf-16le utf-16be latin-1 koi8-r koi8-u mac-roman gbk gb2312 gb18030 big5
+big5hkscs euc-jp shift_jis iso2022-jp euc-kr cp874 cp866 cp1250 cp1251 cp1252 cp1253 cp1254
+cp1255 cp1256 cp1257 cp1258 iso-8859-2 iso-8859-3 iso-8859-4 iso-8859-5 iso-8859-6 iso-8859-7
+iso-8859-8 iso-8859-9 iso-8859-10 iso-8859-13 iso-8859-14 iso-8859-15 iso-8859-16
+"""
+TEXT_CHARSETS = frozenset(codecs.lookup(a).name for a in _CHARSET_NAMES.split())
 
 
 def start_url(entity: Any) -> str:
@@ -50,7 +65,7 @@ async def _robots_text(ctx: Any, origin: str) -> str:
     """Contenido de `robots.txt`; vacío (todo permitido) si no hay fichero o falla."""
     robots_url = origin + "/robots.txt"
     try:
-        resp = await ctx.http.get(robots_url)
+        resp = await ctx.http.get(robots_url, **_read_cap(ctx, MAX_ROBOTS_CHARS))
     except Exception as exc:
         ctx.log("warning", f"no se pudo leer {robots_url} ({type(exc).__name__}); se continúa")
         return ""
@@ -59,7 +74,7 @@ async def _robots_text(ctx: Any, origin: str) -> str:
             ctx.log("warning", f"{robots_url} respondió {resp.status_code}; se continúa")
         return ""
     ctx.raw(resp.content, str(resp.url))
-    return resp.content[:MAX_PAGE_BYTES].decode("utf-8", "replace")
+    return resp.content[:MAX_ROBOTS_CHARS].decode("utf-8", "replace")
 
 
 async def robots_allows(ctx: Any, url: str, cache: dict[str, str] | None = None) -> bool:
@@ -134,10 +149,12 @@ class Page:
 
 
 def _decode(resp: Any, body: bytes) -> str:
+    """Decodifica con el juego de caracteres declarado solo si está en la lista permitida."""
     try:
-        return body.decode(resp.charset_encoding or "utf-8", "replace")
-    except LookupError:
-        return body.decode("utf-8", "replace")
+        name = codecs.lookup(resp.charset_encoding or "utf-8").name
+    except (LookupError, ValueError):
+        name = "utf-8"
+    return body.decode(name if name in TEXT_CHARSETS else "utf-8", "replace")
 
 
 async def fetch_page(entity: Any, ctx: Any) -> Page:
@@ -177,11 +194,15 @@ async def fetch_page(entity: Any, ctx: Any) -> Page:
     return page
 
 
+def _read_cap(ctx: Any, limit: int) -> dict[str, int]:
+    """`read_at_most` si el cliente lo admite (el de Rastro sí; los de las pruebas, no)."""
+    return {"read_at_most": limit} if getattr(ctx.http, "supports_read_cap", False) else {}
+
+
 async def _get(ctx: Any, url: str) -> Any:
     """Un salto, sin seguir redirecciones; con el cliente de Rastro, lee como mucho 2 MiB."""
-    cap = {"read_at_most": MAX_PAGE_BYTES} if getattr(ctx.http, "supports_read_cap", False) else {}
     try:
-        return await ctx.http.get(url, follow_redirects=False, **cap)
+        return await ctx.http.get(url, follow_redirects=False, **_read_cap(ctx, MAX_PAGE_BYTES))
     except Exception as exc:
         host = urlsplit(url).netloc
         if type(exc).__name__ == "ResponseTooLarge":
@@ -210,6 +231,8 @@ def link_host(url: str) -> str | None:
         return None
     if parts.scheme not in ("http", "https"):
         return None
+    if len(host) > MAX_HOST or any(len(label) > MAX_LABEL for label in host.split(".")):
+        return None  # no puede ser un nombre de dominio: ni se codifica
     try:
         host = host.encode("idna").decode("ascii")
     except UnicodeError:

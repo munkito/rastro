@@ -192,7 +192,14 @@ def test_five_parallel_uploads_one_wins(g):
     with ThreadPoolExecutor(5) as ex:
         rs = list(ex.map(go, range(5)))
     codes = sorted(r.status_code for r in rs)
-    assert codes == [201, 409, 409, 409, 409], codes
+    # Una sola gana. Las demás se rechazan por grafo ocupado (409 import_running) o, desde la
+    # auditoría F6 (F16), por el tope de 2 subidas a la vez por usuario (429 import_busy).
+    assert codes[0] == 201 and all(c in (409, 429) for c in codes[1:]), codes
+    for r in rs:
+        if r.status_code == 409:
+            assert detail(r) == "import_running", r.text
+        elif r.status_code == 429:
+            assert detail(r) == "import_busy", r.text
     assert all(detail(r) == "import_running" for r in rs if r.status_code == 409)
     win = next(r for r in rs if r.status_code == 201).json()["import"]["id"]
     assert all(r.json().get("info") == win for r in rs if r.status_code == 409)

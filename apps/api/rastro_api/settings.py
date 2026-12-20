@@ -1,9 +1,22 @@
 """Configuración leída de variables de entorno (ver .env.example)."""
 
+import ipaddress
 from functools import lru_cache
 
-from pydantic import Field, SecretStr
+from pydantic import Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+# Redes desde las que se acepta `X-Forwarded-For` con RASTRO_TRUST_PROXY: por defecto, los rangos
+# privados de Docker (la red de Caddy). En producción conviene acotarla a la subred de Caddy.
+# Decidido por Claude; revisable.
+DEFAULT_TRUSTED_PROXIES = "172.16.0.0/12,10.0.0.0/8,192.168.0.0/16"
+
+IPNetwork = ipaddress.IPv4Network | ipaddress.IPv6Network
+
+
+def parse_networks(raw: str) -> tuple[IPNetwork, ...]:
+    """Redes (o IPs sueltas) separadas por comas; ValueError si alguna no vale."""
+    return tuple(ipaddress.ip_network(p.strip(), strict=False) for p in raw.split(",") if p.strip())
 
 
 class Settings(BaseSettings):
@@ -23,6 +36,10 @@ class Settings(BaseSettings):
         default=None, alias="RASTRO_BOOTSTRAP_ADMIN_PASSWORD"
     )
     trust_proxy: bool = Field(default=False, alias="RASTRO_TRUST_PROXY")
+    # con trust_proxy, `X-Forwarded-For` solo vale si el peer TCP está en estas redes (F52)
+    trusted_proxies_raw: str = Field(
+        default=DEFAULT_TRUSTED_PROXIES, alias="RASTRO_TRUSTED_PROXIES"
+    )
     max_body_bytes: int = Field(default=1_048_576, alias="RASTRO_MAX_BODY_BYTES")
     import_max_bytes: int = Field(default=50 * 1024 * 1024, alias="RASTRO_IMPORT_MAX_BYTES")
     plugins_dir: str | None = Field(default=None, alias="RASTRO_PLUGINS_DIR")
@@ -36,6 +53,21 @@ class Settings(BaseSettings):
     package_trusted_keys_raw: str = Field(default="", alias="RASTRO_PACKAGE_TRUSTED_KEYS")
     package_max_bytes: int = Field(default=5 * 1024 * 1024, alias="RASTRO_PACKAGE_MAX_BYTES")
     catalog_check_seconds: float = Field(default=2.0, alias="RASTRO_CATALOG_CHECK_SECONDS")
+
+    @field_validator("trusted_proxies_raw")
+    @classmethod
+    def _check_trusted_proxies(cls, v: str) -> str:
+        try:
+            parse_networks(v)
+        except ValueError:
+            raise ValueError(
+                "RASTRO_TRUSTED_PROXIES: lista de redes CIDR separadas por comas"
+            ) from None
+        return v
+
+    @property
+    def trusted_proxies(self) -> tuple[IPNetwork, ...]:
+        return parse_networks(self.trusted_proxies_raw)
 
     @property
     def egress_allow(self) -> list[str]:

@@ -163,6 +163,11 @@ async def update_server(server_id: str, body: ServerPatch, admin: Admin, db: DB)
     changes: dict[str, Any] = {}
     if body.url is not None and body.url != row.url:
         row.url = changes["url"] = body.url
+        if row.token_enc and body.token is None:
+            # El token se guardó para el host anterior: no se reenvía a otro (F43). Hay que
+            # escribir uno nuevo en la misma petición o después.
+            row.token_enc = ""
+            changes["token_cleared"] = True
     if body.token is not None:
         set_token(master_key(), row, body.token)
         changes["token_changed"] = True  # nunca el valor

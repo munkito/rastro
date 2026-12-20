@@ -59,7 +59,8 @@ async def _get_manifest(url: str, token: str, allow: Sequence[str]) -> FetchResu
         async with SafeClient(
             timeout=MANIFEST_TIMEOUT, retries=1, allow=allow, max_bytes=MAX_MANIFEST_BYTES
         ) as http:
-            r = await http.get(manifest_url(url), headers={"Authorization": f"Bearer {token}"})
+            headers = {"Authorization": f"Bearer {token}"} if token else {}
+            r = await http.get(manifest_url(url), headers=headers)
     except BlockedAddress as exc:
         return FetchResult(None, None, f"destino bloqueado: {exc.host}")
     except ResponseTooLarge:

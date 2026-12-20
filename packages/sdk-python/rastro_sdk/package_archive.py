@@ -28,6 +28,15 @@ MAX_FILES = 200
 MAX_TOTAL_BYTES = 20 * 1024 * 1024
 MAX_RATIO = 100
 MAX_TEXT_BYTES = 1024 * 1024
+# Tope de cada YAML (package.yaml y entities/*.yaml): 256 KiB bastan para cientos de tipos y
+# acotan el coste de analizarlo (F51). Decidido por Claude.
+MAX_YAML_BYTES = 256 * 1024
+# Tipos de entidad por paquete (F21): el catálogo reparte antepasados y propiedades por tipo, así
+# que un paquete con decenas de miles de tipos encadenados agotaría memoria y CPU al construirlo.
+MAX_TYPES = 500
+# Anidamiento máximo de un YAML. Se mide sobre los eventos, sin recursión (el cargador en C
+# no comprueba la pila de Python).
+MAX_YAML_DEPTH = 64
 LIMITS = Limits(zip_max_files=MAX_FILES, zip_max_total=MAX_TOTAL_BYTES, zip_max_ratio=MAX_RATIO)
 CODE_KEYS = ("transforms", "formats", "reports")
 ALLOWED = re.compile(
@@ -59,19 +68,31 @@ class PackageArchive:
         return str(self.manifest["version"])
 
 
-class _NoAliasLoader(yaml.SafeLoader):
-    """`SafeLoader` sin alias: un `*ancla` repetido multiplica la memoria (bomba de alias)."""
+# Con libyaml (C) es mucho más rápido; sin él, el cargador en Python puro.
+YAML_LOADER: type = getattr(yaml, "CSafeLoader", yaml.SafeLoader)
+_STARTS = (yaml.MappingStartEvent, yaml.SequenceStartEvent)
+_ENDS = (yaml.MappingEndEvent, yaml.SequenceEndEvent)
 
-    def compose_node(self, parent: Any, index: Any) -> Any:
-        if self.check_event(yaml.AliasEvent):
+
+def _check_shape(text: str) -> None:
+    """Rechaza alias (`*ancla` repetido multiplica la memoria: bomba de alias) y exceso de
+    anidamiento, mirando solo los eventos del analizador: no construye nada y no recurre."""
+    depth = 0
+    for event in yaml.parse(text, Loader=YAML_LOADER):
+        if isinstance(event, yaml.AliasEvent):
             raise yaml.YAMLError("el YAML usa alias (*ancla), no permitidos en un paquete")
-        return super().compose_node(parent, index)
+        if isinstance(event, _STARTS):
+            depth += 1
+            if depth > MAX_YAML_DEPTH:
+                raise RecursionError
+        elif isinstance(event, _ENDS):
+            depth -= 1
 
 
 def load_yaml(name: str, raw: bytes) -> Any:
     """YAML de un paquete: UTF-8, sin NUL ni alias, con tope de tamaño y de anidamiento."""
-    if len(raw) > MAX_TEXT_BYTES:
-        raise PackageError("package_yaml", f"{name}: pesa más de {MAX_TEXT_BYTES} bytes")
+    if len(raw) > MAX_YAML_BYTES:
+        raise PackageError("package_yaml", f"{name}: pesa más de {MAX_YAML_BYTES} bytes")
     try:
         text = raw.decode("utf-8")
     except UnicodeDecodeError:
@@ -79,7 +100,8 @@ def load_yaml(name: str, raw: bytes) -> Any:
     if "\x00" in text:
         raise PackageError("package_yaml", f"{name}: contiene el carácter nulo")
     try:
-        return yaml.load(text, Loader=_NoAliasLoader)  # noqa: S506 - SafeLoader sin alias
+        _check_shape(text)
+        return yaml.load(text, Loader=YAML_LOADER)  # noqa: S506 - SafeLoader, ya sin alias
     except RecursionError:
         raise PackageError("package_yaml", f"{name}: demasiado anidado") from None
     except (yaml.YAMLError, ValueError) as exc:
@@ -182,6 +204,11 @@ def read_package(data: bytes, *, max_bytes: int = MAX_PACKAGE_BYTES) -> PackageA
                 continue
             if not isinstance(items, list) or not all(isinstance(t, dict) for t in items):
                 raise PackageError("package_yaml", f"{name}: debe ser una lista de tipos")
+            if len(types) + len(items) > MAX_TYPES:
+                raise PackageError(
+                    "package_too_many_types",
+                    f"el paquete define más de {MAX_TYPES} tipos de entidad",
+                )
             types.extend(items)
         elif name != "package.yaml":
             try:

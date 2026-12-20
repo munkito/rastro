@@ -38,7 +38,7 @@ queda para F8.
 - `active` y `personal_data` son obligatorios y booleanos (como en `@transform`); un transform que no los declare se
   rechaza con el resto del manifiesto aceptado y un aviso.
 - `input` y `outputs` tienen que ser tipos del catálogo; los que no existan hacen que ese transform se rechace.
-- `settings` sigue el formato de `@transform` (`type`: `string`, `int`, `float`, `bool`; `default`; sin
+- `settings`: como en `@transform`, pero con los nombres de tipo del protocolo (`string`, `int`, `float`, `bool`; Rastro los traduce a `integer`, `number` y `boolean`), `default` y sin
   `admin_only`).
 - `timeout` en segundos, como mucho 60 (por defecto 30).
 - El manifiesto pesa como mucho 1 MiB y lista como mucho 200 transforms.

@@ -102,4 +102,7 @@ def make_case(admin):
     for cid, name in created:
         r = admin.get(f"/api/cases/{cid}")
         if r.status_code == 200:
-            admin.delete(f"/api/cases/{cid}", params={"confirm": r.json()["name"]})
+            # Borrar un caso con un grafo de 20.000 entidades puede pasar de 60 s si coincide con un
+            # checkpoint de Postgres (diagnóstico en CHANGELOG, 20/12); el arreglo de verdad, borrar
+            # en segundo plano o por lotes, va en F8. Aquí solo se da más margen a la limpieza.
+            admin.delete(f"/api/cases/{cid}", params={"confirm": r.json()["name"]}, timeout=300)

@@ -1,5 +1,6 @@
 """Dependencias FastAPI de autenticación y roles globales."""
 
+import ipaddress
 from collections.abc import Callable, Coroutine
 from typing import Annotated, Any
 
@@ -10,7 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from rastro_api.core.auth import sessions
 from rastro_api.db.base import get_db
 from rastro_api.db.models import User
-from rastro_api.settings import get_settings
+from rastro_api.settings import IPNetwork, get_settings
 
 
 def get_redis(request: Request) -> Redis:
@@ -47,10 +48,24 @@ def require_roles(*roles: str) -> Callable[[User], Coroutine[Any, Any, User]]:
     return checker
 
 
+def _peer_trusted(peer: str, nets: tuple[IPNetwork, ...]) -> bool:
+    try:
+        addr = ipaddress.ip_address(peer)
+    except ValueError:
+        return False
+    if isinstance(addr, ipaddress.IPv6Address) and addr.ipv4_mapped:
+        addr = addr.ipv4_mapped
+    return any(addr in n for n in nets)
+
+
 def client_ip(request: Request) -> str:
-    """IP del cliente. Solo si RASTRO_TRUST_PROXY, se toma el último salto de X-Forwarded-For,
-    que es el que añade caddy; los anteriores los controla el cliente y se ignoran."""
+    """IP del cliente. Con RASTRO_TRUST_PROXY y solo si el peer TCP directo está en
+    RASTRO_TRUSTED_PROXIES (la red de Caddy), se toma el último salto de X-Forwarded-For, que es
+    el que añade caddy; los anteriores los controla el cliente. Cualquier otro peer no elige su
+    IP: se usa la del socket (uvicorn arranca sin `--proxy-headers`, así que es la real)."""
+    peer = request.client.host if request.client else "unknown"
+    s = get_settings()
     fwd = request.headers.get("x-forwarded-for")
-    if fwd and get_settings().trust_proxy:
+    if fwd and s.trust_proxy and _peer_trusted(peer, s.trusted_proxies):
         return fwd.split(",")[-1].strip()[:64]
-    return request.client.host if request.client else "unknown"
+    return peer

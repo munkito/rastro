@@ -15,6 +15,7 @@ Desinstalar: con la generación bloqueada, 409 si hay entidades de sus tipos en 
 no, se borran el paquete, sus ficheros y sus servidores remotos.
 """
 
+import asyncio
 import hashlib
 import json
 from dataclasses import dataclass
@@ -125,7 +126,8 @@ async def install(
 ) -> tuple[InstalledPackage, list[RemoteServer]]:
     """Instala o lanza `Rejected`. Deja la transacción lista para `commit`."""
     signer = check_signature(up)
-    archive = read_archive(up, max_bytes)
+    # descomprimir y analizar YAML es CPU: fuera del bucle de eventos (F51)
+    archive = await asyncio.to_thread(read_archive, up, max_bytes)
     check_identity(archive, rt)
     check_regexes(archive)
     terms = terms_of(archive.manifest)

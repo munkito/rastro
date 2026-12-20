@@ -26,4 +26,4 @@ RUN uv sync --frozen --no-dev --all-packages \
 USER rastro
 WORKDIR /app/apps/api
 EXPOSE 8000
-CMD ["sh", "-c", "alembic upgrade head && exec uvicorn rastro_api.main:app --host 0.0.0.0 --port 8000 --proxy-headers --forwarded-allow-ips='*'"]
+CMD ["sh", "-c", "alembic upgrade head && exec uvicorn rastro_api.main:app --host 0.0.0.0 --port 8000 --no-proxy-headers"]

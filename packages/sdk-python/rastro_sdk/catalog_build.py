@@ -15,6 +15,11 @@ from rastro_sdk.svg import svg_problems
 _NON_PORTABLE = re.compile(r"\(\?P|\(\?[imsx]|\\A|\\Z|\(\?<[a-z]*>|\*\+|\+\+|\?\+")
 
 
+# Profundidad máxima de herencia (antepasados de un tipo). El árbol del núcleo no pasa de 4; un
+# tope evita que una cadena larga reparta n²/2 antepasados al construir el catálogo (F21).
+MAX_INHERITANCE_DEPTH = 16
+
+
 @dataclass(frozen=True)
 class RawType:
     data: dict[str, Any]
@@ -49,6 +54,11 @@ def _chain(raw: dict[str, RawType], type_id: str, problems: list[str]) -> list[s
             return None
         if cur not in raw:
             problems.append(f"{type_id}: el tipo base {cur} no existe")
+            return None
+        if len(out) >= MAX_INHERITANCE_DEPTH:
+            problems.append(
+                f"{type_id}: herencia con más de {MAX_INHERITANCE_DEPTH} niveles de profundidad"
+            )
             return None
         out.append(cur)
         seen.add(cur)

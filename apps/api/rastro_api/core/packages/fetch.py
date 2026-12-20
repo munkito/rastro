@@ -5,6 +5,7 @@ interna solo si está en `RASTRO_EGRESS_ALLOW`, y un tope de tamaño medido al l
 guarda y se audita va sin consulta ni fragmento (podría llevar un token de descarga).
 """
 
+import asyncio
 import re
 from collections.abc import Sequence
 
@@ -13,7 +14,10 @@ import httpx
 from rastro_api.core.transforms.http import BlockedAddress, ResponseTooLarge, SafeClient
 
 MAX_URL_CHARS = 2048
-FETCH_TIMEOUT = 30.0
+FETCH_TIMEOUT = 30.0  # por conexión y por lectura: no limita el total
+# Plazo total de una descarga (F41): un servidor que gotea un byte cada pocos segundos no tiene
+# por qué agotar nunca los tiempos por lectura. Decidido por Claude.
+FETCH_DEADLINE = 60.0
 _CONTROL = re.compile(r"[\x00-\x20\x7f]")
 
 
@@ -47,15 +51,20 @@ def public_url(url: str) -> str:
 
 async def download(url: str, *, max_bytes: int, allow: Sequence[str], what: str) -> bytes:
     try:
-        async with SafeClient(
-            timeout=FETCH_TIMEOUT, retries=1, allow=allow, max_bytes=max_bytes
-        ) as http:
+        async with (
+            asyncio.timeout(FETCH_DEADLINE),
+            SafeClient(timeout=FETCH_TIMEOUT, retries=1, allow=allow, max_bytes=max_bytes) as http,
+        ):
             r = await http.get(url)
     except BlockedAddress as exc:
         raise FetchError("url_blocked", f"{what}: destino bloqueado ({exc.host})") from None
     except ResponseTooLarge:
         raise FetchError(
             "package_too_large", f"{what}: pesa más de {max_bytes} bytes", 413
+        ) from None
+    except TimeoutError:
+        raise FetchError(
+            "download_failed", f"{what}: se superó el plazo de {FETCH_DEADLINE:g} s"
         ) from None
     except (httpx.HTTPError, ValueError) as exc:
         raise FetchError(

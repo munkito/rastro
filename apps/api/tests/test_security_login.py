@@ -23,6 +23,7 @@ WRONG = "contraseña-incorrecta-1"
 def trust_proxy(monkeypatch: pytest.MonkeyPatch) -> None:
     """Permite simular la IP del cliente con X-Forwarded-For."""
     monkeypatch.setattr(get_settings(), "trust_proxy", True)
+    monkeypatch.setattr(get_settings(), "trusted_proxies_raw", "127.0.0.1/32")  # peer de ASGI
 
 
 async def attempt(user: str, password: str, ip: str, **extra: str) -> int:

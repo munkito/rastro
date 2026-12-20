@@ -266,14 +266,14 @@ def _yaml_pad(pkg: str, n: int, size: int) -> bytes:
 
 
 def _big(pkg: str, total: int) -> bytes:
-    """Zip con ~`total` bytes descomprimidos repartidos en yaml de ≤ 1 MiB (ratio ~8)."""
+    """Zip con ~`total` bytes descomprimidos repartidos en yaml de ≤ 256 KiB (tope por YAML, ratio ~8)."""
     members = dict(files(pkg))
     members.pop("entities/main.yaml")
     fixed = sum(len(v) for v in members.values())
     left = total - fixed
     i = 0
     while left > 0:
-        size = min(MIB - 1024, left)
+        size = min(256 * 1024 - 1024, left)  # MAX_YAML_BYTES: F6 sec F51
         members[f"entities/e{i}.yaml"] = _yaml_pad(pkg, i, size)
         left -= len(members[f"entities/e{i}.yaml"])
         i += 1

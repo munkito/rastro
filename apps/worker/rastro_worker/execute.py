@@ -33,6 +33,7 @@ from rastro_api.db.transform_models import ApiKey, TransformJob, TransformRun, T
 from rastro_api.logging_setup import log
 from rastro_sdk import InEntity, OutEntity, TransformSpec
 from rastro_worker.context import WorkerContext, event_json, redact
+from rastro_worker.sanitize import clean_result, clean_text
 
 CANCEL_POLL = 0.5
 MAX_ERROR_CHARS = 500
@@ -52,6 +53,19 @@ async def _watch_cancel(redis: Redis, run_id: uuid.UUID, wctx: WorkerContext) ->
             wctx.cancel()
             return
         await asyncio.sleep(CANCEL_POLL)
+
+
+def egress_allow_for(spec: TransformSpec, state: dict[str, Any]) -> tuple[str, ...]:
+    """Redes internas que puede alcanzar el cliente de este transform (F6 seg. F23).
+
+    `RASTRO_EGRESS_ALLOW` existe para que el admin registre servidores remotos/TRX internos. Solo
+    se aplica a los transforms de servidores remotos y a los que declaran `needs_egress=True`:
+    los demás, en especial los que reciben una URL del usuario (`core.web.*`), conservan el
+    bloqueo de redes privadas. Decidido por Claude; revisable.
+    """
+    if is_remote(spec) or getattr(spec, "needs_egress", False):
+        return tuple(state.get("allow", ()))
+    return ()
 
 
 def _has_nul(obj: Any, depth: int = 0) -> bool:
@@ -81,7 +95,7 @@ def _valid_results(
         if _has_nul(texts):
             wctx.log("warning", f"resultado descartado: {r.type_id} con el carácter nulo (U+0000)")
             continue
-        good.append(r)
+        good.append(clean_result(r))  # sin sustitutos sueltos: Postgres no los guarda
     if len(good) > limit:
         wctx.log("info", f"límite de {limit} resultados alcanzado ({len(good)} encontrados)")
     return good[:limit]
@@ -127,7 +141,7 @@ async def _run_spec(
         timeout=min(timeout, 60.0),
         rate_limit=spec.rate_limit,
         rate_key=spec.id,
-        allow=state.get("allow", ()),
+        allow=egress_allow_for(spec, state),
         source_stub=None if remote else state.get("source_stub"),
         max_bytes=MAX_RESPONSE_BYTES if remote else DEFAULT_MAX_BYTES,
     )
@@ -261,6 +275,10 @@ async def run_transform(ctx: dict[str, Any], job_id: str) -> str:
             msg = "el grafo está lleno" if isinstance(exc, QuotaExceeded) else "resultado no válido"
             log.warning("transform.apply_failed", job_id=job_id, error=type(exc).__name__)
             return await finish(db, redis, run_id, jid, "error", msg)
+        except Exception as exc:  # un job nunca se queda en 'running' (F6 seg. F40)
+            await db.rollback()
+            log.error("transform.unexpected", job_id=job_id, error=type(exc).__name__)
+            return await finish(db, redis, run_id, jid, "error", "error interno al aplicar")
 
 
 async def finish(
@@ -272,7 +290,8 @@ async def finish(
     error: str | None = None,
 ) -> str:
     """Cierra el job y, si era el último, la ejecución. Publica los dos eventos."""
-    error = error.replace("\x00", "") if error else error  # Postgres no guarda U+0000
+    # Postgres no guarda U+0000 ni sustitutos sueltos (un servidor remoto puede mandarlos).
+    error = clean_text(error).replace("\x00", "") if error else error
     job = await db.get(TransformJob, job_id, with_for_update=True, populate_existing=True)
     if job is None:  # se borró el grafo (y con él el job) mientras corría
         await db.rollback()

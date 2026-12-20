@@ -30,7 +30,9 @@ rastro-sdk serve <carpeta del paquete> --host 127.0.0.1 --port 8090
 
 Ejemplo completo y listo para ejecutar: `plugins/examples/remote/` (ver su README y el servicio `remote-example`
 del perfil `examples` de Docker Compose). Rastro lo alcanza desde el worker, así que el operador debe permitir la
-subred del servicio en `RASTRO_EGRESS_ALLOW`.
+subred del servicio en `RASTRO_EGRESS_ALLOW`. Esa lista solo vale para los servidores remotos/TRX y para los
+transforms locales que declaran `needs_egress=True`; los transforms del núcleo que reciben una URL del usuario
+(`core.web.page`, `core.web.contacts`) no la usan y siguen bloqueando las redes privadas.
 
 ## Paquete instalable (sin código)
 

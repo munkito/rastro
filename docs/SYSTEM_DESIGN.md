@@ -73,6 +73,16 @@ El cliente recorre las expresiones `regex_detect` del catálogo, ordenadas de m�
 6. El cliente inserta según llegan. El panel de salida muestra el progreso, los logs y los errores.
 7. Cancelar pone una marca en Redis y cancela los jobs aún en cola. El worker la vigila mientras corre el transform (cancelación cooperativa, `ctx.cancelled()`) y no aplica lo que devuelva. Al vencer el timeout, el job termina con error sin afectar a los demás del lote.
 
+### 2.5.1 Límites del cliente saliente y de los transforms web (F6, correcciones de seguridad · lote b)
+Decidido por Claude; revisable.
+- **Redirecciones (F2):** `SafeClient` las sigue él mismo (httpx no las sigue). El cuerpo de un salto 3xx **no se lee**: se cierra la conexión. Tope de saltos = `max_redirects`; cada salto pasa por el anzuelo SSRF.
+- **Descompresión (F12):** se leen los bytes crudos y se descomprimen a trozos de 64 KiB como mucho (`decompress(data, max_length)`), contando contra `max_bytes` cada trozo. Solo `gzip` y `deflate` (`Accept-Encoding: gzip, deflate`); `br`, `zstd`, desconocidas o más de 3 apiladas dan `httpx.DecodingError`.
+- **Rate limit (F50):** la espera de una reserva está acotada por `RATE_MAX_WAIT` (120 s); si el hueco queda más lejos, `RateLimitBusy` y no se toma ficha (no hay deuda). Una espera cancelada o vencida devuelve su ficha.
+- **robots.txt (F4, F6, F26):** se lee hasta 512 KiB y se analiza una vez por texto (caché). Una regla se guarda **una vez** por grupo (no por agente); máximo 20 `user-agent` por grupo, 1000 en todo el fichero y 10 000 reglas; patrón ≤ 1024 caracteres; la ruta que se compara ≤ 2048. Cada `allowed()` tiene un presupuesto de coste (20 M): lo que no cabe se ignora.
+- **Páginas (F22, F25, F49):** el `charset=` del sitio solo se usa si está en una lista (UTF-8/16, ISO-8859-x, cp125x, KOI8, GBK, Big5, Shift_JIS, EUC…); si no (punycode, idna, utf-7, unicode-escape…) se lee como UTF-8. Un host de más de 253 caracteres o con una etiqueta de más de 63 se descarta antes de codificarlo a IDNA. Wayback omite las URL archivadas de más de 2048 caracteres (con aviso) en lugar de fallar el lote.
+- **Texto en la base de datos (F40, F46):** los sustitutos UTF-16 sueltos de los resultados, de los mensajes de error y de los eventos pasan a U+FFFD antes de llegar a Postgres o Redis, y cualquier excepción inesperada al aplicar cierra el job en `error`: nunca se queda en `running`.
+- **`RASTRO_EGRESS_ALLOW` (F23):** solo se aplica al cliente de los transforms de servidores remotos y TRX y a los que declaran `needs_egress=True` en `@transform`. Los transforms del núcleo con URL del usuario (`core.web.page`, `core.web.contacts`…) conservan el bloqueo de redes privadas. Un paquete que declara `needs_egress` lo hace con el visto bueno del admin que lo instala.
+
 ### 2.6 Analizar el grafo (F3a)
 
 Todo ocurre en el navegador, sobre el modelo que ya tiene el cliente: el servidor no cambia.

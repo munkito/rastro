@@ -88,7 +88,7 @@ async def rawurl(entity, ctx):
     return [ctx.entity("rastro.Phrase", "ok-raw", link_label="hallado")]
 
 
-@transform(id="advsec.x.httpq", active=False, **K)
+@transform(id="advsec.x.httpq", active=False, needs_egress=True, **K)
 async def httpq(entity, ctx):
     r = await ctx.http.get(ctx.settings["url"], params={"apikey": ctx.api_key},
                            headers={"X-Api-Key": ctx.api_key})
@@ -104,7 +104,8 @@ async def blocked(entity, ctx):
 
 
 @transform(id="advsec.x.ssrf", active=False, input="rastro.Domain", outputs=["rastro.Phrase"],
-           version="1.0.0", settings={"url": {"type": "string", "default": ""}})
+           version="1.0.0", settings={"url": {"type": "string", "default": ""}},
+           needs_egress=True)
 async def ssrf(entity, ctx):
     await ctx.http.get(ctx.settings["url"])
     return [ctx.entity("rastro.Phrase", "llegó")]

@@ -88,3 +88,22 @@ Respuesta 200:
 `@transform` del paquete (extra opcional `rastro-sdk[serve]`: Starlette y uvicorn). El token sale de la variable
 `RASTRO_REMOTE_TOKEN` (obligatoria, al menos 32 caracteres) y se compara en tiempo constante. Las peticiones
 salientes de esos transforms usan un cliente `httpx` normal: quien despliega el servidor responde de su red.
+
+## Servidores TRX (F6 · E4)
+
+Rastro también llama a servidores que hablan el protocolo XML TRX (compatibilidad de protocolo; detalle en
+`docs/SYSTEM_DESIGN.md` §2.11). Diferencias con `rastro-remote/1`:
+
+- Sin `GET /manifest`: la lista de transforms la escribe el admin (`PUT …/transforms`, [F6.md §5](F6.md)), con
+  `trx_name`.
+- `POST <url>/run/<trx_name>` con un cuerpo XML (`Content-Type: text/xml`): la entidad con su tipo TRX (tabla de
+  equivalencias; un tipo de Rastro sin equivalencia sale como frase con el campo `rastro_type`), su valor, su peso
+  y sus propiedades como campos; `Limits` con el límite; `TransformFields` con los ajustes (booleanos como
+  `true`/`false`). Sin `case_id_hash`.
+- `Authorization: Bearer <token>` solo si el servidor tiene token.
+- La respuesta se lee solo con `defusedxml` (sin DTD ni entidades, ≤ 5 MiB, ≤ 32 niveles). Un tipo TRX desconocido
+  llega como `rastro.Phrase` con la propiedad `trx_type`. La etiqueta del enlace sale del campo de etiqueta de
+  enlace TRX; el resto de campos son propiedades; la información de presentación se ignora.
+- Mensajes de interfaz: `Inform` → `info`, `PartialError` → `warning`, `Debug` → `debug`. `FatalError` o un mensaje
+  de excepción TRX hacen fallar el job con su texto.
+- Servidor de prueba: `plugins/examples/trx/` ([README](../../plugins/examples/trx/README.md)).

@@ -12,7 +12,7 @@ from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import JSONResponse
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 from sqlalchemy import select
 
 from rastro_api.core.audit.log import record
@@ -24,6 +24,7 @@ from rastro_api.core.transforms.remote_manifest import (
 )
 from rastro_api.core.transforms.remote_servers import normalize_url, probe, read_manifest
 from rastro_api.core.transforms.remote_tokens import decrypt_token, set_token
+from rastro_api.core.transforms.trx_probe import probe_trx
 from rastro_api.db.models import User
 from rastro_api.db.remote_models import RemoteServer
 from rastro_api.routers.common import master_key
@@ -33,6 +34,10 @@ router = APIRouter(tags=["admin"])
 Admin = Annotated[User, Depends(require_roles("admin"))]
 
 MIN_TOKEN, MAX_TOKEN = 16, 4096
+TRX_NO_MANIFEST = (
+    "un servidor TRX no tiene listado de transforms: se escriben a mano con "
+    "PUT /api/admin/remote-servers/{id}/transforms"
+)
 _TOKEN_OK = re.compile(r"^[\x21-\x7e]+$")  # ASCII visible: va en una cabecera HTTP
 
 
@@ -54,9 +59,9 @@ Url = Annotated[str, Field(min_length=1, max_length=2048)]
 class ServerIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
     name: Annotated[str, Field(pattern=SERVER_NAME_PATTERN)]
-    kind: Literal["rastro"] = "rastro"
+    kind: Literal["rastro", "trx"] = "rastro"
     url: Url
-    token: Token
+    token: Token | None = None  # obligatorio en `rastro`; opcional en `trx` (F6 · E4)
 
     @field_validator("url")
     @classmethod
@@ -65,8 +70,14 @@ class ServerIn(BaseModel):
 
     @field_validator("token")
     @classmethod
-    def _t(cls, v: str) -> str:
-        return _check_token(v)
+    def _t(cls, v: str | None) -> str | None:
+        return None if v is None else _check_token(v)
+
+    @model_validator(mode="after")
+    def _token_required(self) -> "ServerIn":
+        if self.kind == "rastro" and self.token is None:
+            raise ValueError("token_required")
+        return self
 
 
 class ServerPatch(BaseModel):
@@ -103,7 +114,7 @@ def server_out(row: RemoteServer) -> dict[str, Any]:
     }
 
 
-async def _load(db: DB, server_id: str) -> RemoteServer:
+async def load_server(db: DB, server_id: str) -> RemoteServer:
     try:
         sid = uuid.UUID(server_id)
     except ValueError:
@@ -128,7 +139,10 @@ async def create_server(body: ServerIn, admin: Admin, db: DB) -> Any:
         id=uuid.uuid4(), name=body.name, kind=body.kind, url=body.url, enabled=True,
         created_by=admin.id,
     )  # fmt: skip
-    set_token(master_key(), row, body.token)
+    if body.token is not None:
+        set_token(master_key(), row, body.token)
+    else:
+        row.token_enc = ""  # servidor TRX sin token: no se manda `Authorization`
     db.add(row)
     record(
         db,
@@ -144,7 +158,7 @@ async def create_server(body: ServerIn, admin: Admin, db: DB) -> Any:
 
 @router.patch("/api/admin/remote-servers/{server_id}")
 async def update_server(server_id: str, body: ServerPatch, admin: Admin, db: DB) -> Any:
-    row = await _load(db, server_id)
+    row = await load_server(db, server_id)
     changes: dict[str, Any] = {}
     if body.url is not None and body.url != row.url:
         row.url = changes["url"] = body.url
@@ -166,7 +180,7 @@ async def update_server(server_id: str, body: ServerPatch, admin: Admin, db: DB)
 
 @router.delete("/api/admin/remote-servers/{server_id}", status_code=204)
 async def delete_server(server_id: str, admin: Admin, db: DB) -> None:
-    row = await _load(db, server_id)
+    row = await load_server(db, server_id)
     await db.delete(row)
     record(
         db,
@@ -181,7 +195,9 @@ async def delete_server(server_id: str, admin: Admin, db: DB) -> None:
 @router.post("/api/admin/remote-servers/{server_id}/manifest")
 async def refresh_manifest(server_id: str, request: Request, admin: Admin, db: DB) -> Any:
     """Lee `GET /manifest` y guarda la parte aceptada. Si falla, se conserva el anterior."""
-    row = await _load(db, server_id)
+    row = await load_server(db, server_id)
+    if row.kind == "trx":
+        return JSONResponse({"detail": "trx_no_manifest", "info": TRX_NO_MANIFEST}, 409)
     token = decrypt_token(master_key(), row)
     catalog = request.app.state.catalog
     try:
@@ -218,6 +234,9 @@ async def refresh_manifest(server_id: str, request: Request, admin: Admin, db: D
 
 @router.post("/api/admin/remote-servers/{server_id}/test")
 async def test_server(server_id: str, request: Request, _: Admin, db: DB) -> dict[str, Any]:
-    row = await _load(db, server_id)
+    row = await load_server(db, server_id)
     token = decrypt_token(master_key(), row)
+    if row.kind == "trx":
+        out = await probe_trx(row.url, token or None, egress_allow())
+        return {**out, "transforms": len((row.manifest or {}).get("transforms", []))}
     return await probe(row.url, token, egress_allow(), request.app.state.catalog)

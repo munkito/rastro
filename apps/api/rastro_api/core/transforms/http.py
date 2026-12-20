@@ -409,8 +409,11 @@ class SafeClient:
         json: Any = None,
         data: Mapping[str, str] | None = None,
         headers: Mapping[str, str] | None = None,
+        content: bytes | None = None,
     ) -> httpx.Response:
-        return await self._request("POST", url, json=json, data=data, headers=headers)
+        return await self._request(
+            "POST", url, json=json, data=data, headers=headers, content=content
+        )
 
     # -------------------------------------------------------------- interno
 
@@ -444,6 +447,7 @@ class SafeClient:
         headers: Mapping[str, str] | None = None,
         json: Any = None,
         data: Mapping[str, str] | None = None,
+        content: bytes | None = None,
         follow: bool = True,
         read_at_most: int | None = None,
     ) -> httpx.Response:
@@ -457,7 +461,13 @@ class SafeClient:
                 if wait > 0:
                     await _sleep(wait)
             request = self._client.build_request(
-                method, parsed, params=params, headers=headers, json=json, data=data
+                method,
+                parsed,
+                params=params,
+                headers=headers,
+                json=json,
+                data=data,
+                content=content,
             )
             try:
                 response = await self._send(request, follow, read_at_most)

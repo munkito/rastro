@@ -93,7 +93,7 @@ def _setting(name: str, decl: Any) -> dict[str, Any]:
     return out
 
 
-def _transform(raw: Any, catalog: Container[str]) -> dict[str, Any]:
+def normalize_transform(raw: Any, catalog: Container[str]) -> dict[str, Any]:
     """Un transform normalizado o ValueError con el motivo."""
     try:
         t = _Transform.model_validate(raw)
@@ -154,7 +154,7 @@ def parse_manifest(body: bytes, catalog: Container[str]) -> tuple[dict[str, Any]
     seen: set[str] = set()
     for i, raw in enumerate(m.transforms):
         try:
-            t = _transform(raw, catalog)
+            t = normalize_transform(raw, catalog)
         except ValueError as exc:
             warnings.append(f"transform {_label(raw, i)} rechazado: {exc}")
             continue

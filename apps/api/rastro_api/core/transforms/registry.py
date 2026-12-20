@@ -5,6 +5,7 @@ un paquete sin fila en `packages` sigue su `enabled_by_default`; un transform si
 `transform_settings` está activo si su paquete lo está.
 """
 
+import copy
 from collections.abc import Iterable
 from pathlib import Path
 from typing import Any
@@ -41,6 +42,13 @@ class TransformRegistry:
 
     def __len__(self) -> int:
         return len(self._specs)
+
+    def with_catalog(self, catalog: CatalogService) -> "TransformRegistry":
+        """Los mismos transforms sobre otro catálogo (recarga de paquetes, F6 · E5). No se
+        vuelven a importar: un paquete instalable no trae código."""
+        out = copy.copy(self)
+        out._catalog = catalog
+        return out
 
     def get(self, transform_id: str) -> TransformSpec | None:
         return self._specs.get(transform_id)

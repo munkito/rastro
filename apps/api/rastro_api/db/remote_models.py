@@ -26,6 +26,7 @@ class RemoteServer(Base):
         CheckConstraint("kind IN ('rastro', 'trx')", name="ck_remote_servers_kind"),
         CheckConstraint("name ~ '^[a-z0-9_]{1,32}$'", name="ck_remote_servers_name"),
         Index("ix_remote_servers_created_by", "created_by"),
+        Index("ix_remote_servers_package_id", "package_id"),
     )
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     name: Mapped[str] = mapped_column(String(32), nullable=False, unique=True)
@@ -40,3 +41,7 @@ class RemoteServer(Base):
         ForeignKey("users.id", ondelete="SET NULL")
     )
     created_at: Mapped[datetime] = mapped_column(_TS, server_default=func.now(), nullable=False)
+    # paquete instalado que lo declaró (F6 · E5): se borra al desinstalarlo
+    package_id: Mapped[str | None] = mapped_column(
+        ForeignKey("installed_packages.id", ondelete="CASCADE")
+    )

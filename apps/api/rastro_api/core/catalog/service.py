@@ -17,9 +17,14 @@ def default_plugins_dir() -> Path:
 class CatalogService:
     """Solo lectura. Se construye una vez al arrancar y se comparte entre peticiones."""
 
-    def __init__(self, catalog: Catalog, packages: list[str]) -> None:
+    def __init__(
+        self, catalog: Catalog, packages: list[str], generation: int | None = None
+    ) -> None:
         self._catalog = catalog
         self.packages = packages
+        # generación de la BD con la que se cargó (F6 · E5); None: sin paquetes instalados
+        # cargados de la BD (pruebas), no se comprueba al escribir en un grafo
+        self.generation = generation
         self.version = catalog.version
         self.etag = f'"{catalog.version}"'
         self.payload = json.dumps(
@@ -57,6 +62,19 @@ class CatalogService:
         """Un transform sobre DNSName aplica a MXRecord; uno sobre Unknown, a todo (F1-03)."""
         return self._catalog.applies_to(input_type_id, entity_type_id)
 
+    def package_of(self, type_id: str) -> str | None:
+        t = self._catalog.get(type_id)
+        return t.package_id if t else None
+
+    def count_for_package(self, package_id: str) -> int:
+        return self._catalog.count_for_package(package_id)
+
+    def preload_icons(self) -> None:
+        """Lee ya todos los iconos (los de los paquetes instalados viven en una carpeta temporal
+        que se borra en cuanto se carga el catálogo)."""
+        for type_id in self._catalog.ids():
+            self.icon_svg(type_id)
+
     def icon_svg(self, type_id: str) -> bytes | None:
         """El SVG del tipo, leído del paquete la primera vez. None si el tipo no existe."""
         if type_id in self._icons:
@@ -74,7 +92,12 @@ def load_catalog_service(plugins_dir: Path | str | None = None) -> CatalogServic
     dirs = discover_packages(root)
     if not dirs:
         raise CatalogError([f"{root}: no hay ningún paquete (carpeta con package.yaml)"])
+    return catalog_from_dirs(dirs)
+
+
+def catalog_from_dirs(dirs: list[Path], generation: int | None = None) -> CatalogService:
+    """El catálogo de estas carpetas de paquete. Lanza `CatalogError` si algo no valida."""
     catalog = load_catalog(dirs)
     ids = [load_manifest(d).id for d in dirs]
     log.info("catalog.loaded", packages=ids, types=len(catalog), version=catalog.version)
-    return CatalogService(catalog, ids)
+    return CatalogService(catalog, ids, generation)

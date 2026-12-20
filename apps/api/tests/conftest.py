@@ -20,6 +20,7 @@ from asgi_lifespan import LifespanManager
 from sqlalchemy import text
 
 from rastro_api.bootstrap import ensure_bootstrap_admin
+from rastro_api.core.packages.runtime import refresh_state
 from rastro_api.db.base import get_engine
 from rastro_api.main import app
 
@@ -41,6 +42,11 @@ async def started_app() -> AsyncIterator[None]:
 @pytest.fixture(autouse=True)
 async def clean(started_app: None) -> AsyncIterator[None]:
     async with get_engine().begin() as conn:
+        # paquetes instalados por la prueba anterior (F6 · E5): fuera, y el catálogo se recarga
+        installed = await conn.scalar(text("SELECT count(*) FROM installed_packages"))
+        if installed:
+            await conn.execute(text("TRUNCATE installed_packages CASCADE"))
+            await conn.execute(text("UPDATE catalog_state SET generation = generation + 1"))
         # graph_ops es append-only (también ante TRUNCATE): solo en las pruebas se desactivan
         # los triggers durante el vaciado (necesita superusuario, como el Postgres de pruebas).
         await conn.execute(text("SET LOCAL session_replication_role = replica"))
@@ -52,6 +58,8 @@ async def clean(started_app: None) -> AsyncIterator[None]:
         )
     await app.state.redis.flushdb()
     await ensure_bootstrap_admin()
+    if installed:
+        await refresh_state(app.state, force=True)
     yield
 
 

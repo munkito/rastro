@@ -16,6 +16,7 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from rastro_api.core.catalog import generation
 from rastro_api.core.graph import oplog, store
 from rastro_api.core.graph.model import (
     MAX_ENTITIES_PER_GRAPH,
@@ -133,7 +134,11 @@ async def submit_ops(
     author: str,
     author_kind: str = "user",
 ) -> OpsOutcome:
-    """Aplica `ops` y deja la sesión lista para `commit` (quien llama confirma o deshace)."""
+    """Aplica `ops` y deja la sesión lista para `commit` (quien llama confirma o deshace).
+
+    `CatalogChanged` si se instaló o desinstaló un paquete desde que se cargó `catalog`: quien
+    llama deshace, recarga el catálogo y reintenta (F6 · E5)."""
+    await generation.check(db, catalog)
     lock = select(Graph).where(Graph.id == graph_id).with_for_update()
     graph = await db.scalar(lock.execution_options(populate_existing=True))
     if graph is None:

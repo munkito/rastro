@@ -111,6 +111,7 @@ def server_out(row: RemoteServer) -> dict[str, Any]:
         "manifest_read_at": row.manifest_read_at.isoformat() if row.manifest_read_at else None,
         "manifest_error": row.manifest_error,
         "created_at": row.created_at.isoformat() if row.created_at else None,
+        "package": row.package_id,  # paquete instalado que lo declaró (F6 · E5)
     }
 
 

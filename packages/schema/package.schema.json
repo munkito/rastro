@@ -151,6 +151,46 @@
         "null"
       ]
     },
+    "remote_servers": {
+      "type": "array",
+      "default": [],
+      "maxItems": 20,
+      "description": "Servidores de transforms remotos que declara un paquete instalable (F6 · E5). Sin token: el admin lo pone después de instalar.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "name",
+          "kind",
+          "url"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "pattern": "^[a-z0-9_]{1,32}$"
+          },
+          "kind": {
+            "enum": [
+              "rastro",
+              "trx"
+            ]
+          },
+          "url": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2048
+          },
+          "transforms": {
+            "type": "array",
+            "maxItems": 200,
+            "description": "Solo en kind trx: la lista escrita a mano (docs/api/F6.md)",
+            "items": {
+              "type": "object"
+            }
+          }
+        }
+      }
+    },
     "enabled_by_default": {
       "type": "boolean",
       "default": true

@@ -6,6 +6,7 @@ import sys
 from pathlib import Path
 
 from rastro_sdk import __version__
+from rastro_sdk.package_cli import add_parser as add_package_parser
 from rastro_sdk.serve_context import MIN_TOKEN_CHARS
 from rastro_sdk.verify import verify_package
 
@@ -68,6 +69,7 @@ def main(argv: list[str] | None = None) -> int:
     s.add_argument("--host", default="127.0.0.1", help="dirección de escucha (127.0.0.1)")
     s.add_argument("--port", type=int, default=8090, help="puerto (8090)")
     s.set_defaults(func=_serve)
+    add_package_parser(sub)
     args = parser.parse_args(argv)
     return int(args.func(args))
 

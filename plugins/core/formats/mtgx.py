@@ -25,9 +25,10 @@ from rastro_sdk.formats import (
     Skipped,
     importer,
 )
+from rastro_sdk.safe_guard import check_xml_budget
 from rastro_sdk.safe_io import FormatError, Limits, open_zip, parse_xml
 
-from ._common import check_cap, to_int
+from ._common import bounded_iter, check_cap, to_int
 
 NS = "http://maltego.paterva.com/xml/mtgx"
 UNKNOWN = "rastro.Unknown"
@@ -63,12 +64,22 @@ def _typed(text: str, kind: str) -> Any:
 
 def _properties(el: Element) -> dict[str, Any]:
     out: dict[str, Any] = {}
-    for prop in el.iter(f"{{{NS}}}Property"):
+    for prop in bounded_iter(el, 4):
+        if prop.tag != f"{{{NS}}}Property":
+            continue
         name = prop.get("name")
         val = prop.find(f"{{{NS}}}Value")
         if name and val is not None and (val.text or "") != "":
             out[name] = _typed(val.text or "", prop.get("type", "string"))
     return out
+
+
+def _first(el: Element, name: str) -> Element | None:
+    """La primera entidad o enlace Maltego de un nodo o arista, sin entrar en los anidados."""
+    for sub in bounded_iter(el, 6):
+        if sub.tag == f"{{{NS}}}{name}":
+            return sub  # type: ignore[no-any-return]
+    return None
 
 
 class _Scan:
@@ -91,7 +102,7 @@ class _Scan:
                 tag = _local(el.tag)
                 if tag == "node":
                     check_cap(len(self.nodes), formats.MAX_PARSED_ENTITIES, "entidades")
-                    ent = el.find(f".//{{{NS}}}MaltegoEntity")
+                    ent = _first(el, "MaltegoEntity")
                     if ent is not None:
                         self.nodes.append(
                             (
@@ -103,7 +114,7 @@ class _Scan:
                         )
                 elif tag == "edge":
                     check_cap(len(self.edges), formats.MAX_PARSED_LINKS, "enlaces")
-                    link = el.find(f".//{{{NS}}}MaltegoLink")
+                    link = _first(el, "MaltegoLink")
                     props = _properties(link) if link is not None else {}
                     self.edges.append(
                         (
@@ -206,7 +217,10 @@ def preview(src: ImportSource) -> Preview:
     found: dict[str, int] = {}
     seen = 0
     for name in names:
-        seen = _count_types(z.read(name), found, seen, deadline)
+        xml = z.read(name)
+        # atributos por etiqueta y en total, antes de que expat construya nada (F37)
+        check_xml_budget(xml, max_markup=2 * PREVIEW_MAX_ELEMENTS, max_attrs=PREVIEW_MAX_ELEMENTS)
+        seen = _count_types(xml, found, seen, deadline)
     return Preview(
         types_found=found,
         suggested={"types": {t: _resolve(t, {}) for t in found}},

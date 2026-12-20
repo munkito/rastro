@@ -41,6 +41,14 @@ SLOT_KEY = "imports:slots"
 SLOT_TTL = int(PARSE_TIMEOUT) * 4
 
 
+# Parseos cuyo hilo sigue vivo, por id de importación. `wait_for` no para el hilo: el hueco de
+# Redis se libera cuando el hilo acaba de verdad, y mientras haya `MAX_PARALLEL` hilos vivos no
+# se arranca otro (F18). Decidido por Claude; revisable.
+_LIVE_PARSES: dict[str, "asyncio.Future[Any]"] = {}
+_BG: set["asyncio.Future[Any]"] = set()  # tareas sueltas: sin referencia las recoge el GC
+_ORPHANS: set[str] = set()  # importaciones que ya salieron de `run_import` con su hilo vivo
+
+
 class Cancelled(Exception):
     pass
 
@@ -98,6 +106,31 @@ async def _slot(redis: Any, import_id: str) -> bool:
     return bool(ok)
 
 
+async def _can_start(redis: Any, import_id: str) -> bool:
+    if len(_LIVE_PARSES) >= MAX_PARALLEL:
+        return False
+    return await _slot(redis, import_id)
+
+
+async def _release_slot(redis: Any, import_id: str) -> None:
+    """Libera el hueco, salvo que el hilo de análisis siga vivo: entonces lo hará él al acabar."""
+    if import_id in _LIVE_PARSES:
+        _ORPHANS.add(import_id)
+        return
+    await redis.zrem(SLOT_KEY, import_id)
+
+
+def _parse_ended(redis: Any, import_id: str, work: "asyncio.Future[Any]") -> None:
+    _LIVE_PARSES.pop(import_id, None)
+    if not work.cancelled():
+        work.exception()  # se da por leída: el resultado ya se descartó
+    if import_id in _ORPHANS:
+        _ORPHANS.discard(import_id)
+        task = asyncio.ensure_future(redis.zrem(SLOT_KEY, import_id))
+        _BG.add(task)
+        task.add_done_callback(_BG.discard)
+
+
 async def _still_queued(job_id: uuid.UUID) -> bool:
     async with AsyncSession(get_engine()) as db:
         job = await db.get(ImportJob, job_id)
@@ -115,7 +148,7 @@ async def _abort_running(job_id: uuid.UUID) -> None:
 async def run_import(ctx: dict[str, Any], import_id: str) -> str:
     redis = ctx["redis"]
     job_id = uuid.UUID(import_id)
-    if not await _slot(redis, import_id):
+    if not await _can_start(redis, import_id):
         if not await _still_queued(job_id):  # cancelada o ya hecha: no se reencola
             return "skipped"
         # sin sitio: se vuelve a encolar dentro de unos segundos (arq conserva el mismo id)
@@ -129,7 +162,7 @@ async def run_import(ctx: dict[str, Any], import_id: str) -> str:
         await asyncio.shield(_abort_running(job_id))
         raise
     finally:
-        await redis.zrem(SLOT_KEY, import_id)
+        await _release_slot(redis, import_id)
 
 
 async def _parse(ctx: dict[str, Any], job: ImportJob) -> ParsedGraph:
@@ -138,7 +171,11 @@ async def _parse(ctx: dict[str, Any], job: ImportJob) -> ParsedGraph:
         raise FormatError("unsupported_format", "El formato ya no está instalado")
     assert job.data is not None
     src = ImportSource(job.data, job.filename, job.mapping, dict(job.options or {}))
-    parsed: ParsedGraph = await asyncio.wait_for(asyncio.to_thread(spec.parse, src), PARSE_TIMEOUT)
+    key = str(job.id)
+    work = asyncio.ensure_future(asyncio.to_thread(spec.parse, src))
+    _LIVE_PARSES[key] = work
+    work.add_done_callback(lambda f: _parse_ended(ctx["redis"], key, f))
+    parsed: ParsedGraph = await asyncio.wait_for(asyncio.shield(work), PARSE_TIMEOUT)
     return parsed
 
 
@@ -242,7 +279,9 @@ async def _apply(
             "raw_response_sha256": job.sha256,
             "raw_response_ref": None,
         }
-        built = build(
+        # fuera del bucle de eventos: con cientos de miles de elementos bloquearía a los demás
+        built = await asyncio.to_thread(
+            build,
             parsed,
             ctx["catalog"],
             record=rec,

@@ -26,20 +26,15 @@ from xml.etree.ElementTree import Element, ParseError
 from defusedxml import DefusedXmlException
 from defusedxml.ElementTree import fromstring
 
+from rastro_sdk import safe_guard
+from rastro_sdk.read_errors import FormatError as FormatError
+
 CHUNK = 64 * 1024
 FORMULA_START = ("=", "+", "-", "@", "\t", "\r", "\uff1d", "\uff0b", "\uff0d", "\uff20")
 # cada tramo (tras `;`, `\r` o `\n`) cuenta como una celda: Excel parte por `;` en es-ES
 _SEGMENT = re.compile("(?:^|[;\r\n])[=+\\-@\t\r'\uff1d\uff0b\uff0d\uff20]")
 _BAD_PART = re.compile(r"^[A-Za-z]:")
-
-
-class FormatError(ValueError):
-    """El fichero no se puede leer. `code` es estable (API y pruebas); el mensaje, para personas."""
-
-    def __init__(self, code: str, message: str) -> None:
-        super().__init__(message)
-        self.code = code
-        self.message = message
+_ZIP_METHODS = (zipfile.ZIP_STORED, zipfile.ZIP_DEFLATED)
 
 
 @dataclass(frozen=True)
@@ -117,6 +112,8 @@ class SafeZip:
 
 
 def open_zip(data: bytes, limits: Limits = DEFAULT_LIMITS) -> SafeZip:
+    # antes de `ZipFile`, que crea un ZipInfo por cada registro del directorio central (F9)
+    safe_guard.check_zip_directory(data, limits.zip_max_files)
     try:
         zf = zipfile.ZipFile(io.BytesIO(data))
     except (zipfile.BadZipFile, ValueError, NotImplementedError, OSError, EOFError):
@@ -138,6 +135,9 @@ def open_zip(data: bytes, limits: Limits = DEFAULT_LIMITS) -> SafeZip:
         mode = info.external_attr >> 16
         if stat.S_ISLNK(mode):
             raise FormatError("zip_link", f"El ZIP contiene un enlace: {info.filename[:200]!r}")
+        # BZIP2 y LZMA se expanden sin tope por llamada de lectura (F3): solo los dos básicos
+        if info.compress_type not in _ZIP_METHODS:
+            raise FormatError("zip_method", "El ZIP usa un método de compresión no admitido")
         if info.flag_bits & 0x1:
             raise FormatError("zip_encrypted", "El ZIP está cifrado")
     return SafeZip(zf, limits)
@@ -146,18 +146,11 @@ def open_zip(data: bytes, limits: Limits = DEFAULT_LIMITS) -> SafeZip:
 # --- XML -------------------------------------------------------------------------------------
 
 
-MAX_XML_ELEMENTS = 1_000_000
-
-
-def _count_tags(data: bytes) -> int:
-    """Cota superior de elementos sin construir el árbol (cada elemento abre con un `<`; en
-    UTF-16 el `<` va con un byte nulo)."""
-    return data.count(b"<") + data.count(b"<\x00") + data.count(b"\x00<")
+MAX_XML_ELEMENTS = safe_guard.MAX_XML_ELEMENTS
 
 
 def parse_xml(data: bytes) -> Element:
-    if _count_tags(data) > MAX_XML_ELEMENTS:
-        raise FormatError("xml_too_big", f"El XML tiene más de {MAX_XML_ELEMENTS} elementos")
+    safe_guard.check_xml_budget(data)  # elementos y atributos, antes de construir el árbol
     try:
         return fromstring(data, forbid_dtd=True, forbid_entities=True, forbid_external=True)
     except DefusedXmlException:
@@ -192,12 +185,16 @@ def _decode(data: bytes) -> tuple[str, str]:
         return data.decode("latin-1"), "latin-1"
 
 
-def _lines(text: str) -> Iterator[str]:
-    """Líneas con su fin, sin copiar el texto entero (StringIO lo cuadruplica en memoria)."""
+def _lines(text: str, delimiter: str, max_delims: int) -> Iterator[str]:
+    """Líneas con su fin, sin copiar el texto entero (StringIO lo cuadruplica en memoria). Una
+    línea con más separadores que `max_delims` se rechaza antes de que `csv` cree su lista de
+    campos (F19)."""
     start, size = 0, len(text)
     while start < size:
         end = text.find("\n", start)
         end = size if end < 0 else end + 1
+        if text.count(delimiter, start, end) > max_delims:
+            raise FormatError("too_many_columns", "Una línea tiene demasiadas columnas")
         yield text[start:end]
         start = end
 
@@ -231,7 +228,9 @@ def read_csv(data: bytes, limits: Limits = DEFAULT_LIMITS, *, max_rows: int | No
     csv.field_size_limit(limits.max_cell + 1)
     rows: list[list[str]] = []
     try:
-        for n, row in enumerate(csv.reader(_lines(text), delimiter=delimiter), 1):
+        for n, row in enumerate(
+            csv.reader(_lines(text, delimiter, limits.max_columns * 100), delimiter=delimiter), 1
+        ):
             if max_rows is not None and len(rows) >= max_rows:
                 return Table(rows, True, delimiter, encoding)
             _check_row(row, n, limits)
@@ -271,6 +270,8 @@ def _xml_members_safe(z: SafeZip) -> None:
             looks_xml and re.search(rb"<!(DOCTYPE|ENTITY)", body, re.IGNORECASE)
         ):
             raise FormatError("xml_forbidden", f"{name}: el XML declara DTD o entidades")
+        if looks_xml:  # elementos, atributos y celdas por fila, antes de que openpyxl los cargue
+            safe_guard.check_xlsx_part(body)
 
 
 def read_xlsx(

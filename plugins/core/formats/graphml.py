@@ -18,7 +18,7 @@ from rastro_sdk.formats import (
 )
 from rastro_sdk.safe_io import FormatError, parse_xml
 
-from ._common import check_cap, json_container, to_float, to_int
+from ._common import bounded_iter, check_cap, json_container, to_float, to_int
 
 NS = "http://graphml.graphdrawing.org/xmlns"
 YNS = "http://www.yworks.com/xml/graphml"
@@ -177,7 +177,7 @@ def _read_data(
         text = raw if kind == "string" else raw.strip()
         if name and raw.strip():
             named[name] = (text, kind)
-        for sub in d.iter():
+        for sub in bounded_iter(d):
             tag = _local(sub.tag)
             if tag == "Geometry":
                 ymeta.update({k: sub.get(k, "") for k in ("x", "y")})

@@ -12,10 +12,12 @@ from dataclasses import asdict
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
-from sqlalchemy import select, update
+from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from rastro_api.core.formats.registry import FormatRegistry
+from rastro_api.core.imports import limits
+from rastro_api.core.imports.limits import ImportRejected as ImportRejected
 from rastro_api.db.import_models import ImportJob
 from rastro_api.db.models import Graph, User
 from rastro_sdk.formats import ImporterSpec, ImportSource
@@ -30,12 +32,6 @@ _PREVIEW_SLOTS = asyncio.Semaphore(PREVIEW_CONCURRENCY)
 MAPPING_MAX_BYTES = 64 * 1024
 STALE_AFTER = timedelta(hours=24)
 JOB_FUNCTION = "run_import"
-
-
-class ImportRejected(Exception):
-    def __init__(self, status: int, code: str, detail: str = "") -> None:
-        super().__init__(code)
-        self.status, self.code, self.detail = status, code, detail
 
 
 def job_out(job: ImportJob, progress: int | None = None) -> dict[str, Any]:
@@ -71,13 +67,19 @@ async def purge_stale(db: AsyncSession) -> None:
 
 
 async def preview(
-    spec: ImporterSpec, data: bytes, filename: str, options: dict[str, Any]
+    spec: ImporterSpec,
+    data: bytes,
+    filename: str,
+    options: dict[str, Any],
+    owner: str | None = None,
 ) -> dict[str, Any]:
     assert spec.preview_func is not None
     func = spec.preview_func
     src = ImportSource(data, filename, None, options)
     if _PREVIEW_SLOTS.locked():
         raise ImportRejected(429, "preview_busy", "Hay demasiadas vistas previas en curso")
+    if owner is not None:
+        limits.gate.start_preview(owner)  # 429 import_busy: un usuario no se queda con los huecos
     await _PREVIEW_SLOTS.acquire()
     slots = _PREVIEW_SLOTS
     work = asyncio.ensure_future(asyncio.to_thread(func, src))
@@ -86,6 +88,8 @@ async def preview(
         if not f.cancelled():
             f.exception()  # se da por leída: ya se contestó al cliente
         slots.release()
+        if owner is not None:
+            limits.gate.end_preview(owner)
 
     work.add_done_callback(_done)
     try:
@@ -128,7 +132,17 @@ async def create(
     )
     if busy is not None:
         raise ImportRejected(409, "import_running", str(busy))
-    pv = await preview(spec, data, filename, options) if spec.needs_mapping else None
+    if spec.needs_mapping:
+        # el bloqueo del usuario ordena las subidas a la vez: nadie cuela una cuarta pendiente
+        await db.scalar(select(User.id).where(User.id == user.id).with_for_update())
+        pending = await db.scalar(
+            select(func.count())
+            .select_from(ImportJob)
+            .where(ImportJob.user_id == user.id, ImportJob.status == "awaiting_mapping")
+        )
+        if int(pending or 0) >= limits.MAX_PENDING_PER_USER:
+            raise limits.busy("Tienes demasiadas importaciones sin terminar: cancela alguna")
+    pv = await preview(spec, data, filename, options, str(user.id)) if spec.needs_mapping else None
     job = ImportJob(
         id=uuid.uuid4(),
         graph_id=graph.id,

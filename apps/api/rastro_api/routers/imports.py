@@ -15,7 +15,7 @@ from rastro_api.core.auth.deps import DB, CurrentUser
 from rastro_api.core.cases.access import ensure_can_write, load_case, load_graph, parse_id
 from rastro_api.core.catalog import CatalogDep
 from rastro_api.core.formats.registry import FormatRegistry
-from rastro_api.core.imports import jobs
+from rastro_api.core.imports import jobs, limits
 from rastro_api.core.imports.export import EvidencesTooLarge, gather
 from rastro_api.core.imports.export_run import ExportRejected, run_export
 from rastro_api.core.transforms.runs import legal_basis_ok
@@ -61,6 +61,12 @@ async def _legal_basis(db: DB, user: CurrentUser, case_id: Any) -> None:
         raise HTTPException(403, "legal_basis_required")
 
 
+def _declared_size(request: Request, limit: int) -> int:
+    """Lo que se reserva del presupuesto: Content-Length si es creíble; si no, el tope entero."""
+    raw = request.headers.get("content-length", "")
+    return min(int(raw), limit) if raw.isdigit() else limit
+
+
 def _options(sheet: str | None) -> dict[str, Any]:
     return {"sheet": sheet[:100]} if sheet else {}
 
@@ -82,8 +88,14 @@ async def upload(
     graph, role = await load_graph(db, user, graph_id)
     ensure_can_write(user, role)
     await _legal_basis(db, user, graph.case_id)
-    data = await read_capped(request, get_settings().import_max_bytes)
+    limit = get_settings().import_max_bytes
+    me, reserved = str(user.id), _declared_size(request, limit)
+    try:  # tope por usuario y de bytes en vuelo, antes de guardar el cuerpo en memoria (F16)
+        limits.gate.start_upload(me, reserved, limit * limits.UPLOAD_BUDGET_FACTOR)
+    except jobs.ImportRejected as exc:
+        return _rejected(exc)
     try:
+        data = await read_capped(request, limit)
         job, preview = await jobs.create(
             db,
             formats=formats(request),
@@ -94,10 +106,12 @@ async def upload(
             format_id=format,
             options=_options(sheet),
         )
+        await db.commit()
     except jobs.ImportRejected as exc:
         await db.rollback()
         return _rejected(exc)
-    await db.commit()
+    finally:
+        limits.gate.end_upload(me, reserved)
     if job.status == "queued":
         await _enqueue(request, job)
     return {"import": jobs.job_out(job), "preview": preview}
@@ -151,7 +165,7 @@ async def repreview(
     if job.status != "awaiting_mapping" or spec is None or job.data is None:
         return JSONResponse({"detail": "not_awaiting_mapping"}, status_code=409)
     try:
-        preview = await jobs.preview(spec, job.data, job.filename, _options(sheet))
+        preview = await jobs.preview(spec, job.data, job.filename, _options(sheet), str(user.id))
     except jobs.ImportRejected as exc:
         return _rejected(exc)
     job.options = _options(sheet)

@@ -38,6 +38,8 @@ transforms:
   - transforms/crtsh.py
   - transforms/internetdb.py
   - transforms/ripestat.py
+  - transforms/web.py
+  - transforms/web_contacts.py
 formats:
   - formats/rastro_native.py
   - formats/graphml.py

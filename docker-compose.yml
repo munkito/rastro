@@ -133,7 +133,9 @@ services:
     command: ["rastro-sdk", "serve", "/app/plugins/examples/remote", "--host", "0.0.0.0", "--port", "8090"]
     networks: [backend]
     environment:
-      RASTRO_REMOTE_TOKEN: ${RASTRO_REMOTE_TOKEN:?define RASTRO_REMOTE_TOKEN (32 caracteres o más)}
+      # Sin `:?`: compose interpola todo el fichero aunque el perfil no esté activo. Sin token,
+      # `rastro-sdk serve` se niega a arrancar (código 2), así que el servicio no queda abierto.
+      RASTRO_REMOTE_TOKEN: ${RASTRO_REMOTE_TOKEN:-}
     healthcheck:
       test: ["CMD", "python", "-c", "import socket,sys; socket.create_connection(('127.0.0.1', 8090), 2); sys.exit(0)"]
       interval: 10s

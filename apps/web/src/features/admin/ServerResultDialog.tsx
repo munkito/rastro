@@ -20,8 +20,12 @@ export function ServerResultDialog({ result, onClose }: { result: ServerResult; 
           </Alert>
         ) : (
           <Alert className="mb-s3">
-            {result.data.error ?? t('errors.unknown')}
-            {result.data.status !== null && <span className="font-mono"> ({t('remote.result.status', { status: result.data.status })})</span>}
+            <p>{t('remote.result.test_failed')}</p>
+            <details className="mt-s1 text-13">
+              <summary className="cursor-pointer">{t('remote.details')}</summary>
+              <p>{result.data.error ?? t('errors.unknown')}</p>
+              {result.data.status !== null && <p className="font-mono">{t('remote.result.status', { status: result.data.status })}</p>}
+            </details>
           </Alert>
         ))}
       {result.kind === 'manifest' && <Accepted data={result.data} />}
@@ -39,7 +43,7 @@ export function ServerResultDialog({ result, onClose }: { result: ServerResult; 
         </section>
       )}
       <div className="flex justify-end">
-        <Button variant="primary" onClick={onClose}>
+        <Button variant="secondary" onClick={onClose}>
           {t('remote.close')}
         </Button>
       </div>
@@ -62,7 +66,7 @@ function Accepted({ data }: { data: ManifestRead }) {
         <ul className="text-14">
           {list.map((x) => (
             <li key={x.id} className="py-px">
-              <span className="font-medium">{x.display_name ?? x.id}</span> <span className="font-mono text-12 text-ink-2">remote.{data.name}.{x.id}</span>
+              <span className="font-medium">{x.display_name ?? x.id}</span> <span className="font-mono text-13 text-ink-2">remote.{data.name}.{x.id}</span>
             </li>
           ))}
         </ul>

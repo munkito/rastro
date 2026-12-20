@@ -111,7 +111,7 @@ describe('Paquetes: instalar', () => {
     await u.type(within(dlg).getByLabelText(/^URL del .zip/), 'https://p.example/a.zip')
     await u.type(within(dlg).getByLabelText(/^URL de la firma/), 'https://p.example/a.zip.sig')
     await u.click(within(dlg).getByRole('checkbox', { name: 'Instalar sin firma' }))
-    await u.click(within(dlg).getByRole('button', { name: 'Instalar' }))
+    await u.click(within(dlg).getByRole('button', { name: 'Instalar sin firma' }))
     await waitFor(() => expect(calls).toHaveLength(1))
     expect(JSON.parse(String(calls[0]!.body))).toEqual({ url: 'https://p.example/a.zip', sig_url: 'https://p.example/a.zip.sig', accept_terms: false, allow_unsigned: true })
   })

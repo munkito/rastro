@@ -10,6 +10,7 @@ import { TextInput } from '@/ui/Field'
 import { RadioGroup } from '@/ui/RadioGroup'
 import { ApiError } from '@/lib/api'
 import { useAction } from '@/lib/useAction'
+import { useFocusFirstInvalid } from '@/lib/useFocusInvalid'
 import { installFromUrl, installUpload, PACKAGES_KEY } from './packagesApi'
 import type { Terms } from './packagesApi'
 import { SERVERS_KEY } from './remoteApi'
@@ -34,7 +35,7 @@ const fileCls =
   'block w-full min-h-[44px] rounded-sm border border-line-strong bg-panel text-14 file:mr-s3 file:min-h-[44px] file:cursor-pointer file:border-0 file:bg-panel-2 file:px-s3 file:text-14 file:text-ink pointer-fine:min-h-8 pointer-fine:file:min-h-8'
 
 /** Instalar un paquete: `.zip` (con `.sig` opcional) o URL (con URL de firma opcional). */
-export function InstallPackageDialog({ onClose, onInstalled }: { onClose: () => void; onInstalled: (name: string) => void }) {
+export function InstallPackageDialog({ trustedKeys, onClose, onInstalled }: { trustedKeys: number; onClose: () => void; onInstalled: (name: string) => void }) {
   const { t } = useTranslation()
   const qc = useQueryClient()
   const [mode, setMode] = useState<Mode>('upload')
@@ -46,12 +47,20 @@ export function InstallPackageDialog({ onClose, onInstalled }: { onClose: () => 
   const [terms, setTerms] = useState<Terms | null>(null)
   const [accepted, setAccepted] = useState(false)
   const [errs, setErrs] = useState<{ file?: string; url?: string; sigUrl?: string; terms?: string }>({})
-  const fileRef = useRef<HTMLInputElement>(null)
+  const acceptRef = useRef<HTMLInputElement>(null)
+  const { ref: formRef, request } = useFocusFirstInvalid()
   const install = useAction(async () => {
-    const flags = { accept_terms: accepted, allow_unsigned: unsigned }
+    // Solo se aceptan términos que se han visto para ESTE paquete.
+    const flags = { accept_terms: terms !== null && accepted, allow_unsigned: unsigned }
     return mode === 'upload' ? installUpload(file!, sig, flags) : installFromUrl(url.trim(), sigUrl.trim(), flags)
   })
 
+  /** Cambiar el origen invalida los términos vistos y aceptados: el nuevo paquete puede traer otros. */
+  const changeSource = () => {
+    setTerms(null)
+    setAccepted(false)
+    install.reset()
+  }
   const submit = async (e: FormEvent) => {
     e.preventDefault()
     install.reset()
@@ -64,7 +73,7 @@ export function InstallPackageDialog({ onClose, onInstalled }: { onClose: () => 
     }
     if (terms && !accepted) found.terms = t('packages.install.terms_required')
     setErrs(found)
-    if (Object.keys(found).length > 0) return
+    if (Object.keys(found).length > 0) return request()
     const r = await install.run()
     if (r.ok) {
       void qc.invalidateQueries({ queryKey: PACKAGES_KEY })
@@ -80,11 +89,16 @@ export function InstallPackageDialog({ onClose, onInstalled }: { onClose: () => 
   useEffect(() => {
     if (err instanceof ApiError && err.code === 'terms_not_accepted') setTerms(termsOf(errorInfo(err).data))
   }, [err])
+  useEffect(() => {
+    if (terms) acceptRef.current?.focus()
+  }, [terms])
   const problems = [info.data.problems, info.data.types].flatMap((x) => (Array.isArray(x) ? x.map(String) : []))
 
   return (
     <Dialog open wide title={t('packages.install.title')} onClose={onClose}>
-      <form onSubmit={(e) => void submit(e)} noValidate className="flex flex-col gap-s3">
+      <form ref={formRef} onSubmit={(e) => void submit(e)} noValidate className="flex flex-col gap-s3">
+        <p className="text-14 text-ink-2">{t('packages.install.intro')}</p>
+        {trustedKeys === 0 && <Alert kind="info">{t('packages.install.no_keys')}</Alert>}
         <RadioGroup
           legend={t('packages.install.source')}
           name="pkg-mode"
@@ -93,6 +107,7 @@ export function InstallPackageDialog({ onClose, onInstalled }: { onClose: () => 
           onChange={(m) => {
             setMode(m)
             setErrs({})
+            changeSource()
           }}
           options={[
             { v: 'upload', label: t('packages.install.mode_upload') },
@@ -108,32 +123,44 @@ export function InstallPackageDialog({ onClose, onInstalled }: { onClose: () => 
               </label>
               <input
                 id="pkg-file"
-                ref={fileRef}
                 type="file"
                 accept=".zip,application/zip"
                 aria-invalid={errs.file ? true : undefined}
                 aria-describedby={errs.file ? 'pkg-file-err' : undefined}
                 className={fileCls}
-                onChange={(e) => setFile(e.target.files?.[0] ?? null)}
+                onChange={(e) => {
+                  setFile(e.target.files?.[0] ?? null)
+                  changeSource()
+                }}
               />
-              {errs.file && (
-                <p id="pkg-file-err" className="text-13 text-err">
-                  {errs.file}
-                </p>
-              )}
+              <div id="pkg-file-err" aria-live="polite">
+                {errs.file && <p className="text-13 text-err">{errs.file}</p>}
+              </div>
             </div>
             <div className="flex flex-col gap-s1">
               <label htmlFor="pkg-sig" className="text-13 font-medium">
                 {t('packages.install.sig')}
               </label>
-              <input id="pkg-sig" type="file" accept=".sig" className={fileCls} onChange={(e) => setSig(e.target.files?.[0] ?? null)} />
-              <p className="text-12 text-ink-2">{t('packages.install.sig_hint')}</p>
+              <input
+                id="pkg-sig"
+                type="file"
+                accept=".sig"
+                aria-describedby="pkg-sig-hint"
+                className={fileCls}
+                onChange={(e) => {
+                  setSig(e.target.files?.[0] ?? null)
+                  changeSource()
+                }}
+              />
+              <p id="pkg-sig-hint" className="text-13 text-ink-2">
+                {t('packages.install.sig_hint')}
+              </p>
             </div>
           </>
         ) : (
           <>
-            <TextInput label={t('packages.install.url')} hint={t('packages.install.url_hint')} error={errs.url} required type="url" spellCheck={false} className="font-mono" value={url} onChange={(e) => setUrl(e.target.value)} />
-            <TextInput label={t('packages.install.sig_url')} hint={t('packages.install.sig_hint')} error={errs.sigUrl} type="url" spellCheck={false} className="font-mono" value={sigUrl} onChange={(e) => setSigUrl(e.target.value)} />
+            <TextInput label={t('packages.install.url')} hint={t('packages.install.url_hint')} error={errs.url} required type="url" spellCheck={false} className="font-mono" value={url} onChange={(e) => { setUrl(e.target.value); changeSource() }} />
+            <TextInput label={t('packages.install.sig_url')} hint={t('packages.install.sig_hint')} error={errs.sigUrl} type="url" spellCheck={false} className="font-mono" value={sigUrl} onChange={(e) => { setSigUrl(e.target.value); changeSource() }} />
           </>
         )}
         <div className="rounded-md border border-line p-s3">
@@ -151,7 +178,7 @@ export function InstallPackageDialog({ onClose, onInstalled }: { onClose: () => 
             <h3 id="pkg-terms" className="mb-s2 text-14 font-semibold">
               {t('packages.install.terms_title')}
             </h3>
-            {terms.disclaimer && <p className="mb-s2 whitespace-pre-line text-14">{terms.disclaimer}</p>}
+            {terms.disclaimer && <p id="pkg-terms-body" className="mb-s2 whitespace-pre-line text-14">{terms.disclaimer}</p>}
             {terms.sources.length > 0 && (
               <ul className="mb-s2 list-disc pl-s4 text-13">
                 {terms.sources.map((s) => (
@@ -174,10 +201,11 @@ export function InstallPackageDialog({ onClose, onInstalled }: { onClose: () => 
             )}
             <label className="flex min-h-[44px] items-center gap-s2 text-14 font-medium pointer-fine:min-h-8">
               <input
+                ref={acceptRef}
                 type="checkbox"
                 checked={accepted}
+                aria-describedby={errs.terms ? 'pkg-terms-err' : 'pkg-terms pkg-terms-body'}
                 aria-invalid={errs.terms ? true : undefined}
-                aria-describedby={errs.terms ? 'pkg-terms-err' : undefined}
                 onChange={(e) => setAccepted(e.target.checked)}
                 className="h-4 w-4 accent-[var(--accent)]"
               />
@@ -188,7 +216,7 @@ export function InstallPackageDialog({ onClose, onInstalled }: { onClose: () => 
                 {errs.terms}
               </p>
             )}
-            <p className="mt-s1 text-12 text-ink-2">{t('packages.install.terms_audit')}</p>
+            <p className="mt-s1 text-13 text-ink-2">{t('packages.install.terms_audit')}</p>
           </section>
         )}
         {err && !needTerms ? (
@@ -214,7 +242,7 @@ export function InstallPackageDialog({ onClose, onInstalled }: { onClose: () => 
             {t('remote.cancel')}
           </Button>
           <Button type="submit" variant="primary" loading={install.pending}>
-            {t('packages.install.action')}
+            {t(unsigned ? 'packages.install.action_unsigned' : 'packages.install.action')}
           </Button>
         </div>
       </form>

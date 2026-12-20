@@ -1092,10 +1092,10 @@
     "tabs": "Extension sections",
     "tab_servers": "Remote servers",
     "tab_packages": "Packages",
-    "title": "Remote servers",
-    "intro": "A remote server runs transforms outside Rastro. Its transforms appear as remote.<name>.<id> and are enabled under Transforms. The token is stored encrypted and never shown again.",
+    "title": "Registered servers",
+    "intro": "A remote server is another program, on another machine, that runs lookups through Rastro: you register it here and its transforms appear in each entity's menu, marked \"remote\". The manifest is the list of transforms the server announces. \"TRX\" is a protocol used by other investigation tools. The token is stored encrypted and never shown again.",
     "add": "Add server",
-    "empty": "There are no remote servers yet.",
+    "empty": "There are no remote servers yet. Press \"Add server\", enter its URL and token, then \"Read manifest\" to see which transforms it offers.",
     "cancel": "Cancel",
     "close": "Close",
     "switch": "Enable server {{name}}",
@@ -1121,7 +1121,7 @@
     },
     "action": {
       "manifest": "Read manifest",
-      "test": "Test",
+      "test": "Test connection",
       "trx": "TRX transforms",
       "edit": "Edit",
       "delete": "Delete"
@@ -1130,17 +1130,17 @@
       "create_title": "Add remote server",
       "edit_title": "Edit remote server",
       "name": "Name",
-      "name_hint": "Lowercase letters, digits and \"_\" only (up to 32). Its transforms will be named remote.<name>.<id>.",
+      "name_hint": "Lowercase letters, digits and \"_\" only (up to 32). Its transforms will carry this name as a prefix.",
       "name_invalid": "Use only lowercase letters, digits and \"_\", 1 to 32 characters.",
       "kind": "Type",
-      "kind_hint": "Rastro reads its manifest; TRX uses a transform list you write yourself.",
+      "kind_hint": "Rastro: the server announces its transforms and Rastro reads them. TRX: a protocol from other tools; you write the transform list.",
       "url": "URL",
       "url_hint": "http or https, without user, password, query or fragment. A path is allowed.",
       "url_required": "Enter the server URL.",
       "url_invalid": "The URL must be http or https with a host, and without user, password, query or fragment.",
       "token": "Token",
       "token_hint": "16 to 4,096 characters, no spaces. Stored encrypted and never shown again.",
-      "token_optional": "Optional for TRX. Without a token no Authorization header is sent. Never shown again.",
+      "token_optional": "Optional for TRX. Without a token no credential is sent. Never shown again.",
       "token_required": "Enter the server token.",
       "token_invalid": "The token must be 16 to 4,096 visible characters, with no spaces.",
       "token_new": "New token",
@@ -1148,12 +1148,15 @@
       "token_none": "This server has no token. If you enter one it is stored encrypted and never shown again.",
       "enabled": "Server enabled",
       "create": "Add server",
-      "save": "Save changes"
+      "save": "Save changes",
+      "token_show": "Show",
+      "token_hide": "Hide"
     },
     "delete": {
       "title": "Delete remote server",
       "confirm": "You are about to delete the server \"{{name}}\". Its transforms will stop being available and queued jobs will end with an error.",
-      "action": "Delete server"
+      "action": "Delete server",
+      "from_package": "This server comes from package \"{{id}}\": once deleted, it can only be recovered by reinstalling the package."
     },
     "result": {
       "manifest_title": "Manifest of {{name}}",
@@ -1165,18 +1168,34 @@
       "warnings_other": "{{count}} warnings",
       "test_ok_one": "The server responds. {{count}} transform.",
       "test_ok_other": "The server responds. {{count}} transforms.",
-      "status": "HTTP {{status}}"
+      "status": "HTTP {{status}}",
+      "test_failed": "Could not connect to the server, or it did not accept the token. Check the URL and token and test again."
     },
     "trx": {
       "title": "TRX transforms of {{name}}",
-      "intro": "TRX has no standard listing: write the server's transform list. It replaces the previous one and, if any declaration fails, none is saved.",
+      "intro": "TRX has no standard listing of what a server offers: write the list here. It replaces the previous one and, if any declaration fails, none is saved.",
       "label": "Transform list (JSON)",
-      "hint": "Each transform has id, trx_name, display_name, input, outputs, active and personal_data; 200 at most.",
+      "hint": "A JSON list with one element per transform; 200 at most.",
       "syntax": "The JSON is not valid: {{message}}",
       "not_list": "It must be a list of transforms: [ … ].",
       "rejected": "The server rejected the list. Fix these transforms:",
       "issue": "Transform \"{{id}}\": {{reason}}",
-      "save": "Save list"
+      "save": "Save list",
+      "syntax_at": "There is a syntax error at line {{line}}, column {{col}}.",
+      "syntax_generic": "There is a syntax error in the JSON. Check commas, braces and quotes.",
+      "restore": "Restore example",
+      "discard_confirm": "You changed the list and it is not saved. Discard the changes?",
+      "keep_editing": "Keep editing",
+      "discard": "Discard changes",
+      "field": {
+        "id": "Rastro's own short name (lowercase letters, digits and \"_\")",
+        "trx_name": "the name the TRX server knows the transform by",
+        "display_name": "the name you will see in the menu",
+        "input": "entity types it can be run on",
+        "outputs": "entity types it can return",
+        "active": "true if it contacts the target and leaves a trace",
+        "personal_data": "true if it may bring personal data"
+      }
     },
     "errors": {
       "name_taken": "A server with that name already exists.",
@@ -1195,11 +1214,17 @@
       "signature_too_large": "The signature is too large.",
       "catalog_changed": "The catalog changed during the install. Try again.",
       "rejected": "The server rejected the request ({{code}})."
-    }
+    },
+    "retry": "Retry",
+    "details": "Details",
+    "reading": "Reading the manifest of {{name}}…",
+    "testing": "Testing the connection to {{name}}…",
+    "saved_rastro": "Server \"{{name}}\" saved. Next step: press \"Read manifest\" to see its transforms and enable them under Transforms.",
+    "saved_trx": "Server \"{{name}}\" saved. Next step: press \"TRX transforms\" and write the list of what it offers."
   },
   "packages": {
-    "title": "Packages",
-    "intro": "Built-in packages ship with Rastro. Installed ones only add entity types, icons and remote servers: never code.",
+    "title": "Installed packages",
+    "intro": "A package is a file that adds entity types, icons and, if it declares them, remote servers. It never runs code. Built-in ones ship with Rastro; installed ones are added by you.",
     "install_button": "Install package",
     "no_trusted_keys": "No trusted keys are configured: only unsigned packages can be installed.",
     "installed": "Package \"{{name}}\" installed.",
@@ -1231,9 +1256,9 @@
       "file": ".zip file",
       "file_required": "Choose the package .zip file.",
       "sig": "Signature (.sig), optional",
-      "sig_hint": "Ed25519 over the zip's SHA-256, from a trusted key.",
+      "sig_hint": "The signature proves who published the package and that nobody has modified it since. It must come from a trusted key.",
       "url": "URL of the .zip",
-      "url_hint": "http or https. The download goes through SSRF protection.",
+      "url_hint": "http or https. Rastro's server does the download and cannot reach internal networks.",
       "sig_url": "Signature URL, optional",
       "unsigned": "Install without signature",
       "unsigned_warn": "Risk: without a signature you cannot check who published the package or that it was not altered. Its types and remote servers will be installed. Tick it only if you trust the source.",
@@ -1245,7 +1270,10 @@
       "terms_required": "Accept the terms to install the package.",
       "terms_audit": "It is recorded in the audit log with the package SHA-256.",
       "action": "Install",
-      "url_required": "Enter the package URL."
+      "url_required": "Enter the package URL.",
+      "intro": "Upload the package .zip or give the URL to download it from.",
+      "no_keys": "No trusted keys are configured: for now you can only install without a signature.",
+      "action_unsigned": "Install without signature"
     },
     "uninstall": {
       "button": "Uninstall",

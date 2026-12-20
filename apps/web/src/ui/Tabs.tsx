@@ -32,7 +32,7 @@ export function Tabs<V extends string>({ label, tabs, value, onChange, children 
   }
   return (
     <div>
-      <div ref={list} role="tablist" aria-label={label} className="mb-s4 flex gap-s1 overflow-x-auto border-b border-line">
+      <div ref={list} role="tablist" aria-label={label} className="mb-s4 flex gap-s1 overflow-x-auto border-b border-line px-s1 pt-s1">
         {tabs.map((tab, i) => {
           const on = tab.id === value
           return (
@@ -47,7 +47,7 @@ export function Tabs<V extends string>({ label, tabs, value, onChange, children 
               onClick={() => onChange(tab.id)}
               onKeyDown={(e) => move(e, i)}
               className={cn(
-                'min-h-[44px] shrink-0 border-b-2 px-s3 text-14 font-medium pointer-fine:min-h-9',
+                'min-h-[44px] shrink-0 border-b-2 px-s3 focus-visible:outline-offset-[-2px] text-14 font-medium pointer-fine:min-h-9',
                 on ? 'border-accent text-ink' : 'border-transparent text-ink-2 hover:bg-panel-2 hover:text-ink',
               )}
             >
@@ -56,7 +56,7 @@ export function Tabs<V extends string>({ label, tabs, value, onChange, children 
           )
         })}
       </div>
-      <div id={`${base}-panel`} role="tabpanel" aria-labelledby={tabId(value)}>
+      <div id={`${base}-panel`} role="tabpanel" aria-labelledby={tabId(value)} tabIndex={0} className="outline-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent">
         {children}
       </div>
     </div>

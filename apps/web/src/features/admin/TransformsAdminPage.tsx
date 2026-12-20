@@ -187,7 +187,7 @@ function TransformRow(p: { tr: AdminTransform; open: boolean; busy: boolean; onT
         <td className={`${td} font-mono`}>{tr.source}</td>
         <td className={td}>
           <span className="inline-flex flex-wrap items-center gap-s2">
-            {tr.remote && <RemoteChip server={tr.server} className="text-13" />}
+            {tr.remote && <RemoteChip server={tr.server} />}
             {tr.requires_api_key && (
               <span className={chip}>
                 <Lock size={16} strokeWidth={1.75} aria-hidden />

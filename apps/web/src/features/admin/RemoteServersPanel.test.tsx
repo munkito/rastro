@@ -73,7 +73,7 @@ describe('Servidores remotos: lista', () => {
   it('sin servidores lo dice, y un fallo de carga se explica', async () => {
     setup([])
     renderApp(<RemoteServersPanel />)
-    expect(await screen.findByText('Todavía no hay servidores remotos.')).toBeInTheDocument()
+    expect(await screen.findByText(/Todavía no hay servidores remotos\. Pulsa «Añadir servidor»/)).toBeInTheDocument()
   })
   it('un error al cargar sale como alerta', async () => {
     setup([], { 'GET /api/admin/remote-servers': { status: 500, body: { detail: 'x' } } })
@@ -100,7 +100,7 @@ describe('Servidores remotos: alta', () => {
   })
 
   it('el token es un campo de contraseña, obligatorio en Rastro y opcional en TRX', async () => {
-    const { calls } = setup([])
+    const { calls } = setup([], { 'POST /api/admin/remote-servers': { status: 201, body: server({ name: 'srv', kind: 'trx' }) } })
     const u = userEvent.setup()
     renderApp(<RemoteServersPanel />)
     const dlg = await openCreate(u)

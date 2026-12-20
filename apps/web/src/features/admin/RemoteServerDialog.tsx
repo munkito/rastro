@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
+import { Eye, EyeOff } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Alert } from '@/ui/Alert'
 import { Button } from '@/ui/Button'
@@ -32,12 +33,14 @@ interface Props {
   /** `null`: alta. Un servidor: edición (URL, token nuevo y activación). */
   server: RemoteServer | null
   onClose: () => void
+  /** Se llama con el servidor guardado, para decir qué hacer a continuación. */
+  onSaved?: (saved: RemoteServer) => void
 }
 
 type Errors = Partial<Record<'name' | 'url' | 'token', string>>
 
 /** Alta y edición de un servidor remoto. El token va a un campo de contraseña y no se guarda en ninguna caché. */
-export function RemoteServerDialog({ server, onClose }: Props) {
+export function RemoteServerDialog({ server, onClose, onSaved }: Props) {
   const { t } = useTranslation()
   const qc = useQueryClient()
   const editing = server !== null
@@ -45,6 +48,7 @@ export function RemoteServerDialog({ server, onClose }: Props) {
   const [kind, setKind] = useState<ServerKind>('rastro')
   const [url, setUrl] = useState(server?.url ?? '')
   const [token, setToken] = useState('')
+  const [showToken, setShowToken] = useState(false)
   const [enabled, setEnabled] = useState(server?.enabled ?? true)
   const [errs, setErrs] = useState<Errors>({})
   const { ref, request } = useFocusFirstInvalid()
@@ -67,6 +71,7 @@ export function RemoteServerDialog({ server, onClose }: Props) {
     const r = await save.run()
     if (r.ok) {
       setToken('')
+      onSaved?.(r.value)
       void qc.invalidateQueries({ queryKey: SERVERS_KEY })
       onClose()
     }
@@ -78,7 +83,7 @@ export function RemoteServerDialog({ server, onClose }: Props) {
   let general: string | null = null
   if (err instanceof ApiError && err.code === 'name_taken') serverErrs.name = t('remote.errors.name_taken')
   else if (err instanceof ApiError && err.status === 422 && err.issues.length > 0) {
-    for (const i of err.issues) if (i.field === 'name' || i.field === 'url' || i.field === 'token') serverErrs[i.field] = t(`remote.form.${i.field}_invalid`)
+    for (const i of err.issues) if (i.field === 'name' || i.field === 'url' || i.field === 'token') serverErrs[i.field] = i.message ? `${t(`remote.form.${i.field}_invalid`)} (${i.message})` : t(`remote.form.${i.field}_invalid`)
     if (Object.keys(serverErrs).length === 0) general = remoteErrorText(t, err)
   } else if (err) general = remoteErrorText(t, err)
   const shown = { ...serverErrs, ...errs }
@@ -126,13 +131,19 @@ export function RemoteServerDialog({ server, onClose }: Props) {
           hint={t(editing ? (server.has_token ? 'remote.form.token_keep' : 'remote.form.token_none') : currentKind === 'trx' ? 'remote.form.token_optional' : 'remote.form.token_hint')}
           error={shown.token}
           required={!editing && currentKind === 'rastro'}
-          type="password"
+          type={showToken ? 'text' : 'password'}
           autoComplete="new-password"
           spellCheck={false}
           maxLength={4096}
           value={token}
           onChange={(e) => setToken(e.target.value)}
         />
+        <div>
+          <Button variant="ghost" aria-pressed={showToken} disabled={!token} onClick={() => setShowToken((v) => !v)}>
+            {showToken ? <EyeOff size={16} strokeWidth={1.75} aria-hidden /> : <Eye size={16} strokeWidth={1.75} aria-hidden />}
+            {t(showToken ? 'remote.form.token_hide' : 'remote.form.token_show')}
+          </Button>
+        </div>
         {editing && (
           <label className="flex min-h-[44px] items-center gap-s2 text-14 pointer-fine:min-h-8">
             <input type="checkbox" checked={enabled} onChange={(e) => setEnabled(e.target.checked)} className="h-4 w-4 accent-[var(--accent)]" />

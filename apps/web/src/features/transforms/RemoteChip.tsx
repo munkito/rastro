@@ -7,7 +7,7 @@ export function RemoteChip({ server, className }: { server: string | null | unde
   const { t } = useTranslation()
   const label = t('transforms.remote_label', { server: server ?? '?' })
   return (
-    <span className={cn('inline-flex shrink-0 items-center gap-s1 rounded-sm border border-line px-s1 text-12 text-ink-2', className)} title={label}>
+    <span className={cn('inline-flex shrink-0 items-center gap-s1 rounded-sm border border-line px-s1 text-12 text-ink-2', className)}>
       <Server size={14} strokeWidth={1.75} aria-hidden />
       <span aria-hidden>{t('transforms.remote_chip')}</span>
       <span className="sr-only">{label}</span>

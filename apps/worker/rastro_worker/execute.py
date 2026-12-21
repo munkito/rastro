@@ -264,6 +264,8 @@ async def run_transform(ctx: dict[str, Any], job_id: str) -> str:
             if wctx is not None and wctx.cancelled():
                 return await finish(db, redis, run_id, jid, "cancelled")
             info = RunInfo(run.id, jid, run.graph_id, user.username if user else "?", run.settings)
+            # se leen antes de aplicar: con un catálogo nuevo la fila puede quedar caducada
+            mrun_id, mstep, graph_id = run.machine_run_id, run.machine_step, run.graph_id
             input_entity = {"id": str(entity.id), "x": entity.x, "y": entity.y}
             applied, n_results = await _apply_current(
                 db,
@@ -276,7 +278,7 @@ async def run_transform(ctx: dict[str, Any], job_id: str) -> str:
                 raws=raws,
             )
             job.cached, job.results = cached, n_results
-            await machine_hooks.record_applied(db, run, applied)  # F5: alcance de la machine
+            await machine_hooks.record_applied(db, mrun_id, mstep, applied)  # F5: alcance
             await db.commit()
             if applied is not None:
                 await _publish(
@@ -289,7 +291,7 @@ async def run_transform(ctx: dict[str, Any], job_id: str) -> str:
                         "ops": applied.committed,
                     },
                 )
-                await machine_hooks.ops_hint(redis, run, applied)
+                await machine_hooks.ops_hint(redis, mrun_id, graph_id, applied)
             return await finish(db, redis, run_id, jid, "done")
         except JobFailed as exc:
             await db.rollback()

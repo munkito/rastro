@@ -1,6 +1,7 @@
 """Machines de prueba (F5 · E3): el paquete `demo` de `transform_fixtures` con una machine en
 `machines/`, montado como registro de transforms y de machines de la app."""
 
+import shutil
 from collections.abc import AsyncIterator, Iterator
 from pathlib import Path
 
@@ -53,6 +54,9 @@ def custom_yaml(name: str = "Mi machine", run: str = "demo.x.dns_to_ip") -> str:
 def demo_plugins(tmp_path: Path) -> tuple[Path, TransformRegistry]:
     """Carpeta de plugins con `core` y `demo` (con su machine) y el registro de transforms."""
     transforms = demo_registry(tmp_path)
+    # las machines de ejemplo de `core` se prueban en plugins/core/tests/test_machines.py;
+    # aquí solo cuenta la de `demo`
+    shutil.rmtree(tmp_path / "plugins" / "core" / "machines", ignore_errors=True)
     machines = tmp_path / "plugins" / "demo" / "machines"
     machines.mkdir()
     (machines / "footprint.yaml").write_text(PACKAGE_YAML, encoding="utf-8")

@@ -20,19 +20,26 @@ from rastro_api.core.transforms.apply import Applied
 from rastro_api.db.transform_models import TransformRun
 
 
-async def record_applied(db: AsyncSession, run: TransformRun, applied: Applied | None) -> None:
-    if run.machine_run_id is None or applied is None:
+async def record_applied(
+    db: AsyncSession,
+    machine_run_id: uuid.UUID | None,
+    machine_step: int | None,
+    applied: Applied | None,
+) -> None:
+    """Recibe los valores ya leídos: tras aplicar, la fila del run puede estar caducada."""
+    if machine_run_id is None or applied is None:
         return
-    await scope.record(
-        db, run.machine_run_id, run.machine_step or 0, applied.entity_ids, applied.created_ids
-    )
+    step = machine_step or 0
+    await scope.record(db, machine_run_id, step, applied.entity_ids, applied.created_ids)
 
 
-async def ops_hint(redis: Redis, run: TransformRun, applied: Applied | None) -> None:
-    if run.machine_run_id is None or applied is None:
+async def ops_hint(
+    redis: Redis, machine_run_id: uuid.UUID | None, graph_id: uuid.UUID, applied: Applied | None
+) -> None:
+    if machine_run_id is None or applied is None:
         return
-    event = {"type": "ops_hint", "graph_id": str(run.graph_id), "version": applied.outcome.version}
-    await publish(redis, run.machine_run_id, event)
+    event = {"type": "ops_hint", "graph_id": str(graph_id), "version": applied.outcome.version}
+    await publish(redis, machine_run_id, event)
 
 
 async def on_run_finished(db: AsyncSession, redis: Redis, run_id: uuid.UUID) -> None:

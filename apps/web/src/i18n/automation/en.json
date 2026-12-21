@@ -37,7 +37,9 @@
     "invalid_url": "Enter an http or https address, without a user name or password.",
     "validation": "Check the data: some of it is not valid.",
     "cron_invalid": "The schedule time is not valid. Fix when it should run.",
-    "machine_readonly": "Package machines are read-only. Duplicate it to get a copy you can edit."
+    "machine_readonly": "Package machines are read-only. Duplicate it to get a copy you can edit.",
+    "machine_changed": "The machine changed while you were reviewing it. The new version is now shown: review it and confirm the schedule again.",
+    "schedule_limit": "You have reached the maximum of active schedules. Pause or delete one to create another."
   },
   "triggers": {
     "intro": "A trigger runs a transform on its own when new entities appear. It acts with the account of whoever enabled it and with the same permissions.",

@@ -173,6 +173,37 @@ describe('alta de una programación', () => {
     expect(srv.sent('POST')[0]!.body).toMatchObject({ confirm: true })
   })
 
+  it('envía la huella revisada y, ante un 409 machine_changed, avisa, recarga la machine y pide reconfirmar', async () => {
+    let sha = 'h1'
+    const srv = fakeServer({
+      ...routes,
+      'GET /api/machines/core.exposed_surface': () => ({
+        body: detail({ definition_sha256: sha, confirm_steps: [{ path: 'steps/0', transform: 'core.rdap.domain', reasons: ['personal_data'] }] }),
+      }),
+      'POST /api/graphs/g1/schedules': () => {
+        sha = 'h2'
+        return { status: 409, body: { detail: 'machine_changed', definition_sha256: 'h2' } }
+      },
+    })
+    const u = userEvent.setup()
+    renderApp(<SchedulesPanel graphId="g1" readOnly={false} />)
+    await u.click(await screen.findByRole('button', { name: 'Nueva programación' }))
+    await u.selectOptions(screen.getByRole('combobox', { name: /Machine/ }), 'core.exposed_surface')
+    const check = await screen.findByRole('checkbox', { name: /Confirmo que esta programación se ejecutará sola/ })
+    await u.click(check)
+    await u.click(screen.getByRole('button', { name: 'Crear programación' }))
+    await waitFor(() => expect(srv.sent('POST')).toHaveLength(1))
+    expect(srv.sent('POST')[0]!.body).toMatchObject({ confirm: true, definition_sha256: 'h1' })
+    expect(await screen.findByText(/La machine ha cambiado mientras la revisabas/)).toBeInTheDocument()
+    // la casilla vuelve a pedirse y el botón espera a la versión nueva
+    await waitFor(() => expect(screen.getByRole('checkbox', { name: /Confirmo que esta programación/ })).not.toBeChecked())
+    expect(screen.getByRole('button', { name: 'Crear programación' })).toBeDisabled()
+    await u.click(screen.getByRole('checkbox', { name: /Confirmo que esta programación/ }))
+    await u.click(screen.getByRole('button', { name: 'Crear programación' }))
+    await waitFor(() => expect(srv.sent('POST')).toHaveLength(2))
+    expect(srv.sent('POST')[1]!.body).toMatchObject({ definition_sha256: 'h2' })
+  })
+
   it('un 428 que la interfaz no esperaba (confirmación y avisos) saca las casillas y reenvía', async () => {
     let n = 0
     const srv = fakeServer({

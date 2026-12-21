@@ -5,6 +5,7 @@ import { useGraphStore } from '@/features/graph/store'
 import { FakeServer } from '@/features/graph/sync/fakeServer'
 import { entity } from '@/features/graph/sync/testkit'
 import { TYPES } from '@/features/graph/testTypes'
+import { axeViolations } from '@/features/machines/fakeServer'
 import { mockFetch, renderApp } from '@/test/utils'
 import type { TransformInfo } from './api'
 import { DisclaimerDialog } from './DisclaimerDialog'
@@ -73,7 +74,7 @@ describe('menú contextual de transforms', () => {
     expect(screen.getByRole('menuitem', { name: /MX Servidores de correo/ })).toHaveAccessibleName(/deja rastro en el objetivo/i)
     expect(screen.getByRole('menuitem', { name: /A Direcciones IPv4/ })).not.toHaveAccessibleName(/deja rastro/i)
     expect(screen.getAllByText('activo', { selector: 'span[aria-hidden]' })).toHaveLength(1)
-    expect(screen.getAllByText('heredado')).toHaveLength(2)
+    expect(screen.getAllByText('heredado')).toHaveLength(3) // dos transforms y la leyenda
     expect(screen.getByText(/quedan 6 de 10 hoy/)).toBeInTheDocument()
     expect(screen.getAllByText(/aplica a 1 de 2/).length).toBeGreaterThan(0)
     await u.selectOptions(screen.getByRole('combobox'), '256')
@@ -81,6 +82,8 @@ describe('menú contextual de transforms', () => {
     await waitFor(() => expect(useRuns.getState().menu).toBeNull())
     const post = fetch.mock.calls.find(([url]) => url === '/api/graphs/g1/runs')!
     expect(JSON.parse(String(post[1]!.body))).toEqual({ transform_id: A.id, entity_ids: ['a'], limit: 256 })
+    // la ejecución guarda el valor de la entrada para mostrarlo en «Salida de transforms»
+    await waitFor(() => expect(useRuns.getState().runs[0]?.input).toBe(entity('a').value))
   })
 
   it('marca los transforms remotos con «remoto» y el servidor en el nombre accesible, junto a «activo»', async () => {
@@ -93,7 +96,48 @@ describe('menú contextual de transforms', () => {
     expect(within(item).getByText('remoto', { selector: 'span[aria-hidden]' })).toBeInTheDocument()
     expect(within(item).getByText('activo', { selector: 'span[aria-hidden]' })).toBeInTheDocument()
     expect(screen.getByRole('menuitem', { name: /A Direcciones IPv4/ })).not.toHaveAccessibleName(/Remoto/)
-    expect(screen.getByText('remote.ejemplo')).toBeInTheDocument()
+    // el id técnico del set no sale en ningún sitio: la fuente va en la línea del transform
+    expect(screen.queryByText('remote.ejemplo')).toBeNull()
+    expect(within(item).getByText(/^Remoto: ejemplo/)).toBeInTheDocument()
+  })
+
+  it('los grupos llevan el nombre de la fuente y no el id del set; sin repetir lo de debajo', async () => {
+    mockFetch(() => ({ body: [A, MX, RDAP] }))
+    renderApp(<TransformMenu />)
+    await screen.findByRole('menuitem', { name: /A Direcciones IPv4/ })
+    const dns = screen.getByRole('group', { name: 'DNS' })
+    expect(within(dns).getByText('DNS', { selector: 'span.truncate' })).toBeInTheDocument()
+    expect(within(dns).getByRole('menuitem', { name: /Ejecutar los 2 de este set/ })).toBeInTheDocument()
+    // la fuente ya está en el encabezado: las líneas de debajo no la repiten
+    expect(within(dns).queryByText('DNS', { selector: 'span.block' })).toBeNull()
+    expect(screen.queryByText('core.dns')).toBeNull()
+    expect(screen.queryByText('core.rdap')).toBeNull()
+    // un grupo de un solo transform no tiene encabezado: su fuente va en la propia línea
+    const rdap = screen.getByRole('group', { name: 'RDAP' })
+    expect(within(rdap).queryByRole('menuitem', { name: /Ejecutar/ })).toBeNull()
+    expect(within(rdap).getByText(/^RDAP · /, { selector: 'span.block' })).toBeInTheDocument()
+  })
+
+  it('los iconos llevan nombre y tooltip, y la leyenda del pie explica cada marca, también «heredado»', async () => {
+    mockFetch(() => ({ body: [A, MX, RDAP] }))
+    renderApp(<TransformMenu />)
+    await screen.findByRole('menuitem', { name: /A Direcciones IPv4/ })
+    const rdap = screen.getByRole('menuitem', { name: /RDAP del dominio/ })
+    expect(rdap.querySelector('[title="Necesita clave de API"]')).not.toBeNull()
+    expect(rdap.querySelector('[title="Maneja datos personales"]')).not.toBeNull()
+    expect(screen.getByRole('menuitem', { name: /MX Servidores/ }).querySelector('[title="Activo: deja rastro en el objetivo"]')).not.toBeNull()
+    const legend = screen.getByRole('list', { name: 'Leyenda de las marcas' })
+    expect(within(legend).getByText('Necesita clave de API')).toBeInTheDocument()
+    expect(within(legend).getByText('Maneja datos personales')).toBeInTheDocument()
+    expect(within(legend).getByText('Activo: deja rastro en el objetivo')).toBeInTheDocument()
+    expect(within(legend).getByText(/^Heredado: acepta un tipo más general/)).toBeInTheDocument()
+  })
+
+  it('axe no encuentra fallos en el menú con su leyenda', async () => {
+    mockFetch(() => ({ body: [A, MX, RDAP] }))
+    renderApp(<TransformMenu />)
+    await screen.findByRole('menuitem', { name: /A Direcciones IPv4/ })
+    expect(await axeViolations()).toEqual([])
   })
 
   it('el teclado recorre los elementos y Escape cierra', async () => {

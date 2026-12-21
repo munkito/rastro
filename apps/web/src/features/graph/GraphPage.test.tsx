@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor } from '@testing-library/react'
+import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { Route, Routes } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -253,5 +253,35 @@ describe('GraphPage', () => {
     fireEvent.paste(document.body, { clipboardData: { getData: () => 'ejemplo.org\n192.0.2.9' } })
     expect(await screen.findByText('3 entidades, 0 enlaces')).toBeInTheDocument()
     expect(await screen.findByText(/Pegado: 2 entidades nuevas\./)).toBeInTheDocument()
+  })
+
+  it('el botón de automatización abre el panel con triggers y programación, y lo cierra', async () => {
+    backend('analyst', 'editor')
+    page()
+    await screen.findByTestId('canvas')
+    const u = userEvent.setup()
+    const b = screen.getByRole('button', { name: 'Automatización del grafo' })
+    expect(b).toHaveAttribute('aria-pressed', 'false')
+    await u.click(b)
+    const panel = await screen.findByRole('region', { name: 'Automatización' })
+    expect(b).toHaveAttribute('aria-pressed', 'true')
+    expect(within(panel).getByRole('tab', { name: 'Triggers' })).toHaveAttribute('aria-selected', 'true')
+    await u.click(within(panel).getByRole('tab', { name: 'Programación' }))
+    expect(await within(panel).findByRole('button', { name: 'Nueva programación' })).toBeInTheDocument()
+    await u.click(within(panel).getByRole('button', { name: 'Cerrar la automatización' }))
+    expect(screen.queryByRole('region', { name: 'Automatización' })).toBeNull()
+    expect(screen.getByRole('heading', { name: /Detalle|Sin selección/ })).toBeInTheDocument()
+  })
+
+  it('en modo lectura el panel de automatización se ve, sin controles para crear', async () => {
+    backend('viewer', 'viewer')
+    page()
+    await screen.findByTestId('canvas')
+    const u = userEvent.setup()
+    await u.click(screen.getByRole('button', { name: 'Automatización del grafo' }))
+    const panel = await screen.findByRole('region', { name: 'Automatización' })
+    await u.click(within(panel).getByRole('tab', { name: 'Programación' }))
+    expect(await within(panel).findByText(/modo lectura/)).toBeInTheDocument()
+    expect(within(panel).queryByRole('button', { name: 'Nueva programación' })).toBeNull()
   })
 })

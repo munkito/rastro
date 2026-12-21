@@ -5,10 +5,15 @@ import enBase from './en.json'
 import esBase from './es.json'
 import enMachines from './machines/en.json'
 import esMachines from './machines/es.json'
+import enAutomation from './automation/en.json'
+import esAutomation from './automation/es.json'
+import enNotifications from './notifications/en.json'
+import esNotifications from './notifications/es.json'
 
 // los textos de machines van en su propio fichero (se cargan con su trozo, F5-23): cuentan como `machines.*`
-const es = { ...esBase, machines: { ...esBase.machines, ...esMachines } }
-const en = { ...enBase, machines: { ...enBase.machines, ...enMachines } }
+// igual `automation.*` (triggers, programaciones y administración) y `notifications.*` (la campana)
+const es = { ...esBase, machines: { ...esBase.machines, ...esMachines }, automation: { ...esBase.automation, ...esAutomation }, notifications: esNotifications }
+const en = { ...enBase, machines: { ...enBase.machines, ...enMachines }, automation: { ...enBase.automation, ...enAutomation }, notifications: enNotifications }
 
 function flatten(o: unknown, prefix = ''): string[] {
   if (typeof o !== 'object' || o === null) return [prefix]

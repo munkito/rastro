@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { ArrowLeft, PanelLeft, PanelRight } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
@@ -46,6 +46,9 @@ import { BottomPanel, closeBottom, useBottomOpen } from '@/features/machines/Bot
 import { MachineHost } from '@/features/machines/MachineHost'
 import { useMachineRuns } from '@/features/machines/useMachineRuns'
 
+// la automatización (triggers y programaciones) va en su propio trozo: solo se pide al abrir el panel
+const AutomationPanel = lazy(() => import('@/features/machines/AutomationPanel'))
+
 const toggle =
   'inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-md hover:bg-panel-2 pointer-fine:h-8 pointer-fine:min-h-0 pointer-fine:min-w-8 min-[1200px]:hidden'
 
@@ -86,6 +89,7 @@ export function GraphPage() {
     } else st.flash({ code: 'entity_missing' })
     setParams((p) => (p.delete('entity'), p), { replace: true })
   }, [phase, wanted, setParams])
+  const [automation, setAutomation] = useState(false)
   const [left, setLeftOpen] = useState(() => window.innerWidth >= WIDE)
   const [right, setRightOpen] = useState(() => window.innerWidth >= WIDE)
   // por debajo de WIDE son hojas que se tapan entre sí: abrir una cierra la otra
@@ -103,6 +107,7 @@ export function GraphPage() {
   useEffect(() => {
     if (!collectionOpen) return
     setRightOpen(true)
+    setAutomation(false)
     if (window.innerWidth < WIDE) setLeftOpen(false)
   }, [collectionOpen])
   const [list, setList] = useState(false)
@@ -134,6 +139,7 @@ export function GraphPage() {
   useEffect(() => {
     useViewStore.getState().reset()
     usePanels.getState().set({ search: false, filter: false, hops: false, note: null })
+    setAutomation(false)
   }, [graphId])
   // tras distribuir, encuadrar lo distribuido: si no, parte del grafo puede quedar fuera de la vista
   useEffect(
@@ -173,6 +179,7 @@ export function GraphPage() {
     // Intro con una entidad activa: el detalle se abre (si estaba cerrado) y recibe el foco
     openDetail: () => {
       setRight(true)
+      setAutomation(false)
       requestAnimationFrame(() => detail.current?.focus({ preventScroll: true }))
     },
   })
@@ -235,6 +242,11 @@ export function GraphPage() {
             output={output}
             onOutput={readOnly ? undefined : () => setOutput(!output)}
             onTransforms={readOnly ? undefined : (at) => openTransforms(useGraphStore.getState().selection, at)}
+            automation={automation}
+            onAutomation={() => {
+              setAutomation(!automation)
+              if (!automation) setRight(true)
+            }}
           />
           <div className="relative flex min-h-0 flex-1">
             <aside
@@ -264,7 +276,15 @@ export function GraphPage() {
                 !right && 'min-[1200px]:hidden',
               )}
             >
-              {collectionOpen ? <CollectionPanel /> : <DetailPanel onClose={() => setRight(false)} />}
+              {automation ? (
+                <Suspense fallback={<p className="p-s3 text-14 text-ink-2">{t('common.loading')}</p>}>
+                  <AutomationPanel graphId={graphId} readOnly={readOnly} onClose={() => setAutomation(false)} />
+                </Suspense>
+              ) : collectionOpen ? (
+                <CollectionPanel />
+              ) : (
+                <DetailPanel onClose={() => setRight(false)} />
+              )}
             </aside>
           </div>
           {list && (

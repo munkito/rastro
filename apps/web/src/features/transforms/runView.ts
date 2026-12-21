@@ -24,14 +24,18 @@ export interface RunView {
   logs: LogLine[]
   /** Se perdió la conexión antes del final: el estado puede no estar al día. */
   stale: boolean
+  /** Valor de la entrada cuando es una sola entidad (F6: «Dominio del correo · prensa@acme.example»). */
+  input: string | null
+  /** Cuántas entidades de entrada tiene la ejecución. */
+  inputCount: number
 }
 
 const FINAL: ReadonlySet<RunStatus> = new Set(['done', 'cancelled', 'error'])
 export const isFinal = (s: RunStatus) => FINAL.has(s)
 
-export function fromRun(run: RunInfo, title: string): RunView {
+export function fromRun(run: RunInfo, title: string, input: string | null = null): RunView {
   const jobs = Object.fromEntries((Array.isArray(run.jobs) ? run.jobs : []).map((j) => [j.id, j]))
-  return { ...counts(jobs), id: run.id, transformId: run.transform_id, title, status: run.status, total: run.total, finished: run.finished, failed: run.failed, jobs, logs: [], stale: false }
+  return { ...counts(jobs), id: run.id, transformId: run.transform_id, title, status: run.status, total: run.total, finished: run.finished, failed: run.failed, jobs, logs: [], stale: false, input, inputCount: Array.isArray(run.jobs) ? run.jobs.length : 0 }
 }
 
 function counts(jobs: Record<string, JobInfo>) {
@@ -57,7 +61,7 @@ export function applyEvent(v: RunView, ev: RunEvent): RunView {
     case 'snapshot': {
       // el snapshot llega el primero; si llega tarde, no deshace un final ni acepta datos rotos
       if (isFinal(v.status) || !isRun(ev.run)) return v
-      const next = fromRun(ev.run, v.title)
+      const next = fromRun(ev.run, v.title, v.input)
       return { ...next, logs: v.logs }
     }
     case 'job': {

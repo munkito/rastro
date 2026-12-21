@@ -1,0 +1,39 @@
+{
+  "title": "Notifications",
+  "bell": "Notifications",
+  "bell_unread_one": "Notifications: 1 unread",
+  "bell_unread_other": "Notifications: {{count}} unread",
+  "read_all": "Mark all as read",
+  "empty": "You have no notifications",
+  "load_error": "Notifications could not be loaded.",
+  "a_machine": "a machine",
+  "unread": "Unread",
+  "open": "Open the graph",
+  "mark_read": "Mark as read: {{text}}",
+  "mark_read_short": "Mark as read",
+  "diff_new_one": "1 new",
+  "diff_new_other": "{{count}} new",
+  "diff_gone_one": "1 gone",
+  "diff_gone_other": "{{count}} gone",
+  "kind": {
+    "schedule_diff": "\"{{name}}\" ran: {{new}} and {{gone}}.",
+    "schedule_skipped": "A scheduled run of \"{{name}}\" was skipped because the previous one was still going.",
+    "schedule_stopped": "The schedule of \"{{name}}\" has stopped: {{reason}}.",
+    "prompt_pending": "\"{{name}}\" is waiting for your answer to continue.",
+    "trigger_throttled": "\"{{name}}\": triggers reached the hourly cap ({{limit}}) and skipped {{skipped}} inputs.",
+    "trigger_disabled": "The trigger of \"{{name}}\" was disabled: {{reason}}.",
+    "machine_failed": "\"{{name}}\" finished with an error.",
+    "unknown": "You have a new notification.",
+    "trigger_skipped": "\"{{name}}\": triggers skipped operations ({{reason}})."
+  },
+  "reason": {
+    "legal_basis": "the case lost its legal basis",
+    "access_lost": "access to the case was lost",
+    "input_missing": "an input entity is missing",
+    "machine_missing": "the machine no longer exists",
+    "machine_unavailable": "the machine is no longer available",
+    "other": "unknown reason",
+    "resumed": "they resumed after a pause",
+    "lagging": "they were lagging"
+  }
+}

@@ -22,6 +22,8 @@ import { TopBar } from './TopBar'
 const GraphPage = lazy(() => import('@/features/graph/GraphPage').then((m) => ({ default: m.GraphPage })))
 // machines (F5): su página y su editor van en su propio trozo; CodeMirror, en otro que solo pide el editor
 const MachinesPage = lazy(() => import('@/features/machines/MachinesPage').then((m) => ({ default: m.MachinesPage })))
+// administración de la automatización (F5 · E8): solo la pide un administrador
+const AutomationPage = lazy(() => import('@/features/admin/automation/AutomationPage').then((m) => ({ default: m.AutomationPage })))
 const MachineEditor = lazy(() => import('@/features/machines/MachineEditor').then((m) => ({ default: m.MachineEditor })))
 
 /**
@@ -102,6 +104,7 @@ export function App() {
         <Route path="/users" element={<Guard allow={canSeeUsers}><UsersPage /></Guard>} />
         <Route path="/admin/transforms" element={<Guard allow={canSeeUsers}><TransformsAdminPage /></Guard>} />
         <Route path="/admin/extensions" element={<Guard allow={canSeeUsers}><ExtensionsPage /></Guard>} />
+        <Route path="/admin/automation" element={<Guard allow={canSeeUsers}><Suspense fallback={<Loading />}><AutomationPage /></Suspense></Guard>} />
         <Route path="/audit" element={<Guard allow={canSeeAudit}><AuditPage /></Guard>} />
         <Route path="/search" element={<SearchPage />} />
         <Route path="/account" element={<AccountPage />} />

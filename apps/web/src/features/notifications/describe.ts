@@ -1,0 +1,39 @@
+import type { TFunction } from 'i18next'
+import type { AppNotification } from './api'
+
+const KINDS = new Set(['schedule_diff', 'schedule_skipped', 'schedule_stopped', 'prompt_pending', 'trigger_throttled', 'trigger_disabled', 'trigger_skipped', 'machine_failed'])
+const REASONS = new Set(['legal_basis', 'access_lost', 'input_missing', 'machine_missing', 'machine_unavailable', 'resumed', 'lagging'])
+
+/** Texto en llano de un aviso. Nunca lleva valores de entidades: solo el nombre de la machine y recuentos. */
+export function notificationText(t: TFunction, n: AppNotification, nameOf: (ref: string | undefined) => string): string {
+  if (!KINDS.has(n.kind)) return t('notifications.kind.unknown')
+  const p = n.payload ?? {}
+  const reason = p.reason && REASONS.has(p.reason) ? t(`notifications.reason.${p.reason}`) : t('notifications.reason.other')
+  return t(`notifications.kind.${n.kind}`, {
+    name: nameOf(p.machine_ref),
+    reason,
+    limit: p.limit ?? '—',
+    skipped: p.counts?.skipped ?? p.skipped_ops ?? 0,
+    new: t('notifications.diff_new', { count: p.counts?.new ?? 0 }),
+    gone: t('notifications.diff_gone', { count: p.counts?.gone ?? 0 }),
+  })
+}
+
+/** Enlace al grafo (y a la ejecución, si la hay). Necesita `case_id`; sin él, el aviso no enlaza. */
+export function notificationLink(n: AppNotification): string | null {
+  const p = n.payload
+  if (!p?.case_id || !p.graph_id) return null
+  const base = `/cases/${encodeURIComponent(p.case_id)}/graphs/${encodeURIComponent(p.graph_id)}`
+  return p.machine_run_id ? `${base}?machine_run=${encodeURIComponent(p.machine_run_id)}` : base
+}
+
+/** «hace 5 min», «ayer»… */
+export function relativeTime(iso: string, locale: string, now = Date.now()): string {
+  const secs = Math.round((new Date(iso).getTime() - now) / 1000)
+  const f = new Intl.RelativeTimeFormat(locale, { numeric: 'auto' })
+  const abs = Math.abs(secs)
+  if (abs < 60) return f.format(0, 'second')
+  if (abs < 3600) return f.format(Math.round(secs / 60), 'minute')
+  if (abs < 86_400) return f.format(Math.round(secs / 3600), 'hour')
+  return f.format(Math.round(secs / 86_400), 'day')
+}

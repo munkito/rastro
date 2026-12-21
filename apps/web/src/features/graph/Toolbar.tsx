@@ -1,4 +1,5 @@
 import {
+  CalendarClock,
   ClipboardPaste,
   Ellipsis,
   Workflow,
@@ -52,6 +53,8 @@ export function Toolbar({
   output = false,
   onOutput,
   onTransforms,
+  automation = false,
+  onAutomation,
 }: {
   graphId: string
   api: () => CanvasApi | null
@@ -63,6 +66,9 @@ export function Toolbar({
   onPaste: () => void
   /** Abre el menú de transforms de la selección, anclado al botón (para táctil y descubrimiento). */
   onTransforms?: (at: { x: number; y: number }) => void
+  /** Panel «Automatización» (triggers y programaciones): abierto y cómo alternarlo. */
+  automation?: boolean
+  onAutomation?: () => void
 }) {
   const { t } = useTranslation()
   const s = useGraphStore()
@@ -216,6 +222,18 @@ export function Toolbar({
             className={cn(btn, output && 'bg-panel-2')}
           >
             <ListTree {...ic} />
+          </button>
+        )}
+        {onAutomation && (
+          <button
+            type="button"
+            aria-label={t('graph.toolbar.automation')}
+            title={t('graph.toolbar.automation')}
+            aria-pressed={automation}
+            onClick={run(onAutomation)}
+            className={cn(btn, automation && 'bg-panel-2')}
+          >
+            <CalendarClock {...ic} />
           </button>
         )}
         <Tool label={t('graph.toolbar.help')} onClick={run(onHelp)}>

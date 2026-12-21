@@ -71,3 +71,10 @@ vienen de terceros) lleven instrucciones al modelo (prompt injection) y que un t
 - Los clientes deben confiar en la CA interna de Caddy (`NODE_EXTRA_CA_CERTS`); Claude Desktop necesita el puente
   `mcp-remote` para mandar la cabecera.
 - El asistente de la interfaz (PROMPT §8.2) podrá reutilizar las mismas herramientas y la misma aprobación.
+
+## Nota de implementación (E4, 22/12/2026)
+
+- SDK fijado: `mcp` 2.4.0 (en `uv.lock`). En la versión 2 `FastMCP` pasó a llamarse `MCPServer`. Se usa el `Server`
+  de bajo nivel con el gestor Streamable HTTP (`stateless`, `json_response`): `MCPServer` valida la entrada por su
+  cuenta y, si falla, devuelve un texto con lo enviado, y el contrato pide `invalid_input` sin la entrada y errores
+  `{code, info}`. La validación, los errores, los topes y la auditoría son del envoltorio propio (`envelope.py`).

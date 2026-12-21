@@ -43,16 +43,22 @@ Este documento, junto con REQUIREMENTS, es lo único que ven los agentes de las 
 - **Tamaño:** ninguna respuesta pasa de `RASTRO_MCP_MAX_RESULT_BYTES` (262.144) bytes de JSON. Si una lista no cabe,
   se corta y la respuesta lleva `"truncated": true` y `"next_cursor"`.
 - **Cursor:** opaco (offset y filtros firmados con HMAC de la clave maestra y ligados al token y a la herramienta). Uno
-  manipulado, de otra herramienta o de otro token da `invalid_cursor`.
+  manipulado, de otra herramienta o de otro token da `invalid_cursor`. Con `cursor`, los filtros opcionales y el
+  tamaño de página salen del cursor (lo demás que se mande se ignora); los ids obligatorios (`graph_id`,
+  `entity_id` en `get_entity`) deben coincidir con los del cursor, o `invalid_cursor`.
 - **Errores:** resultado con `isError: true` y `structuredContent` `{"code": "<código>", "info": {…}}`. Nunca una traza
   ni un mensaje interno.
 - **Topes de llamada:** 60 llamadas/min por token y, de ellas, 20/min de las que escriben o proponen
   (`RASTRO_AGENT_WRITE_RATE_PER_MIN`).
+- **Acceso del agente por caso** (Q2, `cases.agent_access`, que añade E3): un caso con el acceso apagado no aparece
+  en `list_cases` ni en `search_entities`, y sus grafos y entidades dan `not_found`.
 - **Auditoría:** cada llamada deja `agent.call` con `actor_kind: "agent"` y `details`:
   `{"tool", "result": "ok" | "<código de error>", "duration_ms", "ids": {…}, "counts": {…}, "agent": {token_id,
   token_name, tool, request_id}}`. Nunca valores de entidades, la entrada en bruto ni secretos. Las acciones de dominio
   (`search.global`, `transform.run`, `graph.ops`, `graph.export`, `machine.run`) dejan además su entrada de siempre,
   con `actor_kind: "agent"` y el mismo `agent`.
+- Una llamada rechazada por el tope por token (`rate_limited`) deja como mucho una `agent.call` por minuto y token,
+  para que un agente que insiste no inunde la auditoría.
 - **Secretos:** ninguna salida ni auditoría lleva claves de API, tokens de servidores remotos, secretos de webhooks,
   valores de settings `admin_only`, tokens personales ni sus hashes.
 
@@ -96,12 +102,15 @@ Notación: `?` = opcional. «Lee» = alcance `read`; «escribe» = `read_write`.
 - **Entrada:** `graph_id`.
 - **Salida:** `{graph_id, case_id, name, version, entity_count, link_count, entities_by_type: {type_id: n},
   links_by_label_count, top_entities: [{id, type_id, degree, untrusted: {value}}] (20 de mayor grado), bookmarks,
-  notes, legal_basis: {basis, valid}}`.
+  notes, legal_basis: {basis, valid}}`. `links_by_label_count` es el **número** de etiquetas de enlace distintas (las
+  etiquetas son datos no fiables y no se listan aquí); `bookmarks` y `notes`, cuántas entidades tienen marcador o
+  nota; `valid`, caso abierto y revisión no vencida.
 
 ### 4.3 `search_entities` (lee)
 
 - **Entrada:** `q` (3–200), `case_id?`, `graph_id?`, `type_id?`, `limit?` (1–50; 20).
-- **Salida:** `{"hits": [{case_id, case_name, graph_id, graph_name, entity_id, type_id, score, untrusted: {value}}]}`,
+- **Salida:** `{"hits": [{case_id, case_name, graph_id, graph_name, entity_id, type_id, score, untrusted: {value}}],
+  "truncated"}` (`truncated`: había más aciertos que `limit`),
   como la búsqueda global (`docs/api/F3b.md`): solo casos **abiertos** de los que es miembro, con su mismo límite por
   usuario (30/min, `rate_limited`).
 - **Auditoría:** `search.global` (como agente) y `agent.call`. Ninguna de las dos guarda `q`.
@@ -111,7 +120,10 @@ Notación: `?` = opcional. «Lee» = alcance `read`; «escribe» = `read_write`.
 - **Entrada:** `graph_id`, `entity_id`, `links_limit?` (0–100; 50), `cursor?`.
 - **Salida:** `{id, type_id, bookmark, untrusted: {value, properties, note}, provenance: [{transform_id, run_id, at,
   untrusted: {source}}] (las 20 últimas; nunca parámetros secretos), neighbors: [{link_id, direction, entity_id,
-  type_id, untrusted: {label, value}}], truncated, next_cursor}`.
+  type_id, untrusted: {label, value}}], truncated, next_cursor}`. `direction` es `out` si el enlace sale de la
+  entidad y `in` si llega a ella. `properties` se limpia entera: 100 claves o elementos por nivel, 4 niveles y 60.000
+  caracteres en total como mucho (lo que sobra se sustituye por `…[cortado]`). Los vecinos van por orden de enlace;
+  el cursor sigue tras el último devuelto (por `links_limit` o por el tope de tamaño).
 
 ### 4.5 `list_transforms` (lee)
 
@@ -119,6 +131,12 @@ Notación: `?` = opcional. «Lee» = alcance `read`; «escribe» = `read_write`.
 - **Salida:** `{"transforms": [{id, display_name, description, inputs, outputs, settings: [{name, type, default,
   required}] (sin los `admin_only`), personal_data, active, needs_api_key, has_api_key, quota_used, quota_limit,
   needs_approval, approval_reasons}]}`. Solo los aplicables al tipo (con herencia) y habilitados.
+  - `quota_used` = `{day, month}` (lo gastado por el usuario) y `quota_limit` = `{daily, monthly}` (tope del
+    administrador por usuario, `null` sin tope).
+  - `approval_reasons` ⊆ `personal_data`, `api_key` (gasta cuota de una clave), `quota` (el admin le puso cuota por
+    usuario), `disclaimer` (sin aceptar) y `active` (Q1); `needs_approval` si hay alguno.
+  - Un `for_type` que no está en el catálogo da `unknown_type` (sin `index`). Con `graph_id`, el grafo debe ser
+    visible (si no, `not_found`).
 
 ### 4.6 `run_transform` (escribe)
 

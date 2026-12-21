@@ -218,9 +218,11 @@ packages/sdk-python/rastro_sdk/
   machines/ (F5): expr_lex.py, expr_parse.py, expr_eval.py (evaluador restringido), model.py, load.py,
   validate.py (contrato de machine) y cron.py (subconjunto de 5 campos y siguiente disparo con zona horaria)
 mcp/rastro_mcp/ (F7, ADR 0014)   # plugin de interfaz: la API lo monta en /mcp solo con RASTRO_MCP_ENABLED
-  mount.py (FastMCP sin estado, JSON, TransportSecuritySettings), auth.py (BearerAuth: solo bearer, sin cookies),
-  envelope.py (catálogo, sesión, errores, agent.call, corte de tamaño, `untrusted`), cursor.py (cursor firmado),
-  schemas.py, tools_read.py, tools_graph.py, tools_write.py, tools_run.py
+  mount.py (gestor Streamable HTTP del SDK `mcp` 2.x sin estado y JSON, ruta exacta /mcp), server.py (`Server` de
+  bajo nivel: el SDK solo pone protocolo y transporte), auth.py (BearerAuth: Host/Origin, límite por IP, solo bearer,
+  sin cookies), envelope.py (`@tool`, catálogo, sesión, permisos por llamada, topes, errores {code, info},
+  agent.call, corte de tamaño), cursor.py (cursor firmado), untrusted.py (limpieza y corte de datos no fiables),
+  access.py (permisos + `agent_access` por caso), schemas.py, tools_read.py, tools_graph.py, tools_write.py, tools_run.py
 ```
 
 Reglas de dependencia: `routers` → `core`; `core` no conoce `routers` ni `plugins/`; los paquetes solo importan `rastro_sdk`, nunca `rastro_api`. Desde F7, `rastro_mcp` → `rastro_api.core` (nunca `routers`), y `core` no importa `rastro_mcp`; `main.py` lo carga con `importlib`. Una prueba de arquitectura (import-linter) lo comprueba en CI.

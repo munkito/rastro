@@ -52,6 +52,9 @@ services:
       <<: *python-env
       RASTRO_BOOTSTRAP_ADMIN_USER: ${RASTRO_BOOTSTRAP_ADMIN_USER:-}
       RASTRO_BOOTSTRAP_ADMIN_PASSWORD: ${RASTRO_BOOTSTRAP_ADMIN_PASSWORD:-}
+      # servidor MCP (F7, ADR 0014): apagado por defecto; con true, Caddy lo publica en /mcp
+      RASTRO_MCP_ENABLED: ${RASTRO_MCP_ENABLED:-false}
+      RASTRO_MCP_ALLOWED_ORIGINS: ${RASTRO_MCP_ALLOWED_ORIGINS:-}
     depends_on:
       postgres: { condition: service_healthy }
       redis: { condition: service_healthy }

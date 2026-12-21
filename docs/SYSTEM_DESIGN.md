@@ -333,15 +333,31 @@ Concreción de E4 (decidido por Claude; revisable):
 
 **Triggers** (`triggers_tick`). Por cada fila activa de `graph_triggers`, con el interruptor global encendido:
 1. lee `graph_ops` desde `cursor_seq`, en páginas de 1.000;
-2. toma las entidades creadas (`id_map.merged = false`);
+2. toma las entidades creadas (`id_map.merged = false` de `add_entities`);
 3. calcula su profundidad: 0 si la operación no es de un transform; si no, el `trigger_depth` de la ejecución que la
-   creó (`provenance.run_id`) + 1;
+   creó (el `_provenance` de la propia operación), que ya es la profundidad de su entrada + 1 si la lanzó un
+   trigger y 0 si no;
 4. descarta las de profundidad ≥ 3, las creadas por ejecuciones del propio trigger y las que no cumplen `when`;
 5. consume el tope por hora del grafo (Lua, como las cuotas);
 6. crea una ejecución por trigger y profundidad (≤ 1.000 entradas) como quien lo activó;
 7. avanza el cursor en la misma transacción.
 
 Un cursor más de 24 h atrasado salta a lo más reciente, con aviso.
+
+Concreción de E5 (decidido por Claude; revisable):
+- `core/machines/trigger_fire.py` procesa una fila con `FOR UPDATE SKIP LOCKED`, cada una en su transacción; el worker
+  encola los jobs tras confirmar. Quien lo activó se comprueba en cada barrido (activo y con escritura): si no, la
+  fila se desactiva con `access_lost`, auditado y con aviso. Una machine que ya no existe, `machine_missing`.
+- Sin base jurídica, con la machine no disponible o sin la confirmación que ahora pide, no dispara y el cursor
+  avanza (no se acumula trabajo). Cada `create_run` va en un `SAVEPOINT`: lo que rechace se salta.
+- Sin auto-disparo por machine: `transform_runs.trigger_ref` guarda el `machine_ref` (100 caracteres), así que un
+  trigger tampoco dispara sobre lo que crearon los otros triggers de su misma machine.
+- Interruptor global: se lee en cada barrido (variable y `machine_settings`), sin reiniciar. Apagado, nada dispara ni
+  avanza y se apunta `machine_triggers:off_since` en Redis (también al apagarlo desde la API). Al encender, cada
+  trigger descarta lo anterior a la última hora y avisa (`trigger_skipped`, `resumed`).
+- Tope por hora: contador `trigger_rate:<grafo>:<hora UTC>`; lo que no cabe se salta. `trigger.throttled` y el aviso
+  `trigger_throttled`, una vez por hora y grafo (`trigger_throttled:<grafo>`, `SET NX EX 3600`).
+- Como mucho 20 páginas por trigger y barrido; lo que quede, en el siguiente.
 
 **Programación** (`schedule_tick`):
 1. toma las filas de `machine_schedules` con `enabled` y `next_run_at <= now()`, con `FOR UPDATE SKIP LOCKED`;

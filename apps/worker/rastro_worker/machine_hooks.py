@@ -1,0 +1,48 @@
+"""Lo que hace un job de transform cuando su ejecución es de una machine (F5 · E4).
+
+Va aparte para que `execute.py` no crezca:
+- al aplicar, apunta en `machine_run_entities` lo que tocó y si lo creó (`record_applied`, en la
+  misma transacción que la aplicación);
+- tras confirmar, publica `ops_hint` en el canal de la machine;
+- al cerrar la ejecución hija, encola `advance_machine` (`on_run_finished`). El id del job lleva
+  la ejecución hija: si dos hijas acaban a la vez, ninguna se pierde por la deduplicación de arq.
+"""
+
+import uuid
+
+from redis.asyncio import Redis
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from rastro_api.core.machines import scope
+from rastro_api.core.machines.events import enqueue_advance, publish
+from rastro_api.core.transforms.apply import Applied
+from rastro_api.db.transform_models import TransformRun
+
+
+async def record_applied(db: AsyncSession, run: TransformRun, applied: Applied | None) -> None:
+    if run.machine_run_id is None or applied is None:
+        return
+    await scope.record(
+        db, run.machine_run_id, run.machine_step or 0, applied.entity_ids, applied.created_ids
+    )
+
+
+async def ops_hint(redis: Redis, run: TransformRun, applied: Applied | None) -> None:
+    if run.machine_run_id is None or applied is None:
+        return
+    event = {"type": "ops_hint", "graph_id": str(run.graph_id), "version": applied.outcome.version}
+    await publish(redis, run.machine_run_id, event)
+
+
+async def on_run_finished(db: AsyncSession, redis: Redis, run_id: uuid.UUID) -> None:
+    row = (
+        await db.execute(
+            select(TransformRun.machine_run_id, TransformRun.machine_step).where(
+                TransformRun.id == run_id
+            )
+        )
+    ).one_or_none()
+    if row is None or row.machine_run_id is None:
+        return
+    await enqueue_advance(redis, row.machine_run_id, row.machine_step or 0, f":{run_id.hex}")

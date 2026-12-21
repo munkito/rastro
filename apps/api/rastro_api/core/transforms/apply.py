@@ -11,7 +11,7 @@ import gzip
 import math
 import uuid
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from typing import Any
 
@@ -57,6 +57,8 @@ class Applied:
     outcome: OpsOutcome
     committed: list[dict[str, Any]]  # CommittedOp[] para el WebSocket
     entity_ids: list[str]
+    # F5: las que creó esta aplicación (`id_map` con `merged: false`), no las fundidas con otras
+    created_ids: list[str] = field(default_factory=list)
 
 
 def fan_positions(
@@ -243,10 +245,13 @@ async def apply_results(
     # primero las entidades: un resultado que se funde con la propia entrada no lleva enlace
     ent_ops, outcome = await submit("entities", ents)
     ids: dict[str, str] = {}
+    created: dict[str, None] = {}
     for res in outcome.results:
         for fx in res["effects"]:
             if fx["kind"] == "id_map":
                 ids[fx["tmp_id"]] = fx["id"]
+                if not fx.get("merged"):
+                    created[fx["id"]] = None
     links = [lk for lk in links if ids.get(lk["target_id"], input_id) != input_id]
     for lk in links:
         lk["target_id"] = ids[lk["target_id"]]
@@ -287,7 +292,10 @@ async def apply_results(
         for op, res in pairs
     ]
     return Applied(
-        outcome, committed, [ids[f"e{i}"] for i in range(len(results)) if f"e{i}" in ids]
+        outcome,
+        committed,
+        [ids[f"e{i}"] for i in range(len(results)) if f"e{i}" in ids],
+        list(created),
     )
 
 

@@ -302,6 +302,35 @@ ejecuciones cierran y la machine sigue.
 - cancelar usa `cancel_run` en cada hija, quita sus jobs de arq y cierra en `cancelled`;
 - responder comprueba el `prompt_id` y el plazo y encola.
 
+Concreción de E4 (decidido por Claude; revisable):
+- **Motor puro.** `core/machines/engine.py`: `step(state, event) -> (state, actions)`, sin E/S ni reloj. Eventos:
+  `Advance` (con `perm` del autor y si quedan hijas), `StepDone` (tamaño de S), `StepFailed`, `CapacityFull`,
+  `Pause`, `Resume`, `Cancel`, `Answer` y `Tick`. Acciones: `StartStep`, `FinishStep`, `Ask`, `Emit`,
+  `CancelChildren`, `Enqueue` y `Failed`. Un control que el estado no admite lanza `Rejected` (409). El adaptador
+  (`advance.py`) bloquea la fila, aplica los eventos que devuelven los ejecutores y guarda el estado en una sola
+  transacción; tras el `commit` publica, encola los jobs de las hijas, quita de arq los cancelados y encola el avance.
+- **Estado «paso en curso»**: una fila de `machine_run_steps` con `seq = step_seq` y `status = running` (`run`,
+  `parallel`, `wait` y `prompt_user`). `filter`, `select`, `bookmark` y `delete_unselected` acaban en el mismo
+  avance, que sigue con el paso siguiente. `parallel` escribe una fila por rama (`path` `i.j`).
+- **Pausa** en `queued`, `running` o `waiting_user` marca `pause_requested` (actúa antes del paso siguiente); en
+  `waiting_capacity` es inmediata; en `paused` o un estado final, 409. Reanudar antes de que la pausa actúe solo
+  retira la marca.
+- **Preguntas.** `prompt_id` es `<step_seq>.<índice>`; la implícita (antes de un paso con clave o datos personales)
+  no crea fila de paso y caduca a 1 h. Las dos avisan al autor (`prompt_pending`), y un error, `machine_failed`
+  (fila en `notifications`; el webhook es de E6).
+- **Alcance.** `machine_run_entities` lleva `step_seq` = último paso que devolvió la entidad; una fila recién
+  apuntada por un job tiene `ws_gen = -1` hasta que su paso cierra. `created` solo se vuelve verdadero (OR).
+- **Paso `run` sin `limit`**: 12, como `POST /api/graphs/{id}/runs`. Un paso con más entradas aplicables que el
+  tope de jobs pendientes del usuario (2.000) termina en `max_jobs` en vez de esperar para siempre en
+  `waiting_capacity`. Lo que `create_run` rechaza a mitad de la ejecución es su error: `transform_unavailable`,
+  `quota_exceeded`, `api_key_missing` o `legal_basis_required`.
+- **Ids de job** de `advance_machine` (arq no encola dos veces el mismo id mientras exista): `mr:<id>:<seq>` al
+  lanzar, reanudar y responder; `mr:<id>:<seq>t` del barrido; `mr:<id>:<seq>:<hex de la hija>` al terminar cada
+  hija, para que dos hijas que acaban a la vez no se pisen.
+- **Barrido**: cron de arq en los segundos múltiplos de `RASTRO_MACHINE_TICK_SECONDS` (si es ≥ 60, en minutos),
+  también al arrancar, con `pg_try_advisory_lock` en una conexión propia; salta las filas bloqueadas
+  (`SKIP LOCKED`).
+
 **Triggers** (`triggers_tick`). Por cada fila activa de `graph_triggers`, con el interruptor global encendido:
 1. lee `graph_ops` desde `cursor_seq`, en páginas de 1.000;
 2. toma las entidades creadas (`id_map.merged = false`);

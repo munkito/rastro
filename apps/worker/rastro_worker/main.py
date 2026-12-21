@@ -19,7 +19,9 @@ from rastro_api.settings import get_settings
 from rastro_worker.execute import run_transform
 from rastro_worker.fair_share import DEFER_MAX_TRIES
 from rastro_worker.imports import run_import
-from rastro_worker.recovery import fail_running_jobs
+from rastro_worker.machine_tick import cron_job
+from rastro_worker.machines import advance_machine
+from rastro_worker.recovery import fail_running_jobs, fail_running_transform_jobs
 from rastro_worker.reports import run_report
 
 
@@ -50,6 +52,7 @@ async def startup(ctx: dict[str, Any]) -> None:
     if ctx["source_stub"]:
         log.warning("worker.source_stub", url=ctx["source_stub"], note="fuentes simuladas (E2E)")
     await fail_running_jobs()
+    await fail_running_transform_jobs(ctx["redis"])  # F5: las machines no esperan a huérfanos
     # arq pone en ctx["redis"] su propio cliente: sirve también para publicar eventos
     log.info("worker.started", transforms=len(ctx["registry"]))
 
@@ -65,7 +68,9 @@ class WorkerSettings:
         func(run_transform, max_tries=DEFER_MAX_TRIES),
         run_import,
         run_report,
+        advance_machine,  # F5
     ]
+    cron_jobs: ClassVar[list[Any]] = [cron_job(get_settings().machine_tick_seconds)]  # F5
     on_startup = startup
     on_shutdown = shutdown
     redis_settings = RedisSettings.from_dsn(get_settings().redis_url)

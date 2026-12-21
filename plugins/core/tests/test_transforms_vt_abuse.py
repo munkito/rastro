@@ -9,7 +9,7 @@ from typing import Any
 import httpx
 import pytest
 import respx
-from conftest import spec
+from core_tests_helpers import spec
 
 from rastro_sdk import InEntity
 from rastro_sdk.testing import FakeContext

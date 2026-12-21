@@ -7,7 +7,7 @@ from collections.abc import Callable
 
 import httpx
 import respx
-from conftest import spec
+from core_tests_helpers import spec
 from f6_e2_helpers import PAGE, html, invoke, site
 from test_transforms_nvd_wayback import CDX, cdx, execute
 

@@ -12,7 +12,7 @@ from typing import Any
 import httpx
 import pytest
 import respx
-from conftest import spec
+from core_tests_helpers import spec
 from f6_e2_helpers import flat, values_of
 
 from rastro_sdk import InEntity

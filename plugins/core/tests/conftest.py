@@ -1,25 +1,15 @@
 """Fixtures para probar los transforms del paquete con respuestas grabadas (respx), sin red."""
 
-from collections.abc import Awaitable, Callable
-from pathlib import Path
 from typing import Any
 
 import httpx
 import pytest
+from core_tests_helpers import Run, spec
 
-from rastro_sdk import InEntity, TransformSpec
-from rastro_sdk.loader import load_manifest
+from rastro_sdk import InEntity
 from rastro_sdk.testing import FakeContext
-from rastro_sdk.transforms_loader import load_transforms
 
-PKG = Path(__file__).resolve().parents[1]
-_SPECS: dict[str, TransformSpec] = {}
-
-
-def spec(tid: str) -> TransformSpec:
-    if not _SPECS:
-        _SPECS.update({s.id: s for s in load_transforms(load_manifest(PKG))})
-    return _SPECS[tid]
+__all__ = ["Run", "spec"]
 
 
 async def run(
@@ -39,9 +29,6 @@ async def run(
         )
         out = await s.func(InEntity(type_id, value, {}, "e1"), ctx)
     return [(r.type_id, r.value, r.link_label) for r in out], ctx
-
-
-Run = Callable[..., Awaitable[tuple[list[tuple[str, str, str]], FakeContext]]]
 
 
 @pytest.fixture(name="run")

@@ -11,10 +11,10 @@ import time
 from typing import TYPE_CHECKING
 
 import pytest
-from conftest import spec
+from core_tests_helpers import spec
 
 if TYPE_CHECKING:
-    from conftest import Run
+    from core_tests_helpers import Run
 
 from rastro_sdk import InEntity
 from rastro_sdk.testing import FakeContext

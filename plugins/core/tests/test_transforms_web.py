@@ -8,13 +8,13 @@ from typing import TYPE_CHECKING, Any
 import httpx
 import pytest
 import respx
-from conftest import spec
+from core_tests_helpers import spec
 
 from rastro_sdk import InEntity
 from rastro_sdk.testing import FakeContext
 
 if TYPE_CHECKING:
-    from conftest import Run
+    from core_tests_helpers import Run
 
 PAGE_ID = "core.web.page"
 CONTACTS_ID = "core.web.contacts"

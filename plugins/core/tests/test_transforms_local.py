@@ -5,13 +5,13 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 import pytest
-from conftest import spec
+from core_tests_helpers import spec
 
 from rastro_sdk import InEntity
 from rastro_sdk.testing import FakeContext
 
 if TYPE_CHECKING:
-    from conftest import Run
+    from core_tests_helpers import Run
 
 
 async def props(tid: str, type_id: str, value: str) -> list[tuple[str, str, dict]]:  # type: ignore[type-arg]

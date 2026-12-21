@@ -7,13 +7,13 @@ from typing import TYPE_CHECKING, Any
 import httpx
 import pytest
 import respx
-from conftest import spec
+from core_tests_helpers import spec
 
 from rastro_sdk import InEntity
 from rastro_sdk.testing import FakeContext
 
 if TYPE_CHECKING:
-    from conftest import Run
+    from core_tests_helpers import Run
 
 NVD = "https://services.nvd.nist.gov/rest/json/cves/2.0"
 CDX = "https://web.archive.org/cdx/search/cdx"

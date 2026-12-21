@@ -9,7 +9,7 @@ import pytest
 import respx
 
 if TYPE_CHECKING:
-    from conftest import Run
+    from core_tests_helpers import Run
 
 IANA = "https://data.iana.org/rdap/{}.json"
 DNS_BOOT = {

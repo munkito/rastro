@@ -1,4 +1,5 @@
-"""Genera `apps/web/src/lib/catalog.generated.ts` desde los tipos de entidad de `plugins/*`.
+"""Genera `apps/web/src/lib/catalog.generated.ts` desde los tipos de entidad de `plugins/*` y el
+contrato de machine (`machine.schema.json` y `rastro_sdk.machines.model`).
 
 uv run python packages/schema/gen_ts.py            # escribe el fichero
 uv run python packages/schema/gen_ts.py --check    # falla si no está al día (CI)
@@ -11,6 +12,7 @@ from pathlib import Path
 from rastro_sdk.catalog import CATEGORIES, Catalog
 from rastro_sdk.errors import CatalogError
 from rastro_sdk.loader import discover_packages, load_catalog
+from rastro_sdk.machines import model as machine_model
 
 ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_PLUGINS = ROOT / "plugins"
@@ -23,7 +25,8 @@ PROPERTY_TYPES = (
 )  # fmt: skip
 
 HEADER = """\
-// GENERADO por packages/schema/gen_ts.py desde plugins/*/entities/*.yaml. No lo edites a mano:
+// GENERADO por packages/schema/gen_ts.py desde plugins/*/entities/*.yaml y el contrato de machine
+// (packages/schema/machine.schema.json). No lo edites a mano:
 //   uv run python packages/schema/gen_ts.py
 // La CI falla si no está al día (`--check`).
 """
@@ -66,6 +69,115 @@ export interface CatalogResponse {
 """
 
 
+MACHINE_INTERFACES = """\
+export interface MachineRunStep {
+  run: string;
+  limit?: TransformLimit;
+  settings?: Record<string, string | number | boolean>;
+  name?: string;
+}
+
+export interface MachineParallelStep {
+  /** Como mucho `MACHINE_LIMITS.maxBranches` ramas, sin parallel anidado. */
+  parallel: MachineRunStep[];
+}
+
+export interface MachineFilterStep {
+  filter: { type?: string; where?: string };
+}
+
+export interface MachineSelectStep {
+  select: { type?: string; where?: string; bookmark?: MachineBookmarkColor };
+}
+
+export interface MachineBookmarkStep {
+  bookmark: MachineBookmarkColor;
+}
+
+export interface MachineDeleteUnselectedStep {
+  delete_unselected: true;
+}
+
+export interface MachinePromptStep {
+  /** Texto, o texto y plazo en segundos (60-86400; 3600 por defecto). */
+  prompt_user: string | { text: string; timeout?: number };
+}
+
+export interface MachineWaitStep {
+  /** Segundos (1-300). */
+  wait: number;
+}
+
+export type MachineStep =
+  | MachineRunStep
+  | MachineParallelStep
+  | MachineFilterStep
+  | MachineSelectStep
+  | MachineBookmarkStep
+  | MachineDeleteUnselectedStep
+  | MachinePromptStep
+  | MachineWaitStep;
+
+export interface MachineTrigger {
+  when: string;
+  run: string;
+  limit?: TransformLimit;
+}
+
+/** Una machine tal como se escribe en YAML (packages/schema/machine.schema.json). */
+export interface MachineDef {
+  /** `<paquete>.<nombre>`; en una machine propia lo asigna el servidor (`custom.<uuid>`). */
+  id?: string;
+  display_name: string;
+  display_name_en?: string;
+  description?: string;
+  /** Uno o varios tipos de entidad; sus hijos también valen. */
+  input: string | string[];
+  max_entities?: number;
+  steps: MachineStep[];
+  triggers?: MachineTrigger[];
+  /** Cron de 5 campos con el minuto fijo, p. ej. '0 7 * * 1'. */
+  schedule?: string | null;
+}
+
+/** Un problema de validación de una machine; línea y columna desde 1. */
+export interface MachineProblem {
+  path: string;
+  line: number;
+  col: number;
+  code: string;
+  message: string;
+}
+"""
+
+
+def _machine_block() -> str:
+    m = machine_model
+    limits = " | ".join(str(n) for n in m.LIMITS)
+    consts = {
+        "maxBytes": m.MAX_MACHINE_BYTES,
+        "maxSteps": m.MAX_STEPS,
+        "maxBranches": m.MAX_BRANCHES,
+        "maxWaitSeconds": m.MAX_WAIT_SECONDS,
+        "maxWaitTotal": m.MAX_WAIT_TOTAL,
+        "maxEntities": m.MAX_ENTITIES,
+        "defaultMaxEntities": m.DEFAULT_MAX_ENTITIES,
+        "defaultPromptTimeout": m.DEFAULT_PROMPT_TIMEOUT,
+    }
+    body = "".join(f"  {k}: {v},\n" for k, v in consts.items())
+    nums = "".join(f"  {n},\n" for n in m.LIMITS)
+    return (
+        f"export type TransformLimit = {limits};\n\n"
+        f"export type MachineBookmarkColor =\n{_union(m.BOOKMARK_COLORS)};\n\n"
+        f"export type MachineStepKind =\n{_union(m.STEP_KINDS)};\n\n"
+        f"{MACHINE_INTERFACES}\n"
+        f"export const TRANSFORM_LIMITS: readonly TransformLimit[] = [\n{nums}];\n\n"
+        f"{_array('MACHINE_BOOKMARK_COLORS', 'MachineBookmarkColor', m.BOOKMARK_COLORS)}\n"
+        f"{_array('MACHINE_STEP_KINDS', 'MachineStepKind', m.STEP_KINDS)}\n"
+        f"export const MACHINE_LIMITS = {{\n{body}}} as const;\n"
+    )
+
+
 def _union(values: tuple[str, ...] | list[str]) -> str:
     return "\n".join(f"  | '{v}'" for v in values)
 
@@ -85,7 +197,8 @@ def render(catalog: Catalog) -> str:
         f"export type EntityTypeId =\n{_union(ids)};\n\n"
         f"{INTERFACES}\n"
         f"{_array('ENTITY_CATEGORIES', 'EntityCategory', CATEGORIES)}\n"
-        f"{_array('ENTITY_TYPE_IDS', 'EntityTypeId', ids)}"
+        f"{_array('ENTITY_TYPE_IDS', 'EntityTypeId', ids)}\n"
+        f"{_machine_block()}"
     )
 
 

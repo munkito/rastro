@@ -12,7 +12,7 @@ from pathlib import Path
 from typing import Any
 
 import httpx
-from conftest import spec
+from core_tests_helpers import spec
 
 from rastro_sdk import InEntity
 from rastro_sdk.testing import FakeContext

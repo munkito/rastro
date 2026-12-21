@@ -2,6 +2,19 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 
+## [Seguridad] — 21/12/2026: escaneo dirigido de F5 (pistas y worker)
+
+- F2 (medio): un paso `filter`, `select`, `bookmark`, `run` o `parallel` cargaba de golpe las propiedades de todo el
+  conjunto de trabajo (hasta 64 KiB de JSON hostil por entidad) y podía tumbar el worker por memoria. Ahora solo
+  `filter`/`select` con `where` leen propiedades, solo de las entidades que pasan tipo y bookmark, por tandas de 4 MiB
+  o 500 entidades (`core/machines/view_batches.py`), y con 128 MiB por paso como tope medido en la BD antes de leer:
+  si se pasa, el paso falla con `props_too_large`.
+- F4 (con F19, medio): el barrido de triggers traía 20 operaciones `add_entities` enteras (`payload` y `effects`) y las
+  propiedades de todas las entidades nuevas a la vez. Ahora las altas se extraen en la BD (solo `seq`, `id` y
+  `run_id`) y las vistas se leen por tandas, con 128 MiB por barrido: si no caben, el barrido se corta entre
+  operaciones y el resto va en el siguiente, sin perder entidades.
+- Topes decididos por Claude; revisables.
+
 ## [Seguridad] — 21/12/2026: la confirmación de una machine vale para la versión confirmada
 
 - F2 (con F16, medio): al editar una machine compartida, las programaciones y los triggers de otras personas seguían

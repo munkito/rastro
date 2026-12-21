@@ -15,10 +15,11 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import func, select
+from sqlalchemy import func, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from rastro_api.db.graph_models import Entity, GraphOp
+from rastro_api.core.machines import view_batches
+from rastro_api.db.graph_models import GraphOp
 from rastro_api.db.transform_models import TransformRun
 from rastro_sdk.machines import EntityView
 
@@ -50,6 +51,7 @@ def _uuid(raw: Any) -> uuid.UUID | None:
 
 
 def created_entities(seq: int, payload: dict[str, Any], effects: list[Any]) -> list[NewEntity]:
+    """Regla de referencia en Python (la lectura usa `_NEW_SQL`, que hace lo mismo en la BD)."""
     items = {i.get("tmp_id"): i for i in payload.get("entities") or [] if isinstance(i, dict)}
     out = []
     for fx in effects:
@@ -95,33 +97,79 @@ async def last_before(
     return int(got) if got is not None else None
 
 
+# Solo lo que hace falta de cada operación, sacado en la BD (auditoría 21/12, F4): ni `payload`
+# ni `effects` enteros llegan a Python (una página podía ser 20 x 10 MiB de JSON). Misma regla que
+# `created_entities`, que queda como referencia y las pruebas comparan con esta.
+_NEW_SQL = text("""
+WITH ops AS (
+  SELECT seq, payload, effects FROM graph_ops
+  WHERE graph_id = :gid AND seq = ANY(CAST(:seqs AS bigint[]))
+),
+fx AS (
+  SELECT ops.seq, f.n, f.v->>'id' AS id, f.v->>'tmp_id' AS tmp
+  FROM ops CROSS JOIN LATERAL jsonb_array_elements(
+    CASE jsonb_typeof(ops.effects) WHEN 'array' THEN ops.effects ELSE '[]'::jsonb END
+  ) WITH ORDINALITY AS f(v, n)
+  WHERE jsonb_typeof(f.v) = 'object' AND f.v->>'kind' = 'id_map'
+    AND coalesce(f.v->'merged', 'false'::jsonb) IN ('false'::jsonb, 'null'::jsonb)
+),
+pv AS (
+  SELECT DISTINCT ON (ops.seq, e.v->>'tmp_id') ops.seq, e.v->>'tmp_id' AS tmp,
+    CASE WHEN jsonb_typeof(e.v->'_provenance'->0) = 'object'
+         THEN e.v->'_provenance'->0->>'run_id' END AS run_id
+  FROM ops CROSS JOIN LATERAL jsonb_array_elements(
+    CASE jsonb_typeof(ops.payload->'entities') WHEN 'array' THEN ops.payload->'entities'
+    ELSE '[]'::jsonb END
+  ) WITH ORDINALITY AS e(v, n)
+  WHERE jsonb_typeof(e.v) = 'object'
+  ORDER BY ops.seq, e.v->>'tmp_id', e.n DESC
+)
+SELECT fx.seq, fx.id, pv.run_id FROM fx
+LEFT JOIN pv ON pv.seq = fx.seq AND pv.tmp = fx.tmp
+ORDER BY fx.seq, fx.n
+""")
+
+
+async def _page(db: AsyncSession, graph_id: uuid.UUID, seqs: list[int]) -> list[NewEntity]:
+    rows = (await db.execute(_NEW_SQL, {"gid": graph_id, "seqs": seqs})).all()
+    out = []
+    for seq, raw_id, raw_run in rows:
+        eid = _uuid(raw_id)
+        if eid is not None:
+            out.append(NewEntity(eid, _uuid(raw_run), int(seq)))
+    return out
+
+
 async def read_new(
     db: AsyncSession, graph_id: uuid.UUID, after: int, until: int
 ) -> tuple[list[NewEntity], int]:
     """Entidades nuevas de `(after, until]`, en páginas de `PAGE` operaciones `add_entities`
-    (memoria acotada: solo una página a la vez). Para al pasar de `MAX_FOUND` entidades.
+    (memoria acotada: solo ids de una página a la vez). Para al pasar de `MAX_FOUND` entidades.
     Devuelve también hasta dónde leyó (el cursor nuevo)."""
     found: list[NewEntity] = []
     cursor = after
     for _ in range(MAX_PAGES):
-        rows = (
-            await db.execute(
-                select(GraphOp.seq, GraphOp.payload, GraphOp.effects)
-                .where(
-                    GraphOp.graph_id == graph_id,
-                    GraphOp.seq > cursor,
-                    GraphOp.seq <= until,
-                    GraphOp.type == "add_entities",
+        seqs = [
+            int(r[0])
+            for r in (
+                await db.execute(
+                    select(GraphOp.seq)
+                    .where(
+                        GraphOp.graph_id == graph_id,
+                        GraphOp.seq > cursor,
+                        GraphOp.seq <= until,
+                        GraphOp.type == "add_entities",
+                    )
+                    .order_by(GraphOp.seq)
+                    .limit(PAGE)
                 )
-                .order_by(GraphOp.seq)
-                .limit(PAGE)
-            )
-        ).all()
-        for seq, payload, effects in rows:
-            found += created_entities(int(seq), payload or {}, effects or [])
-        if len(rows) < PAGE:
+            ).all()
+        ]
+        if seqs:
+            found += await _page(db, graph_id, seqs)
+        if len(seqs) < PAGE:
             return found, until
-        cursor = int(rows[-1][0])
+        cursor = seqs[-1]
         if len(found) >= MAX_FOUND:
             break
     return found, cursor
@@ -145,16 +193,52 @@ async def origins(db: AsyncSession, run_ids: Iterable[uuid.UUID]) -> dict[uuid.U
     return out
 
 
+async def view_sizes(
+    db: AsyncSession, graph_id: uuid.UUID, ids: Sequence[uuid.UUID]
+) -> dict[uuid.UUID, int]:
+    return await view_batches.sizes(db, graph_id, ids)
+
+
 async def entity_views(
     db: AsyncSession, graph_id: uuid.UUID, ids: Sequence[uuid.UUID]
 ) -> dict[uuid.UUID, EntityView]:
     """Lo que ve una expresión de las que siguen en el grafo (las borradas no están)."""
-    out: dict[uuid.UUID, EntityView] = {}
-    for chunk in _chunks(list(dict.fromkeys(ids))):
-        rows = await db.execute(
-            select(
-                Entity.id, Entity.type_id, Entity.value, Entity.properties, Entity.bookmark
-            ).where(Entity.graph_id == graph_id, Entity.id.in_(chunk))
-        )
-        out.update({i: EntityView(t, v, dict(p or {}), b) for i, t, v, p, b in rows.all()})
-    return out
+    return await view_batches.load(db, graph_id, ids)
+
+
+class PropsBudgetExhausted(Exception):
+    """Leer la tanda siguiente pasaría del tope de bytes del barrido."""
+
+
+class ViewWindow:
+    """Vistas de las entidades nuevas por tandas acotadas en bytes, en su orden; cada tanda se
+    suelta al pasar a la siguiente (auditoría 21/12, F4). `get(..., unlimited=True)` lee aunque
+    pase del tope (la primera operación de un barrido, para que siempre haya avance)."""
+
+    def __init__(self, db: AsyncSession, graph_id: uuid.UUID, max_bytes: int) -> None:
+        self.db, self.graph_id, self.max_bytes = db, graph_id, max_bytes
+        self.batches: list[list[uuid.UUID]] = []
+        self.cost: list[int] = []
+        self.where: dict[uuid.UUID, int] = {}
+        self.current = -1
+        self.views: dict[uuid.UUID, EntityView] = {}
+        self.spent = 0
+
+    async def prepare(self, ids: Sequence[uuid.UUID]) -> None:
+        sizes = await view_sizes(self.db, self.graph_id, ids)
+        items = [(i, sizes[i]) for i in dict.fromkeys(ids) if i in sizes]
+        self.batches = view_batches.plan(items)
+        self.cost = [sum(sizes[i] for i in b) for b in self.batches]
+        self.where = {i: k for k, b in enumerate(self.batches) for i in b}
+
+    async def get(self, eid: uuid.UUID, *, unlimited: bool) -> EntityView | None:
+        k = self.where.get(eid)
+        if k is None:
+            return None  # borrada
+        if k != self.current:
+            if self.spent + self.cost[k] > self.max_bytes and not unlimited:
+                raise PropsBudgetExhausted
+            self.views = {}
+            self.views = await entity_views(self.db, self.graph_id, self.batches[k])
+            self.current, self.spent = k, self.spent + self.cost[k]
+        return self.views.get(eid)

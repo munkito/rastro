@@ -19,6 +19,7 @@ services:
     environment:
       RASTRO_SOURCE_STUB: http://10.213.0.2:8080
       RASTRO_EGRESS_ALLOW: 10.213.0.0/29
+      RASTRO_MACHINE_TICK_SECONDS: "2"  # el barrido de machines (pausas, preguntas) sin esperar 15 s
     depends_on:
       sources-stub: { condition: service_healthy }
 

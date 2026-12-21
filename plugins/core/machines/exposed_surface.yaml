@@ -17,7 +17,7 @@ steps:
   - bookmark: red
   - select:
       type: rastro.Port
-      where: "properties.number in [21, 23, 445, 3389, 5900]"
+      where: "properties.number in ['21', '23', '445', '3389', '5900']"
   - bookmark: orange
 triggers:
   - when: "entity.type == 'rastro.CVE'"

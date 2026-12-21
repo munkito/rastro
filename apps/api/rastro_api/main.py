@@ -1,7 +1,8 @@
 """Aplicación FastAPI de Rastro."""
 
+import importlib
 from collections.abc import AsyncIterator
-from contextlib import asynccontextmanager
+from contextlib import AbstractAsyncContextManager, asynccontextmanager, nullcontext
 from typing import Any
 
 from fastapi import FastAPI, Request, Response
@@ -30,6 +31,8 @@ from rastro_api.routers import (
     admin_remote_trx,
     admin_transforms,
     admin_webhooks,
+    agent_requests,
+    agent_tokens,
     audit,
     auth,
     cases,
@@ -79,7 +82,9 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     app.state.arq = await queue.open_pool(settings.redis_url)
     await ensure_bootstrap_admin()
     log.info("api.started")
-    yield
+    # servidor MCP (F7): su gestor de sesiones vive dentro del de la API
+    async with app.state.mcp_lifespan or nullcontext():
+        yield
     await app.state.arq.aclose()
     await app.state.redis.aclose()
     await get_engine().dispose()
@@ -92,6 +97,16 @@ async def catalog_refresh(request: Request, call_next: Any) -> Response:
         await refresh_state(request.app.state)
     response: Response = await call_next(request)
     return response
+
+
+def mount_mcp(app: FastAPI) -> AbstractAsyncContextManager[None] | None:
+    """Con `RASTRO_MCP_ENABLED`, monta el plugin de interfaz `rastro_mcp` en `/mcp` (ADR 0014) y
+    devuelve su contexto de vida. Se carga con `importlib`: `rastro_api` no depende de él."""
+    if not get_settings().mcp_enabled:
+        return None
+    plugin = importlib.import_module("rastro_mcp")
+    ctx: AbstractAsyncContextManager[None] = plugin.mount(app)
+    return ctx
 
 
 def create_app() -> FastAPI:
@@ -145,8 +160,12 @@ def create_app() -> FastAPI:
         notifications,
         admin_machines,
         admin_webhooks,
+        # F7 (E1 los monta vacíos; E3 añade las rutas)
+        agent_tokens,
+        agent_requests,
     ):
         app.include_router(module.router)
+    app.state.mcp_lifespan = mount_mcp(app)
 
     @app.get("/api/health")
     async def health() -> dict[str, str]:

@@ -12,6 +12,7 @@ from redis.asyncio import Redis
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from rastro_api.core.agents import tokens as agent_tokens
 from rastro_api.core.audit.log import record
 from rastro_api.core.auth import sessions
 from rastro_api.core.auth.passwords import hash_password, password_problem
@@ -51,6 +52,9 @@ async def reset_mfa(db: AsyncSession, redis: Redis, username: str) -> bool:
         action="auth.mfa_reset",
         target=user.username,
         details={"had_mfa": had_mfa},
+    )
+    await agent_tokens.revoke_all(
+        db, user.id, actor="cli", actor_kind="system", reason="sessions_closed"
     )
     await db.commit()
     await sessions.destroy_all(redis, user.id)

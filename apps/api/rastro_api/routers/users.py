@@ -6,6 +6,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 
+from rastro_api.core.agents import tokens as agent_tokens
 from rastro_api.core.audit.log import record
 from rastro_api.core.auth import sessions
 from rastro_api.core.auth.deps import DB, RedisDep, require_roles
@@ -91,6 +92,10 @@ async def update_user(
     for field, value in changes.items():
         setattr(target, field, value)
     record(db, actor=admin.username, action="user.updated", target=target.username, details=changes)
+    if body.disabled or body.role is not None:
+        # se cierran sus sesiones (abajo): también sus tokens del MCP (F7-02)
+        reason = "user_disabled" if body.disabled else "sessions_closed"
+        await agent_tokens.revoke_all(db, target.id, actor=admin.username, reason=reason)
     await db.commit()
     if body.disabled or body.role is not None:
         await sessions.destroy_all(redis, target.id)

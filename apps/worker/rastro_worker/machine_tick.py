@@ -3,7 +3,7 @@
 Con un cerrojo consultivo de sesión (`pg_try_advisory_lock`): si otro barrido sigue en marcha,
 este no hace nada. Por cada ejecución activa aplica `Tick` (plazo de 24 h, preguntas caducadas,
 avances perdidos, esperas cumplidas y `waiting_capacity`) y después llama a los ganchos de E5
-(`triggers_tick`) y E6 (`schedule_tick`).
+(`triggers_tick`) y E6 (`schedule_tick`), y el de F7 (`agent_tick`, solicitudes del agente).
 """
 
 from typing import Any
@@ -18,7 +18,7 @@ from rastro_api.core.machines.state import ACTIVE
 from rastro_api.db.base import get_engine
 from rastro_api.db.machine_models import MachineRun
 from rastro_api.logging_setup import log
-from rastro_worker import schedule_tick, triggers_tick
+from rastro_worker import agent_tick, schedule_tick, triggers_tick
 from rastro_worker.machines import deps_for
 
 LOCK = "machine_tick"
@@ -56,6 +56,7 @@ async def machine_tick(ctx: dict[str, Any]) -> int:
             n = await sweep(ctx)
             await triggers_tick.run(ctx)
             await schedule_tick.run(ctx)
+            await agent_tick.run(ctx)
             return n
         finally:
             await conn.execute(text("SELECT pg_advisory_unlock(hashtextextended(:k, 0))"), key)

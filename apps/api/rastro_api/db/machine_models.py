@@ -33,7 +33,7 @@ MACHINE_RUN_STATUSES = (
     "queued", "running", "paused", "waiting_user", "waiting_capacity", "done", "error", "cancelled",
 )  # fmt: skip
 ACTIVE_RUN_STATUSES = ("queued", "running", "paused", "waiting_user", "waiting_capacity")
-MACHINE_RUN_ORIGINS = ("manual", "schedule", "trigger")
+MACHINE_RUN_ORIGINS = ("manual", "schedule", "trigger", "agent")  # agent: F7 (solicitud aprobada)
 MAX_MACHINE_YAML_BYTES = 64 * 1024
 CONTRACT_VERSION = 1
 _TS = DateTime(timezone=True)

@@ -7,6 +7,7 @@ from alembic import context
 from sqlalchemy.ext.asyncio import create_async_engine
 
 from rastro_api.db import (  # noqa: F401  (registran las tablas)
+    agent_models,
     graph_models,
     import_models,
     machine_models,

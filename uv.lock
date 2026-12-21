@@ -5,6 +5,7 @@ requires-python = "==3.12.*"
 [manifest]
 members = [
     "rastro-api",
+    "rastro-mcp",
     "rastro-sdk",
     "rastro-worker",
     "rastro-workspace",
@@ -1194,6 +1195,17 @@ requires-dist = [
     { name = "structlog", specifier = ">=24.4" },
     { name = "uvicorn", extras = ["standard"], specifier = ">=0.32" },
 ]
+
+[[package]]
+name = "rastro-mcp"
+version = "0.1.0"
+source = { editable = "mcp" }
+dependencies = [
+    { name = "rastro-api" },
+]
+
+[package.metadata]
+requires-dist = [{ name = "rastro-api", editable = "apps/api" }]
 
 [[package]]
 name = "rastro-sdk"

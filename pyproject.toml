@@ -4,7 +4,7 @@ version = "0.0.0"
 requires-python = ">=3.12,<3.13"
 
 [tool.uv.workspace]
-members = ["apps/api", "apps/worker", "packages/sdk-python"]
+members = ["apps/api", "apps/worker", "packages/sdk-python", "mcp"]
 
 [dependency-groups]
 dev = [
@@ -38,7 +38,7 @@ select = ["E", "F", "I", "B", "UP", "S", "ASYNC", "SIM", "RUF"]
 ignore = ["S101"]
 
 [tool.ruff.lint.isort]
-known-first-party = ["rastro_api", "rastro_worker", "rastro_sdk", "tests"]
+known-first-party = ["rastro_api", "rastro_worker", "rastro_sdk", "rastro_mcp", "tests"]
 
 [tool.ruff.lint.per-file-ignores]
 "**/tests/**" = ["S105", "S106"]
@@ -61,15 +61,28 @@ ignore_missing_imports = true
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "session"
 asyncio_default_test_loop_scope = "session"
-testpaths = ["apps/api/tests", "packages/sdk-python/tests", "packages/schema/tests", "plugins/core/tests", "plugins/examples/remote/tests"]
+testpaths = ["apps/api/tests", "packages/sdk-python/tests", "packages/schema/tests", "plugins/core/tests", "plugins/examples/remote/tests", "mcp/tests"]
 # El worker se importa desde su carpeta: no depende de cómo uv instale el paquete del workspace.
 pythonpath = ["apps/worker"]
 
 [tool.importlinter]
-root_packages = ["rastro_api"]
+root_packages = ["rastro_api", "rastro_mcp"]
 
 [[tool.importlinter.contracts]]
 name = "El núcleo no depende de los routers"
 type = "forbidden"
 source_modules = ["rastro_api.core"]
+forbidden_modules = ["rastro_api.routers"]
+
+# F7 (ADR 0014): el MCP es un plugin de interfaz que usa el núcleo; el núcleo no lo conoce
+[[tool.importlinter.contracts]]
+name = "El núcleo no depende del servidor MCP"
+type = "forbidden"
+source_modules = ["rastro_api.core"]
+forbidden_modules = ["rastro_mcp"]
+
+[[tool.importlinter.contracts]]
+name = "El servidor MCP no depende de los routers"
+type = "forbidden"
+source_modules = ["rastro_mcp"]
 forbidden_modules = ["rastro_api.routers"]

@@ -33,6 +33,13 @@ def _valid_after(user_id: uuid.UUID | str) -> str:
     return f"valid_after:{user_id}"
 
 
+async def valid_after_mark(redis: Redis, user_id: uuid.UUID | str) -> float | None:
+    """La marca `valid_after` del usuario (segundos Unix), o None. Los tokens personales del MCP
+    (F7) creados antes de ella tampoco valen."""
+    raw = await redis.get(_valid_after(user_id))
+    return float(raw) if raw is not None else None
+
+
 def _decode(k: bytes | str) -> str:
     return k.decode() if isinstance(k, bytes) else k
 

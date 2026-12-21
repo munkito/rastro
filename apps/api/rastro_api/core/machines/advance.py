@@ -153,7 +153,8 @@ def public_prompt(prompt: Any) -> dict[str, Any] | None:
 def notify(ctx: Ctx, kind: str, **extra: Any) -> None:
     r = ctx.run
     payload = {
-        "graph_id": str(r.graph_id), "machine_run_id": str(r.id), "machine_ref": r.machine_ref,
+        "graph_id": str(r.graph_id), "case_id": str(r.case_id), "machine_run_id": str(r.id),
+        "machine_ref": r.machine_ref,
         **extra,
     }  # fmt: skip
     ctx.db.add(Notification(user_id=r.created_by, kind=kind, payload=payload))

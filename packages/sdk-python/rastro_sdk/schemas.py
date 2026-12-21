@@ -8,7 +8,7 @@ from typing import Any
 
 from jsonschema import Draft202012Validator
 
-SCHEMA_NAMES = ("entity-type", "package")
+SCHEMA_NAMES = ("entity-type", "package", "machine")
 
 
 def schema_dir() -> Path:

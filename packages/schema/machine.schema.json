@@ -1,0 +1,212 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://rastro.local/schema/machine.schema.json",
+  "title": "Machine de Rastro (plugins/<paquete>/machines/*.yaml y machines propias)",
+  "description": "Forma de una machine (F5-PLAN §1). Los topes que cruzan campos (pasos totales, espera total), las referencias a transforms y tipos, las expresiones y el cron los comprueba después el validador semántico del SDK. `x-codes` da el código de problema de cada palabra clave.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["display_name", "input", "steps"],
+  "properties": {
+    "id": {
+      "type": "string",
+      "maxLength": 100,
+      "pattern": "^[a-z][a-z0-9_]{0,31}\\.[a-z0-9][a-z0-9_-]{0,63}$"
+    },
+    "display_name": { "type": "string", "minLength": 1, "maxLength": 128 },
+    "display_name_en": { "type": "string", "minLength": 1, "maxLength": 128 },
+    "description": { "type": "string", "maxLength": 2000 },
+    "input": {
+      "type": ["string", "array"],
+      "maxLength": 100,
+      "pattern": "^[a-z][a-z0-9_]*\\.[A-Za-z][A-Za-z0-9_]*$",
+      "minItems": 1,
+      "maxItems": 16,
+      "uniqueItems": true,
+      "items": { "$ref": "#/$defs/type_id" }
+    },
+    "max_entities": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 10000,
+      "default": 5000,
+      "x-codes": { "minimum": "max_entities_range", "maximum": "max_entities_range" }
+    },
+    "steps": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/step" } },
+    "triggers": { "type": "array", "maxItems": 8, "items": { "$ref": "#/$defs/trigger" } },
+    "schedule": { "type": ["string", "null"], "maxLength": 100 }
+  },
+  "$defs": {
+    "type_id": {
+      "type": "string",
+      "maxLength": 100,
+      "pattern": "^[a-z][a-z0-9_]*\\.[A-Za-z][A-Za-z0-9_]*$"
+    },
+    "transform_id": {
+      "type": "string",
+      "maxLength": 200,
+      "pattern": "^[a-z0-9_]+\\.[a-z0-9_]+\\.[a-z0-9_]+$"
+    },
+    "expr": { "type": "string", "minLength": 1, "maxLength": 1000 },
+    "color": {
+      "enum": ["red", "orange", "yellow", "green", "blue", "purple"],
+      "x-codes": { "enum": "bookmark_color" }
+    },
+    "limit": {
+      "type": "integer",
+      "enum": [12, 50, 256, 1000, 10000],
+      "x-codes": { "enum": "limit_invalid" }
+    },
+    "settings": {
+      "type": "object",
+      "maxProperties": 32,
+      "propertyNames": { "maxLength": 64 },
+      "additionalProperties": { "type": ["string", "number", "boolean"], "maxLength": 2048 }
+    },
+    "step": {
+      "type": "object",
+      "x-codes": { "oneOf": "invalid_step" },
+      "oneOf": [
+        { "required": ["run"] },
+        { "required": ["parallel"] },
+        { "required": ["filter"] },
+        { "required": ["select"] },
+        { "required": ["bookmark"] },
+        { "required": ["delete_unselected"] },
+        { "required": ["prompt_user"] },
+        { "required": ["wait"] }
+      ],
+      "allOf": [
+        { "if": { "required": ["run"] }, "then": { "$ref": "#/$defs/run_step" } },
+        { "if": { "required": ["parallel"] }, "then": { "$ref": "#/$defs/parallel_step" } },
+        { "if": { "required": ["filter"] }, "then": { "$ref": "#/$defs/filter_step" } },
+        { "if": { "required": ["select"] }, "then": { "$ref": "#/$defs/select_step" } },
+        { "if": { "required": ["bookmark"] }, "then": { "$ref": "#/$defs/bookmark_step" } },
+        {
+          "if": { "required": ["delete_unselected"] },
+          "then": { "$ref": "#/$defs/delete_unselected_step" }
+        },
+        { "if": { "required": ["prompt_user"] }, "then": { "$ref": "#/$defs/prompt_user_step" } },
+        { "if": { "required": ["wait"] }, "then": { "$ref": "#/$defs/wait_step" } }
+      ]
+    },
+    "run_step": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["run"],
+      "properties": {
+        "run": { "$ref": "#/$defs/transform_id" },
+        "limit": { "$ref": "#/$defs/limit" },
+        "settings": { "$ref": "#/$defs/settings" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 100 }
+      }
+    },
+    "branch": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["run"],
+      "properties": {
+        "run": { "$ref": "#/$defs/transform_id" },
+        "limit": { "$ref": "#/$defs/limit" },
+        "settings": { "$ref": "#/$defs/settings" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "parallel": { "not": {}, "x-codes": { "not": "nested_parallel" } }
+      }
+    },
+    "parallel_step": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "parallel": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 8,
+          "x-codes": { "maxItems": "too_many_branches" },
+          "items": { "$ref": "#/$defs/branch" }
+        }
+      }
+    },
+    "filter_step": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "filter": {
+          "type": "object",
+          "additionalProperties": false,
+          "minProperties": 1,
+          "properties": { "type": { "$ref": "#/$defs/type_id" }, "where": { "$ref": "#/$defs/expr" } }
+        }
+      }
+    },
+    "select_step": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "select": {
+          "type": "object",
+          "additionalProperties": false,
+          "minProperties": 1,
+          "properties": {
+            "type": { "$ref": "#/$defs/type_id" },
+            "where": { "$ref": "#/$defs/expr" },
+            "bookmark": { "$ref": "#/$defs/color" }
+          }
+        }
+      }
+    },
+    "bookmark_step": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": { "bookmark": { "$ref": "#/$defs/color" } }
+    },
+    "delete_unselected_step": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": { "delete_unselected": { "const": true } }
+    },
+    "prompt_user_step": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "prompt_user": {
+          "type": ["string", "object"],
+          "minLength": 1,
+          "maxLength": 500,
+          "additionalProperties": false,
+          "required": ["text"],
+          "properties": {
+            "text": { "type": "string", "minLength": 1, "maxLength": 500 },
+            "timeout": {
+              "type": "integer",
+              "minimum": 60,
+              "maximum": 86400,
+              "default": 3600,
+              "x-codes": { "minimum": "prompt_timeout_range", "maximum": "prompt_timeout_range" }
+            }
+          }
+        }
+      }
+    },
+    "wait_step": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "wait": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 300,
+          "x-codes": { "maximum": "wait_too_long" }
+        }
+      }
+    },
+    "trigger": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["when", "run"],
+      "properties": {
+        "when": { "$ref": "#/$defs/expr" },
+        "run": { "$ref": "#/$defs/transform_id" },
+        "limit": { "$ref": "#/$defs/limit" }
+      }
+    }
+  }
+}

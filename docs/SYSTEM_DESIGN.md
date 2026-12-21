@@ -437,11 +437,14 @@ Decidido por Claude; revisable.
    256 KiB y audita `agent.call` (y la acción de dominio, como agente).
 4. **Escritura.** `add_entities`, `add_link` y `annotate` llaman a `submit_ops` con `author_kind = agent` sobre la versión
    actual (hasta 3 reintentos ante 409).
-5. **Proponer.** `run_transform` y `run_machine` crean una fila en `agent_requests` con los parámetros congelados y la
+5. **Proponer.** Solo en casos con `agent_access` encendido (desactivado por defecto; lo enciende el dueño del caso,
+   auditado `case.agent_access_changed`; si no, `agent_access_disabled`). `run_transform` y `run_machine` crean una fila en `agent_requests` con los parámetros congelados y la
    comprobación en seco de `create_run` o `launch`. Si no pide aprobación (F7-PLAN §1.4), nace `approved` (`auto`) y se
    crea la ejecución; si la pide, queda `pending`, se crea el aviso `agent_request` y la herramienta devuelve
    `request_id`, `approve_url` y `expires_at`.
-6. **Aprobar.** El dueño abre el aviso o «Solicitudes del agente» y aprueba (`POST /api/agent-requests/{id}/approve`,
+6. **Aprobar.** Lo aprobado debe seguir siendo lo que se ejecutaría (versión y disclaimer del transform; huella,
+   pasos que confirmar y disclaimers de la machine; si no, `request_stale`), el token vigente, el caso con
+   `agent_access` y abierto. El disclaimer mostrado lo acepta la persona (auditado como suyo). El dueño abre el aviso o «Solicitudes del agente» y aprueba (`POST /api/agent-requests/{id}/approve`,
    sesión + CSRF). La API bloquea la fila (`FOR UPDATE`), comprueba que sigue `pending` y vigente, vuelve a comprobar
    todo con `create_run` o `launch` (con el contexto de agente: `transform.run` o `machine.run` salen como agente con
    `approved_by`), encola y deja `approved` con el id de la ejecución, o `failed` con el código. Rechazar deja
@@ -463,7 +466,7 @@ Decidido por Claude; revisable.
 | Tabla | Campos clave | Notas |
 |---|---|---|
 | `users` | id, username, password_hash, mfa_secret (cifrado), role, locale, created_at | |
-| `cases` | id, name, description, purpose, legal_basis (enum), balancing_text, review_date, retention_until, status, tags[], created_by | `balancing_text` es obligatorio si `legal_basis = legitimate_interest` (CHECK) |
+| `cases` | id, name, description, purpose, legal_basis (enum), balancing_text, review_date, retention_until, status, tags[], keep_evidence, agent_access (F7, migración 0016: desactivado por defecto; solo el dueño lo enciende), created_by | `balancing_text` es obligatorio si `legal_basis = legitimate_interest` (CHECK) |
 | `case_members` | case_id, user_id, role | Permisos por caso |
 | `graphs` | id, case_id, name, version (bigint) | |
 | `graph_ops` | graph_id, seq, op_id, type, payload (JSONB), effects (JSONB), author, author_kind (user/transform/agent), created_at | Append-only: trigger que rechaza UPDATE y TRUNCATE, y DELETE salvo en cascada al borrar su grafo o su caso. PK (graph_id, seq); único (graph_id, op_id). `effects` es el resultado resuelto de la operación. Índice GIN sobre `graph_ops_restorable_ids(effects)` (ids con estado anterior restaurable, migración 0003) para que `restore` encuentre esos estados sin recorrer el registro |

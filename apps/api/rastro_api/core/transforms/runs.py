@@ -49,9 +49,15 @@ class RunOrigin:
     machine_step: int | None = None
     trigger_depth: int = 0
     trigger_ref: str | None = None
+    # F7: la solicitud del agente que la originó y quién la aprobó (solo auditoría)
+    agent_request_id: uuid.UUID | None = None
+    approved_by: str | None = None
 
     def audit(self) -> dict[str, Any]:
         out: dict[str, Any] = {}
+        if self.agent_request_id is not None:
+            out["agent_request_id"] = str(self.agent_request_id)
+            out["approved_by"] = self.approved_by
         if self.machine_run_id is not None:
             out["machine_run_id"] = str(self.machine_run_id)
             out["machine_step"] = self.machine_step
@@ -154,9 +160,19 @@ async def pending_jobs(db: AsyncSession, user_id: uuid.UUID) -> int:
     return int(await db.scalar(stmt) or 0)
 
 
-async def create_run(
+@dataclass(frozen=True)
+class Checked:
+    """Lo que dejan las comprobaciones de una ejecución: el transform, las entradas sin repetir,
+    los settings ya mezclados y la configuración del admin (cuota por usuario)."""
+
+    spec: TransformSpec
+    ids: list[uuid.UUID]
+    settings: dict[str, Any]
+    admin: TransformSettings | None
+
+
+async def check_run(
     db: AsyncSession,
-    redis: Redis,
     *,
     registry: TransformRegistry,
     master: bytes,
@@ -168,10 +184,11 @@ async def create_run(
     limit: int,
     settings: dict[str, Any],
     disclaimer_accepted: bool,
-    origin: RunOrigin | None = None,
-) -> tuple[TransformRun, list[TransformJob]]:
-    """`origin` (F5): la machine o el trigger que la lanza; sin él, la lanza una persona."""
-    origin = origin or RunOrigin()
+    dry_run: bool = False,
+) -> Checked:
+    """Todas las comprobaciones de `create_run` salvo la cuota. Con `dry_run` (F7, comprobación
+    en seco de una propuesta del agente) no escribe nada: ni acepta el disclaimer (lo decide
+    quien llama), ni audita ni confirma el rechazo por base jurídica."""
     spec = registry.get(transform_id)
     if spec is None or transform_id not in await registry.enabled_ids(db):
         raise RunRejected(404, "transform_not_found")
@@ -194,18 +211,23 @@ async def create_run(
         raise RunRejected(422, "not_applicable")
     admin = await db.get(TransformSettings, spec.id)
     merged = merge_settings(spec, admin.settings if admin else {}, settings)
-    if spec.disclaimer and not await disclaimer_ok(db, user, spec, accept=disclaimer_accepted):
+    if (
+        spec.disclaimer
+        and not dry_run
+        and not await disclaimer_ok(db, user, spec, accept=disclaimer_accepted)
+    ):
         raise RunRejected(428, "disclaimer_required", spec.disclaimer)
     if spec.personal_data and not legal_basis_ok(case):
-        record(
-            db,
-            actor=user.username,
-            action="transform.rejected",
-            case_id=case.id,
-            target=spec.id,
-            details={"reason": "legal_basis_required"},
-        )
-        await db.commit()
+        if not dry_run:
+            record(
+                db,
+                actor=user.username,
+                action="transform.rejected",
+                case_id=case.id,
+                target=spec.id,
+                details={"reason": "legal_basis_required"},
+            )
+            await db.commit()
         raise RunRejected(403, "legal_basis_required")
     if (
         spec.requires_api_key
@@ -215,6 +237,44 @@ async def create_run(
     pending = await pending_jobs(db, user.id)
     if pending + len(ids) > MAX_PENDING_JOBS_PER_USER:
         raise RunRejected(429, "too_many_pending_jobs", f"{pending}:{MAX_PENDING_JOBS_PER_USER}")
+    return Checked(spec, ids, merged, admin)
+
+
+async def quota_fits(redis: Redis, user: User, checked: Checked) -> None:
+    """La cuota por usuario, mirada sin gastarla (comprobación en seco)."""
+    admin = checked.admin
+    if admin is None:
+        return
+    used = await quota.usage(redis, f"user:{user.id}:{checked.spec.id}")
+    for period, limit in (("day", admin.user_daily_quota), ("month", admin.user_monthly_quota)):
+        if limit is not None and used[period] + len(checked.ids) > limit:
+            raise RunRejected(429, "quota_exceeded", f"{period}:{limit}")
+
+
+async def create_run(
+    db: AsyncSession,
+    redis: Redis,
+    *,
+    registry: TransformRegistry,
+    master: bytes,
+    user: User,
+    graph: Graph,
+    case: Case,
+    transform_id: str,
+    entity_ids: list[str],
+    limit: int,
+    settings: dict[str, Any],
+    disclaimer_accepted: bool,
+    origin: RunOrigin | None = None,
+) -> tuple[TransformRun, list[TransformJob]]:
+    """`origin` (F5): la machine o el trigger que la lanza; sin él, la lanza una persona."""
+    origin = origin or RunOrigin()
+    checked = await check_run(
+        db, registry=registry, master=master, user=user, graph=graph, case=case,
+        transform_id=transform_id, entity_ids=entity_ids, limit=limit, settings=settings,
+        disclaimer_accepted=disclaimer_accepted,
+    )  # fmt: skip
+    spec, ids, merged, admin = checked.spec, checked.ids, checked.settings, checked.admin
     try:
         await quota.consume(
             redis,

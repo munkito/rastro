@@ -21,6 +21,7 @@ plugins/<paquete>/
   transforms/*.py       # transforms con @transform (opcional)
   formats/*.py          # importadores y exportadores con @importer / @exporter (opcional, ADR 0010)
   reports/*.py          # generadores de informe con @report_writer (opcional, ADR 0012)
+  machines/*.yaml       # machines declarativas, una por fichero (opcional, F5, ADR 0013)
   tests/                # obligatorio: tests propios + cassettes respx
 ```
 
@@ -57,6 +58,10 @@ enabled_by_default: true       # false en las fuentes con licencia restringida
 - cada informe tiene id con el prefijo del paquete, extensión y tipo MIME, y lo declarado en `reports:` existe. Un
   generador recibe un `ReportData` congelado (caso, grafo, autor, fecha, imagen PNG ya limpia, clasificación, idioma
   y alcance) y devuelve los bytes del documento; no abre red ni disco (`rastro_sdk.reports`, ADR 0012);
+- cada machine (`machines/*.yaml`, F5) cumple `packages/schema/machine.schema.json` y el validador semántico del SDK
+  (`rastro_sdk.machines`): id `<paquete>.<nombre>`, tipos de entrada del catálogo, transforms del paquete o de los de
+  `--with`, `limit` y `settings` válidos (nunca `admin_only`), expresiones que analiza el evaluador restringido, cron
+  del subconjunto admitido y los topes de pasos, ramas y esperas;
 - existe al menos un test por transform y todos pasan sin red (respx en modo estricto);
 - ningún fichero pasa de 550 líneas.
 
@@ -68,6 +73,46 @@ manifiesto, `remote_servers` (servidores `rastro` o `trx` sin token; los `trx` c
 declarar `transforms`, `formats` ni `reports`, ni traer ningún otro fichero. Sus tipos se llaman `<paquete>.<Tipo>`
 y sus servidores `<paquete>_…`. Se guarda en la BD y se carga junto a los de `plugins/` con el mismo cargador y las
 mismas validaciones. Se prepara y firma con `rastro-sdk package build|sign|pubkey` (`docs/desarrollo-transforms.md`).
+Desde F5 también puede traer `machines/*.yaml`, que siguen siendo declarativas y pasan el mismo validador.
+
+**Contrato de machine (F5, ADR 0013).** Decidido por Claude; revisable. Una
+machine es un YAML sin código. El mismo contrato vale para paquetes, paquetes instalables y machines propias (BD,
+`custom.<uuid>`):
+
+```yaml
+id: core.domain_footprint          # <paquete>.<nombre>; en el editor lo asigna el servidor
+display_name: Huella de dominio
+display_name_en: Domain footprint
+description: Subdominios, IP públicas, puertos y RDAP de un dominio.
+input: rastro.Domain               # un tipo o una lista; los hijos también valen
+max_entities: 5000                 # ≤ 10.000
+steps:
+  - run: core.crtsh.domain_to_subdomains
+    limit: 256                     # 12 | 50 | 256 | 1000 | 10000
+  - select: {type: rastro.DNSName}  # de todo lo tocado por la ejecución
+  - parallel:                      # ≤ 8 ramas, sin anidar
+      - run: core.dns.domain_to_ipv4
+      - run: core.dns.domain_to_mx
+  - filter: {type: rastro.IPv4Address, where: "entity.ip_scope == 'public'"}
+  - run: core.internetdb.ip
+  - prompt_user: {text: "¿Consultar RDAP? Trae datos personales", timeout: 3600}
+  - select: {type: rastro.Domain}
+  - run: core.rdap.domain
+triggers:                          # se activan por grafo; nunca solos
+  - when: "entity.type == 'rastro.SHA256Hash'"
+    run: core.virustotal.hash
+schedule: null                     # o un cron propuesto, p. ej. '0 7 * * 1' (minuto fijo)
+```
+
+- **Pasos:** `run`, `parallel`, `filter`, `select`, `bookmark`, `delete_unselected`, `prompt_user` y `wait`, con la
+  semántica de conjunto de trabajo de `F5-PLAN.md` §1.4.
+- **Expresiones:** gramática cerrada de `F5-PLAN.md` §1.3, evaluada por `rastro_sdk.machines` (tokenizador y
+  analizador propios, RE2 en `matches`, topes de longitud, tokens, profundidad y coste). Nunca `eval`.
+- **Validación:** `load_machine` (YAML seguro: sin alias, ≤ 64 KiB) → JSON Schema → `validate_machine` contra el
+  catálogo y el registro de transforms. La usan `rastro-sdk verify`, la instalación de paquetes y
+  `POST /api/machines/validate`.
+- **Versión del contrato:** la del paquete (`contract: 1`); una machine propia guarda la versión del contrato con la que
+  se validó.
 
 ## 3. Módulos
 
@@ -103,24 +148,41 @@ apps/api/rastro_api/
                         #     y catálogo en uso con recarga por generación (runtime.py: CatalogRuntime,
                         #     refresh_state para la API, refresh_ctx para el worker). La generación y
                         #     `CatalogChanged` viven en catalog/generation.py (las usa graph/ops.py)
+    machines/           # F5 (ADR 0013): registro de machines de disco, paquetes instalados y BD (registry.py),
+                        #     CRUD y validación (definitions.py), transición pura de la máquina de estados
+                        #     (engine.py) y su estado en la BD (state.py), ejecutores de pasos (steps_run.py,
+                        #     steps_select.py, steps_misc.py), lanzar (launch.py), permisos del autor antes de
+                        #     cada paso (perms.py), topes (caps.py), eventos del canal (events.py), triggers por
+                        #     cursor (triggers.py), cron y programación (schedule.py), diff (diff.py), canales de
+                        #     aviso (notify.py) y webhooks firmados por SafeClient (webhooks.py)
   routers/              # una capa fina por recurso, sin lógica de negocio (catalog.py: /api/catalog/*,
                         #     runs.py: /api/transforms y /api/runs, ws.py: WebSocket de una ejecución,
                         #     prefs.py: vistas guardadas por grafo y usuario, search.py: búsqueda global auditada,
                         #     admin_remote.py: /api/admin/remote-servers;
                         #     admin_remote_trx.py: PUT …/transforms de los servidores TRX;
-                        #     admin_packages.py: /api/admin/packages, listar, instalar y desinstalar)
+                        #     admin_packages.py: /api/admin/packages, listar, instalar y desinstalar;
+                        #     F5: machines.py, machine_runs.py, ws_machines.py (WebSocket de una ejecución de
+                        #     machine, con el mismo `relay` que ws.py), machine_triggers.py, machine_schedules.py,
+                        #     notifications.py, admin_machines.py y admin_webhooks.py)
   db/                   # modelos SQLAlchemy (models.py, graph_models.py, transform_models.py, remote_models.py,
                         #     package_models.py) y migraciones
   credentials_cli.py    # claves de las fuentes desde la terminal (scripts/credenciales.py lo llama en el contenedor)
 apps/worker/rastro_worker/
   main.py               # WorkerSettings de arq: carga catálogo, registro y clave maestra al arrancar
   execute.py            # job run_transform: caché, clave y su cuota, timeout, cancelación, aplicar y publicar
+  machines.py           # F5: job advance_machine (avance idempotente por step_seq)
+  machine_tick.py       # F5: barrido cada RASTRO_MACHINE_TICK_SECONDS (cron de arq, cerrojo consultivo), que llama a
+                        #     triggers_tick.py y schedule_tick.py; machine_hooks.py: apuntar entidades y avisar al
+                        #     terminar una ejecución hija (llamado desde execute.py)
   context.py            # implementación de TransformContext (tacha la clave de API, también codificada para URL, en logs, errores y procedencia; los loggers de httpx van a WARNING)
 packages/sdk-python/rastro_sdk/
   schemas.py, catalog.py, catalog_build.py, loader.py, svg.py, verify.py, cli.py   # F1: catálogo y verificador
   transform.py (@transform), results.py, context.py, testing.py (FakeContext), transforms_loader.py   # F2
   serve.py (F6)
   package_archive.py (zip declarativo revisado), package_sign.py (Ed25519), package_cli.py (F6 · E5)
+  safe_yaml.py (F5: YAML sin alias y con anidamiento y tamaño acotados, sacado de package_archive)
+  machines/ (F5): expr_lex.py, expr_parse.py, expr_eval.py (evaluador restringido), model.py, load.py,
+  validate.py (contrato de machine) y cron.py (subconjunto de 5 campos y siguiente disparo con zona horaria)
 ```
 
 Reglas de dependencia: `routers` → `core`; `core` no conoce `routers` ni `plugins/`; los paquetes solo importan `rastro_sdk`, nunca `rastro_api`. Una prueba de arquitectura (import-linter) lo comprueba en CI.
@@ -141,7 +203,12 @@ apps/web/src/
       sync/             # operaciones, rebase y refresh() de las operaciones ajenas (resultados de transforms)
     transforms/         # menú contextual, aviso de la fuente, panel de salida y estado de las ejecuciones
                         # (Zustand `useRuns`, un WebSocket por ejecución en /api/ws/runs/{id})
-    admin/              # usuarios, auditoría y administración de transforms, paquetes y claves de API
+    admin/              # usuarios, auditoría y administración de transforms, paquetes y claves de API;
+                        # F5: automation/ (interruptor de triggers, tope por hora y webhooks)
+    machines/           # F5: lista, editor YAML (CodeMirror 6 en un trozo aparte, cargado con import()), lanzar,
+                        # panel de ejecución (Zustand `useMachineRuns`, WebSocket /api/ws/machine-runs/{id}), pregunta,
+                        # colores por paso (stepColors.ts, por setStyleSource como los viewlets), triggers y programación
+    notifications/      # F5: campana de avisos en TopBar
     analysis/           # F3a: relaciones y camino (BFS), filtros y búsqueda (funciones puras); estado de la vista
                         # (Zustand `useViewStore`: oculto y resaltado, sin operaciones); layouts en un Web Worker
                         # (labelFit.ts: encuadre y separación para que se lean las etiquetas, también en el lienzo)
@@ -165,8 +232,10 @@ El trabajo pesado (detección al pegar en lotes grandes y los layouts de F3a) va
 
 ### 3.3 Paquetes de datos
 
-- `packages/schema`: JSON Schemas (`entity-type`, `package` y, en F2, `transform-manifest`) y `gen_ts.py`, que escribe `apps/web/src/lib/catalog.generated.ts` (`EntityTypeId`, `EntityType`) y falla en CI con `--check` si no está al día. Los YAML de los tipos no viven aquí, sino en el paquete que los define.
+- `packages/schema`: JSON Schemas (`entity-type`, `package`, `machine` desde F5 y, en F2, `transform-manifest`) y `gen_ts.py`, que escribe `apps/web/src/lib/catalog.generated.ts` (`EntityTypeId`, `EntityType`) y falla en CI con `--check` si no está al día. Los YAML de los tipos no viven aquí, sino en el paquete que los define.
 - `plugins/core`: los tipos de entidad base (48 en F1, con iconos Lucide) y sus transforms: los 14 de F2, en `transforms/dns.py`, `rdap.py`, `crtsh.py`, `internetdb.py` y `ripestat.py`, y los locales de F6 (sin red): `email.py` (correo → dominio), `parse.py` (texto → indicadores) y `phone.py` (teléfono, con `phonenumbers`), y las fuentes de F6 · E2: `web.py` y `web_contacts.py` (activos, con `_web.py`: `robots.txt` y análisis del HTML con `html.parser`), `wayback.py`, `nvd.py`, `virustotal.py` y `abuseipdb.py` (con `_keyed.py` para las de clave). Todos declaran `active` (deja rastro en el objetivo; obligatorio desde F6, el SDK rechaza el transform que no lo declare). Comparten `_common.py` (GET con registro de la respuesta en bruto). Solo usan `rastro_sdk` y `ctx.http`; el DNS va por DNS sobre HTTPS para pasar por el cliente anti-SSRF. Sus pruebas (respx, sin red) están en `plugins/core/tests`.
+- `plugins/core/machines` (F5): las cinco machines de ejemplo (`domain_footprint`, `ip_pivot`, `hash_analysis`,
+  `cert_inventory` y `exposed_surface`), solo con transforms de `core`.
 - `plugins/examples`: ejemplos que **no son plugins del servidor** (no hay `package.yaml` en `plugins/examples/`, y el cargador solo mira las carpetas directas de `plugins/`). `remote/` es un paquete de dos transforms pasivos y sin red que sirve `rastro-sdk serve` (F6 · E3), en el servicio `remote-example` de Docker Compose (perfil `examples`, red `backend`, sin puerto publicado; el operador permite su subred en `RASTRO_EGRESS_ALLOW`). `trx/` es un servidor TRX de prueba propio (F6 · E4, `server.py`, solo biblioteca estándar, sin `package.yaml`), en el servicio `trx-example` del mismo perfil y con las mismas condiciones de red; token opcional en `TRX_EXAMPLE_TOKEN`.
 - `rastro-sdk serve <paquete>` (`rastro_sdk/serve.py`, extra opcional `serve` con Starlette y uvicorn): servidor del protocolo `rastro-remote/1` (`docs/api/remotos.md`) con token en `RASTRO_REMOTE_TOKEN` (≥ 32 caracteres, comparación en tiempo constante). Guía en `docs/desarrollo-transforms.md`.
 
@@ -208,6 +277,10 @@ Volúmenes: `pgdata` y `evidence`. Límites de memoria pensados para el PC de re
 | api/worker → servidores remotos (F6 · E3) | Servidor remoto malicioso o caído: SSRF a la red interna, respuestas enormes o mal formadas, robo del token | Solo los da de alta un `admin` (auditado). Token cifrado con la clave maestra, solo en la cabecera `Authorization`, tachado de errores y registros; nunca en respuestas, auditoría ni evidencias. Las llamadas van por el cliente con protección SSRF (red interna solo con `RASTRO_EGRESS_ALLOW`) y sin fuentes simuladas; manifiesto ≤ 1 MiB y 200 transforms, respuesta ≤ 5 MiB, validadas con Pydantic; tipos solo del catálogo y de los `outputs` declarados; `timeout` ≤ 60 s. El servidor recibe `case_id_hash`, no el id del caso. mTLS: F8 |
 | worker → servidores TRX (F6 · E4) | XML hostil (bombas de entidades, entidades externas, DTD, anidado sin fin, enorme o mal codificado), SSRF, tipos inesperados | Las mismas barreras que los remotos (alta solo por `admin`, cliente con protección SSRF, 5 MiB, `outputs` y topes del grafo). El XML ajeno **solo** se lee con `defusedxml` (`forbid_dtd`, `forbid_entities`, `forbid_external`), con el tamaño comprobado antes de leer y la profundidad (≤ 32) antes de recorrer; `xml.etree` solo construye la petición. Un tipo desconocido se convierte en Frase (no se crean tipos). El token, opcional, solo va en `Authorization` y se tacha de errores y registros |
 | Datos personales | Uso sin base jurídica | `personal_data=true` bloquea transforms sin base válida; auditoría de cada ejecución |
+| Machines → núcleo (F5) | YAML o expresiones hostiles (ejecución de código, ReDoS, bombas de alias, anidamiento), una machine de paquete que esconda código | YAML sin alias, ≤ 64 KiB y anidamiento acotado; evaluador propio con gramática cerrada, topes de longitud, tokens, profundidad y coste, y `matches` solo con literales en RE2; nunca `eval`, `exec`, `ast` ni plantillas. Las machines de paquetes instalables pasan el mismo validador y solo son YAML |
+| Automatización desatendida (F5) | Gasto de cuota o tratamiento de datos personales que nadie decidió, bucles, ejecuciones eternas, escalada a través de la machine de otro | Corre como su autor, con usuario activo, escritura en el caso y base jurídica comprobados **en el worker antes de cada paso**; confirmación explícita o implícita antes de gastar cuota de una clave o tratar datos personales; topes de pasos, entidades, jobs y duración; una ejecución activa por grafo y usuario; triggers con profundidad 3, sin auto-disparo, tope por hora e interruptor global; `delete_unselected` solo sobre lo creado por la propia ejecución. Todo auditado |
+| worker → webhooks (F5) | SSRF, fuga de datos personales, falsificación de avisos | URL solo del `admin`; `POST` por `SafeClient` (redes privadas solo con `RASTRO_EGRESS_ALLOW`); cuerpo con ids, recuentos y enlaces, sin valores ni nombres; HMAC-SHA256 con marca de tiempo; secreto generado por el servidor, cifrado con la clave maestra y mostrado una vez |
+| WebSocket de machines (F5) | Escucha desde otra web o tras perder el acceso | Igual que el de ejecuciones: `Origin`, cookie de sesión, recomprobación periódica y topes por usuario y proceso |
 
 ## 6. Límites del código
 

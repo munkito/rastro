@@ -253,3 +253,133 @@ Barra superior de 44 px (casos, pestañas de grafos, búsqueda y usuario). Palet
 - **Textos en llano.** Cada pestaña abre con una frase que explica qué es (servidor remoto, manifiesto, TRX, paquete, firma). «SSRF», «Ed25519», «Authorization» y `remote.<nombre>.<id>` no salen en la interfaz. «Borrar» y «Desinstalar» van con texto `--err`; borrar un servidor de un paquete avisa de que solo se recupera reinstalándolo. Los `h2` («Servidores registrados», «Paquetes instalados») no repiten el nombre de la pestaña; las pistas son de 13 px.
 - **Componentes nuevos:** `Tabs` (en `ui/`), `ExtensionsPage`, `RemoteServersPanel`, `RemoteServerDialog`, `ServerResultDialog`, `TrxTransformsDialog`, `PackagesPanel`, `InstallPackageDialog` y `RemoteChip`. Sin tokens nuevos.
 - **Textos** (`remote.*` y `packages.*` en `es.json` y `en.json`): verbos en los botones («Añadir servidor», «Leer manifiesto», «Instalar paquete», «Desinstalar paquete»), errores que dicen qué pasó y qué hacer, y el token siempre descrito como «cifrado y no se vuelve a mostrar».
+
+## 17. Machines (F5, plan en F5-PLAN.md)
+
+Decidido por Claude; revisable. Se implementa en E7 y E8, y la revisión de
+frontend de E10 se hace contra esta sección.
+
+### 17.1 Tokens nuevos: colores por paso
+
+Halo de las entidades que produce cada paso de la ejecución abierta. Se usan en orden y vuelven a empezar a partir del
+séptimo paso; el panel numera los pasos, así que el color nunca es la única pista. Contraste ≥ 3:1 contra `--canvas`
+en los dos temas. Pendiente de comprobar con un simulador de deuteranopía en E7: si dos tonos se confunden, se ajusta
+la luminosidad aquí y en `tokens.css` en el mismo commit.
+
+| Token | Claro | Oscuro |
+|---|---|---|
+| `--step-1` | `#0f766e` | `#5eead4` |
+| `--step-2` | `#4f46e5` | `#a5b4fc` |
+| `--step-3` | `#c2410c` | `#fb923c` |
+| `--step-4` | `#a21caf` | `#e879f9` |
+| `--step-5` | `#4d7c0f` | `#a3e635` |
+| `--step-6` | `#0369a1` | `#38bdf8` |
+
+- **Halo:** anillo de 3 px por fuera del anillo de bookmark (no lo tapa), al 85 % de opacidad. Se pinta por
+  `setStyleSource`, como los viewlets, sin operaciones.
+- **Duración:** mientras el panel de ejecución está abierto y hasta 60 s después del final, con un fundido de 300 ms
+  al quitarlo. Con `prefers-reduced-motion`, sin fundido.
+- **Resaltado de un paso:** al pasar o enfocar una fila de paso en el panel, sus entidades usan el resaltado de
+  análisis de F3a (`--warn`) y el resto se atenúa; al salir, vuelve.
+
+### 17.2 Componentes
+
+- **Página «Machines»** (`MachinesPage`, `/machines`, enlace en la barra superior).
+  - `h1` y una frase en llano: «Una machine encadena transforms y filtros y los ejecuta por ti, paso a paso».
+  - Tabla (`TableWrap cards` por debajo de 640 px) con nombre (y el id en mono, `--ink-2`), origen (chip «De
+    paquete: core» o «Propia»), tipo de entrada con su icono, nº de pasos, chips de requisitos y disponibilidad.
+  - Chips de requisitos, los mismos que en la administración de transforms: «Clave» (`Lock`), «Deja rastro»
+    (`Footprints` en `--warn`), «Datos personales» (`ShieldAlert` en `--warn`), y además «Trigger» (`Zap`) y
+    «Programable» (`CalendarClock`).
+  - Una machine no disponible lleva `TriangleAlert` en `--err` con «No disponible: falta <transform>».
+  - Acciones: «Nueva machine» (primario, `Plus`) en la cabecera; por fila «Editar» (solo las propias), «Duplicar» y
+    «Borrar» (texto `--err`, diálogo que nombra la machine).
+- **Editor** (`MachineEditor`, página `/machines/:ref`).
+  - A la izquierda, el YAML con CodeMirror 6 en mono de 13 px, números de línea y los colores de `--ink`, `--ink-2`,
+    `--accent` y `--info` para claves, valores y comentarios. Cargado bajo demanda; mientras llega, un esqueleto con
+    la altura del editor.
+  - A la derecha (debajo en móvil), «Problemas»: una lista `role="list"` con «Línea L, columna C: mensaje», que al
+    activarla lleva el cursor a esa posición. Encima, un `role="status"` con «Validando…», «Sin problemas» (`--ok`,
+    `CheckCircle2`) o «N problemas» (`--err`, `TriangleAlert`).
+  - Cada error se subraya en su línea (`--err`) con un marcador en el margen que tiene nombre accesible.
+  - Las de paquete se abren de solo lectura, con «Duplicar para editar».
+  - «Guardar» (primario) se deshabilita con problemas; un 409 de versión muestra un `Alert` con «Otra persona la ha
+    cambiado: recarga para ver su versión».
+  - Teclado: Tab sale del editor (sin `indentWithTab`); `Ctrl+]` y `Ctrl+[` sangran; la ayuda del editor lo dice.
+    Salir con cambios pide confirmación en línea, como el editor TRX.
+- **Menú contextual** (`MachineMenuSection` dentro de `TransformMenu`). Sección «Machines» encima de los sets, con las
+  machines cuya entrada acepta la selección. Mismos chips que en la página. Elegir una abre el diálogo de lanzar. No
+  aparece en modo lectura.
+- **Lanzar** (`LaunchMachineDialog`, ancho).
+  - Arriba, nombre, descripción y «Se ejecutará sobre N entidades».
+  - Lista numerada de pasos, cada uno con su número en el color de paso, el nombre en llano (el del transform o
+    «Filtrar…», «Seleccionar…», «Preguntar…») y sus chips.
+  - Los disclaimers pendientes, con su texto, y la casilla «Acepto los avisos de las fuentes».
+  - La casilla «Confirmo ahora los pasos que gastan cuota o tratan datos personales; no volverá a preguntar»,
+    **desmarcada por defecto**, con la lista de esos pasos enlazada con `aria-describedby`.
+  - Botones «Cancelar» y «Lanzar machine» (primario).
+  - 409 `machine_run_active`: `Alert` con enlace a la ejecución activa.
+- **Panel de ejecución** (`MachineRunPanel`). Comparte el panel inferior con «Salida» mediante `Tabs` («Salida» y
+  «Machine»), 256 px, `section` con `h2`.
+  - Cabecera: nombre de la machine, estado (icono y texto), «Paso n de m», tiempo transcurrido y las acciones.
+  - Acciones según el estado: «Pausar» (`Pause`), «Reanudar» (`Play`) y «Cancelar machine» (`Square`, texto
+    `--err`, con confirmación en línea).
+  - Una fila por paso: número en un círculo con su color de paso, nombre, estado, «N entradas → M resultados» y, en
+    los `run`, «N de caché» y «N con error» como en «Salida».
+  - Tras un `delete_unselected`, la fila ofrece «Deshacer el borrado (N entidades)».
+  - Un `aria-live="polite"` anuncia solo los cambios de estado de la ejecución, nunca cada resultado.
+- **Estados de la ejecución** (icono + texto, nunca solo color): En cola (`Clock`, `--ink-2`), En curso
+  (`Loader2` con giro, sin él con movimiento reducido, `--accent`), En pausa (`Pause`, `--ink-2`), Esperando tu
+  respuesta (`MessageCircleQuestion`, `--warn`), Esperando hueco en la cola (`Hourglass`, `--ink-2`, con «Tienes
+  muchos transforms en cola; seguirá sola»), Terminada (`CheckCircle2`, `--ok`), Con error (`XCircle`, `--err`,
+  con el motivo en llano) y Cancelada (`Ban`, `--ink-2`).
+- **Estados de un paso:** Pendiente (`Circle`, `--ink-2`), En curso (como arriba), Hecho (`Check`, `--ok`), Sin
+  entradas aplicables (`MinusCircle`, `--ink-2`), Con error (`XCircle`, `--err`), Saltado por cancelación (`Ban`,
+  `--ink-2`) y Esperando respuesta (`MessageCircleQuestion`, `--warn`).
+- **Pregunta** (`MachinePromptDialog`).
+  - Se abre sola para quien lanzó la ejecución si tiene el grafo abierto. Para los demás, la fila del paso muestra
+    «Responder» y llega un aviso a la campana.
+  - Título «La machine espera tu respuesta». Debajo, el texto de la pregunta (o, si es implícita, «El siguiente paso
+    gasta cuota de tu clave de <fuente>» o «…trata datos personales»), el paso siguiente con sus chips y el plazo
+    («Se cancelará a las 15:40 si nadie responde»).
+  - Botones «Detener la machine» (secundario, texto `--err`) y «Continuar» (primario). Escape cierra sin responder
+    (la pregunta sigue pendiente). El foco empieza en «Continuar».
+  - Una respuesta de otra persona cierra el diálogo con un `Alert` «Ya respondió <usuario>».
+- **Triggers del grafo** (`TriggersPanel`). Un botón nuevo «Automatización» (`Workflow`) en la barra del grafo abre
+  un panel derecho de 360 px con `Tabs` «Triggers» y «Programación»; en modo lectura se ve, pero sin controles.
+  - Lista de las machines con triggers, cada una con su `Switch` («Activo» o «Inactivo» en texto) y la condición en
+    llano, más la expresión en mono.
+  - Activar uno que gasta cuota o trata datos personales pide la confirmación en línea.
+  - Con el interruptor global apagado, `Alert` en `--warn`: «Un administrador ha pausado los triggers».
+  - El aviso de tope alcanzado sale en la campana.
+- **Programación** (`SchedulesPanel` y `CronField`).
+  - Alta con la machine, las entradas (la selección actual), el cron, la zona horaria (por defecto la del navegador),
+    el webhook (si hay alguno) y la confirmación.
+  - `CronField`: campo en mono con ayuda en llano («Cada lunes a las 07:00») y las 3 próximas ejecuciones en la zona
+    elegida. Un cron no válido muestra el motivo debajo, con borde `--err`. Hay atajos: «Cada día», «Cada lunes» y
+    «Cada hora».
+  - Lista con próxima y última ejecución, el diff de la última («3 nuevas, 1 desaparecida») y «Pausar» o «Borrar».
+- **Campana** (`NotificationsBell`, en `TopBar`).
+  - Icono `Bell` con un contador de no leídos (punto `--accent` con número; nombre accesible «Avisos: N sin leer»).
+  - Abre un popover de 360 px con la lista (icono por tipo, texto, fecha relativa y enlace al grafo o la ejecución),
+    «Marcar todo como leído» y un estado vacío «No tienes avisos».
+  - Sin sonido ni animación más allá del cambio de número.
+- **Administración › Automatización** (`AutomationPage`, `/admin/automation`, solo `admin`), con `Tabs`:
+  - «Límites»: interruptor global de triggers, interruptor de programaciones y tope por grafo y hora.
+  - «Webhooks»: tabla y diálogo de alta, como los servidores remotos de §16. El secreto sale una sola vez, en un
+    campo de solo lectura en mono, con «Copiar» y «No se volverá a mostrar». Además, «Probar» y «Rotar secreto»
+    (con confirmación) y el estado de la última entrega.
+
+### 17.3 Textos
+
+- Claves `machines.*`, `notifications.*` y `automation.*` en `es.json` y `en.json`.
+- «Machine» se mantiene en los dos idiomas: es el término del producto, como «transform».
+- Los errores dicen qué hacer: «La machine se ha parado porque la revisión del caso venció el 12/12. Actualiza la base
+  jurídica para seguir».
+- No salen en la interfaz «cron» sin explicar, «HMAC», «SSRF», `custom.<uuid>` ni `step_seq`.
+
+### 17.4 Componentes nuevos
+
+`MachinesPage`, `MachineEditor`, `MachineMenuSection`, `LaunchMachineDialog`, `MachineRunPanel`,
+`MachinePromptDialog`, `TriggersPanel`, `SchedulesPanel`, `CronField`, `NotificationsBell`, `AutomationPage` y
+`WebhooksPanel`. Tokens nuevos: `--step-1` a `--step-6`.

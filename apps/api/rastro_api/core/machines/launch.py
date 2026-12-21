@@ -11,13 +11,13 @@ import uuid
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import func, select, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from rastro_api.core.audit.log import record
 from rastro_api.core.catalog.service import CatalogService
-from rastro_api.core.machines import scope
+from rastro_api.core.machines import caps, scope
 from rastro_api.core.machines.perms import author_problem
 from rastro_api.core.machines.registry import MachineRegistry
 from rastro_api.core.machines.state import ACTIVE, MAX_DURATION
@@ -54,6 +54,22 @@ async def active_run(db: AsyncSession, graph_id: uuid.UUID, user_id: uuid.UUID) 
         )
     )
     return found
+
+
+async def _check_user_cap(db: AsyncSession, user_id: uuid.UUID) -> None:
+    """Tope de ejecuciones activas por usuario. El cerrojo del usuario dura hasta el `commit`:
+    dos lanzamientos a la vez no se cuelan los dos por el último hueco."""
+    await db.execute(
+        text("SELECT pg_advisory_xact_lock(hashtextextended(:k, 0))"),
+        {"k": f"machine_runs:{user_id}"},
+    )
+    active = await db.scalar(
+        select(func.count())
+        .select_from(MachineRun)
+        .where(MachineRun.created_by == user_id, MachineRun.status.in_(ACTIVE))
+    )
+    if (active or 0) >= caps.MAX_ACTIVE_RUNS_PER_USER:
+        raise LaunchRejected(429, "machine_runs_limit", limit=caps.MAX_ACTIVE_RUNS_PER_USER)
 
 
 async def _inputs(
@@ -118,6 +134,7 @@ async def launch(
         raise LaunchRejected(409, "machine_unavailable", unavailable=chk.unavailable(defn))
     if (other := await active_run(db, graph.id, user.id)) is not None:
         raise LaunchRejected(409, "machine_run_active", run_id=str(other))
+    await _check_user_cap(db, user.id)
     ids = await _inputs(db, catalog, graph, defn.inputs, entity_ids)
     pending = [d for d in disclaimers(defn, current, await accepted_disclaimers(db, user))
                if not d["accepted"]]  # fmt: skip

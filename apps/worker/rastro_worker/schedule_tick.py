@@ -14,7 +14,7 @@ from collections.abc import Callable
 from datetime import UTC, datetime
 from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from rastro_api.core.catalog.generation import CatalogChanged
@@ -30,6 +30,10 @@ from rastro_api.logging_setup import log
 from rastro_api.settings import get_settings
 
 BATCH = 100
+# Reparto entre dueños (S5c): de cada dueño entran como mucho 10 vencidas por barrido y las que
+# reintentan (`retry_until`) van detrás de las nuevas del mismo dueño; los dueños se alternan
+# por turno. Decidido por Claude; revisable.
+PER_OWNER = 10
 
 
 def clock(ctx: dict[str, Any]) -> datetime:
@@ -92,20 +96,33 @@ async def _close_one(ctx: dict[str, Any], rid: uuid.UUID, now: datetime) -> None
     await notify.enqueue(ctx["redis"], out)
 
 
+async def due_ids(db: AsyncSession, now: datetime) -> list[uuid.UUID]:
+    """Vencidas de este barrido, repartidas por turnos entre dueños: la 1.ª de cada uno, luego
+    la 2.ª... (dentro de cada dueño, las nuevas antes que las que reintentan, y por antigüedad)."""
+    turn = (
+        func.row_number()
+        .over(
+            partition_by=MachineSchedule.created_by,
+            order_by=(MachineSchedule.retry_until.is_not(None), MachineSchedule.next_run_at),
+        )
+        .label("turn")
+    )
+    due = (
+        select(MachineSchedule.id.label("id"), MachineSchedule.next_run_at.label("at"), turn)
+        .where(MachineSchedule.enabled, MachineSchedule.next_run_at <= now)
+        .subquery()
+    )
+    rows = await db.scalars(
+        select(due.c.id).where(due.c.turn <= PER_OWNER).order_by(due.c.turn, due.c.at).limit(BATCH)
+    )
+    return list(rows.all())
+
+
 async def fire_due(ctx: dict[str, Any], now: datetime) -> int:
     async with AsyncSession(get_engine()) as db:
         if not await schedules_enabled(db):
             return 0
-        ids = list(
-            (
-                await db.scalars(
-                    select(MachineSchedule.id)
-                    .where(MachineSchedule.enabled, MachineSchedule.next_run_at <= now)
-                    .order_by(MachineSchedule.next_run_at)
-                    .limit(BATCH)
-                )
-            ).all()
-        )
+        ids = await due_ids(db, now)
     for sid in ids:
         await _fire_one(ctx, sid, now)
     return len(ids)

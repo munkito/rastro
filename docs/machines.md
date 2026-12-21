@@ -317,7 +317,8 @@ schedule: '0 7 * * 1'                      # propuesta
 | Duración total, esperas y preguntas incluidas | 24 h | Error `deadline` |
 | `wait` | ≤ 300 s cada uno, ≤ 30 min en total | No valida |
 | Respuesta a `prompt_user` | 1 h por defecto, máx. 24 h | Se cancela (`prompt_timeout`) |
-| Ejecuciones activas | 1 por grafo y usuario | 409 `machine_run_active` |
+| Ejecuciones activas | 1 por grafo y usuario; 5 en total por usuario (Decidido por Claude; revisable.) | 409 `machine_run_active`; 429 `machine_runs_limit` |
+| Triggers activados | 50 por usuario y 20 por grafo (Decidido por Claude; revisable.) | 429 `trigger_limit` al activar |
 
 ### Ejemplo completo anotado: «Huella de dominio»
 
@@ -551,6 +552,7 @@ Un trigger lanza un transform **solo**, cuando aparecen entidades **nuevas** en 
 | **Profundidad** | Lo que crea una persona, una importación o un transform lanzado a mano tiene profundidad 0. Lo que crea la ejecución de un trigger tiene la de su entrada + 1. **Solo se dispara con profundidad < 3.** Un ciclo A → B → A se corta |
 | **Sin auto-disparo** | Un trigger no se dispara sobre lo que crearon ejecuciones de **su misma machine** (la granularidad es la machine: tampoco sobre lo de otros triggers de ella) |
 | **Tope por grafo y hora** | 200 entradas por hora de reloj UTC y grafo (`RASTRO_TRIGGER_MAX_PER_HOUR`, o el valor de Administración). Lo que no cabe se salta, con un aviso `trigger_throttled` **una vez por hora y grafo** |
+| **Trabajo por barrido** | Cada barrido revisa como mucho 200 triggers activos, en orden estable y con un cursor que retoma donde se quedó; con los topes de activación por usuario y grafo nadie acapara los barridos. Decidido por Claude; revisable. |
 | **Interruptor global** | `RASTRO_MACHINE_TRIGGERS=off` o el interruptor del `admin` apagan todos los triggers, sin reiniciar |
 
 ### Interruptor global apagado y reencendido
@@ -857,6 +859,8 @@ La tabla de webhooks (nombre, activo, última entrega) con «Probar», «Rotar s
 | `not_found` | 404 | El grafo, la machine o la ejecución no existe, o no tienes acceso | Recargar; comprobar que la machine no se borró |
 | `machine_unavailable` | 409 | Algún transform de la machine está deshabilitado o ya no existe | Pedir al `admin` que habilite el transform; la lista «falta <transform>» dice cuál |
 | `machine_run_active` | 409 | Ya tienes una ejecución activa en ese grafo (`run_id` la nombra) | Termina o cancela la activa |
+| `machine_runs_limit` | 429 | Ya tienes 5 ejecuciones activas en total (`limit`) | Espera a que acaben o cancela alguna. Una programación que choca con este tope reintenta durante 1 h y luego se salta |
+| `trigger_limit` | 429 | Ya tienes 50 triggers activados, o el grafo tiene 20 (`scope`, `limit`) | Desactiva alguno |
 | `invalid_entity_id` | 422 | Algún id de entrada no es válido | Reseleccionar |
 | `invalid_entity_count` | 422 | 0 entidades o más de 1.000 | Elegir entre 1 y 1.000 |
 | `entity_not_found` | 422 | Una entidad ya no está en el grafo | Recargar y volver a elegir |

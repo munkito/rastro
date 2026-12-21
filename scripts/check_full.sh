@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
-# Comprobación completa, obligatoria antes de cerrar cada fase (la CI de cada push es la ligera).
+# Comprobación completa, obligatoria antes de cerrar cada fase. Antes de cada push, scripts/check_push.sh
+# (lo que hacía la CI de GitHub, desactivada).
 #
 #   1. Calidad y pruebas unitarias: ruff, mypy, import-linter, tamaño de ficheros, contratos, pytest.
 #   2. Web: lint, tipos, vitest, pruebas de tiempo (de una en una) y build.
 #   3. Adversariales: API + worker + DoH de pruebas en este equipo, contra la BD y Redis de prueba
-#      (:55432 y :56379, ver CLAUDE.md), igual que .github/workflows/full.yml.
+#      (:55432 y :56379, ver CLAUDE.md), igual que hacía .github/workflows/full.yml.
 #   4. E2E de Playwright contra la pila Docker en marcha (https://localhost), con el admin de .env.
-#   5. Banco de fps (F3b-B6): 50.000 y 100.000 entidades a 30 fps o más en el peor tramo del recorrido. Necesita GPU,
-#      por eso no corre en GitHub. La primera vez crea los grafos (unos minutos).
+#   5. Banco de fps (F3b-B6): 50.000 y 100.000 entidades a 30 fps o más en el peor tramo del recorrido. Necesita GPU. La primera vez crea los grafos (unos minutos).
 #
 # Uso: scripts/check_full.sh          (todo)
 #      SKIP_E2E=1 scripts/check_full.sh   (sin E2E ni banco)
@@ -22,6 +22,9 @@ uv run ruff check . && uv run ruff format --check .
 uv run mypy apps/api/rastro_api apps/worker/rastro_worker packages/sdk-python/rastro_sdk scripts
 uv run lint-imports
 uv run python scripts/check_file_size.py
+# secretos en todo el historial (antes lo hacía la CI de GitHub)
+docker run --rm -v "$PWD:/repo:ro" zricethezav/gitleaks:latest git /repo \
+  --config /repo/.gitleaks.toml --redact --no-banner
 uv run rastro-sdk verify plugins/core
 uv run python packages/schema/gen_ts.py --check
 uv run pytest -q packages plugins

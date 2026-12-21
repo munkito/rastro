@@ -1,0 +1,49 @@
+#!/usr/bin/env bash
+# Comprobación antes de cada push: lo mismo que hacía la CI de GitHub (`.github/workflows/ci.yml`),
+# desactivada. Mismos comandos, desde
+# las mismas carpetas y con el mismo entorno: sin `.env` ni variables locales (solo PATH y HOME, más
+# las dos de la CI), para que no pase aquí lo que fallaría allí.
+#
+#   1. Repositorio: tamaño de ficheros, secretos (gitleaks sobre lo que se va a subir) y
+#      `docker compose config`.
+#   2. Python: lint, tipos, contratos, verificador de paquetes, tipos TS del catálogo, tests sin BD,
+#      migraciones (subir, bajar, subir y comprobar) y la suite completa en una sola sesión de pytest.
+#   3. Web: lint, tipos, vitest, pruebas de tiempo y build.
+#
+# Necesita la BD y el Redis de prueba en marcha (:55432 y :56379, ver CLAUDE.md) y Docker (gitleaks).
+# Uso: scripts/check_push.sh            (contra origin/main)
+#      BASE=<ref> scripts/check_push.sh (secretos desde otra referencia)
+# Variables opcionales: TEST_DATABASE_URL y TEST_REDIS_URL (por defecto, las de la CI).
+set -euo pipefail
+cd "$(dirname "$0")/.."
+step() { printf '\n== %s ==\n' "$*"; }
+
+DB_URL="${TEST_DATABASE_URL:-postgresql+asyncpg://rastro:test@localhost:55432/rastro}"
+REDIS="${TEST_REDIS_URL:-redis://localhost:56379/1}"
+BASE="${BASE:-origin/main}"
+# el entorno de la CI: nada heredado salvo lo imprescindible
+ci() { env -i PATH="$PATH" HOME="$HOME" TEST_DATABASE_URL="$DB_URL" TEST_REDIS_URL="$REDIS" "$@"; }
+
+step "1. Repositorio"
+ci python3 scripts/check_file_size.py
+docker run --rm -v "$PWD:/repo:ro" zricethezav/gitleaks:latest git /repo \
+  --config /repo/.gitleaks.toml --redact --no-banner --log-opts="$BASE..HEAD"
+ci env POSTGRES_PASSWORD=x RASTRO_MASTER_KEY=x REDIS_PASSWORD=x docker compose config -q
+
+step "2. Python"
+ci uv sync --all-packages --frozen
+ci uv run ruff check . && ci uv run ruff format --check .
+ci uv run mypy apps/api/rastro_api apps/worker/rastro_worker packages/sdk-python/rastro_sdk scripts
+ci uv run lint-imports
+ci uv run rastro-sdk verify plugins/core
+ci uv run python packages/schema/gen_ts.py --check
+ci uv run pytest -q packages plugins
+(cd apps/api && ci env DATABASE_URL="$DB_URL" sh -c \
+  'uv run alembic upgrade head && uv run alembic downgrade base && uv run alembic upgrade head && uv run alembic check')
+ci uv run pytest -q
+
+step "3. Web"
+(cd apps/web && ci npm ci && ci npm run lint && ci npm run typecheck && ci npm run test \
+  && ci npm run test:perf && ci npm run build)
+
+printf '\nTodo en verde: se puede subir.\n'

@@ -2,6 +2,20 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 
+## [Proceso] — 21/12/2026: sin CI de GitHub
+
+- los workflows de GitHub Actions `ci.yml` y `full.yml` quedan
+  desactivados y ya no se consultan; los ficheros siguen en el repo como referencia.
+- Nuevo `scripts/check_push.sh`, obligatorio antes de cada push: los mismos comandos que `ci.yml`, desde las mismas
+  carpetas y en un entorno limpio (sin `.env` ni variables locales), más gitleaks sobre lo que se va a subir.
+  `scripts/check_full.sh` pasa gitleaks sobre todo el historial.
+- Los dos fallos que tenía la CI al desactivarla están corregidos:
+  - `test_stub_data.py` importaba de `conftest` (choque en una sola sesión de pytest); ahora una prueba impide que
+    ningún test vuelva a importar de `conftest`;
+  - las pruebas de tiempo de las expresiones (fuzz y regex) usaban umbrales absolutos (10 y 100 ms) que fallaban en
+    un runner o con la máquina cargada; ahora miden contra una referencia de la misma ejecución, con la mejor de
+    varias medidas. Lo que protege de verdad contra la explosión sigue siendo el tope de coste y RE2.
+
 ## [Seguridad] — 20/12/2026: escaneo de código de F6 y correcciones
 
 - Se escanearon las carpetas que toca F6 (claude-security, `--mode scan`, esfuerzo medio, `--scope`). El informe es

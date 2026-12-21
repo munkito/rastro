@@ -343,25 +343,36 @@ Concreción de E4 (decidido por Claude; revisable):
 
 Un cursor más de 24 h atrasado salta a lo más reciente, con aviso.
 
-**Programación** (`schedule_tick`):
-1. toma las filas de `machine_schedules` con `enabled` y `next_run_at <= now()`, con `FOR UPDATE SKIP LOCKED`;
-2. comprueba el autor, la base jurídica y las entradas;
-3. lanza como en «Lanzar», con origen `schedule` y la confirmación guardada;
-4. calcula el siguiente `next_run_at` con el cron y la zona horaria.
+**Programación** (`schedule_tick`, E6; lógica en `core/machines/{schedule,schedule_fire,diff}.py`). Reloj
+inyectable (`ctx["clock"]`); todo en UTC.
+1. Cierra las ejecuciones programadas terminadas (`done`, `diff IS NULL`), cada una con su fila bloqueada:
+   - lo producido es S (también lo fundido con una entidad que ya estaba) que sigue en el grafo, menos las entradas;
+   - diff contra la última `done` de la misma programación; es línea base (sin marcas) si no hay ninguna o si
+     cambiaron la machine o las entradas (`inputs_sha`);
+   - marca `watch_status` (`new`/`gone`) y `watch_seen_at` con `update_entity` de autor `machine:<ref>` sobre las
+     propiedades actuales (una entidad que no admite la marca se salta); nunca borra;
+   - guarda `{new, gone, produced, baseline, inputs_sha}` en `machine_runs.diff` y, si hubo cambios, avisa por los
+     canales de la programación (`schedule_diff`).
+2. Con las programaciones encendidas (variable y `machine_settings`), toma las vencidas (`enabled`,
+   `next_run_at <= ahora`, como mucho 100, `FOR UPDATE SKIP LOCKED`, una transacción cada una):
+   - se detiene con aviso (`enabled = false`, `stopped_reason`) si la base jurídica venció (con la fecha del reloj),
+     el autor perdió la escritura, o `launch` rechaza por machine ausente (`machine_missing`), no disponible,
+     entradas (`input_missing`) o un disclaimer nuevo (`disclaimer_required`);
+   - lanza como en «Lanzar», con origen `schedule`, la confirmación guardada y `cache_not_before` = final de la
+     ejecución anterior de la programación;
+   - si el autor ya tiene otra activa en el grafo (programada o manual), pone `retry_until = ahora + 1 h` y
+     reintenta en cada barrido; pasado el plazo la salta (`schedule_skipped`, auditado `schedule.skipped`);
+   - calcula el siguiente `next_run_at` con el cron y la zona después de ahora: las ejecuciones perdidas (worker
+     parado, interruptor apagado) se juntan en una.
 
-Si choca con otra ejecución activa, reintenta durante 1 h y después la salta con aviso. Al terminar una ejecución
-programada `done`:
-- calcula el diff contra la última `done` de la misma programación;
-- marca `watch_status` y `watch_seen_at` con un `update_entity` de autor `machine:<ref>`;
-- guarda los recuentos en `machine_runs.diff`;
-- avisa por los canales de la programación.
-
-**Avisos** (`core/machines/notify.py`). Interfaz de canales: `in_app` (fila en `notifications`) y `webhook` (job de
-arq `deliver_webhook`):
-- envía con `SafeClient` y `allow = RASTRO_EGRESS_ALLOW`;
-- 10 s por intento, 3 reintentos (30 s, 2 min y 10 min);
-- cuerpo `{event, schedule_id, machine_run_id, graph_id, machine_ref, counts: {new, gone, produced}, links: {run,
-  graph}, at}`, firmado con HMAC-SHA256.
+**Avisos** (`core/machines/notify.py`). Interfaz de canales: `in_app` (fila en `notifications`, para el autor de
+la programación) y `webhook` (job de arq `deliver_webhook`, `rastro_worker/webhook_job.py`, encolado tras confirmar):
+- envía con `SafeClient` y `allow = RASTRO_EGRESS_ALLOW`, sin seguir redirecciones y sin reintentos propios;
+- 10 s por intento, 3 reintentos (30 s, 2 min y 10 min), cada uno un job aplazado con id `wh:<entrega>:<intento>`;
+- cuerpo `{event, schedule_id, machine_run_id, graph_id, machine_ref, counts: {new, gone, produced}, reason,
+  links: {run, graph}, at}` (JSON compacto, claves ordenadas), firmado con HMAC-SHA256 (clave: el secreto en
+  UTF-8) sobre `"<timestamp>.<cuerpo>"`;
+- la última entrega queda en la fila (`last_status`, `last_error` corto sin la URL, `last_at`); no se audita.
 
 El correo queda pendiente, como un canal más en un plugin posterior.
 

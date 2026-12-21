@@ -85,7 +85,9 @@ async def test_solo_admin_y_lista_de_eleccion(admin: Client, make_user: MakeClie
     for path in (f"{BASE}/{w['id']}/rotate", f"{BASE}/{w['id']}/test"):
         assert (await ana.post(path)).status_code == 403
     assert (await ana.delete(f"{BASE}/{w['id']}")).status_code == 403
-    assert (await ana.get("/api/webhooks")).json() == [{"id": w["id"], "name": "SOC"}]
+    assert (await ana.get("/api/webhooks")).json() == [
+        {"id": w["id"], "name": "SOC", "enabled": True}
+    ]
 
 
 @pytest.mark.parametrize("host", ["169.254.169.254", "10.0.0.5"])

@@ -2,8 +2,8 @@
 
 El secreto lo genera el servidor y solo sale en la respuesta de crear o rotar: nunca en las
 demás respuestas, la auditoría ni los registros. La auditoría guarda el host, no la URL entera
-(puede llevar un token en la consulta). Cualquier usuario puede listar los activos (id y nombre)
-para elegir uno en una programación (`GET /api/webhooks`).
+(puede llevar un token en la consulta). Cualquier usuario puede listarlos (id, nombre y si está
+activo) para elegir uno en una programación (`GET /api/webhooks`).
 """
 
 import uuid
@@ -110,13 +110,10 @@ def _name_taken() -> JSONResponse:
 
 
 @router.get("/api/webhooks")
-async def choices(user: CurrentUser, db: DB) -> list[dict[str, str]]:
-    rows = await db.scalars(
-        select(NotificationWebhook)
-        .where(NotificationWebhook.enabled)
-        .order_by(NotificationWebhook.name)
-    )
-    return [{"id": str(w.id), "name": w.name} for w in rows.all()]
+async def choices(user: CurrentUser, db: DB) -> list[dict[str, Any]]:
+    """Para elegir uno en una programación: sin URL ni secreto."""
+    rows = await db.scalars(select(NotificationWebhook).order_by(NotificationWebhook.name))
+    return [{"id": str(w.id), "name": w.name, "enabled": w.enabled} for w in rows.all()]
 
 
 @router.get(BASE)

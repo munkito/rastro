@@ -34,7 +34,8 @@ export function Dialog({ open, title, onClose, children, wide = false, initialFo
     const prevOverflow = document.body.style.overflow
     app?.setAttribute('inert', '')
     document.body.style.overflow = 'hidden'
-    ;(focusRef.current?.current ?? root?.querySelector<HTMLElement>(FOCUSABLE))?.focus()
+    // Si no hay nada enfocable (cuerpo en «cargando»), el foco va al propio diálogo (`tabIndex={-1}`).
+    ;(focusRef.current?.current ?? root?.querySelector<HTMLElement>(FOCUSABLE) ?? root)?.focus()
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         onCloseRef.current()
@@ -44,7 +45,16 @@ export function Dialog({ open, title, onClose, children, wide = false, initialFo
       const items = Array.from(root.querySelectorAll<HTMLElement>(FOCUSABLE)).filter((el) => !el.hasAttribute('disabled'))
       const first = items[0]
       const last = items[items.length - 1]
-      if (!first || !last) return
+      if (!first || !last) {
+        e.preventDefault()
+        root.focus()
+        return
+      }
+      if (document.activeElement === root) {
+        e.preventDefault()
+        ;(e.shiftKey ? last : first).focus()
+        return
+      }
       if (e.shiftKey && document.activeElement === first) {
         e.preventDefault()
         last.focus()
@@ -70,8 +80,9 @@ export function Dialog({ open, title, onClose, children, wide = false, initialFo
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
+        tabIndex={-1}
         className={cn(
-          'max-h-full w-full overflow-y-auto rounded-lg border border-line bg-panel shadow-float',
+          'max-h-full w-full overflow-y-auto outline-none rounded-lg border border-line bg-panel shadow-float',
           wide ? 'max-w-3xl p-s4 sm:p-s6' : 'max-w-md p-s6',
         )}
       >

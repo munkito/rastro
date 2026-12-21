@@ -43,7 +43,7 @@ export function Button({
       )}
       {...rest}
     >
-      {loading && <Loader2 size={16} strokeWidth={1.75} className="animate-spin" aria-hidden />}
+      {loading && <Loader2 size={16} strokeWidth={1.75} className="motion-safe:animate-spin" aria-hidden />}
       {children}
     </button>
   )

@@ -18,7 +18,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from rastro_api.core.audit.log import record
 from rastro_api.core.auth.deps import DB, CurrentUser
 from rastro_api.core.cases.access import ensure_can_write, load_case, load_graph, parse_id
-from rastro_api.core.machines import fingerprint
+from rastro_api.core.machines import caps, fingerprint
 from rastro_api.core.machines.launch import LaunchRejected
 from rastro_api.core.machines.schedule import (
     MAX_PER_GRAPH,
@@ -43,6 +43,7 @@ Cron = Annotated[str, Field(min_length=1, max_length=100)]
 Tz = Annotated[str, Field(min_length=1, max_length=64)]
 Ids = Annotated[list[str], Field(max_length=10_000)]
 WebhookId = Annotated[str, Field(max_length=64)]
+Sha = Annotated[str, Field(min_length=1, max_length=64)]
 
 
 class ScheduleIn(BaseModel):
@@ -55,6 +56,7 @@ class ScheduleIn(BaseModel):
     confirm: bool = False
     webhook_id: WebhookId | None = None
     disclaimers_accepted: bool = False
+    definition_sha256: Sha | None = None  # la versión que se revisó (detalle de la machine)
 
 
 class SchedulePatch(BaseModel):
@@ -67,6 +69,7 @@ class SchedulePatch(BaseModel):
     confirm: bool = False
     webhook_id: WebhookId | None = None
     disclaimers_accepted: bool = False
+    definition_sha256: Sha | None = None
 
 
 def _now() -> datetime:
@@ -98,12 +101,13 @@ async def _check(
     request: Request, db: AsyncSession, *, graph: Graph, case: Case, author: User,
     requester: User, machine_ref: str, cron: str, tz: str, entity_ids: list[str],
     webhook_id: str | None, enabled: bool, confirm: bool, disclaimers_accepted: bool,
-    keep: list[uuid.UUID] | None = None,
+    keep: list[uuid.UUID] | None = None, definition_sha256: str | None = None,
 ) -> tuple[list[uuid.UUID], uuid.UUID | None, datetime | None]:  # fmt: skip
     """Comprueba en el orden del contrato. Devuelve entradas, webhook y próxima ejecución.
 
     `keep`: desactivar sin cambiar la machine ni las entradas no las vuelve a comprobar (así se
-    puede apagar una programación cuya machine ya no existe)."""
+    puede apagar una programación cuya machine ya no existe).
+    `definition_sha256`: la huella revisada; si ya no es la actual, `409 machine_changed`."""
     st = request.app.state
     if enabled and not legal_basis_ok(case):
         raise LaunchRejected(403, "legal_basis_required")
@@ -116,6 +120,8 @@ async def _check(
         ids = list(keep or [])
     else:
         assert entry.defn is not None
+        if definition_sha256 is not None and definition_sha256 != (sha := fingerprint.of(entry)):
+            raise LaunchRejected(409, "machine_changed", definition_sha256=sha)
         ids = await input_ids(db, st.catalog, graph, entry.defn.inputs, entity_ids)
     wid = await _webhook(db, webhook_id)
     if enabled and entry is not None:
@@ -124,6 +130,22 @@ async def _check(
             disclaimers_accepted=disclaimers_accepted,
         )  # fmt: skip
     return ids, wid, next_fire(spec, _now(), tz) if enabled else None
+
+
+async def _check_user_cap(db: AsyncSession, user: User) -> None:
+    """Programaciones activas por usuario (429 `schedule_limit`), sumando todos sus grafos. El
+    cerrojo del usuario dura hasta el `commit`, así que altas simultáneas no lo rebasan."""
+    await db.execute(
+        text("SELECT pg_advisory_xact_lock(hashtextextended(:k, 0))"),
+        {"k": f"machine_schedule_cap:{user.id}"},
+    )
+    mine = await db.scalar(
+        select(func.count())
+        .select_from(MachineSchedule)
+        .where(MachineSchedule.enabled.is_(True), MachineSchedule.created_by == user.id)
+    )
+    if int(mine or 0) >= caps.MAX_SCHEDULES_PER_USER:
+        raise LaunchRejected(429, "schedule_limit", limit=caps.MAX_SCHEDULES_PER_USER)
 
 
 def _rejected(exc: LaunchRejected) -> JSONResponse:
@@ -163,7 +185,10 @@ async def create_schedule(
             machine_ref=body.machine_ref, cron=body.cron, tz=body.tz, entity_ids=body.entity_ids,
             webhook_id=body.webhook_id, enabled=body.enabled, confirm=body.confirm,
             disclaimers_accepted=body.disclaimers_accepted,
+            definition_sha256=body.definition_sha256,
         )  # fmt: skip
+        if body.enabled:
+            await _check_user_cap(db, user)
     except LaunchRejected as exc:
         return _rejected(exc)
     # altas simultáneas en un grafo: se serializan para que el recuento del tope sea exacto
@@ -244,7 +269,10 @@ async def update_schedule(
             enabled=enabled, confirm=body.confirm or not reconfirm,
             disclaimers_accepted=body.disclaimers_accepted,
             keep=None if {"machine_ref", "entity_ids"} & sent else list(s.input_entity_ids),
+            definition_sha256=body.definition_sha256,
         )  # fmt: skip
+        if enabled and not s.enabled:  # reactivar cuenta como alta
+            await _check_user_cap(db, author)
     except LaunchRejected as exc:
         return _rejected(exc)
     changed = sorted(k for k in sent if k not in ("confirm", "disclaimers_accepted"))

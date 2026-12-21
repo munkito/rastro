@@ -6,7 +6,8 @@ cabría: termina en `max_jobs` en vez de esperar para siempre. Decidido por Clau
 
 Reparto entre usuarios (S5c; Decidido por Claude;
 revisable): 5 ejecuciones activas a la vez por usuario (429 `machine_runs_limit`), 50
-activaciones de triggers por usuario y 20 por grafo (429 `trigger_limit`).
+activaciones de triggers por usuario y 20 por grafo (429 `trigger_limit`) y 50
+programaciones activas por usuario (429 `schedule_limit`).
 """
 
 import uuid
@@ -20,6 +21,7 @@ from rastro_api.core.transforms.runs import MAX_PENDING_JOBS_PER_USER, pending_j
 MAX_ACTIVE_RUNS_PER_USER = 5
 MAX_TRIGGERS_PER_USER = 50
 MAX_TRIGGERS_PER_GRAPH = 20
+MAX_SCHEDULES_PER_USER = 50
 
 
 class Fit(Enum):

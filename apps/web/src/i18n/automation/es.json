@@ -37,7 +37,9 @@
     "invalid_url": "Escribe una dirección http o https, sin usuario ni contraseña.",
     "validation": "Revisa los datos: alguno no es válido.",
     "cron_invalid": "El horario no es válido. Corrige cuándo debe ejecutarse.",
-    "machine_readonly": "Las machines de paquete son de solo lectura. Duplícala para tener una copia que puedas editar."
+    "machine_readonly": "Las machines de paquete son de solo lectura. Duplícala para tener una copia que puedas editar.",
+    "machine_changed": "La machine ha cambiado mientras la revisabas. Ya se ve la versión nueva: revísala y vuelve a confirmar la programación.",
+    "schedule_limit": "Has llegado al máximo de programaciones activas. Pausa o borra alguna para crear otra."
   },
   "triggers": {
     "intro": "Un trigger ejecuta un transform solo, cuando aparecen entidades nuevas. Actúa con la cuenta de quien lo activa y con los mismos permisos.",

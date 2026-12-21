@@ -76,6 +76,8 @@ export function ScheduleForm({ graphId, onDone, onCancel }: { graphId: string; o
         confirm: needConfirm && confirm,
         webhook_id: hook || null,
         disclaimers_accepted: needAccept && accept,
+        // la confirmación vale para la versión revisada: si cambió, la API responde 409 machine_changed
+        ...(detail.data?.definition_sha256 ? { definition_sha256: detail.data.definition_sha256 } : {}),
       })
       void qc.invalidateQueries({ queryKey: schedulesKey(graphId) })
       onDone()
@@ -83,7 +85,15 @@ export function ScheduleForm({ graphId, onDone, onCancel }: { graphId: string; o
       const err = e instanceof ApiError ? e : new ApiError(0, 'unknown')
       if (err.status === 428 && err.code === 'confirmation_required') setNeed((n) => ({ ...n, confirm: true }))
       else if (err.status === 428 && err.code === 'disclaimer_required') setNeed((n) => ({ ...n, accept: true }))
-      else setError(err)
+      else {
+        if (err.status === 409 && err.code === 'machine_changed') {
+          setConfirm(false)
+          setAccept(false)
+          // «Crear» no se reactiva hasta tener la versión nueva (si no, otro clic daría otro 409)
+          await qc.invalidateQueries({ queryKey: ['machine', ref] }).catch(() => undefined)
+        }
+        setError(err)
+      }
     } finally {
       setBusy(false)
     }

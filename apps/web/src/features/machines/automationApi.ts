@@ -62,6 +62,8 @@ export interface ScheduleBody {
   confirm: boolean
   webhook_id: string | null
   disclaimers_accepted: boolean
+  /** Huella de la versión revisada (`definition_sha256` del detalle): si cambió, 409 `machine_changed`. */
+  definition_sha256?: string
 }
 
 export const schedulesKey = (graphId: string) => ['graph-schedules', graphId] as const

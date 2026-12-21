@@ -181,7 +181,7 @@ apps/api/rastro_api/
                         #     admin_remote_trx.py: PUT …/transforms de los servidores TRX;
                         #     admin_packages.py: /api/admin/packages, listar, instalar y desinstalar;
                         #     F5: machines.py, machine_runs.py, ws_machines.py (WebSocket de una ejecución de
-                        #     machine, con el mismo `relay` que ws.py), machine_triggers.py, machine_schedules.py,
+                        #     machine, con el mismo `relay` que ws.py), machine_triggers.py, machine_schedules.py (tope por usuario `schedule_limit` y huella revisada `machine_changed`),
                         #     notifications.py, admin_machines.py y admin_webhooks.py)
   db/                   # modelos SQLAlchemy (models.py, graph_models.py, transform_models.py, remote_models.py,
                         #     package_models.py; F5: machine_models.py y notification_models.py) y migraciones

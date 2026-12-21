@@ -2,6 +2,15 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 
+## [Seguridad] — 21/12/2026: escaneo dirigido de F5 (pistas y worker)
+
+- F10 (medio): las programaciones solo tenían tope por grafo (100), así que un usuario podía acumular miles repartidas
+  en sus grafos y saturar el barrido. Ahora hay un tope de 50 activas por usuario (429 `schedule_limit`, con cerrojo
+  consultivo por usuario); crear o reactivar por encima del tope se rechaza, las desactivadas no cuentan.
+- F14 (medio): confirmar una programación no estaba ligado a la definición revisada. `POST` y `PATCH` aceptan
+  `definition_sha256` (la del detalle de la machine) y, si ya no es la actual, responden `409 machine_changed` sin
+  crear ni cambiar nada. La web la manda al crear y, ante el 409, avisa, quita las confirmaciones y recarga la machine.
+
 ## [Seguridad] — 21/12/2026: la confirmación de una machine vale para la versión confirmada
 
 - F2 (con F16, medio): al editar una machine compartida, las programaciones y los triggers de otras personas seguían

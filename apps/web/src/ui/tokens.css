@@ -16,6 +16,13 @@
   --err: #f85149;
   --info: #58a6ff;
   --shadow-float: 0 8px 24px rgb(0 0 0 / 0.5);
+  /* colores por paso de machine (DESIGN_SYSTEM §17.1), cíclicos */
+  --step-1: #5eead4;
+  --step-2: #bac5fd;
+  --step-3: #fca055;
+  --step-4: #df46f7;
+  --step-5: #a3e635;
+  --step-6: #3fbff8;
   color-scheme: dark;
 }
 
@@ -35,6 +42,12 @@
   --err: #cf222e;
   --info: #0969da;
   --shadow-float: 0 8px 24px rgb(0 0 0 / 0.18);
+  --step-1: #0f766e;
+  --step-2: #4f46e5;
+  --step-3: #c5420c;
+  --step-4: #a21caf;
+  --step-5: #49760e;
+  --step-6: #02527d;
   color-scheme: light;
 }
 

@@ -4,7 +4,8 @@ import { create } from 'zustand'
  * Estado de la vista de F3a (docs/F3a-PLAN.md §1.2): lo oculto y lo marcado. Solo cambia lo que se
  * ve: no crea operaciones, no se guarda y se vacía al cambiar de grafo.
  */
-export type MarkReason = 'path' | 'search' | 'filter'
+/** `step`: las entidades de un paso de machine al pasar por su fila del panel (F5-24); no sale en el estado del análisis. */
+export type MarkReason = 'path' | 'search' | 'filter' | 'step'
 export interface Marked {
   reason: MarkReason
   nodes: string[]

@@ -1288,5 +1288,8 @@
       "in_use_other": "It cannot be uninstalled: {{count}} entities in some graphs use its types. Delete them or change their type and try again.",
       "action": "Uninstall package"
     }
+  },
+  "machines": {
+    "nav": "Machines"
   }
 }

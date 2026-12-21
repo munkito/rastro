@@ -43,20 +43,23 @@ export function stylesFor(theme: ThemeName) {
       // lo resaltado (F3a) no fuerza la etiqueta: pasa primero por la rejilla, que no deja que tape otro nodo
       labelVisibility: { whenState: 'isHovered', then: 'visible', else: 'auto' },
       // seleccionado: aro de acento; marcado (camino, búsqueda, filtro): aro `--warn`; con bookmark: aro de su
-      // color; si no, sin aro (atributo `ring`)
+      // color; si no, sin aro (atributo `ring`). El halo de un paso de machine (atributo `halo`, F5) es un borde de
+      // 3 px por fuera de ese aro: con halo, el fondo crece a 6 px y el borde ocupa los 3 de fuera.
       backdropVisibility: {
         whenState: 'isHighlighted',
         then: 'visible',
-        else: { whenState: 'isMarked', then: 'visible', else: { whenData: 'ring', then: 'visible', else: 'hidden' } },
+        else: { whenState: 'isMarked', then: 'visible', else: { whenData: 'ring', then: 'visible', else: { whenData: 'halo', then: 'visible', else: 'hidden' } } },
       },
       backdropArea: 'node',
       backdropColor: {
         whenState: 'isHighlighted',
         then: c.accent,
-        else: { whenState: 'isMarked', then: c.mark, else: { attribute: 'ring', defaultValue: c.accent } },
+        else: { whenState: 'isMarked', then: c.mark, else: { whenData: 'ring', then: { attribute: 'ring', defaultValue: c.accent }, else: 'rgba(0,0,0,0)' } },
       },
       backdropShadowBlur: 0,
-      backdropPadding: 3,
+      backdropPadding: { whenData: 'halo', then: 6, else: 3 },
+      backdropBorderWidth: { whenData: 'halo', then: 3, else: 0 },
+      backdropBorderColor: { attribute: 'halo', defaultValue: 'rgba(0,0,0,0)' },
     },
     edges: {
       // enlace seleccionado: acento; con color propio: ese color; si no, el neutro del tema

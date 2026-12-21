@@ -35,6 +35,8 @@ interface RequestOptions {
   raw?: Blob
   /** Formulario multipart (subida de un paquete): el navegador pone el `Content-Type` con su límite. */
   form?: FormData
+  /** Para abandonar una petición que ya no interesa (la validación en vivo del editor de machines). */
+  signal?: AbortSignal
 }
 
 function parseIssues(detail: unknown): FieldIssue[] {
@@ -69,9 +71,11 @@ export async function apiRaw(path: string, opts: RequestOptions = {}): Promise<R
       method,
       headers,
       credentials: 'include',
+      signal: opts.signal,
       body: opts.raw ?? opts.form ?? (opts.body !== undefined ? JSON.stringify(opts.body) : undefined),
     })
-  } catch {
+  } catch (e) {
+    if (opts.signal?.aborted) throw e
     throw new ApiError(0, 'network')
   }
   if (res.ok) return res

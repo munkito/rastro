@@ -32,7 +32,7 @@ uv run pytest -q packages plugins
 uv run pytest -q
 
 step "2. Web"
-(cd apps/web && npm run -s lint && npm run -s typecheck && npx vitest run && npm run -s test:perf && npm run -s build)
+(cd apps/web && npm run -s lint && npm run -s typecheck && npx vitest run && npm run -s test:perf && npm run -s build && npm run -s check:bundle)
 
 step "3. Adversariales (API + worker + DoH local)"
 for port in 8000 8053; do

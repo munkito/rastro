@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef } from 'react'
-import type { ReactNode } from 'react'
+import type { ReactNode, RefObject } from 'react'
 import { createPortal } from 'react-dom'
 import { cn } from './cn'
 
@@ -10,16 +10,20 @@ interface Props {
   children: ReactNode
   /** Diálogo ancho (asistentes con tablas): hasta 48 rem en vez de 28. */
   wide?: boolean
+  /** Dónde empieza el foco (por defecto, el primer elemento enfocable). */
+  initialFocus?: RefObject<HTMLElement | null>
 }
 
 const FOCUSABLE = 'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])'
 
 /** Diálogo modal: foco atrapado, Escape cierra y el foco vuelve al origen. */
-export function Dialog({ open, title, onClose, children, wide = false }: Props) {
+export function Dialog({ open, title, onClose, children, wide = false, initialFocus }: Props) {
   const ref = useRef<HTMLDivElement>(null)
   const titleId = useId()
   const onCloseRef = useRef(onClose)
   onCloseRef.current = onClose
+  const focusRef = useRef(initialFocus)
+  focusRef.current = initialFocus
 
   useEffect(() => {
     if (!open) return
@@ -30,7 +34,7 @@ export function Dialog({ open, title, onClose, children, wide = false }: Props) 
     const prevOverflow = document.body.style.overflow
     app?.setAttribute('inert', '')
     document.body.style.overflow = 'hidden'
-    root?.querySelector<HTMLElement>(FOCUSABLE)?.focus()
+    ;(focusRef.current?.current ?? root?.querySelector<HTMLElement>(FOCUSABLE))?.focus()
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         onCloseRef.current()

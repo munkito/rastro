@@ -11,26 +11,43 @@ export interface Look {
 export const NODE_SIZE = 12
 export const PROVISIONAL_OPACITY = 0.45
 
-/** Aspecto que pone un viewlet (F3b-B4) encima del de su tipo: tamaño relativo y color. */
+/** Aspecto que pone un viewlet (F3b-B4) encima del de su tipo: tamaño relativo y color; o el halo de un paso de machine (F5). */
 export interface NodeStyle {
   factor: number
   /** Sin color, el de su tipo (una vista que solo cambia el tamaño). */
   color?: string
+  /** Halo por fuera del aro de bookmark (colores por paso de machine, DESIGN_SYSTEM §17.1). */
+  halo?: string
 }
-let styleSource: ((id: string) => NodeStyle | undefined) | null = null
-/** Quien pinta por métrica o propiedad registra aquí su estilo; `null` vuelve al aspecto del tipo. */
+/** Quién pinta: «Ver por» (viewlets) o los colores por paso de una machine. Se combinan, no se pisan. */
+export type StyleSourceKey = 'viewlet' | 'machine'
+const sources = new Map<StyleSourceKey, (id: string) => NodeStyle | undefined>()
+
+/** Estilo combinado de las fuentes: los factores se multiplican; color y halo, el último que lo ponga. */
+function styleOf(id: string): NodeStyle | undefined {
+  let out: NodeStyle | undefined
+  for (const fn of sources.values()) {
+    const st = fn(id)
+    if (!st) continue
+    out = { factor: (out?.factor ?? 1) * st.factor, color: st.color ?? out?.color, halo: st.halo ?? out?.halo }
+  }
+  return out
+}
+
 /** Factor de tamaño que «Ver por» da ahora a una entidad (1 sin «Ver por»): las distribuciones lo cuentan. */
 export function styleFactor(id: string): number {
-  const f = styleSource?.(id)?.factor
+  const f = styleOf(id)?.factor
   return typeof f === 'number' && Number.isFinite(f) && f > 0 ? f : 1
 }
 
-export function setStyleSource(fn: ((id: string) => NodeStyle | undefined) | null): void {
-  styleSource = fn
+/** Quien pinta por métrica, propiedad o paso registra aquí su estilo; `null` quita el suyo. */
+export function setStyleSource(fn: ((id: string) => NodeStyle | undefined) | null, key: StyleSourceKey = 'viewlet'): void {
+  if (fn) sources.set(key, fn)
+  else sources.delete(key)
 }
 
 export function nodeAttrs(e: Entity, look: Look) {
-  const st = styleSource?.(e.id)
+  const st = styleOf(e.id)
   return {
     x: e.x,
     y: e.y,
@@ -43,6 +60,7 @@ export function nodeAttrs(e: Entity, look: Look) {
     pinned: e.pinned,
     // aro de bookmark (DESIGN_SYSTEM §2.4); ausente si no hay bookmark
     ...(bookmarkColor(e.bookmark) ? { ring: bookmarkColor(e.bookmark) } : {}),
+    ...(st?.halo ? { halo: st.halo } : {}),
   }
 }
 
@@ -100,14 +118,17 @@ export function attachMirror(model: GraphModel, graph: Graph, look: () => Look):
     reset() {
       listener.rebuild()
     },
-    /** Vuelve a aplicar tamaño y color a todos los nodos (al cambiar el viewlet), sin rehacer el grafo. */
+    /** Vuelve a aplicar tamaño, color y halo a todos los nodos (al cambiar el viewlet), sin rehacer el grafo. */
     restyle() {
       const lk = look()
       graph.updateEachNodeAttributes((id, attrs) => {
         const e = model.entities.get(id)
         if (!e) return attrs
         const a = nodeAttrs(e, lk)
-        return { ...attrs, size: a.size, color: a.color }
+        // el halo va y viene con el paso que lo pinta: sin él, el atributo se quita
+        const { halo: _old, ...rest } = attrs
+        void _old
+        return a.halo ? { ...rest, size: a.size, color: a.color, halo: a.halo } : { ...rest, size: a.size, color: a.color }
       })
     },
     rebuild() {

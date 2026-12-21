@@ -1288,5 +1288,8 @@
       "in_use_other": "No se puede desinstalar: {{count}} entidades de algún grafo usan sus tipos. Bórralas o cámbiales el tipo y vuelve a intentarlo.",
       "action": "Desinstalar paquete"
     }
+  },
+  "machines": {
+    "nav": "Machines"
   }
 }

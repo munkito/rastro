@@ -9,13 +9,13 @@ from typing import Any
 
 import pytest
 import yaml
-from sqlalchemy import delete, select, text
+from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from rastro_api.core.catalog.service import load_catalog_service
 from rastro_api.core.transforms.registry import TransformRegistry, load_registry
 from rastro_api.db.base import get_engine
-from rastro_api.db.machine_models import GraphTrigger, MachineSettings
+from rastro_api.db.machine_models import GraphTrigger
 from rastro_api.db.notification_models import Notification
 from rastro_api.db.transform_models import TransformRun
 from rastro_api.main import app
@@ -82,16 +82,23 @@ def treg(tmp_path: Path) -> Iterator[TransformRegistry]:
     app.state.transforms = old
 
 
+RESET = text(
+    "INSERT INTO machine_settings (id, triggers_enabled, triggers_per_graph_hour,"
+    " schedules_enabled, updated_by) VALUES (1, true, NULL, true, NULL)"
+    " ON CONFLICT (id) DO UPDATE SET triggers_enabled = true, triggers_per_graph_hour = NULL,"
+    " schedules_enabled = true, updated_by = NULL"
+)
+
+
 @pytest.fixture(autouse=True)
 async def reset_settings() -> AsyncIterator[None]:
-    """`clean` no vacía `machine_settings` (no tiene FK a los usuarios): todo encendido."""
-    async with AsyncSession(get_engine()) as db:
-        await db.execute(delete(MachineSettings))
-        await db.commit()
+    """`clean` no toca `machine_settings` (no tiene FK a los usuarios): su fila única vuelve a
+    los valores por defecto (todo encendido) antes y después de cada prueba."""
+    async with get_engine().begin() as conn:
+        await conn.execute(RESET)
     yield
-    async with AsyncSession(get_engine()) as db:
-        await db.execute(delete(MachineSettings))
-        await db.commit()
+    async with get_engine().begin() as conn:
+        await conn.execute(RESET)
 
 
 async def enable(client: Client, gid: str, ref: str, **kw: Any) -> Any:

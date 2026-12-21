@@ -227,6 +227,23 @@ describe('pregunta de la machine', () => {
     expect(srv.sent('POST /api/machine-runs/mr1/answer')[0]!.body).toEqual({ prompt_id: 'p1', answer: 'continue' })
   })
 
+  it('F15: el paso siguiente sale de la definición congelada de la ejecución, no de la machine editable', async () => {
+    // la machine editable ya dice otra cosa (gratuita) que lo congelado (paso 3 con transform de pago)
+    const srv = fakeServer({
+      'GET /api/machines/core.domain_footprint': {
+        body: detail({ definition: { display_name: 'x', input: 'rastro.Domain', steps: [{ run: 'core.dns.domain_to_ipv4' }, { run: 'core.dns.domain_to_ipv4' }, { run: 'core.dns.domain_to_ipv4' }, { run: 'core.dns.domain_to_ipv4', name: 'Resolver DNS (gratuito)' }] } as never }),
+      },
+    })
+    const run = waiting()
+    run.prompt = { ...run.prompt!, next_step: { index: 3, step: { run: 'core.dns.domain_to_ipv4', name: 'Paso congelado de pago' } } }
+    renderApp(<MachinePromptDialog />)
+    act(() => useMachineRuns.setState({ view: { run, produced: {}, stale: false }, promptOpen: true }))
+    const dialog = await screen.findByRole('dialog', { name: 'La machine espera tu respuesta' })
+    expect(within(dialog).getByText('Paso congelado de pago')).toBeInTheDocument()
+    expect(within(dialog).queryByText('Resolver DNS (gratuito)')).toBeNull()
+    expect(srv.sent('GET /api/machines/core.domain_footprint')).toHaveLength(0)
+  })
+
   it('Escape cierra sin responder; Tab llega a «Detener la machine»', async () => {
     const srv = fakeServer({ 'GET /api/machines/core.domain_footprint': { body: detail() } })
     renderApp(<MachinePromptDialog />)

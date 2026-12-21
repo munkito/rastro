@@ -45,6 +45,7 @@ Respuestas:
 - `404 unknown_format`.
 - `409 report_running` (ya hay uno en marcha de ese usuario; `info` es su id). Se comprueba antes de descodificar la imagen.
 - `422 too_many_entities` con `info: {"entities": n, "max": 2000}`: proponer una selección o el CSV.
+- El worker, antes de cargar el grafo, estima su tamaño: por encima de 64 MiB el informe pasa a `error` con un mensaje que empieza por `report_too_large` (propone una selección o el CSV).
 - `422 unknown_entities` (un id que no es del grafo), `422 empty_selection`, `422 bad_image` (también por superar el tamaño, el lado o los 16 Mpx; el cliente web reencuadra a menor escala para caber).
 - `413 body_too_large` por encima de 28 MiB.
 

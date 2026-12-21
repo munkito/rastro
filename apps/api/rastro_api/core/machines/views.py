@@ -65,7 +65,9 @@ def run_out(
         "steps_total": len(definition.get("steps", [])),
         "pause_requested": run.pause_requested,
         "confirmed": run.confirmed,
-        "prompt": public_prompt(run.prompt) if run.status == "waiting_user" else None,
+        "prompt": public_prompt(run.prompt, definition, run.step_index)
+        if run.status == "waiting_user"
+        else None,
         "resume_at": _iso(run.resume_at),
         "deadline_at": _iso(run.deadline_at),
         "jobs": run.jobs,

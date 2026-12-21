@@ -21,6 +21,7 @@ from tests.machine_run_fixtures import (
     add_member,
     case_of,
     create_machine,
+    db_run,
     drain,
     get_run,
     graph_dns,
@@ -230,6 +231,9 @@ async def test_de_punta_a_punta_con_pausa_pregunta_y_reanudar(
     assert got["status"] == "waiting_user" and got["step_index"] == 3
     prompt = got["prompt"]
     assert prompt["text"] == "¿Seguir?" and prompt["implicit"] is False
+    # F15: el paso siguiente sale de la definición congelada de la ejecución
+    frozen = (await db_run(rid)).definition["steps"]
+    assert prompt["next_step"] == {"index": 4, "step": frozen[4]}
     assert [s["kind"] for s in got["steps"]] == ["run", "filter", "bookmark", "prompt_user"]
     st = await state(admin, gid)
     marks = {

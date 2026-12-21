@@ -77,3 +77,34 @@ async def test_salida_del_hijo_y_error(tmp_path: Path) -> None:
     bad = script(tmp_path, "import sys; sys.exit(3)")
     with pytest.raises(RenderFailed):
         await render_report("x.y", data(), 10.0, bad)
+
+
+async def test_el_pickle_se_hace_con_el_turno_y_no_queda_copia(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """F7: nada de serializar mientras se espera turno, ni dos copias completas en el padre."""
+    import gc
+    import pickle
+    import weakref
+
+    import rastro_worker.report_render as rr
+
+    calls: list[int] = []
+    real = pickle.dumps
+    monkeypatch.setattr(rr.pickle, "dumps", lambda *a, **k: (calls.append(1), real(*a, **k))[1])
+    d = data()
+    ref = weakref.ref(d)
+    box = [d]
+    del d
+    await rr._SLOTS.acquire()
+    task = asyncio.create_task(
+        rr.render_report(
+            "x.y", box, 5.0, [sys.executable, "-c", "import sys; sys.stdin.buffer.read()"]
+        )  # type: ignore[arg-type]
+    )
+    await asyncio.sleep(0.2)
+    assert calls == [] and box  # esperando turno: ni serializado ni soltado
+    rr._SLOTS.release()
+    await task
+    gc.collect()
+    assert calls == [1] and ref() is None

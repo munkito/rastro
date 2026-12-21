@@ -4,7 +4,7 @@
  * conforma con lo que hay.
  */
 import { api } from '@/lib/api'
-import type { MachineDef, MachineProblem } from '@/lib/catalog.generated'
+import type { MachineDef, MachineProblem, MachineStep } from '@/lib/catalog.generated'
 
 export type ConfirmReason = 'api_key' | 'personal_data'
 
@@ -70,6 +70,8 @@ export interface RunPrompt {
   expires_at: string
   implicit: boolean
   reasons: ConfirmReason[]
+  /** El paso que se va a confirmar, de la definición CONGELADA de la ejecución (no de la machine editable). */
+  next_step?: { index: number; step: MachineStep } | null
 }
 
 export interface RunStep {

@@ -28,6 +28,16 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
   descarta la confirmación.
 - F8: el barrido de triggers dejaba su presupuesto de expresiones en `sys.maxsize` tras la primera operación; ahora
   el tope vuelve para las siguientes y lo que no cabe se aplaza al barrido siguiente.
+- F7 (medio): un informe cargaba en el worker de 1 GB todo lo que pesara el grafo (notas y propiedades enormes, muchos
+  enlaces) y además lo serializaba en una segunda copia, antes incluso de tener el turno de render. Ahora el worker
+  estima por SQL el tamaño de lo que va a cargar (entidades pedidas, enlaces entre ellas y procedencia,
+  `estimate_report_bytes`) y por encima de `MAX_REPORT_BYTES` (64 MiB) el informe termina en `error` con el código
+  `report_too_large` y un mensaje que propone una selección o el CSV, sin traer nada. El render serializa solo cuando
+  tiene el turno y suelta los datos al hacerlo: no quedan dos copias completas en el worker.
+- F15 (bajo): la pregunta de confirmación de una machine enseñaba el paso siguiente según la definición actual y
+  editable de la machine, no la congelada que se ejecuta. `prompt` (en la ejecución y en el evento `prompt`) trae ahora
+  `next_step: {index, step}` sacado de la definición congelada y la web lo usa en vez de pedir la machine
+  (`docs/api/F5.md` §2.2).
 
 ## [Seguridad] — 21/12/2026: la confirmación de una machine vale para la versión confirmada
 

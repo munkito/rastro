@@ -15,7 +15,7 @@ from sqlalchemy.orm import undefer
 
 from rastro_api.core.packages.runtime import refresh_ctx
 from rastro_api.core.reports import jobs
-from rastro_api.core.reports.gather import TooManyEntities, report_data
+from rastro_api.core.reports.gather import TooManyEntities, estimate_report_bytes, report_data
 from rastro_api.core.transforms.runs import legal_basis_ok
 from rastro_api.db.base import get_engine
 from rastro_api.db.models import Case, Graph
@@ -76,6 +76,18 @@ async def _run_report(ctx: dict[str, Any], report_id: str) -> str:
         if graph is None or case is None or not legal_basis_ok(case):
             await _finish(job_id, "error", error="El caso ya no tiene base jurídica válida")
             return "error"
+        # F7: se mide antes de traer nada; un grafo ligero en entidades puede pesar cientos de MB
+        keep = [uuid.UUID(i) for i in job.entity_ids or []] if job.scope == "selection" else None
+        size = await estimate_report_bytes(db, graph.id, keep)
+        if size > jobs.MAX_REPORT_BYTES:
+            mib = jobs.MAX_REPORT_BYTES // (1024 * 1024)
+            await _finish(
+                job_id,
+                "error",
+                error=f"report_too_large: el grafo pesa demasiado para un informe (máximo "
+                f"{mib} MiB); usa una selección o exporta en CSV",
+            )
+            return "error"
         try:
             data = await report_data(db, job, graph, case, ctx["catalog"])
         except TooManyEntities:
@@ -90,12 +102,15 @@ async def _run_report(ctx: dict[str, Any], report_id: str) -> str:
     if len(data.graph.entities) > jobs.MAX_REPORT_ENTITIES:
         await _finish(job_id, "error", error="El grafo ha crecido por encima del tope del informe")
         return "error"
+    entities = len(data.graph.entities)
     spec = ctx["reports"].writers.get(job.format_id)
     if spec is None:
         await _finish(job_id, "error", error="El formato del informe ya no está instalado")
         return "error"
     try:
-        body = await render_report(spec.id, data, WRITE_TIMEOUT)
+        box = [data]  # el render lo serializa y suelta: en el worker no quedan dos copias
+        del data
+        body = await render_report(spec.id, box, WRITE_TIMEOUT)
     except TimeoutError:
         await _finish(job_id, "error", error="El informe tarda demasiado en generarse")
         return "error"
@@ -111,6 +126,6 @@ async def _run_report(ctx: dict[str, Any], report_id: str) -> str:
         file=body,
         size=len(body),
         sha256=hashlib.sha256(body).hexdigest(),
-        entities=len(data.graph.entities),
+        entities=entities,
     )
     return "done"

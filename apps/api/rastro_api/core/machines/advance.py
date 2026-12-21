@@ -143,11 +143,19 @@ async def to_state(ctx: Ctx) -> RunState:
     )
 
 
-def public_prompt(prompt: Any) -> dict[str, Any] | None:
+def public_prompt(
+    prompt: Any, definition: Any = None, step_index: int = 0
+) -> dict[str, Any] | None:
+    """Lo que ve el cliente de la pregunta. `next_step` sale de la definición congelada de la
+    ejecución (la que se va a ejecutar), nunca de la definición editable de la machine."""
     if not prompt:
         return None
     keys = ("prompt_id", "text", "expires_at", "implicit", "reasons")
-    return {k: prompt.get(k) for k in keys}
+    out = {k: prompt.get(k) for k in keys}
+    steps = (definition or {}).get("steps") or []
+    index = step_index if prompt.get("implicit") else step_index + 1
+    out["next_step"] = {"index": index, "step": steps[index]} if 0 <= index < len(steps) else None
+    return out
 
 
 def notify(ctx: Ctx, kind: str, **extra: Any) -> None:
@@ -195,7 +203,12 @@ async def execute(ctx: Ctx, action: Action) -> Event | None:
                 return await steps_run.finish(ctx, action.seq)
             return await steps_run.finish_waiting(ctx, action.seq)
         case Ask():
-            ctx.deps.out.emit({"type": "prompt", "prompt": public_prompt(action.prompt)})
+            ctx.deps.out.emit(
+                {
+                    "type": "prompt",
+                    "prompt": public_prompt(action.prompt, ctx.run.definition, ctx.run.step_index),
+                }
+            )
             notify(ctx, "prompt_pending")
         case Emit():
             ctx.deps.out.emit(dict(action.event))

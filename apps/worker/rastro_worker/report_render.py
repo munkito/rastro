@@ -35,14 +35,20 @@ async def _reap(proc: asyncio.subprocess.Process) -> None:
 
 async def render_report(
     format_id: str,
-    data: ReportData,
+    data: ReportData | list[ReportData],
     timeout: float,  # noqa: ASYNC109 - el plazo es parte del contrato
     argv: Sequence[str] | None = None,
 ) -> bytes:
-    """El fichero del informe. `TimeoutError` si pasa de `timeout` s (el hijo ya está muerto)."""
-    payload = pickle.dumps(data, protocol=pickle.HIGHEST_PROTOCOL)
-    await asyncio.wait_for(_SLOTS.acquire(), SLOT_WAIT)
+    """El fichero del informe. `TimeoutError` si pasa de `timeout` s (el hijo ya está muerto).
+
+    `data` puede ir en una lista de un elemento: se saca de ella y se suelta al serializar, para
+    que el worker no tenga a la vez los datos y su copia serializada (F7).
+    """
+    await asyncio.wait_for(_SLOTS.acquire(), SLOT_WAIT)  # serializar solo con el turno
     try:
+        item = data.pop() if isinstance(data, list) else data
+        payload = pickle.dumps(item, protocol=pickle.HIGHEST_PROTOCOL)
+        del item, data
         proc = await asyncio.create_subprocess_exec(
             *(argv or child_argv(format_id)),
             stdin=asyncio.subprocess.PIPE,

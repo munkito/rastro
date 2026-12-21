@@ -2,6 +2,76 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 
+## [Seguridad] — 20/12/2026: escaneo de código de F6 y correcciones
+
+- Se escanearon las carpetas que toca F6 (claude-security, `--mode scan`, esfuerzo medio, `--scope`). El informe es
+  `CLAUDE-SECURITY-20261220-141242/`: 105 ficheros, 83 investigadores, 2 rondas de verificación (la primera se cortó
+  por el límite de uso y se reanudó), estado verificado. Dio 45 hallazgos (32 medios, 13 bajos), todos para tumbar o
+  saturar el servicio desde una cuenta autenticada o desde un sitio investigado; ninguno de fuga de datos ni de toma de
+  control.
+- Los 45 están corregidos con TDD (pruebas `test_f6sec_*`):
+  - **Importación (F1, F3, F5, F7–F10, F16–F19, F36, F37, F48):**
+    - los ZIP con BZIP2 o LZMA, o con más entradas declaradas que el tope, se rechazan antes de abrirlos;
+    - el XML y el XLSX tienen topes de elementos y atributos antes de reservar memoria;
+    - el CSV tiene un tope de separadores por línea;
+    - GraphML y `.mtgx` se recorren en tiempo lineal;
+    - límites por usuario: 1 vista previa, 2 subidas y 3 importaciones pendientes (429 `import_busy`), y un
+      presupuesto global de bytes en vuelo;
+    - el hueco del worker no se suelta hasta que acaba el hilo de análisis;
+    - la procedencia de un `.rastro` entra marcada como declarada en el fichero, con el importador como actor.
+  - **SafeClient y transforms web (F2, F4, F6, F12, F22, F23, F25, F26, F40, F46, F49, F50):**
+    - las redirecciones no leen el cuerpo de cada salto;
+    - la descompresión está acotada (solo gzip y deflate);
+    - el rate limit no acumula deuda;
+    - robots.txt tiene topes y se compara en tiempo lineal;
+    - el charset de la página sale de una lista permitida;
+    - los hosts demasiado largos se saltan;
+    - un sustituto UTF-16 suelto ya no deja un job en «en curso»;
+    - `RASTRO_EGRESS_ALLOW` solo vale para servidores remotos y TRX y para los transforms que declaran
+      `needs_egress`.
+  - **Cola, worker y memoria de la API (F13–F15, F24, F27, F35, F38, F39, F44, F45, F47):**
+    - cancelar y borrar quitan los jobs de la cola de arq;
+    - un usuario tiene como mucho 3 jobs en marcha;
+    - arq no guarda resultados;
+    - la colocación de resultados es casi lineal;
+    - `/state`, los informes y la exportación tienen huecos globales y por usuario (429 `*_busy`); la web reintenta
+      `state_busy`;
+    - TRX y rastro-remote acotan sus entidades y analizan fuera del bucle de eventos.
+  - **Paquetes, administración y proxy (F21, F41, F43, F51, F52):**
+    - un paquete tiene como mucho 500 tipos y 16 niveles de herencia;
+    - instalar desde una URL tiene un plazo total de 60 s;
+    - cambiar la URL de un servidor remoto borra su token;
+    - el YAML se analiza en un hilo, con un tope de 256 KiB por fichero;
+    - `X-Forwarded-For` solo se acepta de los proxies de `RASTRO_TRUSTED_PROXIES`; uvicorn deja de reescribir la
+      IP del cliente (`--no-proxy-headers`). Se probó a fijar la subred de la red `edge` para acotar la lista a Caddy,
+      pero chocaba con redes ya creadas en el host y la pila no arrancaba: la lista queda en los rangos privados de
+      Docker.
+  - **Regex de paquetes (F11, F20, F42):** ver la entrada anterior (RE2 y Web Worker).
+- Pasada a las 32 pistas que nadie siguió (el informe nombra 20):
+  - 4 se revisaron dentro del lote de paquetes, sin fallo;
+  - de las otras 14: 2 reales (bajas), 4 repetían hallazgos y 8 no eran fallo;
+  - corregidas las 2 reales: el worker vuelve a comprobar al empezar cada job que su autor sigue activo y puede
+    escribir en el caso, y las evidencias de un `.rastro` se comprimen fuera del bucle de eventos.
+- Decisiones tomadas por Claude, revisables:
+  - **Límites:** todos los nuevos (cifras en SYSTEM_DESIGN).
+  - **Contadores por proceso:** los de importación cuentan por proceso de la API, así que con varias réplicas
+    valen por réplica.
+  - **Análisis desbocado:** un análisis de importación que se pasa de tiempo sigue vivo hasta acabar, aunque ya no
+    puede apilarse.
+  - **Token borrado:** un servidor remoto cuyo token se borra sigue activo y falla con 401 hasta tener uno nuevo; la
+    UI no avisa de que se borró.
+  - **XLSX:** se rechaza si cualquier hoja tiene una fila de más de 16.384 celdas, no solo la elegida.
+- De paso: la retención de un caso se comparaba con la fecha local del contenedor y la base jurídica con la UTC; cerca de
+  medianoche un caso válido se rechazaba con 422. Ahora las dos usan UTC (salió en `check_full.sh` al cruzar medianoche).
+- Al cerrar, el E2E Domain → IPv4 → AS no llegaba al simulador de fuentes: desde F23 los transforms locales no
+  reciben `RASTRO_EGRESS_ALLOW`. Con `RASTRO_SOURCE_STUB` (solo E2E) toda petición va al stub, así que en ese modo sí
+  la reciben: es lo único que alcanzan.
+- `check_full.sh` en verde: estáticos; unitarias 1.602 + 3.990; web 1.288 + 13; adversariales 2.439; E2E 32, más 1
+  `@live` saltado; fps (peor tramo) 59,5 con 50.000 entidades y 40,6 con 100.000. Las etapas 1 a 3 corrieron antes de
+  los dos últimos arreglos (subred de Docker y simulador), que se probaron con lint, tipos, sus pruebas y el E2E.
+- Pendiente: el manifiesto remoto y la prueba de conexión TRX siguen sin plazo total. Un paquete con mucha herencia
+  aún puede tardar unos 2 s en construir el catálogo (acotado por los topes).
+
 ## [Seguridad] — 20/12/2026: las regex de los paquetes ya no pueden colgar la API
 
 - Las `validation` y `regex_detect` del catálogo (núcleo y paquetes) se evalúan con RE2, que es lineal: `^(a+)+$` contra

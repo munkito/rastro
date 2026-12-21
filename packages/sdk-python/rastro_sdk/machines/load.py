@@ -6,6 +6,7 @@ mensaje en español. No mira transforms ni catálogo: eso es `validate.validate_
 
 import math
 from collections.abc import Iterator
+from itertools import islice
 from typing import Any, cast
 
 from jsonschema import ValidationError
@@ -13,7 +14,10 @@ from jsonschema import ValidationError
 from rastro_sdk.machines.model import (
     DEFAULT_MAX_ENTITIES,
     DEFAULT_PROMPT_TIMEOUT,
+    MAX_INPUTS,
     MAX_MACHINE_BYTES,
+    MAX_PROBLEMS,
+    MAX_STEPS,
     STEP_KINDS,
     BookmarkStep,
     DeleteUnselectedStep,
@@ -92,7 +96,8 @@ class _Locator:
 def _schema_problems(data: Any, loc: _Locator) -> list[Problem]:
     out: list[Problem] = []
     missing: set[tuple[str, str]] = set()  # jsonschema da un `required` por cada clave que falta
-    for err in validator("machine").iter_errors(data):
+    # tope: un documento de 64 KiB puede dar decenas de miles de errores
+    for err in islice(validator("machine").iter_errors(data), MAX_PROBLEMS * 4):
         path = _path(err.absolute_path)
         prefix = f"{path}/" if path else ""
         if err.validator == "additionalProperties" and isinstance(err.instance, dict):
@@ -111,15 +116,43 @@ def _schema_problems(data: Any, loc: _Locator) -> list[Problem]:
         code, msg = _message(err)
         code = err.schema.get("x-codes", {}).get(err.validator, code)
         out.append(loc.problem(path, code, msg))
+    return _drop_under_invalid(out)[:MAX_PROBLEMS]
+
+
+def _drop_under_invalid(out: list[Problem]) -> list[Problem]:
+    """Quita los problemas de dentro de un paso inválido (ya se dijo que el paso entero lo es).
+    Lineal: mira los prefijos de cada ruta contra un conjunto."""
     bad_steps = {p.path for p in out if p.code == "invalid_step"}
-    out = [
-        p for p in out if p.code == "invalid_step" or not any(_under(p.path, s) for s in bad_steps)
-    ]
+    if not bad_steps:
+        return out
+    return [p for p in out if p.code == "invalid_step" or not _inside(p.path, bad_steps)]
+
+
+def _inside(path: str, roots: set[str]) -> bool:
+    if path in roots:
+        return True
+    pos = path.find("/")
+    while pos != -1:
+        if path[:pos] in roots:
+            return True
+        pos = path.find("/", pos + 1)
+    return False
+
+
+def _size_problems(data: Any, loc: _Locator) -> list[Problem]:
+    """Listas desmesuradas, antes de jsonschema (`uniqueItems` y cada paso cuestan mucho).
+    Cada paso cuenta al menos uno de `MAX_STEPS`; entre 51 y el doble sigue cargando para que
+    `validate_machine` dé el `too_many_steps` de siempre con el recuento real."""
+    if not isinstance(data, dict):
+        return []
+    out: list[Problem] = []
+    steps, inputs = data.get("steps"), data.get("input")
+    if isinstance(steps, list) and len(steps) > 2 * MAX_STEPS:
+        msg = f"tiene {len(steps)} pasos (máximo {MAX_STEPS})"
+        out.append(loc.problem("steps", "too_many_steps", msg))
+    if isinstance(inputs, list) and len(inputs) > MAX_INPUTS:
+        out.append(loc.problem("input", "too_long", f"pasa de {MAX_INPUTS} elementos"))
     return out
-
-
-def _under(path: str, root: str) -> bool:
-    return path == root or path.startswith(root + "/")
 
 
 def _non_finite(data: Any) -> Iterator[str]:
@@ -227,6 +260,8 @@ def load_machine(text: str | bytes, *, source: str) -> MachineDef:
     except SafeYamlError as exc:
         raise MachineError([Problem("", exc.line, exc.col, exc.code, exc.message)]) from None
     loc = _Locator(doc.marks)
+    if big := _size_problems(doc.data, loc):
+        raise MachineError(big)
     problems = _schema_problems(doc.data, loc)
     problems += [loc.problem(p, "invalid_value", "número no finito") for p in _non_finite(doc.data)]
     if isinstance(doc.data, dict):

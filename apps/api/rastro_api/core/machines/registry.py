@@ -11,8 +11,10 @@ reinstalar. Una que no carga se salta y se registra (las de disco ya las comprue
 calcula en cada consulta contra los transforms de ese momento (`validation.check`).
 """
 
+import asyncio
 import re
 import uuid
+from collections import OrderedDict
 from collections.abc import Iterable
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -69,13 +71,31 @@ def parse_custom_ref(ref: str) -> uuid.UUID | None:
         return None
 
 
+_LOADED_MAX = 1024
+# Resultado de cargar el YAML de una propia, por (id, versión, hash del YAML): listar no vuelve a
+# analizar hasta 500 documentos de 64 KiB en cada petición. El caché vive en el proceso, así que
+# un despliegue con otro contrato empieza vacío y lo que sale es lo mismo que sin caché.
+_loaded: OrderedDict[tuple[uuid.UUID, int, int], tuple[MachineDef | None, list[Problem]]] = (
+    OrderedDict()
+)
+
+
 def custom_entry(row: Machine) -> MachineEntry:
     ref = custom_ref(row.id)
-    try:
-        defn = load_machine(row.yaml, source=CUSTOM_SOURCE)
-    except MachineError as exc:
-        return MachineEntry(ref, row.yaml, None, row=row, load_problems=exc.problems)
-    return MachineEntry(ref, row.yaml, defn, row=row)
+    key = (row.id, row.version, hash(row.yaml))
+    hit = _loaded.get(key)
+    if hit is None:
+        try:
+            hit = (load_machine(row.yaml, source=CUSTOM_SOURCE), [])
+        except MachineError as exc:
+            hit = (None, exc.problems)
+        _loaded[key] = hit
+        while len(_loaded) > _LOADED_MAX:
+            _loaded.popitem(last=False)
+    else:
+        _loaded.move_to_end(key)
+    defn, problems = hit
+    return MachineEntry(ref, row.yaml, defn, row=row, load_problems=list(problems))
 
 
 def _package_entries(
@@ -156,7 +176,7 @@ class MachineRegistry:
         if machine_id is None:
             return self.packaged().get(ref)
         row = await db.get(Machine, machine_id)
-        return custom_entry(row) if row is not None else None
+        return await asyncio.to_thread(custom_entry, row) if row is not None else None
 
     async def page(self, db: AsyncSession, *, limit: int, offset: int) -> list[MachineEntry]:
         """Las de paquete primero y después las propias, cada grupo por nombre."""
@@ -170,5 +190,6 @@ class MachineRegistry:
                 .offset(skip)
                 .limit(rest)
             )
-            out += [custom_entry(r) for r in rows.all()]
+            loaded = rows.all()
+            out += await asyncio.to_thread(lambda: [custom_entry(r) for r in loaded])
         return out

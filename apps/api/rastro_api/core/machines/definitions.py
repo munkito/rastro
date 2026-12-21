@@ -9,6 +9,7 @@ El `id` del YAML de una propia es opcional y se ignora: su ref es siempre `custo
 Cada función deja la transacción lista para `commit` (con su auditoría).
 """
 
+import asyncio
 import hashlib
 import re
 import uuid
@@ -133,7 +134,7 @@ async def _insert(db: AsyncSession, user: User, text_: str, defn: MachineDef) ->
 
 async def create(db: AsyncSession, ctx: Context, user: User, text_: str) -> Machine:
     ensure_writer(user)
-    defn = load_custom(text_, ctx)
+    defn = await asyncio.to_thread(load_custom, text_, ctx)
     await _check_quota(db, user)
     row = await _insert(db, user, text_, defn)
     record(
@@ -160,7 +161,7 @@ async def update(
         raise MachineRejected(
             409, "version_conflict", "la machine cambió", {"version": row.version}
         )
-    defn = load_custom(text_, ctx)
+    defn = await asyncio.to_thread(load_custom, text_, ctx)
     row.name, row.yaml, row.definition = defn.display_name, text_, dict(defn.raw)
     row.contract = CONTRACT_VERSION
     row.version += 1
@@ -229,8 +230,8 @@ async def duplicate(
         raise MachineRejected(404, "not_found")
     if source.defn is None:
         raise invalid(source.load_problems)
-    text_ = without_id(source.yaml, source.defn)
-    defn = load_custom(text_, ctx)
+    text_ = await asyncio.to_thread(without_id, source.yaml, source.defn)
+    defn = await asyncio.to_thread(load_custom, text_, ctx)
     await _check_quota(db, user)
     row = await _insert(db, user, text_, defn)
     record(

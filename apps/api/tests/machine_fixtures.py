@@ -1,7 +1,6 @@
 """Machines de prueba (F5 · E3): el paquete `demo` de `transform_fixtures` con una machine en
 `machines/`, montado como registro de transforms y de machines de la app."""
 
-import shutil
 from collections.abc import AsyncIterator, Iterator
 from pathlib import Path
 
@@ -54,9 +53,7 @@ def custom_yaml(name: str = "Mi machine", run: str = "demo.x.dns_to_ip") -> str:
 def demo_plugins(tmp_path: Path) -> tuple[Path, TransformRegistry]:
     """Carpeta de plugins con `core` y `demo` (con su machine) y el registro de transforms."""
     transforms = demo_registry(tmp_path)
-    # las machines de ejemplo de `core` se prueban en plugins/core/tests/test_machines.py;
-    # aquí solo cuenta la de `demo`
-    shutil.rmtree(tmp_path / "plugins" / "core" / "machines", ignore_errors=True)
+    _core_without_machines(tmp_path / "plugins" / "core")
     machines = tmp_path / "plugins" / "demo" / "machines"
     machines.mkdir()
     (machines / "footprint.yaml").write_text(PACKAGE_YAML, encoding="utf-8")
@@ -80,3 +77,15 @@ async def analyst_client(make_user: MakeClient) -> AsyncIterator[Client]:
     client = await make_user("ana")
     yield client
     await client.aclose()
+
+
+def _core_without_machines(core: Path) -> None:
+    """`core` llega como enlace al paquete real: se cambia por una carpeta que enlaza todo salvo
+    `machines/` (las de ejemplo se prueban en plugins/core/tests/test_machines.py). Nunca se
+    borra nada a través del enlace."""
+    real = core.resolve()
+    core.unlink()
+    core.mkdir()
+    for child in real.iterdir():
+        if child.name != "machines":
+            (core / child.name).symlink_to(child)

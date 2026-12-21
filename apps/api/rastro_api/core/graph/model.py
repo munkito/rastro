@@ -7,6 +7,8 @@ inmutables: un cambio crea un diccionario nuevo, así los `before` de los `effec
 from datetime import UTC, datetime
 from typing import Any
 
+from rastro_sdk.machines.model import BOOKMARK_COLORS
+
 Entity = dict[str, Any]
 Link = dict[str, Any]
 Effect = dict[str, Any]
@@ -33,7 +35,8 @@ MAX_DISPLAY_OVERRIDES_BYTES = 16 * 1024
 MAX_COORD = 1e9
 MAX_PROVENANCE_PER_OBJECT = 1_000  # registros por entidad o enlace (como el esquema de restore)
 
-BOOKMARKS = ("red", "orange", "yellow", "green", "blue", "purple")
+# los mismos colores que valida el contrato de machine (paso `bookmark`)
+BOOKMARKS = BOOKMARK_COLORS
 DIRECTIONS = ("forward", "reverse", "both", "none")
 STYLES = ("solid", "dashed", "dotted")
 OVERLAY_KINDS = ("color", "text", "image")

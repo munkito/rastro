@@ -28,9 +28,9 @@ from rastro_api.db.transform_models import (
     TransformSettings,
 )
 from rastro_sdk import TransformSpec
+from rastro_sdk.machines.model import LIMITS
 from rastro_sdk.transform import SETTING_TYPES
 
-LIMITS = (12, 50, 256, 1000, 10000)
 MAX_INPUTS = 1000
 CANCEL_TTL = 24 * 3600
 # Tope de jobs en cola o en marcha por usuario (auditoría F7): la cola de arq es una sola y la

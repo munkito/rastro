@@ -14,8 +14,7 @@ from rastro_sdk.safe_yaml import NodeMark
 if TYPE_CHECKING:
     from rastro_sdk.transform import TransformSpec
 
-# Los mismos valores que `core/transforms/runs.py` (LIMITS) y `core/graph/model.py` (BOOKMARKS)
-# de la API, que el SDK no puede importar.
+# La API los importa de aquí (`core/transforms/runs.py` y `core/graph/model.py`): una sola fuente.
 LIMITS = (12, 50, 256, 1000, 10000)
 BOOKMARK_COLORS = ("red", "orange", "yellow", "green", "blue", "purple")
 STEP_KINDS = (

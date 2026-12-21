@@ -24,8 +24,8 @@
     "trigger_disabled": "Se ha desactivado el trigger de «{{name}}»: {{reason}}.",
     "machine_failed": "«{{name}}» ha terminado con un error: {{reason}}",
     "unknown": "Tienes un aviso nuevo.",
-    "schedule_machine_changed": "«{{name}}» ha cambiado desde que confirmaste su programación: antes de cada paso que gasta cuota o trata datos personales te preguntará. Revisa la machine y vuelve a confirmar la programación.",
-    "trigger_machine_changed": "«{{name}}» ha cambiado desde que activaste su trigger: lo que pida confirmación no se lanzará hasta que lo vuelvas a activar y confirmar.",
+    "schedule_machine_changed": "«{{name}}» ha cambiado desde que confirmaste su programación. Ahora te pedirá confirmación antes de cada paso que gasta cuota o trata datos personales. Revísala y confirma la programación de nuevo.",
+    "trigger_machine_changed": "«{{name}}» ha cambiado desde que activaste su trigger. Los pasos que necesitan confirmación no se ejecutarán hasta que revises la machine y vuelvas a confirmar el trigger.",
     "trigger_skipped": "«{{name}}»: se han saltado {{skipped}} cambios del grafo {{reason}}. Si los necesitas, lanza la machine a mano sobre esas entidades."
   },
   "reason": {

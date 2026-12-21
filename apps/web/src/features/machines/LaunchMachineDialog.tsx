@@ -32,7 +32,8 @@ export function LaunchMachineDialog() {
 function Body({ machineRef, ids, onClose }: { machineRef: string; ids: string[]; onClose: () => void }) {
   const { t } = useTranslation()
   const q = useQuery({ queryKey: ['machine', machineRef], queryFn: () => getMachine(machineRef) })
-  if (q.error) return <Alert>{t('machines.launch.load_error')}</Alert>
+  // tras un 409 se recarga la machine: si esa recarga falla, se sigue mostrando el formulario con su aviso
+  if (q.error && !q.data) return <Alert>{t('machines.launch.load_error')}</Alert>
   if (!q.data)
     return (
       <p role="status" className="text-14 text-ink-2">
@@ -85,7 +86,8 @@ function Form({ detail, ids, onClose }: { detail: MachineDetail; ids: string[]; 
         if (e instanceof ApiError && e.status === 409 && e.code === 'machine_changed') {
           setConfirm(false)
           setAccept(false)
-          void qc.invalidateQueries({ queryKey: ['machine', detail.ref] })
+          // «Lanzar» sigue desactivado hasta tener la versión nueva (si no, otro clic daría otro 409)
+          await qc.invalidateQueries({ queryKey: ['machine', detail.ref] }).catch(() => undefined)
         }
         setError(e instanceof ApiError ? e : new ApiError(0, 'unknown'))
       }

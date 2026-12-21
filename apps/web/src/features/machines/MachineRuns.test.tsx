@@ -111,6 +111,26 @@ describe('lanzar machine', () => {
     expect(within(dialog).getByRole('checkbox', { name: /Confirmo ahora/ })).not.toBeChecked()
   })
 
+  it('si la recarga tras el 409 falla, el formulario y su aviso siguen a la vista', async () => {
+    let gets = 0
+    fakeServer({
+      'GET /api/machines/core.domain_footprint': () => {
+        gets += 1
+        return gets === 1 ? { body: detail({ ...withConfirm, definition_sha256: 'a'.repeat(64) }) } : { status: 500, body: { detail: 'boom' } }
+      },
+      'POST /api/graphs/g1/machine-runs': { status: 409, body: { detail: 'machine_changed', definition_sha256: 'b'.repeat(64) } },
+    })
+    renderApp(<LaunchMachineDialog />)
+    act(() => st().openLaunch('core.domain_footprint', ['e1']))
+    const u = userEvent.setup()
+    const dialog = await screen.findByRole('dialog', { name: 'Lanzar machine' })
+    await u.click(await within(dialog).findByRole('checkbox', { name: /Confirmo ahora/ }))
+    await u.click(within(dialog).getByRole('button', { name: 'Lanzar machine' }))
+    await waitFor(() => expect(gets).toBeGreaterThanOrEqual(2))
+    expect(await within(dialog).findByText(/La machine ha cambiado mientras la revisabas/)).toBeInTheDocument()
+    expect(within(dialog).getByRole('checkbox', { name: /Confirmo ahora/ })).toBeInTheDocument()
+  })
+
   it('axe no encuentra fallos en el diálogo', async () => {
     fakeServer({ 'GET /api/machines/core.domain_footprint': { body: detail({ ...withConfirm, disclaimers: [{ transform: 'x.y', text: 'Aviso', accepted: false }] }) } })
     renderApp(<LaunchMachineDialog />)

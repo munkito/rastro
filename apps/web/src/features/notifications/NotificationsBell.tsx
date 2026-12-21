@@ -21,8 +21,9 @@ const ICONS: Record<string, LucideIcon> = {
   trigger_disabled: Zap,
   trigger_skipped: Zap,
   machine_failed: CircleAlert,
-  schedule_machine_changed: CalendarClock,
-  trigger_machine_changed: Zap,
+  // piden revisar algo: el mismo aviso que una pregunta pendiente, no el icono de su objeto
+  schedule_machine_changed: TriangleAlert,
+  trigger_machine_changed: TriangleAlert,
 }
 const iconBtn =
   'relative inline-flex min-h-[44px] min-w-[44px] items-center justify-center gap-s1 rounded-md px-s2 text-14 text-ink hover:bg-panel-2 pointer-fine:h-9 pointer-fine:min-h-0 pointer-fine:min-w-9'

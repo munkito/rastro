@@ -223,8 +223,8 @@ def _path(name: str, pos: int) -> Path:
     raise ExprError(
         "expr_unknown_path",
         pos,
-        f"Ruta desconocida «{name}»: usa value, entity.type, entity.bookmark, entity.ip_scope"
-        " o properties.<nombre>",
+        f"Ruta desconocida «{_clip(name)}»: usa value, entity.type, entity.bookmark,"
+        " entity.ip_scope o properties.<nombre>",
     )
 
 
@@ -282,3 +282,8 @@ def _literal(value: Literal) -> str:
         return str(value)
     text = format(Decimal(repr(value)), "f")
     return text if "." in text else text + ".0"
+
+
+def _clip(text: str, limit: int = 40) -> str:
+    """El mensaje de error se pinta en la web y puede ir a logs: no repite la entrada entera."""
+    return text if len(text) <= limit else text[:limit] + "…"

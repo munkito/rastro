@@ -347,10 +347,6 @@ def test_invalid_patterns_fail_at_parse_even_if_unreachable(pat):
     assert c in {"regex_invalid", "regex_unsupported", "regex_too_complex"}
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="HALLAZGO: el mensaje de expr_unknown_path repite hasta ~1.000 caracteres de la entrada",
-)
 def test_error_message_does_not_echo_the_whole_untrusted_input():
     for text in ("x" * 900, "entity." + "z" * 900, "value matches '" + "(" * 400 + "'"):
         err = pytest.raises(ExprError, parse, text).value

@@ -133,7 +133,7 @@ class _Run:
                 return any(_scalar_eq(a, x) for x in b)
             return False
         if op == "matches":
-            return isinstance(a, str) and node.regex is not None and node.regex.search(a)
+            return isinstance(a, str) and node.regex is not None and _search(node.regex, a)
         if not (isinstance(a, str) and isinstance(b, str)):
             return False
         if op == "contains":
@@ -177,3 +177,11 @@ def _order(op: str, a: Any, b: Any) -> bool:
     if op == ">":
         return bool(a > b)
     return bool(a >= b)
+
+
+def _search(regex: Any, text: str) -> bool:
+    """RE2 codifica en UTF-8: un sustituto suelto (\\ud800, posible en JSON) se busca como «?»."""
+    try:
+        return bool(regex.search(text))
+    except UnicodeEncodeError:
+        return bool(regex.search(text.encode("utf-8", "replace").decode("utf-8")))

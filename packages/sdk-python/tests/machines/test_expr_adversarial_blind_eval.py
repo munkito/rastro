@@ -261,11 +261,6 @@ def test_unicode_case_behaviour_is_plain_and_does_not_crash():
     assert v("value matches '^[α-ω]+$'", "αβγ") is True
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="HALLAZGO: un sustituto suelto (\\ud800) en el valor o en una propiedad hace que "
-    "`matches` lance UnicodeEncodeError en vez de dar bool",
-)
 @pytest.mark.parametrize("where", ["value", "property"])
 def test_lone_surrogate_does_not_crash_matches(where):
     view = (

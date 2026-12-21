@@ -237,6 +237,93 @@ número si hay); si no hay, borra el paquete (sus ficheros en cascada) y sus ser
 entidades de sus tipos). Motivo: una actualización que quite tipos en uso o cambie servidores con token necesita
 reglas propias; se deja para cuando haga falta.
 
+### 2.13 Machines (F5, plan interno de F5, ADR 0013)
+
+Decidido por Claude; revisable. API en `docs/api/F5.md` (E3).
+
+**Origen de las machines.** El registro (`core/machines/registry.py`) junta tres fuentes:
+- `plugins/*/machines/*.yaml`, al arrancar;
+- los paquetes instalados, recargados con la generación del catálogo;
+- las machines propias de la BD (`machines`).
+
+Cada machine se valida con el mismo cargador y validador del SDK. Su disponibilidad se calcula contra el registro de
+transforms habilitados.
+
+**Lanzar** (`POST /api/graphs/{id}/machine-runs`):
+1. Comprueba escritura en el caso, base jurídica, que la machine esté disponible, que las entradas sean del grafo y
+   de su tipo, los disclaimers y que no haya otra ejecución activa del usuario en el grafo.
+2. Congela la definición (JSON y SHA-256) en `machine_runs`, apunta las entradas en `machine_run_entities` (con el
+   conjunto de trabajo inicial) y audita `machine.run`.
+3. Encola `advance_machine`.
+
+**Avanzar** (`advance_machine`, worker):
+1. Bloquea la fila (`FOR UPDATE`). Si el estado no es `queued` o `running`, o el `step_seq` del job no es el actual,
+   no hace nada: así es idempotente.
+2. Comprueba los topes y el plazo. Vuelve a comprobar el autor (activo, escritura y base jurídica).
+3. Ejecuta el paso:
+   - `run` y `parallel` crean ejecuciones de transform con `origin` (`machine_run_id`, paso) y las encolan; el paso
+     queda «en curso»;
+   - `filter`, `select` y `bookmark` se resuelven en la misma transacción (con `submit_ops`, autor `machine:<ref>`,
+     `author_kind = machine`);
+   - `delete_unselected` hace un `delete` de C \ W y guarda su intervalo de operaciones;
+   - `prompt_user` y la confirmación implícita pasan a `waiting_user` con `prompt_id` y plazo;
+   - `wait` fija `resume_at`.
+4. Publica el evento en `machine_run:<id>:events`.
+
+**Al terminar una ejecución hija** (`finish()` de `execute.py`):
+- antes, al aplicar los resultados, cada job apunta en `machine_run_entities` los ids que tocó y si los creó
+  (`id_map.merged = false`), en la misma transacción;
+- cuando la ejecución hija cierra, si es la última del paso, se encola `advance_machine` con el id `mr:<id>:<step_seq>`;
+- cada job aplicado publica `ops_hint` en el canal de la machine, y la web hace `refresh()` como mucho una vez por
+  segundo.
+
+**Barrido** (`machine_tick`, cron de arq cada 15 s, `pg_try_advisory_lock`): continúa ejecuciones con todos los hijos
+terminados y sin avance encolado, reanuda las esperas cumplidas, cancela las preguntas caducadas, cierra las que
+pasan de 24 h, reintenta `waiting_capacity` y llama a `triggers_tick` y `schedule_tick`.
+
+**Recuperación.** Al arrancar, el worker pasa a error los jobs de transform «en curso» (un worker por despliegue): sus
+ejecuciones cierran y la machine sigue.
+
+**Pausa, reanudar, cancelar y responder.** Son peticiones a la API que exigen escritura en el caso:
+- pausar marca `pause_requested` y el avance no empieza el siguiente paso;
+- reanudar vuelve a comprobar y encola;
+- cancelar usa `cancel_run` en cada hija, quita sus jobs de arq y cierra en `cancelled`;
+- responder comprueba el `prompt_id` y el plazo y encola.
+
+**Triggers** (`triggers_tick`). Por cada fila activa de `graph_triggers`, con el interruptor global encendido:
+1. lee `graph_ops` desde `cursor_seq`, en páginas de 1.000;
+2. toma las entidades creadas (`id_map.merged = false`);
+3. calcula su profundidad: 0 si la operación no es de un transform; si no, el `trigger_depth` de la ejecución que la
+   creó (`provenance.run_id`) + 1;
+4. descarta las de profundidad ≥ 3, las creadas por ejecuciones del propio trigger y las que no cumplen `when`;
+5. consume el tope por hora del grafo (Lua, como las cuotas);
+6. crea una ejecución por trigger y profundidad (≤ 1.000 entradas) como quien lo activó;
+7. avanza el cursor en la misma transacción.
+
+Un cursor más de 24 h atrasado salta a lo más reciente, con aviso.
+
+**Programación** (`schedule_tick`):
+1. toma las filas de `machine_schedules` con `enabled` y `next_run_at <= now()`, con `FOR UPDATE SKIP LOCKED`;
+2. comprueba el autor, la base jurídica y las entradas;
+3. lanza como en «Lanzar», con origen `schedule` y la confirmación guardada;
+4. calcula el siguiente `next_run_at` con el cron y la zona horaria.
+
+Si choca con otra ejecución activa, reintenta durante 1 h y después la salta con aviso. Al terminar una ejecución
+programada `done`:
+- calcula el diff contra la última `done` de la misma programación;
+- marca `watch_status` y `watch_seen_at` con un `update_entity` de autor `machine:<ref>`;
+- guarda los recuentos en `machine_runs.diff`;
+- avisa por los canales de la programación.
+
+**Avisos** (`core/machines/notify.py`). Interfaz de canales: `in_app` (fila en `notifications`) y `webhook` (job de
+arq `deliver_webhook`):
+- envía con `SafeClient` y `allow = RASTRO_EGRESS_ALLOW`;
+- 10 s por intento, 3 reintentos (30 s, 2 min y 10 min);
+- cuerpo `{event, schedule_id, machine_run_id, graph_id, machine_ref, counts: {new, gone, produced}, links: {run,
+  graph}, at}`, firmado con HMAC-SHA256.
+
+El correo queda pendiente, como un canal más en un plugin posterior.
+
 ## 3. Datos (PostgreSQL)
 
 | Tabla | Campos clave | Notas |
@@ -268,6 +355,16 @@ Las cuotas (F2-07) son contadores en Redis por ámbito y por día o mes de calen
 | `remote_servers` | id, name (único, `^[a-z0-9_]{1,32}$`), kind (`rastro` o `trx`), url, token_enc, enabled, manifest (JSONB), manifest_read_at, manifest_error, created_by, created_at | F6 · E3. El token va cifrado (AES-256-GCM, id como dato asociado) y se vuelve a cifrar al rotar la clave maestra. `manifest` guarda solo los transforms aceptados, ya normalizados. En `trx` (F6 · E4) el token es opcional (`token_enc` vacío) y `manifest` es la lista escrita por el admin, con `trx_name`. `package_id` (F6 · E5): paquete que lo declaró; se borra con él |
 | `installed_packages` | id (`^[a-z][a-z0-9_]{0,31}$`), version, name, sha256, size, signer (huella o vacío), source (`upload`/`url`), source_url (sin consulta), terms_sha256, manifest (JSONB), type_ids[], installed_by, installed_at | F6 · E5. Paquetes instalados desde la web. Los ficheros, ya revisados, en `installed_package_files` (package_id, path, data), en cascada: la API y el worker los comparten sin volumen común |
 | `catalog_state` | id (= 1), generation | F6 · E5. Una fila; sube al instalar o desinstalar. La API y el worker la comparan para recargar el catálogo y toda escritura en un grafo la lee con `FOR SHARE` |
+| `machines` | id (uuid; ref `custom.<id>`), name, yaml (≤ 64 KiB), definition (JSONB validado), version, created_by, created_at, updated_at | F5 · E3. Solo las machines propias; las de paquete viven en el paquete. 200 por usuario |
+| `machine_runs` | id, graph_id, case_id, machine_ref, definition (JSONB congelado), definition_sha256, origin (`manual`/`schedule`/`trigger`), schedule_id, status, step_index, step_seq, ws_gen, pause_requested, confirmed, prompt (JSONB: prompt_id, texto, plazo), resume_at, deadline_at, jobs, error, diff (JSONB), created_by, created_at, finished_at | F5 · E3. Índice único parcial (graph_id, created_by) con estado activo: una ejecución activa por grafo y usuario. En cascada con el grafo |
+| `machine_run_steps` | run_id, seq, path (p. ej. `3` o `2.1`), kind, status, transform_run_ids[], inputs, outputs, op_seq_from, op_seq_to, note, started_at, finished_at | F5 · E3. Avance paso a paso; `op_seq_*` permite deshacer `delete_unselected` |
+| `machine_run_entities` | run_id, entity_id, step_seq, created (bool), ws_gen | F5 · E3. Alcance S (todas), creadas C (`created`) y conjunto de trabajo W (`ws_gen` = el de la ejecución). PK (run_id, entity_id). Como mucho `max_entities` + un paso |
+| `graph_triggers` | graph_id, machine_ref, enabled, enabled_by, confirmed, cursor_seq, updated_at | F5 · E3. Activación de los triggers de una machine en un grafo. PK (graph_id, machine_ref) |
+| `machine_schedules` | id, graph_id, machine_ref, cron, tz, input_entity_ids[], enabled, confirmed, webhook_id, next_run_at, last_run_id, retry_until, created_by, created_at | F5 · E3. Índice por `next_run_at` con `enabled` |
+| `machine_settings` | id (= 1), triggers_enabled, triggers_per_graph_hour, schedules_enabled, updated_by, updated_at | F5 · E3. Interruptores del `admin`; las variables de entorno mandan sobre ellos |
+| `notifications` | id, user_id, kind, payload (JSONB: ids, recuentos y enlaces), created_at, read_at | F5 · E3. Avisos en la aplicación. En cascada con el usuario; la purga por antigüedad llega en F8 |
+| `notification_webhooks` | id, name, url, secret_enc, enabled, last_status, last_error, last_at, created_by, created_at | F5 · E3. Secreto AES-256-GCM (id como dato asociado), recifrado al rotar la clave maestra; nunca sale en respuestas |
+| `transform_runs` (columnas de F5) | machine_run_id, machine_step, trigger_depth, trigger_ref | F5 · E3. Origen de la ejecución. `trigger_depth` da la profundidad de lo que crea |
 | `audit_log` | id, at, actor, actor_kind, action, case_id, target, details (JSONB) | Append-only: rol de BD sin UPDATE/DELETE y trigger que los rechaza |
 
 Toda clave foránea tiene un índice que empieza por su columna (migración 0004 y `tests/test_db_fk_indexes.py`), para que los borrados en cascada no recorran tablas enteras.
@@ -284,6 +381,10 @@ Toda clave foránea tiene un índice que empieza por su columna (migración 0004
 | crt.sh | Domain → subdominios y certificados | Sin clave | Lento e inestable: timeout de 60 s, caché larga, reintentos con backoff |
 | Shodan InternetDB | IP → puertos, CVE, hostnames y tags | Sin clave | Uso no comercial; personal, así que es compatible |
 | RIPEstat Data API | IP → AS, prefijo y país; AS → prefijos | Sin clave | Parámetro `sourceapp=rastro` |
+
+Desde F5 hay además una salida que no es una fuente: los **webhooks de aviso** de las programaciones. Sus URL las da
+de alta un `admin`; se llaman por `SafeClient` (las redes privadas solo con `RASTRO_EGRESS_ALLOW`), firmadas con
+HMAC-SHA256 y sin datos personales.
 
 Las condiciones de cada fuente se **verifican en su documentación oficial al implementarla** y se anotan en `docs/fuentes.md` (F2-12). Si alguna ha cambiado, se avisa y se propone una sustituta.
 
@@ -309,10 +410,22 @@ Las condiciones de cada fuente se **verifican en su documentación oficial al im
 | Cambiar la URL de un servidor remoto borra su token cifrado salvo que la misma petición traiga uno nuevo (cualquier cambio de URL, también solo de host). Sin token no se manda `Authorization`. La interfaz ya lo soporta: `has_token: false` muestra «Sin token» y el diálogo ofrece escribir uno. Decidido por Claude; revisable | F43: el cifrado solo ata el token a la fila, no a la URL; un admin podía apuntar el servidor a su host y leer el token en la cabecera |
 | `X-Forwarded-For` solo se toma si el peer TCP directo está en `RASTRO_TRUSTED_PROXIES` (por defecto, y en Compose, `172.16.0.0/12,10.0.0.0/8,192.168.0.0/16`: las redes de la pila solo tienen contenedores propios y Caddy es el único con puertos al host). uvicorn arranca con `--no-proxy-headers` para que `request.client` sea el peer real y no la cabecera. Una lista mal escrita impide arrancar. Decidido por Claude; revisable | F52: cualquier proceso en la red backend/edge podía elegir su IP en el límite de login y en la auditoría. Los rangos por defecto son amplios (incluyen la red backend). No se fija la subred de `edge`: fijarla chocaba con redes ya creadas en el host y la pila no arrancaba |
 | Generación del catálogo en la BD, comprobada como mucho cada 2 s (F6 · E5) | Recarga sin reiniciar con una consulta barata; el `FOR SHARE` al escribir cierra la carrera con una desinstalación sin bloquear las escrituras entre sí |
+| Machines como contenido declarativo de plugin (YAML en `machines/`, también en paquetes instalables) y machines propias en la BD (F5, ADR 0013). Decidido por Claude; revisable | Un solo contrato y validador para el núcleo, los paquetes y el editor; sin código, instalar una machine no abre ejecución remota |
+| Ejecución en el servidor como máquina de estados persistida, avanzada por arq y un barrido de 15 s; cada `run` es una ejecución de transform normal. Decidido por Claude; revisable | Sobrevive a cerrar la pestaña y a reiniciar el worker, permite programar y triggers, y reutiliza caché, cuotas, reparto justo, base jurídica, procedencia y auditoría sin un segundo camino a las fuentes |
+| Corre como su autor, con base jurídica válida exigida antes de **cada** paso (no solo en los de `personal_data`). Decidido por Claude; revisable | Es automatización sin supervisión: un caso cerrado o vencido no debe seguir consultando fuentes |
+| Conjunto de trabajo W, alcance S y creadas C; `select` elige de S; `delete_unselected` borra solo C \ W. Decidido por Claude; revisable | La especificación no fija la semántica; así se puede volver a las IP tras mirar sus puertos y no se borra nunca un dato del usuario |
+| Gramática con `entity.ip_scope` (calculado con `ipaddress`) y `entity.bookmark`, además de lo acordado. Decidido por Claude; revisable | El ejemplo de la especificación filtra IP internas con `properties.internal`, y ningún transform la escribe |
+| Triggers evaluados por un cursor sobre `graph_ops` en el barrido del worker, en vez de un gancho en `submit_ops`. Decidido por Claude; revisable | No añade trabajo ni fallos a la ruta caliente de las escrituras, cubre a todos los que escriben, es idempotente y sobrevive a reinicios. Cuesta hasta 15 s de latencia |
+| Confirmación implícita omitida si el paso anterior ya es un `prompt_user`; en programaciones y triggers se confirma al crearlos. Decidido por Claude; revisable | Evita preguntar dos veces seguidas; una ejecución desatendida no puede esperar una respuesta en cada repetición |
+| Diff con propiedades `watch_status`/`watch_seen_at`; primera ejecución como línea base; caché solo posterior a la ejecución anterior. Decidido por Claude; revisable | Los overlays pisarían los del usuario; las propiedades se filtran y colorean con «Ver por». Marcar todo como nuevo la primera vez no informa. Con la caché de 24 h, una programación horaria no vería cambios |
+| Cron de 5 campos con minuto fijo y zona horaria por programación. Decidido por Claude; revisable | El minuto fijo garantiza el intervalo mínimo de 1 h por construcción; la zona horaria evita que «a las 7» cambie con el horario de verano |
+| Webhook solo del `admin`, secreto generado por el servidor y mostrado una vez, sin datos personales; correo pendiente. Decidido por Claude; revisable | Una URL por analista abriría SSRF y fuga de datos; el cuerpo con ids y recuentos basta para enlazar. La especificación pide «correo o webhook»: el correo queda como plugin posterior |
 
 ## 6. Configuración (variables de entorno)
 
-En F0: `DATABASE_URL`, `REDIS_URL`, `RASTRO_MASTER_KEY` (32 bytes en base64), `RASTRO_PUBLIC_URL`, `RASTRO_TRUST_PROXY` (solo detrás de caddy; se toma el último salto de `X-Forwarded-For`, y solo si el peer directo está en `RASTRO_TRUSTED_PROXIES`), `RASTRO_SESSION_TTL` (12 h, deslizante), `RASTRO_SESSION_MAX_AGE` (7 días, vida absoluta de una sesión), `RASTRO_LOGIN_MAX_FAILURES` (10) y `RASTRO_LOGIN_WINDOW` (300 s), `RASTRO_BOOTSTRAP_ADMIN_USER` y `RASTRO_BOOTSTRAP_ADMIN_PASSWORD` (primer admin si no hay usuarios), `RASTRO_MAX_BODY_BYTES` (1 MiB) y `RASTRO_LOG_LEVEL`. Desde F4a, `RASTRO_IMPORT_MAX_BYTES` (50 MiB, tope de un fichero a importar). Desde F6 · E5, `RASTRO_PACKAGE_TRUSTED_KEYS` (claves públicas Ed25519 en base64, por comas; una mal escrita se ignora con aviso), `RASTRO_PACKAGE_MAX_BYTES` (5 MiB) y `RASTRO_CATALOG_CHECK_SECONDS` (2). En Compose: `POSTGRES_PASSWORD`, `REDIS_PASSWORD` (Redis arranca con `--requirepass`; va dentro de `REDIS_URL`, así que debe ser URL-safe), `RASTRO_SITE_ADDRESS`, `RASTRO_HTTP_PORT` y `RASTRO_HTTPS_PORT`. Previstas para F2: `RASTRO_EVIDENCE_DIR`, `RASTRO_ALLOW_PRIVATE_RANGES` y `RASTRO_HTTP_USER_AGENT`. Todas están en `.env.example`.
+En F0: `DATABASE_URL`, `REDIS_URL`, `RASTRO_MASTER_KEY` (32 bytes en base64), `RASTRO_PUBLIC_URL`, `RASTRO_TRUST_PROXY` (solo detrás de caddy; se toma el último salto de `X-Forwarded-For`, y solo si el peer directo está en `RASTRO_TRUSTED_PROXIES`), `RASTRO_SESSION_TTL` (12 h, deslizante), `RASTRO_SESSION_MAX_AGE` (7 días, vida absoluta de una sesión), `RASTRO_LOGIN_MAX_FAILURES` (10) y `RASTRO_LOGIN_WINDOW` (300 s), `RASTRO_BOOTSTRAP_ADMIN_USER` y `RASTRO_BOOTSTRAP_ADMIN_PASSWORD` (primer admin si no hay usuarios), `RASTRO_MAX_BODY_BYTES` (1 MiB) y `RASTRO_LOG_LEVEL`. Desde F4a, `RASTRO_IMPORT_MAX_BYTES` (50 MiB, tope de un fichero a importar). Desde F6 · E5, `RASTRO_PACKAGE_TRUSTED_KEYS` (claves públicas Ed25519 en base64, por comas; una mal escrita se ignora con aviso), `RASTRO_PACKAGE_MAX_BYTES` (5 MiB) y `RASTRO_CATALOG_CHECK_SECONDS` (2). Desde F5 (E3): `RASTRO_MACHINE_TRIGGERS`
+(`on` u `off`; `off` manda sobre el interruptor del `admin`), `RASTRO_TRIGGER_MAX_PER_HOUR` (200),
+`RASTRO_MACHINE_SCHEDULES` (`on` u `off`) y `RASTRO_MACHINE_TICK_SECONDS` (15; 2 en el E2E). En Compose: `POSTGRES_PASSWORD`, `REDIS_PASSWORD` (Redis arranca con `--requirepass`; va dentro de `REDIS_URL`, así que debe ser URL-safe), `RASTRO_SITE_ADDRESS`, `RASTRO_HTTP_PORT` y `RASTRO_HTTPS_PORT`. Previstas para F2: `RASTRO_EVIDENCE_DIR`, `RASTRO_ALLOW_PRIVATE_RANGES` y `RASTRO_HTTP_USER_AGENT`. Todas están en `.env.example`.
 
 Las sesiones no usan un secreto de firma: la cookie es un token aleatorio de 256 bits y Redis guarda su SHA-256.
 

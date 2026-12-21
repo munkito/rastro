@@ -18,6 +18,7 @@ from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from rastro_api.core.audit.log import record
+from rastro_api.core.machines import webhooks
 from rastro_api.core.secrets import keys
 from rastro_api.core.secrets.crypto import MasterKeyError, load_master_key
 from rastro_api.core.transforms import remote_tokens
@@ -92,15 +93,19 @@ async def _rotate(new_b64: str) -> None:
     async for db in get_db():
         n = await keys.rotate_master(db, old, new)
         tokens = await remote_tokens.rotate_master(db, old, new)
+        hooks = await webhooks.rotate_master(db, old, new)
         record(
             db,
             actor="cli",
             actor_kind="system",
             action="api_key.master_rotated",
-            details={"keys": n, "remote_tokens": tokens},
+            details={"keys": n, "remote_tokens": tokens, "webhook_secrets": hooks},
         )
         await db.commit()
-    print(f"{n} claves y {tokens} tokens de servidores remotos cifrados con la nueva clave.")
+    print(
+        f"{n} claves, {tokens} tokens de servidores remotos y {hooks} secretos de webhooks"
+        " cifrados con la nueva clave."
+    )
     print("Pon la nueva en RASTRO_MASTER_KEY (.env) y reinicia api y worker.")
 
 

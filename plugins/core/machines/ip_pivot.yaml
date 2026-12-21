@@ -1,0 +1,22 @@
+# Pivotado de IP: nombres inversos, AS, prefijos y puertos; vuelve a resolver los nombres.
+id: core.ip_pivot
+display_name: Pivotado de IP
+display_name_en: IP pivot
+description: >-
+  Desde una IP obtiene sus nombres inversos, el sistema autónomo que la anuncia y sus puertos,
+  lista los prefijos del AS y resuelve otra vez los nombres para encontrar IP vecinas.
+input:
+  - rastro.IPv4Address
+  - rastro.IPv6Address
+steps:
+  - parallel:  # InternetDB solo sabe de IPv4: con una IPv6 esa rama se salta
+      - run: core.dns.ip_to_dnsname
+      - run: core.ripestat.ip_to_as
+      - run: core.internetdb.ip
+  - select: {type: rastro.AS}
+  - run: core.ripestat.as_to_netblocks
+    limit: 50
+  - select: {type: rastro.DNSName}
+  - run: core.dns.domain_to_ipv4
+  - filter: {where: "entity.ip_scope in ['public', 'reserved']"}
+  - bookmark: blue

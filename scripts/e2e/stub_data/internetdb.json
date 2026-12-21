@@ -1,0 +1,21 @@
+{
+  "_nota": "Shodan InternetDB por IP; lo que no está responde 404. Solo rangos de documentación. Los CVE son ficticios (CVE-2099-*).",
+  "ips": {
+    "203.0.113.10": {
+      "cpes": [],
+      "hostnames": ["www.example", "app.example"],
+      "ip": "203.0.113.10",
+      "ports": [22, 80, 443, 3389],
+      "tags": [],
+      "vulns": ["CVE-2099-0001", "CVE-2099-0002"]
+    },
+    "198.51.100.7": {
+      "cpes": [],
+      "hostnames": [],
+      "ip": "198.51.100.7",
+      "ports": [443],
+      "tags": [],
+      "vulns": []
+    }
+  }
+}

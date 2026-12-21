@@ -1,0 +1,28 @@
+{
+  "_nota": "RDAP: bootstrap de IANA (data.iana.org/rdap) y servidor (rdap.registro.example). Contactos ficticios de *.example.",
+  "server": "rdap.registro.example",
+  "bootstrap": {
+    "dns": {"services": [[["example"], ["https://rdap.registro.example/"]]]},
+    "ipv4": {"services": [[["203.0.113.0/24", "198.51.100.0/24", "192.0.2.0/24"], ["https://rdap.registro.example/"]]]},
+    "ipv6": {"services": [[["2001:db8::/32"], ["https://rdap.registro.example/"]]]}
+  },
+  "domain": {
+    "objectClassName": "domain",
+    "ldhName": "{d}",
+    "nameservers": [{"ldhName": "ns1.example.net"}, {"ldhName": "ns2.example.net"}],
+    "entities": [
+      {"roles": ["registrar"], "vcardArray": ["vcard", [["fn", {}, "text", "Registrador Ejemplo SL"]]]},
+      {"roles": ["registrant"], "vcardArray": ["vcard", [["fn", {}, "text", "Empresa Ejemplo SA"], ["org", {}, "text", "Empresa Ejemplo SA"], ["email", {}, "text", "contacto@empresa.example"]]]}
+    ]
+  },
+  "ip": {
+    "objectClassName": "ip network",
+    "name": "EJEMPLO-NET",
+    "country": "ES",
+    "startAddress": "203.0.113.0",
+    "endAddress": "203.0.113.255",
+    "entities": [
+      {"roles": ["abuse"], "vcardArray": ["vcard", [["fn", {}, "text", "Abuso Red Ejemplo"], ["email", {}, "text", "abuse@red.example"]]]}
+    ]
+  }
+}

@@ -1,0 +1,31 @@
+{
+  "_nota": "API v3 de VirusTotal. Exige la cabecera x-apikey (en las pruebas, una clave `fake-test-...`); sin ella, 401. `files` por hash; lo que no está, 404. Hashes ficticios.",
+  "files": {
+    "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa": {
+      "last_analysis_stats": {"malicious": 58, "suspicious": 2, "harmless": 0, "undetected": 12},
+      "reputation": -90,
+      "last_analysis_date": 4070908800,
+      "type_description": "Win32 EXE",
+      "meaningful_name": "ejemplo-malware.exe",
+      "size": 123456
+    },
+    "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb": {
+      "last_analysis_stats": {"malicious": 0, "suspicious": 0, "harmless": 60, "undetected": 12},
+      "reputation": 10,
+      "last_analysis_date": 4070908800,
+      "type_description": "Text",
+      "meaningful_name": "ejemplo-limpio.txt",
+      "size": 42
+    }
+  },
+  "domains": {},
+  "ip_addresses": {
+    "203.0.113.10": {
+      "last_analysis_stats": {"malicious": 1, "suspicious": 0, "harmless": 70, "undetected": 10},
+      "reputation": 0,
+      "asn": 64500,
+      "as_owner": "EJEMPLO-E2E - Red de documentación",
+      "country": "ES"
+    }
+  }
+}

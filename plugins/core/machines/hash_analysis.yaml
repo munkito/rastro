@@ -1,0 +1,16 @@
+# Análisis de hash: reputación en VirusTotal y marca en rojo lo que detectan los motores.
+# Gasta cuota de la clave de VirusTotal: la machine pide confirmación antes de lanzarla.
+id: core.hash_analysis
+display_name: Análisis de hash
+display_name_en: Hash analysis
+description: >-
+  Consulta la reputación del hash en VirusTotal y marca en rojo los que detecta algún motor.
+  Requiere tu clave de VirusTotal.
+input: rastro.Hash  # también MD5, SHA-1 y SHA-256
+steps:
+  - run: core.virustotal.hash
+  - filter: {where: "properties.vt_malicious > 0"}
+  - bookmark: red
+triggers:  # solo actúa en un grafo si alguien con escritura lo activa
+  - when: "entity.type == 'rastro.SHA256Hash'"
+    run: core.virustotal.hash

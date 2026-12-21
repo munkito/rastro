@@ -6,7 +6,7 @@ services:
   sources-stub:
     image: python:3.12-alpine
     command: ["python", "-I", "/stub/sources_stub.py", "8080"]
-    volumes: ["./scripts/e2e/sources_stub.py:/stub/sources_stub.py:ro"]
+    volumes: ["./scripts/e2e:/stub:ro"]
     networks: { e2e-stub: { ipv4_address: 10.213.0.2 } }
     read_only: true
     healthcheck:

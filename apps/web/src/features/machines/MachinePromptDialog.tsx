@@ -1,18 +1,16 @@
 import './texts'
 import { useEffect, useRef, useState } from 'react'
 import type { RefObject } from 'react'
-import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { ApiError } from '@/lib/api'
 import { errorText } from '@/lib/errors'
 import { Alert } from '@/ui/Alert'
 import { Button } from '@/ui/Button'
 import { Dialog } from '@/ui/Dialog'
-import { getMachine } from './api'
 import type { MachineRun } from './api'
 import { MachineChips, requirementsOf, useTransformIndex } from './MachineChips'
 import { StepNumber } from './StepNumber'
-import { defSteps, stepKind, stepText, stepTransforms } from './steps'
+import { stepKind, stepText, stepTransforms } from './steps'
 import { useMachineRuns } from './useMachineRuns'
 
 /**
@@ -36,15 +34,15 @@ export function MachinePromptDialog() {
 function Body({ run, go }: { run: MachineRun; go: RefObject<HTMLButtonElement | null> }) {
   const { t, i18n } = useTranslation()
   const prompt = run.prompt!
-  const detail = useQuery({ queryKey: ['machine', run.machine_ref], queryFn: () => getMachine(run.machine_ref), staleTime: 60_000 })
   const { byId, nameOf } = useTransformIndex()
   const [busy, setBusy] = useState<'continue' | 'stop' | null>(null)
   const stop = useRef<HTMLButtonElement>(null)
   const last = useRef<'continue' | 'stop' | null>(null)
   const [error, setError] = useState<unknown>(null)
-  // implícita: el paso que pide confirmación es el actual; con `prompt_user`, el que viene después
-  const nextIndex = prompt.implicit ? run.step_index : run.step_index + 1
-  const next = defSteps(detail.data?.definition)[nextIndex]
+  // El paso sale de la definición congelada de la ejecución (la que se va a ejecutar), nunca de la machine
+  // editable: su autor podría haberla cambiado desde el lanzamiento (hallazgo F15).
+  const nextIndex = prompt.next_step?.index ?? 0
+  const next = prompt.next_step?.step
   const deadline = new Date(prompt.expires_at)
   const time = Number.isNaN(deadline.getTime()) ? null : deadline.toLocaleTimeString(i18n.language, { hour: '2-digit', minute: '2-digit' })
 

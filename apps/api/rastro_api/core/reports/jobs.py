@@ -17,6 +17,10 @@ from rastro_api.db.report_models import ReportJob
 from rastro_sdk.reports import MAX_REPORT_ENTITIES as _MAX
 
 MAX_REPORT_ENTITIES = _MAX  # decisión del usuario (19/12/2026); con más, una selección o CSV
+# Presupuesto de bytes de lo que carga un informe (JSON estimado: entidades, enlaces, procedencia).
+# El worker tiene 1 GB y el dato vive varias veces (filas, diccionarios, copia serializada): igual
+# que la exportación (48 MiB para 512 MiB), se queda en una fracción pequeña. Hallazgo F7.
+MAX_REPORT_BYTES = 64 * 1024 * 1024
 ACTIVE = ("queued", "running")
 KEEP_FOR = timedelta(hours=24)
 JOB_FUNCTION = "run_report"

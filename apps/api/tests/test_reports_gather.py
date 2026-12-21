@@ -47,3 +47,38 @@ async def test_el_tope_se_mira_antes_de_cargar_el_grafo(
     assert await run_report(ctx(), rep["id"]) == "error"
     st = (await admin.get(f"/api/reports/{rep['id']}")).json()
     assert st["status"] == "error" and "tope" in st["error"]
+
+
+async def test_el_presupuesto_de_bytes_se_mira_antes_de_cargar_nada(
+    admin: Client, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """F7: un grafo con pocas entidades pero muy pesado no entra en el worker de 1 GB."""
+    import rastro_worker.reports as worker
+
+    _, gid = await graph_with(admin, "a.com", "b.com")
+    rep = (await admin.post(f"/api/graphs/{gid}/reports", json=body())).json()
+    monkeypatch.setattr(jobs, "MAX_REPORT_BYTES", 10, raising=False)
+
+    async def never(*_a: Any, **_k: Any) -> Any:
+        raise AssertionError("no debía reunir los datos de un grafo que no cabe")
+
+    monkeypatch.setattr(worker, "report_data", never)
+    assert await run_report(ctx(), rep["id"]) == "error"
+    st = (await admin.get(f"/api/reports/{rep['id']}")).json()
+    assert st["status"] == "error" and "report_too_large" in st["error"]
+
+
+async def test_la_estimacion_respeta_la_seleccion(admin: Client) -> None:
+    import uuid
+
+    from sqlalchemy.ext.asyncio import AsyncSession
+
+    from rastro_api.core.reports.gather import estimate_report_bytes
+    from rastro_api.db.base import get_engine
+
+    _, gid = await graph_with(admin, "uno.com", "dos.com", "tres.com")
+    ids = {e["value"]: e["id"] for e in (await state(admin, gid))["entities"]}
+    async with AsyncSession(get_engine()) as db:
+        whole = await estimate_report_bytes(db, uuid.UUID(gid), None)
+        one = await estimate_report_bytes(db, uuid.UUID(gid), [uuid.UUID(ids["dos.com"])])
+    assert 0 < one < whole

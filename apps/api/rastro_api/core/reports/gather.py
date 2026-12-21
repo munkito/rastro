@@ -4,7 +4,7 @@ import uuid
 from datetime import UTC, datetime
 from typing import Any
 
-from sqlalchemy import or_, select
+from sqlalchemy import Text, cast, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from rastro_api.core.catalog.service import CatalogService
@@ -39,6 +39,44 @@ LEGAL_BASIS = {
 
 class TooManyEntities(Exception):
     """El grafo o la selección pasan del tope del informe: se sabe sin cargar nada."""
+
+
+_ROW_OVERHEAD = 400  # claves y comillas de cada fila en el JSON (igual que la exportación)
+
+
+def _size(*cols: Any) -> Any:
+    """Suma, por fila, la sobrecarga fija y los bytes de cada columna (las nulas, a cero)."""
+    parts = [func.coalesce(func.octet_length(cast(c, Text)), 0) for c in cols]
+    return func.coalesce(func.sum(_ROW_OVERHEAD + sum(parts[1:], parts[0])), 0)
+
+
+async def estimate_report_bytes(
+    db: AsyncSession, graph_id: uuid.UUID, entity_ids: list[uuid.UUID] | None
+) -> int:
+    """Tamaño aproximado de lo que cargaría el informe, sin traer ninguna fila (F7).
+
+    Cuenta las entidades pedidas (todas o la selección), los enlaces entre ellas y la procedencia
+    de unas y otros, con la misma regla que `_export_graph`.
+    """
+    ents = select(Entity.id).where(Entity.graph_id == graph_id)
+    if entity_ids is not None:
+        ents = ents.where(Entity.id.in_(entity_ids))
+    links = (Link.graph_id == graph_id, Link.source_id.in_(ents), Link.target_id.in_(ents))
+    link_ids = select(Link.id).where(*links)
+    total = 0
+    for q in (
+        select(
+            _size(Entity.value, Entity.note, Entity.properties, Entity.display_overrides,
+                  Entity.overlays, Entity.provenance)
+        ).where(Entity.id.in_(ents)),
+        select(_size(Link.label, Link.properties, Link.provenance)).where(*links),
+        select(_size(Provenance.parameters, Provenance.source_name, Provenance.source_url)).where(
+            Provenance.graph_id == graph_id,
+            or_(Provenance.subject_id.in_(ents), Provenance.subject_id.in_(link_ids)),
+        ),
+    ):  # fmt: skip
+        total += int(await db.scalar(q) or 0)
+    return total
 
 
 def _entity(e: Entity) -> dict[str, Any]:

@@ -154,7 +154,7 @@ test.describe("machines F5", () => {
       panel
         .getByRole("list", { name: "Pasos de la machine" })
         .getByRole("listitem"),
-    ).toHaveCount(9);
+    ).toHaveCount(8); // los 8 pasos de primer nivel de domain_footprint.yaml (el «parallel» es uno)
 
     // pausa en cuanto arranca: el paso en curso termina y el siguiente no empieza
     await panel.getByRole("button", { name: "Pausar" }).click();
@@ -261,11 +261,16 @@ test.describe("machines F5", () => {
  */
 test("móvil a 375 px: la lista y el editor de machines no desbordan", async ({
   page,
+  api, // inicia la sesión: sin ella solo se ve el formulario de entrada
 }) => {
+  void api;
   await page.setViewportSize({ width: 375, height: 812 });
   for (const path of ["/machines", "/machines/new"]) {
     await page.goto(path);
     await expect(page.getByRole("main")).toBeVisible();
+    await expect(
+      page.getByRole("form", { name: "Iniciar sesión" }),
+    ).toHaveCount(0);
     await page.waitForTimeout(600);
     const [sw, iw] = await page.evaluate(() => [
       document.documentElement.scrollWidth,
@@ -282,11 +287,16 @@ test("móvil a 375 px: la lista y el editor de machines no desbordan", async ({
 /** F5 · E8: la administración de la automatización no desborda a 375 px (se comprobó también con `vite` y mocks). */
 test("móvil a 375 px: Administración › Automatización no desborda", async ({
   page,
+  api, // inicia la sesión: sin ella solo se ve el formulario de entrada
 }) => {
+  void api;
   await page.setViewportSize({ width: 375, height: 812 });
   for (const path of ["/admin/automation", "/admin/automation?tab=webhooks"]) {
     await page.goto(path);
     await expect(page.getByRole("main")).toBeVisible();
+    await expect(
+      page.getByRole("form", { name: "Iniciar sesión" }),
+    ).toHaveCount(0);
     await page.waitForTimeout(600);
     const [sw, iw] = await page.evaluate(() => [
       document.documentElement.scrollWidth,

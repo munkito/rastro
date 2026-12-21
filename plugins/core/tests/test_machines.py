@@ -143,3 +143,36 @@ def test_together_they_exercise_the_step_kinds(machines: dict[str, MachineDef]) 
         for s in m.steps
     }
     assert seen == KINDS
+
+
+@pytest.mark.parametrize("name", ["domain_footprint", "ip_pivot", "exposed_surface"])
+@pytest.mark.parametrize(
+    ("ip", "passes"),
+    [
+        ("203.0.113.10", True),  # documentación (la del stub)
+        ("8.8.8.8", True),
+        ("10.0.0.1", False),
+        ("192.168.1.1", False),
+        ("127.0.0.1", False),
+        ("169.254.1.1", False),
+        ("224.0.0.1", False),
+        ("fe80::1", False),
+    ],
+)
+def test_el_filtro_de_ip_no_deja_pasar_direcciones_internas(
+    name: str, ip: str, passes: bool
+) -> None:
+    from rastro_sdk.machines import EntityView, evaluate, parse
+    from rastro_sdk.machines.load import load_machine
+    from rastro_sdk.machines.model import FilterStep
+
+    path = Path(__file__).resolve().parents[1] / "machines" / f"{name}.yaml"
+    defn = load_machine(path.read_text(encoding="utf-8"), source="core")
+    wheres = [
+        s.where
+        for s in defn.steps
+        if isinstance(s, FilterStep) and s.where and "ip_scope" in s.where
+    ]
+    assert len(wheres) == 1
+    view = EntityView("rastro.IPv4Address", ip)
+    assert evaluate(parse(wheres[0]), view) is passes

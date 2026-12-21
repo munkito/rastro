@@ -18,5 +18,5 @@ steps:
     limit: 50
   - select: {type: rastro.DNSName}
   - run: core.dns.domain_to_ipv4
-  - filter: {where: "entity.ip_scope == 'public'"}
+  - filter: {where: "entity.ip_scope in ['public', 'reserved']"}
   - bookmark: blue

@@ -263,24 +263,30 @@ frontend de E10 se hace contra esta sección.
 
 Halo de las entidades que produce cada paso de la ejecución abierta. Se usan en orden y vuelven a empezar a partir del
 séptimo paso; el panel numera los pasos, así que el color nunca es la única pista. Contraste ≥ 3:1 contra `--canvas`
-en los dos temas. Pendiente de comprobar con un simulador de deuteranopía en E7: si dos tonos se confunden, se ajusta
-la luminosidad aquí y en `tokens.css` en el mismo commit.
+en los dos temas. Comprobado en E7 con la simulación de deuteranopía de Machado (2009): dos colores consecutivos
+cualesquiera se separan con ΔE ≥ 15 en los dos temas. Los tonos iniciales de `--step-2`, `--step-3`, `--step-5` y
+`--step-6` se ajustaron de luminosidad para lograrlo (en el oscuro, `--step-4` y `--step-6` se confundían, ΔE 1,1).
+La prueba `stepColors.test.ts` comprueba el contraste, la paridad con `tokens.css` y la separación.
 
 | Token | Claro | Oscuro |
 |---|---|---|
 | `--step-1` | `#0f766e` | `#5eead4` |
-| `--step-2` | `#4f46e5` | `#a5b4fc` |
-| `--step-3` | `#c2410c` | `#fb923c` |
-| `--step-4` | `#a21caf` | `#e879f9` |
-| `--step-5` | `#4d7c0f` | `#a3e635` |
-| `--step-6` | `#0369a1` | `#38bdf8` |
+| `--step-2` | `#4f46e5` | `#bac5fd` |
+| `--step-3` | `#c5420c` | `#fca055` |
+| `--step-4` | `#a21caf` | `#df46f7` |
+| `--step-5` | `#49760e` | `#a3e635` |
+| `--step-6` | `#02527d` | `#3fbff8` |
 
 - **Halo:** anillo de 3 px por fuera del anillo de bookmark (no lo tapa), al 85 % de opacidad. Se pinta por
   `setStyleSource`, como los viewlets, sin operaciones.
 - **Duración:** mientras el panel de ejecución está abierto y hasta 60 s después del final, con un fundido de 300 ms
-  al quitarlo. Con `prefers-reduced-motion`, sin fundido.
+  al quitarlo. Con `prefers-reduced-motion`, sin fundido: el halo aparece y desaparece de golpe (se sigue pintando,
+  porque es información y no adorno).
 - **Resaltado de un paso:** al pasar o enfocar una fila de paso en el panel, sus entidades usan el resaltado de
-  análisis de F3a (`--warn`) y el resto se atenúa; al salir, vuelve.
+  análisis de F3a (`--warn`, motivo `step` en `viewStore`, que no sale en el estado del análisis); al salir, vuelve
+  lo que estuviera resaltado. *Desviación E7:* el lienzo no tiene atenuación del resto, así que no se atenúa.
+- **Implementación:** `mirror.ts` admite varias fuentes de estilo con clave (`viewlet` y `machine`); el halo es el
+  atributo `halo` y `sigmaConfig.ts` lo dibuja como borde del fondo del nodo (relleno 6 px + borde 3 px).
 
 ### 17.2 Componentes
 
@@ -344,7 +350,9 @@ la luminosidad aquí y en `tokens.css` en el mismo commit.
     («Se cancelará a las 15:40 si nadie responde»).
   - Botones «Detener la machine» (secundario, texto `--err`) y «Continuar» (primario). Escape cierra sin responder
     (la pregunta sigue pendiente). El foco empieza en «Continuar».
-  - Una respuesta de otra persona cierra el diálogo con un `Alert` «Ya respondió <usuario>».
+  - Una respuesta de otra persona cierra el diálogo con un `Alert` «Ya respondió otra persona» (*desviación E7:* los
+    eventos de la ejecución no traen quién respondió). Si la respuesta propia llega tarde (409 `prompt_mismatch` o
+    `prompt_expired`), el diálogo lo dice: «Ya respondió otra persona o el plazo terminó».
 - **Triggers del grafo** (`TriggersPanel`). Un botón nuevo «Automatización» (`Workflow`) en la barra del grafo abre
   un panel derecho de 360 px con `Tabs` «Triggers» y «Programación»; en modo lectura se ve, pero sin controles.
   - Lista de las machines con triggers, cada una con su `Switch` («Activo» o «Inactivo» en texto) y la condición en
@@ -370,9 +378,23 @@ la luminosidad aquí y en `tokens.css` en el mismo commit.
     campo de solo lectura en mono, con «Copiar» y «No se volverá a mostrar». Además, «Probar» y «Rotar secreto»
     (con confirmación) y el estado de la última entrega.
 
+**Notas de implementación de E7:**
+
+- El panel inferior (`BottomPanel`) solo muestra las pestañas cuando hay una ejecución de machine; si no, es el panel
+  «Salida» de siempre. Un transform nuevo lleva a «Salida»; lanzar una machine, a «Machine».
+- El número de paso (`StepNumber`) lleva el color de paso en el borde del círculo y el número en `--ink`, para que se
+  lea en los dos temas (un relleno de color no da contraste con texto en todos los tonos).
+- En el editor, los marcadores del margen tienen nombre accesible, pero CodeMirror oculta el margen a los lectores de
+  pantalla: la lista «Problemas» es la alternativa accesible.
+- La página y el editor de machines son rutas perezosas; CodeMirror va en su propio trozo (`yamlEditor`), que solo
+  pide el editor (`editorLoader.ts`). `scripts/check_bundle.mjs` comprueba que no entra en el bundle inicial.
+- Elegir una machine no disponible en el menú no hace nada (está `aria-disabled`, con «No disponible» en su texto).
+
 ### 17.3 Textos
 
-- Claves `machines.*`, `notifications.*` y `automation.*` en `es.json` y `en.json`.
+- Claves `machines.*`, `notifications.*` y `automation.*` en `es.json` y `en.json`. *E7:* `machines.nav` va en
+  `es.json`/`en.json`; el resto de `machines.*`, en `i18n/machines/{es,en}.json`, que se registra al cargar el código
+  de machines (`features/machines/texts.ts`) para no pesar en el bundle inicial.
 - «Machine» se mantiene en los dos idiomas: es el término del producto, como «transform».
 - Los errores dicen qué hacer: «La machine se ha parado porque la revisión del caso venció el 12/12. Actualiza la base
   jurídica para seguir».
@@ -380,6 +402,6 @@ la luminosidad aquí y en `tokens.css` en el mismo commit.
 
 ### 17.4 Componentes nuevos
 
-`MachinesPage`, `MachineEditor`, `MachineMenuSection`, `LaunchMachineDialog`, `MachineRunPanel`,
-`MachinePromptDialog`, `TriggersPanel`, `SchedulesPanel`, `CronField`, `NotificationsBell`, `AutomationPage` y
+`MachinesPage`, `MachineEditor`, `MachineMenuSection`, `LaunchMachineDialog`, `MachineRunPanel` (con `RunStepRow`,
+`StepNumber` y `BottomPanel`), `MachinePromptDialog`, `TriggersPanel`, `SchedulesPanel`, `CronField`, `NotificationsBell`, `AutomationPage` y
 `WebhooksPanel`. Tokens nuevos: `--step-1` a `--step-6`.

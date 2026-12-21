@@ -9,7 +9,10 @@ Instalar, en este orden (el primer fallo rechaza con su código):
 4. términos (`disclaimer` y licencias de `sources`): hay que aceptarlos;
 5. con la generación bloqueada (`bump`): que no esté ya instalado, que el catálogo resultante
    valide (herencia, iconos, prioridades de detección) y que sus servidores remotos valgan;
-6. guardar ficheros, servidores y auditoría en la misma transacción.
+6. sus machines (F5): forma (`read_package`) y, con el catálogo resultante, el validador contra
+   los transforms en uso; una con problemas bloqueantes rechaza el paquete entero (422
+   `package_machine_invalid`, con los problemas por fichero);
+7. guardar ficheros, servidores y auditoría en la misma transacción.
 
 Desinstalar: con la generación bloqueada, 409 si hay entidades de sus tipos en algún grafo; si
 no, se borran el paquete, sus ficheros y sus servidores remotos.
@@ -26,6 +29,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from rastro_api.core.audit.log import record
 from rastro_api.core.catalog import generation
+from rastro_api.core.catalog.service import CatalogService
+from rastro_api.core.machines.validation import check, current_transforms
 from rastro_api.core.packages import signature
 from rastro_api.core.packages.errors import Rejected
 from rastro_api.core.packages.runtime import CatalogRuntime
@@ -36,7 +41,13 @@ from rastro_api.db.models import User
 from rastro_api.db.package_models import InstalledPackage, InstalledPackageFile
 from rastro_api.db.remote_models import RemoteServer
 from rastro_sdk.catalog_regex import unsupported_patterns
-from rastro_sdk.package_archive import PackageArchive, PackageError, read_package
+from rastro_sdk.machines.model import Problem, blocking
+from rastro_sdk.package_archive import (
+    PackageArchive,
+    PackageError,
+    PackageMachineError,
+    read_package,
+)
 from rastro_sdk.package_cli import RESERVED_IDS
 
 # ids que no puede usar un paquete: los prefijos de tipos y transforms del núcleo
@@ -83,9 +94,20 @@ def check_signature(up: Upload) -> str | None:
         raise Rejected(422, "signature_invalid", str(exc)) from None
 
 
+def machine_rejection(problems: dict[str, list[Problem]]) -> Rejected:
+    return Rejected(
+        422,
+        "package_machine_invalid",
+        "alguna machine del paquete no valida",
+        {"problems": {f: [p.to_dict() for p in ps] for f, ps in sorted(problems.items())}},
+    )
+
+
 def read_archive(up: Upload, max_bytes: int) -> PackageArchive:
     try:
         return read_package(up.data, max_bytes=max_bytes)
+    except PackageMachineError as exc:
+        raise machine_rejection(exc.problems) from None
     except PackageError as exc:
         status = 413 if exc.code == "package_too_large" else 422
         raise Rejected(status, exc.code, exc.message) from None
@@ -121,6 +143,23 @@ def check_regexes(archive: PackageArchive) -> None:
         )
 
 
+async def check_machines(
+    db: AsyncSession, rt: CatalogRuntime, archive: PackageArchive, catalog: CatalogService
+) -> None:
+    """Las machines del paquete contra el catálogo resultante y los transforms en uso. Un
+    transform deshabilitado no rechaza: la machine queda «no disponible» (F5-02)."""
+    if not archive.machines:
+        return
+    transforms = await current_transforms(db, rt.registry)
+    problems = {
+        name: found
+        for name, defn in archive.machines.items()
+        if (found := blocking(check(defn, catalog, transforms).problems))
+    }
+    if problems:
+        raise machine_rejection(problems)
+
+
 async def install(
     db: AsyncSession, rt: CatalogRuntime, up: Upload, admin: User, *, max_bytes: int
 ) -> tuple[InstalledPackage, list[RemoteServer]]:
@@ -151,6 +190,7 @@ async def install(
             "los tipos del paquete no validan",
             {"problems": broken[archive.id]},
         )
+    await check_machines(db, rt, archive, catalog)
     servers = check_servers(archive.id, archive.manifest.get("remote_servers", []), catalog)
     digest = sha256(up.data)
     row = InstalledPackage(
@@ -190,6 +230,7 @@ async def install(
             "terms_sha256": row.terms_sha256,
             "types": row.type_ids,
             "servers": [s["name"] for s in servers],
+            "machines": sorted(d.id for d in archive.machines.values()),
             "generation": gen,
         },
     )

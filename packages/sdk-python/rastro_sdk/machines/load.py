@@ -200,6 +200,12 @@ def _build(data: dict[str, Any], marks: dict[str, NodeMark]) -> MachineDef:
     )
 
 
+def machine_from_data(data: dict[str, Any]) -> MachineDef:
+    """`MachineDef` de un documento que ya pasó `load_machine` (la definición congelada de una
+    ejecución o la guardada de una machine propia). No vuelve a validar y no tiene marcas."""
+    return _build(data, {})
+
+
 def load_machine(text: str | bytes, *, source: str) -> MachineDef:
     """Carga y comprueba la forma de una machine. Lanza `MachineError` con todos los problemas.
 

@@ -53,6 +53,16 @@ class Settings(BaseSettings):
     package_trusted_keys_raw: str = Field(default="", alias="RASTRO_PACKAGE_TRUSTED_KEYS")
     package_max_bytes: int = Field(default=5 * 1024 * 1024, alias="RASTRO_PACKAGE_MAX_BYTES")
     catalog_check_seconds: float = Field(default=2.0, alias="RASTRO_CATALOG_CHECK_SECONDS")
+    # machines (F5): interruptores del despliegue (`off` manda sobre los del admin), tope de
+    # entradas de triggers por grafo y hora, y cada cuántos segundos corre el barrido del worker
+    machine_triggers: bool = Field(default=True, alias="RASTRO_MACHINE_TRIGGERS")
+    machine_schedules: bool = Field(default=True, alias="RASTRO_MACHINE_SCHEDULES")
+    trigger_max_per_hour: int = Field(
+        default=200, ge=1, le=100_000, alias="RASTRO_TRIGGER_MAX_PER_HOUR"
+    )
+    machine_tick_seconds: float = Field(
+        default=15.0, gt=0, le=3600, alias="RASTRO_MACHINE_TICK_SECONDS"
+    )
 
     @field_validator("trusted_proxies_raw")
     @classmethod

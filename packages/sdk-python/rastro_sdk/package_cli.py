@@ -10,7 +10,8 @@ from rastro_sdk.package_archive import ALLOWED, PackageError, pack, read_package
 
 SKIP_DIRS = {"tests", "__pycache__", ".git", ".venv", "node_modules"}
 # Las mismas reglas de identidad que aplica la API al instalar (F6-24).
-RESERVED_IDS = frozenset({"core", "rastro", "remote", "import", "transform", "maltego"})
+# `custom` es el espacio de nombres de las machines propias (`custom.<uuid>`, F5)
+RESERVED_IDS = frozenset({"core", "rastro", "remote", "import", "transform", "maltego", "custom"})
 
 
 def identity_problems(pkg_id: str, type_ids: list[str]) -> list[str]:

@@ -72,6 +72,8 @@ class CatalogRuntime:
         self.registry = registry
         self.generation: int | None = None
         self.broken: dict[str, list[str]] = {}
+        # paquetes instalados cargados (sin los rotos): de ellos salen sus machines (F5)
+        self.installed: list[StoredPackage] = []
         self.check_seconds = check_seconds
         self._checked = float("-inf")
         self._lock = asyncio.Lock()
@@ -98,6 +100,7 @@ class CatalogRuntime:
             self.registry = self.base_registry.with_catalog(catalog)
             self.generation = gen
             self.broken = broken
+            self.installed = [p for p in packages if p.id not in broken]
             log.info("catalog.reloaded", generation=gen, installed=[p.id for p in packages])
             return True
 

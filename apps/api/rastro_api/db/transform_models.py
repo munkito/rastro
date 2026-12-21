@@ -12,6 +12,7 @@ from sqlalchemy import (
     Index,
     Integer,
     LargeBinary,
+    SmallInteger,
     String,
     Text,
     func,
@@ -20,6 +21,7 @@ from sqlalchemy import (
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
+from rastro_api.db import machine_models  # noqa: F401  (registra machine_runs, FK de F5)
 from rastro_api.db.base import Base
 
 RUN_STATUSES = ("queued", "running", "done", "error", "cancelled")
@@ -96,6 +98,7 @@ class TransformRun(Base):
         Index("ix_transform_runs_graph_id", "graph_id"),
         Index("ix_transform_runs_case_id", "case_id"),
         Index("ix_transform_runs_created_by", "created_by"),
+        Index("ix_transform_runs_machine_run_id", "machine_run_id"),
     )
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     graph_id: Mapped[uuid.UUID] = mapped_column(
@@ -117,6 +120,16 @@ class TransformRun(Base):
     created_by: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"), nullable=False)
     created_at: Mapped[datetime] = _now()
     finished_at: Mapped[datetime | None] = mapped_column(_TS)
+    # origen (F5): la ejecución de machine y su paso, o el trigger que la lanzó. `trigger_depth`
+    # es la profundidad de lo que crea (0 si la lanzó una persona o una machine)
+    machine_run_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("machine_runs.id", ondelete="SET NULL")
+    )
+    machine_step: Mapped[int | None] = mapped_column(Integer)
+    trigger_depth: Mapped[int] = mapped_column(
+        SmallInteger, default=0, server_default=text("0"), nullable=False
+    )
+    trigger_ref: Mapped[str | None] = mapped_column(String(100))
 
 
 class TransformJob(Base):

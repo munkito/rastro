@@ -34,6 +34,11 @@ class CatalogService:
         ).encode()
         self._icons: dict[str, bytes] = {}
 
+    @property
+    def catalog(self) -> Catalog:
+        """El catálogo del SDK (lo que piden sus validadores, como `validate_machine`)."""
+        return self._catalog
+
     def __len__(self) -> int:
         return len(self._catalog)
 

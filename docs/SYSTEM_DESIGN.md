@@ -249,6 +249,18 @@ Decidido por Claude; revisable. API en `docs/api/F5.md` (E3).
 Cada machine se valida con el mismo cargador y validador del SDK. Su disponibilidad se calcula contra el registro de
 transforms habilitados.
 
+Concreción de E3 (decidido por Claude; revisable):
+- el registro lee las de disco al arrancar y relee las de los paquetes instalados cuando cambia la generación del
+  catálogo (`CatalogRuntime.installed`, sin los paquetes rotos); una machine de paquete que no carga se salta y se
+  registra. La disponibilidad no se guarda: se calcula en cada consulta (`core/machines/validation.py`);
+- el `id` del YAML de una machine propia es opcional y se ignora (su ref es siempre `custom.<uuid>`); «Duplicar»
+  quita la línea del `id` y conserva el resto del texto. `custom` es un id de paquete reservado;
+- borrar una machine propia borra también sus activaciones de triggers y sus programaciones, que ya no podrían
+  correr; las ejecuciones en marcha siguen con su definición congelada;
+- instalar un paquete valida sus machines con el catálogo resultante y los transforms en uso (422
+  `package_machine_invalid` con los problemas por fichero). Desinstalarlo las quita; sus programaciones quedan
+  detenidas por E6 (`machine_missing`).
+
 **Lanzar** (`POST /api/graphs/{id}/machine-runs`):
 1. Comprueba escritura en el caso, base jurídica, que la machine esté disponible, que las entradas sean del grafo y
    de su tipo, los disclaimers y que no haya otra ejecución activa del usuario en el grafo.
@@ -355,16 +367,16 @@ Las cuotas (F2-07) son contadores en Redis por ámbito y por día o mes de calen
 | `remote_servers` | id, name (único, `^[a-z0-9_]{1,32}$`), kind (`rastro` o `trx`), url, token_enc, enabled, manifest (JSONB), manifest_read_at, manifest_error, created_by, created_at | F6 · E3. El token va cifrado (AES-256-GCM, id como dato asociado) y se vuelve a cifrar al rotar la clave maestra. `manifest` guarda solo los transforms aceptados, ya normalizados. En `trx` (F6 · E4) el token es opcional (`token_enc` vacío) y `manifest` es la lista escrita por el admin, con `trx_name`. `package_id` (F6 · E5): paquete que lo declaró; se borra con él |
 | `installed_packages` | id (`^[a-z][a-z0-9_]{0,31}$`), version, name, sha256, size, signer (huella o vacío), source (`upload`/`url`), source_url (sin consulta), terms_sha256, manifest (JSONB), type_ids[], installed_by, installed_at | F6 · E5. Paquetes instalados desde la web. Los ficheros, ya revisados, en `installed_package_files` (package_id, path, data), en cascada: la API y el worker los comparten sin volumen común |
 | `catalog_state` | id (= 1), generation | F6 · E5. Una fila; sube al instalar o desinstalar. La API y el worker la comparan para recargar el catálogo y toda escritura en un grafo la lee con `FOR SHARE` |
-| `machines` | id (uuid; ref `custom.<id>`), name, yaml (≤ 64 KiB), definition (JSONB validado), version, created_by, created_at, updated_at | F5 · E3. Solo las machines propias; las de paquete viven en el paquete. 200 por usuario |
-| `machine_runs` | id, graph_id, case_id, machine_ref, definition (JSONB congelado), definition_sha256, origin (`manual`/`schedule`/`trigger`), schedule_id, status, step_index, step_seq, ws_gen, pause_requested, confirmed, prompt (JSONB: prompt_id, texto, plazo), resume_at, deadline_at, jobs, error, diff (JSONB), created_by, created_at, finished_at | F5 · E3. Índice único parcial (graph_id, created_by) con estado activo: una ejecución activa por grafo y usuario. En cascada con el grafo |
-| `machine_run_steps` | run_id, seq, path (p. ej. `3` o `2.1`), kind, status, transform_run_ids[], inputs, outputs, op_seq_from, op_seq_to, note, started_at, finished_at | F5 · E3. Avance paso a paso; `op_seq_*` permite deshacer `delete_unselected` |
+| `machines` | id (uuid; ref `custom.<id>`), name, yaml (≤ 64 KiB, también con un CHECK), definition (JSONB validado), contract (versión del contrato con la que se validó), version, created_by (en cascada), created_at, updated_at | F5 · E3. Solo las machines propias; las de paquete viven en el paquete. 200 por usuario |
+| `machine_runs` | id, graph_id, case_id, machine_ref, definition (JSONB congelado), definition_sha256, origin (`manual`/`schedule`/`trigger`), schedule_id, status, step_index, step_seq, ws_gen, pause_requested, confirmed, prompt (JSONB: prompt_id, texto, plazo), resume_at, deadline_at, cache_not_before (programadas: caché solo posterior), jobs, error (JSONB `{code, message}`), diff (JSONB), created_by, created_at, updated_at, finished_at | F5 · E3. Índice único parcial (graph_id, created_by) con estado activo: una ejecución activa por grafo y usuario; índice parcial por `status` de las activas para el barrido. En cascada con el grafo |
+| `machine_run_steps` | run_id, seq, path (p. ej. `3` o `2.1`), index, kind, status, transform_run_ids[], inputs, outputs, op_seq_from, op_seq_to, note, started_at, finished_at | F5 · E3. PK (run_id, seq, path). Avance paso a paso; `op_seq_*` permite deshacer `delete_unselected` |
 | `machine_run_entities` | run_id, entity_id, step_seq, created (bool), ws_gen | F5 · E3. Alcance S (todas), creadas C (`created`) y conjunto de trabajo W (`ws_gen` = el de la ejecución). PK (run_id, entity_id). Como mucho `max_entities` + un paso |
-| `graph_triggers` | graph_id, machine_ref, enabled, enabled_by, confirmed, cursor_seq, updated_at | F5 · E3. Activación de los triggers de una machine en un grafo. PK (graph_id, machine_ref) |
-| `machine_schedules` | id, graph_id, machine_ref, cron, tz, input_entity_ids[], enabled, confirmed, webhook_id, next_run_at, last_run_id, retry_until, created_by, created_at | F5 · E3. Índice por `next_run_at` con `enabled` |
-| `machine_settings` | id (= 1), triggers_enabled, triggers_per_graph_hour, schedules_enabled, updated_by, updated_at | F5 · E3. Interruptores del `admin`; las variables de entorno mandan sobre ellos |
+| `graph_triggers` | graph_id, machine_ref, enabled, enabled_by, confirmed, cursor_seq, disabled_reason (`access_lost`, `machine_missing`), updated_at | F5 · E3. Activación de los triggers de una machine en un grafo. PK (graph_id, machine_ref) |
+| `machine_schedules` | id, graph_id, machine_ref, cron, tz, input_entity_ids[], enabled, confirmed, webhook_id, next_run_at, last_run_id (sin FK, para no hacer un ciclo con `machine_runs.schedule_id`), retry_until, stopped_reason, created_by, created_at, updated_at | F5 · E3. Índice parcial por `next_run_at` con `enabled` |
+| `machine_settings` | id (= 1), triggers_enabled, triggers_per_graph_hour (null: la variable), schedules_enabled, updated_by (nombre de usuario, sin FK), updated_at | F5 · E3. Interruptores del `admin`; la migración crea la fila y, si falta, todo está encendido. Las variables de entorno mandan sobre ellos |
 | `notifications` | id, user_id, kind, payload (JSONB: ids, recuentos y enlaces), created_at, read_at | F5 · E3. Avisos en la aplicación. En cascada con el usuario; la purga por antigüedad llega en F8 |
 | `notification_webhooks` | id, name, url, secret_enc, enabled, last_status, last_error, last_at, created_by, created_at | F5 · E3. Secreto AES-256-GCM (id como dato asociado), recifrado al rotar la clave maestra; nunca sale en respuestas |
-| `transform_runs` (columnas de F5) | machine_run_id, machine_step, trigger_depth, trigger_ref | F5 · E3. Origen de la ejecución. `trigger_depth` da la profundidad de lo que crea |
+| `transform_runs` (columnas de F5) | machine_run_id (FK con `SET NULL`), machine_step (`step_seq` del avance), trigger_depth (0 por defecto), trigger_ref | F5 · E3. Origen de la ejecución (`create_run(origin=RunOrigin(…))`, auditado en `transform.run`). `trigger_depth` da la profundidad de lo que crea |
 | `audit_log` | id, at, actor, actor_kind, action, case_id, target, details (JSONB) | Append-only: rol de BD sin UPDATE/DELETE y trigger que los rechaza |
 
 Toda clave foránea tiene un índice que empieza por su columna (migración 0004 y `tests/test_db_fk_indexes.py`), para que los borrados en cascada no recorran tablas enteras.

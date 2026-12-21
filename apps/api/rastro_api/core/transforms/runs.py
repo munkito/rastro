@@ -7,6 +7,7 @@ entidad y lo audita (F2-15). Quien llama confirma y después encola los jobs.
 
 import hashlib
 import uuid
+from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
 from typing import Any
 
@@ -27,9 +28,9 @@ from rastro_api.db.transform_models import (
     TransformSettings,
 )
 from rastro_sdk import TransformSpec
+from rastro_sdk.machines.model import LIMITS
 from rastro_sdk.transform import SETTING_TYPES
 
-LIMITS = (12, 50, 256, 1000, 10000)
 MAX_INPUTS = 1000
 CANCEL_TTL = 24 * 3600
 # Tope de jobs en cola o en marcha por usuario (auditoría F7): la cola de arq es una sola y la
@@ -37,6 +38,27 @@ CANCEL_TTL = 24 * 3600
 # Los jobs de ejecuciones de hace más de un día no cuentan: un worker caído no bloquea al usuario.
 MAX_PENDING_JOBS_PER_USER = 2 * MAX_INPUTS
 PENDING_WINDOW = timedelta(hours=24)
+
+
+@dataclass(frozen=True)
+class RunOrigin:
+    """De dónde viene una ejecución lanzada por la automatización (F5): la ejecución de machine y
+    su paso (`step_seq`), o el trigger (`machine_ref`) y la profundidad de lo que creará."""
+
+    machine_run_id: uuid.UUID | None = None
+    machine_step: int | None = None
+    trigger_depth: int = 0
+    trigger_ref: str | None = None
+
+    def audit(self) -> dict[str, Any]:
+        out: dict[str, Any] = {}
+        if self.machine_run_id is not None:
+            out["machine_run_id"] = str(self.machine_run_id)
+            out["machine_step"] = self.machine_step
+        if self.trigger_ref is not None:
+            out["trigger_ref"] = self.trigger_ref
+            out["trigger_depth"] = self.trigger_depth
+        return out
 
 
 class RunRejected(Exception):
@@ -146,7 +168,10 @@ async def create_run(
     limit: int,
     settings: dict[str, Any],
     disclaimer_accepted: bool,
+    origin: RunOrigin | None = None,
 ) -> tuple[TransformRun, list[TransformJob]]:
+    """`origin` (F5): la machine o el trigger que la lanza; sin él, la lanza una persona."""
+    origin = origin or RunOrigin()
     spec = registry.get(transform_id)
     if spec is None or transform_id not in await registry.enabled_ids(db):
         raise RunRejected(404, "transform_not_found")
@@ -213,6 +238,10 @@ async def create_run(
         finished=0,
         failed=0,
         created_by=user.id,
+        machine_run_id=origin.machine_run_id,
+        machine_step=origin.machine_step,
+        trigger_depth=origin.trigger_depth,
+        trigger_ref=origin.trigger_ref,
     )
     db.add(run)
     await db.flush()  # sin relationship, el orden de inserción no está garantizado
@@ -230,6 +259,7 @@ async def create_run(
             "limit": limit,
             "graph_id": str(graph.id),
             "input_entity_ids": [str(i) for i in ids],
+            **origin.audit(),
         },
     )
     await db.flush()

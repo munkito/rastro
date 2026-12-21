@@ -2,7 +2,7 @@ import './texts'
 import '@/features/machines/texts'
 import { useEffect, useId, useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Bell, Check, CalendarClock, CircleAlert, MessageCircleQuestion, TriangleAlert, Zap } from 'lucide-react'
+import { Bell, Bot, Check, CalendarClock, CircleAlert, MessageCircleQuestion, TriangleAlert, Zap } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
@@ -24,6 +24,7 @@ const ICONS: Record<string, LucideIcon> = {
   // piden revisar algo: el mismo aviso que una pregunta pendiente, no el icono de su objeto
   schedule_machine_changed: TriangleAlert,
   trigger_machine_changed: TriangleAlert,
+  agent_request: Bot,
 }
 const iconBtn =
   'relative inline-flex min-h-[44px] min-w-[44px] items-center justify-center gap-s1 rounded-md px-s2 text-14 text-ink hover:bg-panel-2 pointer-fine:h-9 pointer-fine:min-h-0 pointer-fine:min-w-9'

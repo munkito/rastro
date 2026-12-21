@@ -497,3 +497,16 @@ E8 se hace contra esta sección. Sin tokens de color nuevos: se reutilizan `--wa
 - **Componentes nuevos:** `AgentTokensPanel`, `CreateAgentTokenDialog`, `AgentRequestsPage`, `AgentRequestDialog` y
   `AgentReasonChip`. Reutiliza `SecretView`, `Dialog`, `Alert`, `TableWrap` y `RadioGroup`.
 
+**Como quedó en E6** (lo que difiere o precisa lo de arriba):
+
+- `SecretView` vive ahora en `ui/SecretView.tsx` y recibe sus textos ya traducidos (`labels`) y la ayuda como `children`;
+  la usan el webhook (`WebhookSecret`) y el token. El campo del secreto lleva `useId`, no un `id` fijo.
+- El enlace «Solicitudes del agente» va en la barra superior (no hay menú de usuario), con el número de pendientes en un
+  chip `--accent` (`aria-hidden`; el recuento va en el nombre accesible). Sus textos están en `nav.*` (bundle inicial);
+  el resto de `agents.*` se carga con la página y con el panel, que son trozos bajo demanda.
+- Las filas de «Solicitudes del agente» son una lista (`<ul>`) de tarjetas, no una tabla: en 375 px no hay desplazamiento
+  horizontal. El botón de cada fila es «Revisar» (pendiente) o «Ver» (historial) y su nombre accesible incluye el resumen.
+- El diálogo se abre con `?request=<id>` (también desde la campana, con «Revisar»). Una solicitud que ya no está pendiente
+  se ve sin «Rechazar» ni «Aprobar», solo «Cerrar». Un 409 `request_not_pending` cierra el diálogo con el motivo.
+- Auditoría: filtro «Tipo de actor» (persona, agente, sistema) y, en las entradas de agente, el chip «Agente» junto al
+  nombre del token (`details.agent.token_name`).

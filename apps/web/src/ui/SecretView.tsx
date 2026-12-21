@@ -1,7 +1,6 @@
-import '@/features/machines/automationTexts'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
+import type { ReactNode } from 'react'
 import { Copy } from 'lucide-react'
-import { useTranslation } from 'react-i18next'
 import { Alert } from '@/ui/Alert'
 import { Button } from '@/ui/Button'
 
@@ -15,13 +14,28 @@ export function useSecretExit(finish: () => void) {
 }
 export type SecretExit = ReturnType<typeof useSecretExit>
 
+/** Textos de la ventana del secreto (ya traducidos): cada función la rellena con los suyos. */
+export interface SecretLabels {
+  once: string
+  field: string
+  copy: string
+  copied: string
+  copyFailed: string
+  done: string
+  exitQuestion: string
+  exitText: string
+  exitKeep: string
+  exitClose: string
+}
+
 /**
- * El secreto de un webhook, mostrado una sola vez en un campo de solo lectura (DESIGN_SYSTEM §17.2). Solo vive en
- * las propiedades de este componente: nunca pasa por la caché de TanStack Query.
+ * Un secreto mostrado una sola vez en un campo de solo lectura (DESIGN_SYSTEM §17.2 y §18): el secreto de un
+ * webhook o un token personal. Solo vive en las propiedades de este componente: nunca pasa por la caché de
+ * TanStack Query. `children` es la ayuda opcional (un `<details>`) que va bajo el campo.
  */
-export function SecretView({ secret, exit }: { secret: string; exit: SecretExit }) {
-  const { t } = useTranslation()
+export function SecretView({ secret, exit, labels, children }: { secret: string; exit: SecretExit; labels: SecretLabels; children?: ReactNode }) {
   const [copied, setCopied] = useState<'ok' | 'fail' | null>(null)
+  const inputId = useId()
   const input = useRef<HTMLInputElement>(null)
   const keepBtn = useRef<HTMLButtonElement>(null)
   const asked = useRef(false)
@@ -43,14 +57,14 @@ export function SecretView({ secret, exit }: { secret: string; exit: SecretExit 
   }
   return (
     <div className="flex flex-col gap-s3 text-14">
-      <Alert kind="info">{t('automation.webhooks.secret_once')}</Alert>
+      <Alert kind="info">{labels.once}</Alert>
       <div>
-        <label htmlFor="webhook-secret" className="text-13 font-medium">
-          {t('automation.webhooks.secret')}
+        <label htmlFor={inputId} className="text-13 font-medium">
+          {labels.field}
         </label>
         <div className="mt-s1 flex gap-s2">
           <input
-            id="webhook-secret"
+            id={inputId}
             ref={input}
             readOnly
             value={secret}
@@ -59,34 +73,31 @@ export function SecretView({ secret, exit }: { secret: string; exit: SecretExit 
           />
           <Button onClick={() => void copy()}>
             <Copy size={16} strokeWidth={1.75} aria-hidden />
-            {t('automation.webhooks.copy')}
+            {labels.copy}
           </Button>
         </div>
         <p role="status" className="mt-s1 min-h-5 text-13 text-ink-2">
-          {copied === 'ok' ? t('automation.webhooks.copied') : copied === 'fail' ? t('automation.webhooks.copy_failed') : ''}
+          {copied === 'ok' ? labels.copied : copied === 'fail' ? labels.copyFailed : ''}
         </p>
       </div>
-      <details className="text-13 text-ink-2">
-        <summary className="inline-flex min-h-[44px] cursor-pointer items-center text-ink underline pointer-fine:min-h-6">{t('automation.webhooks.details')}</summary>
-        <p className="mt-s1">{t('automation.webhooks.signature_help')}</p>
-      </details>
+      {children}
       {exit.asking && (
-        <div role="group" aria-labelledby="secret-exit-q" className="rounded-md border border-warn p-s3">
-          <p id="secret-exit-q" className="font-medium">
-            {t('automation.webhooks.exit_question')}
+        <div role="group" aria-labelledby={`${inputId}-exit`} className="rounded-md border border-warn p-s3">
+          <p id={`${inputId}-exit`} className="font-medium">
+            {labels.exitQuestion}
           </p>
-          <p className="mt-s1 text-13 text-ink-2">{t('automation.webhooks.exit_text')}</p>
+          <p className="mt-s1 text-13 text-ink-2">{labels.exitText}</p>
           <div className="mt-s2 flex flex-wrap justify-end gap-s2">
             <Button ref={keepBtn} variant="primary" onClick={exit.keep}>
-              {t('automation.webhooks.exit_keep')}
+              {labels.exitKeep}
             </Button>
-            <Button onClick={exit.finish}>{t('automation.webhooks.exit_close')}</Button>
+            <Button onClick={exit.finish}>{labels.exitClose}</Button>
           </div>
         </div>
       )}
       <div className="flex justify-end">
         <Button variant="primary" onClick={exit.finish}>
-          {t('automation.webhooks.done')}
+          {labels.done}
         </Button>
       </div>
     </div>

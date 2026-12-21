@@ -22,6 +22,8 @@
     "theme_dark": "Switch to dark theme",
     "logout": "Sign out",
     "skip": "Skip to content",
+    "agent_requests": "Agent requests",
+    "agent_requests_pending": "Agent requests ({{count}} pending)",
     "search": "Search"
   },
   "errors": {
@@ -164,6 +166,10 @@
     "all": "All",
     "empty": "No entries for these filters.",
     "when": "Date",
+    "actor_kind": "Actor type",
+    "kind_user": "Person",
+    "kind_agent": "Agent",
+    "kind_system": "System",
     "actor": "Actor",
     "target": "Target",
     "details": "Details",

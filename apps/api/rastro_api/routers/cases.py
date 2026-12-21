@@ -9,6 +9,7 @@ from sqlalchemy.exc import IntegrityError
 
 from rastro_api.core.audit.log import record
 from rastro_api.core.auth.deps import DB, CurrentUser, require_roles
+from rastro_api.core.cases import listing as cases_listing
 from rastro_api.core.cases.access import ensure_can_write, ensure_owner, load_case, parse_id
 from rastro_api.core.transforms import queue
 from rastro_api.core.transforms.runs import queued_job_ids
@@ -32,13 +33,7 @@ def _out(case: Case, role: str | None) -> CaseOut:
 async def list_cases(
     user: CurrentUser, db: DB, limit: Limit = 100, offset: Offset = 0
 ) -> list[CaseOut]:
-    stmt = select(Case, CaseMember.role).outerjoin(
-        CaseMember, (CaseMember.case_id == Case.id) & (CaseMember.user_id == user.id)
-    )
-    if user.role != "admin":
-        stmt = stmt.where(CaseMember.user_id == user.id)
-    stmt = stmt.order_by(Case.created_at.desc(), Case.id).limit(limit).offset(offset)
-    rows = (await db.execute(stmt)).all()
+    rows = await cases_listing.list_cases(db, user, limit=limit, offset=offset)
     return [_out(case, role) for case, role in rows]
 
 

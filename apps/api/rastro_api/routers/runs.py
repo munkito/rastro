@@ -9,19 +9,16 @@ from sqlalchemy import select
 
 from rastro_api.core.auth.deps import DB, CurrentUser, RedisDep
 from rastro_api.core.cases.access import ensure_can_write, load_case, load_graph, parse_id
-from rastro_api.core.transforms import queue, quota
+from rastro_api.core.transforms import listing, queue
 from rastro_api.core.transforms.registry import TransformRegistry
-from rastro_api.core.transforms.remote import remote_fields, with_remotes
+from rastro_api.core.transforms.remote import with_remotes
 from rastro_api.core.transforms.runs import (
     RunRejected,
-    accepted_disclaimers,
     cancel_run,
     create_run,
-    disclaimer_hash,
 )
-from rastro_api.db.transform_models import TransformJob, TransformRun, TransformSettings
+from rastro_api.db.transform_models import TransformJob, TransformRun
 from rastro_api.routers.common import master_key
-from rastro_sdk import TransformSpec
 
 router = APIRouter(tags=["transforms"])
 
@@ -41,28 +38,6 @@ def registry(request: Request) -> TransformRegistry:
     return reg
 
 
-def spec_out(spec: TransformSpec, types: list[str], accepted: bool = False) -> dict[str, Any]:
-    return {
-        "id": spec.id,
-        "version": spec.version,
-        "display_name": spec.display_name,
-        "description": spec.description,
-        "set": spec.transform_set,
-        "source": spec.source,
-        "inputs": list(spec.inputs),
-        "outputs": list(spec.outputs),
-        "settings": {k: dict(v) for k, v in spec.settings.items()},
-        "personal_data": spec.personal_data,
-        "active": spec.active,
-        "disclaimer": spec.disclaimer,
-        "disclaimer_accepted": accepted,
-        "requires_api_key": spec.requires_api_key,
-        "optional_api_key": spec.optional_api_key,
-        "applies_to": types,
-        **remote_fields(spec),
-    }
-
-
 @router.get("/api/transforms")
 async def list_transforms(
     request: Request,
@@ -72,27 +47,7 @@ async def list_transforms(
     type: Annotated[list[str], Query(max_length=100)] = [],  # noqa: B006
 ) -> list[dict[str, Any]]:
     """Los transforms activos; con `type`, solo los que aplican a alguno, y a cuáles."""
-    reg = await with_remotes(db, registry(request))
-    enabled = await reg.enabled_ids(db)
-    accepted = await accepted_disclaimers(db, user)
-    out = []
-    for spec in reg.all():
-        if spec.id not in enabled:
-            continue
-        applies = [t for t in type if reg.applies(spec, t)]
-        if type and not applies:
-            continue
-        ok = bool(spec.disclaimer) and (spec.id, disclaimer_hash(spec.disclaimer or "")) in accepted
-        item = spec_out(spec, applies, ok)
-        admin = await db.get(TransformSettings, spec.id)
-        item["quota"] = {
-            "daily": admin.user_daily_quota if admin else None,
-            "monthly": admin.user_monthly_quota if admin else None,
-            # F2-07: el contador del usuario es visible en la interfaz
-            "used": await quota.usage(redis, f"user:{user.id}:{spec.id}"),
-        }
-        out.append(item)
-    return out
+    return await listing.list_transforms(db, redis, user, registry(request), type)
 
 
 def run_out(run: TransformRun, jobs: list[TransformJob]) -> dict[str, Any]:

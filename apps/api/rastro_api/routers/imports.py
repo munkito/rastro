@@ -1,8 +1,6 @@
 """Importar y exportar (F4a, docs/api/F4a.md): subir, vista previa, empezar, estado y descarga."""
 
-import hashlib
 import re
-import unicodedata
 from typing import Annotated, Any
 
 from fastapi import APIRouter, HTTPException, Query, Request, Response
@@ -10,24 +8,26 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict
 from sqlalchemy.orm import undefer
 
-from rastro_api.core.audit.log import record
 from rastro_api.core.auth.deps import DB, CurrentUser
 from rastro_api.core.cases.access import ensure_can_write, load_case, load_graph, parse_id
 from rastro_api.core.catalog import CatalogDep
 from rastro_api.core.formats.registry import FormatRegistry
 from rastro_api.core.imports import jobs, limits
-from rastro_api.core.imports.export import EvidencesTooLarge, gather
-from rastro_api.core.imports.export_run import ExportRejected, run_export
+from rastro_api.core.imports.export_service import (
+    EXPORT_ROLES,
+    ExportFailed,
+    download_name,
+    export_graph,
+)
 from rastro_api.core.transforms.runs import legal_basis_ok
 from rastro_api.db.import_models import ImportJob
 from rastro_api.db.models import Graph
 from rastro_api.settings import get_settings
-from rastro_sdk.formats import ExportGraph
 
 router = APIRouter(tags=["imports"])
-EXPORT_ROLES = {"admin", "analyst"}
+_download_name = download_name  # reports.py lo importa de aquí
+__all__ = ["EXPORT_ROLES", "_download_name", "read_capped", "router"]
 _CONTROL = re.compile(r"[\x00-\x1f\x7f]")
-_UNSAFE_NAME = re.compile(r"[^A-Za-z0-9._ -]+")
 
 
 class StartIn(BaseModel):
@@ -197,12 +197,6 @@ async def cancel(import_id: str, request: Request, user: CurrentUser, db: DB) ->
     return jobs.job_out(job)
 
 
-def _download_name(graph_name: str, ext: str) -> str:
-    ascii_name = unicodedata.normalize("NFKD", graph_name).encode("ascii", "ignore").decode()
-    base = _UNSAFE_NAME.sub("", ascii_name).strip(" .") or "grafo"
-    return f"{base[:80]}{ext}"
-
-
 @router.get("/api/graphs/{graph_id}/export")
 async def export(
     graph_id: str,
@@ -213,53 +207,18 @@ async def export(
     format: Annotated[str, Query(max_length=64)],
     evidences: bool = False,
 ) -> Response:
-    graph, _case_role = await load_graph(db, user, graph_id)
-    # datos completos: manda el rol global (analista o admin), aunque en el caso sea lector
-    # (decisión del usuario, 19/12/2026); con acceso al caso, que ya comprueba load_graph
-    if user.role not in EXPORT_ROLES:
-        raise HTTPException(403, "forbidden")
-    spec = formats(request).exporters.get(format)
-    if spec is None:
-        raise HTTPException(404, "unknown_format")
-    case, _ = await load_case(db, user, str(graph.case_id))
-    with_ev = evidences and spec.id == "core.rastro"
-
-    async def _gather() -> ExportGraph:
-        return await gather(
-            db, graph, case, catalog, with_evidences=with_ev, exported_by=user.username
-        )
-
     try:
-        eg, body = await run_export(_gather, spec, user.id)
-    except EvidencesTooLarge:
-        raise HTTPException(413, "evidences_too_large") from None
-    except ExportRejected as exc:
+        res = await export_graph(
+            db, user, catalog, formats(request).exporters, graph_id, format, evidences=evidences
+        )
+    except ExportFailed as exc:
         raise HTTPException(exc.status, exc.code) from None
-    sha = hashlib.sha256(body).hexdigest()
-    record(
-        db,
-        actor=user.username,
-        action="graph.export",
-        case_id=graph.case_id,
-        target=str(graph.id),
-        details={
-            "graph_id": str(graph.id),
-            "format": spec.id,
-            "entities": len(eg.entities),
-            "links": len(eg.links),
-            "evidences": len(eg.evidences or {}),
-            "sha256": sha,
-            "bytes": len(body),
-        },
-    )
-    await db.commit()
-    name = _download_name(graph.name, spec.extension)
     return Response(
-        body,
-        media_type=spec.media_type,
+        res.body,
+        media_type=res.spec.media_type,
         headers={
-            "Content-Disposition": f'attachment; filename="{name}"',
+            "Content-Disposition": f'attachment; filename="{res.filename}"',
             "X-Content-Type-Options": "nosniff",
-            "X-Rastro-SHA256": sha,
+            "X-Rastro-SHA256": res.sha256,
         },
     )

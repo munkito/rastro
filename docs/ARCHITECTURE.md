@@ -140,14 +140,18 @@ apps/api/rastro_api/
     auth/               # login, MFA, sesiones, RBAC (dependencias FastAPI)
     audit/              # escritura append-only; context.py (F7): actor del agente en un ContextVar que lee record()
     agents/             # F7: tokens personales (tokens.py), Principal, límites por token, solicitudes del agente
-                        #     (requests.py, requests_run.py) y su aviso; search/ y los *_service/listing de F7 · E2
-                        #     son servicios sacados de los routers para que REST y MCP compartan la lógica
-    cases/              # casos y grafos
+                        #     (requests.py, requests_run.py) y su aviso
+    search/             # F7 · E2: service.py, `search_entities` (filtros caso, grafo y tipo que solo restan a
+                        #     la pertenencia; deja `search.global`); lo usan la ruta REST y el MCP
+    cases/              # casos y grafos; listing.py (F7 · E2): `list_cases(db, user, status, limit, offset)`
     graph/              # núcleo del grafo (F1, B2): normalizadores, fusión pura y motor de operaciones (§9)
     catalog/            # servicio de catálogo: carga plugins/*, herencia, aplicabilidad de transforms, iconos
     plugins/            # cargador de paquetes y verificador
+    imports/            # importar y exportar; export_service.py (F7 · E2): `export_graph` (permisos, formato,
+                        #     hueco y auditoría `graph.export`) para la ruta REST y el MCP
     secrets/            # AES-256-GCM (crypto.py) y claves de API de las fuentes con rotación (keys.py)
-    transforms/         # F2: registro de transforms de los paquetes y su activación (registry.py),
+    transforms/         # F7 · E2: listing.py (`spec_out`, `transform_card` con cuota, `list_transforms`).
+                        #     F2: registro de transforms de los paquetes y su activación (registry.py),
                         #     cliente HTTP seguro (http.py: SSRF sin rebinding, rate limit, reintentos,
                         #     tope de tamaño), caché (cache.py), cuotas (quota.py), alta y cancelación de
                         #     ejecuciones (runs.py), cola arq en JSON (queue.py) y aplicación de

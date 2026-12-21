@@ -14,6 +14,7 @@ from sqlalchemy import text
 from rastro_api.bootstrap import ensure_bootstrap_admin
 from rastro_api.core.catalog import load_catalog_service
 from rastro_api.core.formats.registry import load_format_registry
+from rastro_api.core.machines.registry import MachineRegistry
 from rastro_api.core.packages.runtime import CatalogRuntime, refresh_state
 from rastro_api.core.reports.registry import load_report_registry
 from rastro_api.core.secrets.crypto import load_master_key
@@ -23,10 +24,12 @@ from rastro_api.db.base import get_engine, init_engine
 from rastro_api.logging_setup import configure_logging, log
 from rastro_api.middleware import JsonDepthLimit, make_middleware
 from rastro_api.routers import (
+    admin_machines,
     admin_packages,
     admin_remote,
     admin_remote_trx,
     admin_transforms,
+    admin_webhooks,
     audit,
     auth,
     cases,
@@ -35,12 +38,18 @@ from rastro_api.routers import (
     graphs,
     import_templates,
     imports,
+    machine_runs,
+    machine_schedules,
+    machine_triggers,
+    machines,
+    notifications,
     prefs,
     reports,
     runs,
     search,
     users,
     ws,
+    ws_machines,
 )
 from rastro_api.settings import get_settings
 
@@ -64,6 +73,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     )
     await rt.refresh(force=True)
     app.state.catalog, app.state.transforms = rt.catalog, rt.registry
+    # machines (F5): de disco al arrancar; las de paquetes instalados, con la generación
+    app.state.machines = MachineRegistry(plugins_dir=settings.plugins_dir, runtime=rt)
     app.state.redis = Redis.from_url(settings.redis_url)
     app.state.arq = await queue.open_pool(settings.redis_url)
     await ensure_bootstrap_admin()
@@ -125,6 +136,15 @@ def create_app() -> FastAPI:
         imports,
         import_templates,
         reports,
+        # F5 (E3 los monta todos; E4, E5 y E6 solo añaden rutas a los suyos)
+        machines,
+        machine_runs,
+        ws_machines,
+        machine_triggers,
+        machine_schedules,
+        notifications,
+        admin_machines,
+        admin_webhooks,
     ):
         app.include_router(module.router)
 

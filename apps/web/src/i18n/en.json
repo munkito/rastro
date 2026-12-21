@@ -355,7 +355,13 @@
     },
     "shortcut": "Transforms menu for the selection",
     "remote_chip": "remote",
-    "remote_label": "Remote: server {{server}}"
+    "remote_label": "Remote: server {{server}}",
+    "legend": {
+      "title": "Legend of the marks",
+      "inherited": "Inherited: accepts a more general type than the selected entity"
+    },
+    "input_many_one": "1 entity",
+    "input_many_other": "{{count}} entities"
   },
   "graph": {
     "property": {
@@ -403,7 +409,8 @@
       "pin_one": "Pin the entity",
       "unpin_one": "Unpin the entity",
       "select_mode": "Selection mode: dragging draws a rectangle",
-      "more": "More actions"
+      "more": "More actions",
+      "automation": "Graph automation"
     },
     "status": {
       "saved": "Saved",
@@ -1291,5 +1298,8 @@
   },
   "machines": {
     "nav": "Machines"
+  },
+  "automation": {
+    "nav": "Automation"
   }
 }

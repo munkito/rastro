@@ -355,7 +355,13 @@
     },
     "shortcut": "Menú de transforms de la selección",
     "remote_chip": "remoto",
-    "remote_label": "Remoto: servidor {{server}}"
+    "remote_label": "Remoto: servidor {{server}}",
+    "legend": {
+      "title": "Leyenda de las marcas",
+      "inherited": "Heredado: acepta un tipo más general que el de la entidad seleccionada"
+    },
+    "input_many_one": "1 entidad",
+    "input_many_other": "{{count}} entidades"
   },
   "graph": {
     "property": {
@@ -403,7 +409,8 @@
       "pin_one": "Fijar la entidad",
       "unpin_one": "Soltar la entidad",
       "select_mode": "Modo selección: arrastrar dibuja un rectángulo",
-      "more": "Más acciones"
+      "more": "Más acciones",
+      "automation": "Automatización del grafo"
     },
     "status": {
       "saved": "Guardado",
@@ -1291,5 +1298,8 @@
   },
   "machines": {
     "nav": "Machines"
+  },
+  "automation": {
+    "nav": "Automatización"
   }
 }

@@ -1,0 +1,39 @@
+{
+  "title": "Avisos",
+  "bell": "Avisos",
+  "bell_unread_one": "Avisos: 1 sin leer",
+  "bell_unread_other": "Avisos: {{count}} sin leer",
+  "read_all": "Marcar todo como leído",
+  "empty": "No tienes avisos",
+  "load_error": "No se han podido cargar los avisos.",
+  "a_machine": "una machine",
+  "unread": "Sin leer",
+  "open": "Abrir el grafo",
+  "mark_read": "Marcar como leído: {{text}}",
+  "mark_read_short": "Marcar como leído",
+  "diff_new_one": "1 nueva",
+  "diff_new_other": "{{count}} nuevas",
+  "diff_gone_one": "1 desaparecida",
+  "diff_gone_other": "{{count}} desaparecidas",
+  "kind": {
+    "schedule_diff": "«{{name}}» se ha ejecutado: {{new}} y {{gone}}.",
+    "schedule_skipped": "Se ha saltado una ejecución programada de «{{name}}» porque la anterior seguía en marcha.",
+    "schedule_stopped": "La programación de «{{name}}» se ha detenido: {{reason}}.",
+    "prompt_pending": "«{{name}}» espera tu respuesta para seguir.",
+    "trigger_throttled": "«{{name}}»: los triggers han llegado al tope por hora ({{limit}}) y se han saltado {{skipped}} entradas.",
+    "trigger_disabled": "Se ha desactivado el trigger de «{{name}}»: {{reason}}.",
+    "machine_failed": "«{{name}}» ha terminado con un error.",
+    "unknown": "Tienes un aviso nuevo.",
+    "trigger_skipped": "«{{name}}»: los triggers se han saltado operaciones ({{reason}})."
+  },
+  "reason": {
+    "legal_basis": "el caso perdió su base jurídica",
+    "access_lost": "se perdió el acceso al caso",
+    "input_missing": "falta una entidad de entrada",
+    "machine_missing": "la machine ya no existe",
+    "machine_unavailable": "la machine ya no está disponible",
+    "other": "motivo desconocido",
+    "resumed": "se reanudaron tras una pausa",
+    "lagging": "iban retrasados"
+  }
+}

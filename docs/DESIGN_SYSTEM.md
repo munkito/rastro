@@ -378,6 +378,24 @@ La prueba `stepColors.test.ts` comprueba el contraste, la paridad con `tokens.cs
     campo de solo lectura en mono, con «Copiar» y «No se volverá a mostrar». Además, «Probar» y «Rotar secreto»
     (con confirmación) y el estado de la última entrega.
 
+**Notas de implementación de E8:**
+
+- El botón «Automatización» de la barra del grafo usa `CalendarClock` y no `Workflow` (que ya es el de «Transforms»). El panel
+  ocupa el lugar del detalle (mismo hueco derecho de 360 px) y se carga bajo demanda; al abrir una colección o el detalle se cierra.
+- `Switch` admite `disabled` y `stateText` (en triggers, «Activo»/«Inactivo»). Un trigger con transforms que gastan cuota o
+  tratan datos personales pide la confirmación en línea (grupo con el foco); un 428 `disclaimer_required` muestra los avisos con
+  su casilla. Los avisos que no son errores usan `WarnNote` (`--warn`, icono + texto).
+- `CronField` calcula las 3 próximas ejecuciones en el navegador (`cron.ts`, mismo subconjunto que el servidor, con salto y
+  repetición de hora en el cambio horario); la programación guardada trae las del servidor. Zona por `datalist` IANA.
+- La campana es un trozo perezoso: sondea cada 60 s, su lista es un `dialog` sin modal (Escape y clic fuera la cierran). Un
+  aviso enlaza a `/cases/<case_id>/graphs/<graph_id>?machine_run=<id>` (necesita `case_id` en el `payload`); `MachineHost`
+  abre esa ejecución y limpia el parámetro.
+- El secreto de un webhook vive solo en el estado del diálogo (llamadas con `useAction`, nunca `useMutation`): al cerrar no queda
+  en la caché de consultas ni en la de mutaciones.
+- Menú de transforms (F6): el encabezado de grupo es el nombre de la fuente (`source`) y se quita si el grupo tiene un solo
+  transform; cada marca (rastro, clave, datos personales, heredado) lleva texto accesible y tooltip, y el pie del menú trae
+  una leyenda con las marcas visibles. «Salida de transforms» muestra «transform · valor de entrada» (o «N entidades»).
+
 **Notas de implementación de E7:**
 
 - El panel inferior (`BottomPanel`) solo muestra las pestañas cuando hay una ejecución de machine; si no, es el panel

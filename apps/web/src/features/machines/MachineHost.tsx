@@ -1,6 +1,8 @@
 import './texts'
 import { useEffect, useRef } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { useTheme } from '@/app/theme'
+import { getMachineRun } from './api'
 import { LaunchMachineDialog } from './LaunchMachineDialog'
 import { MachinePromptDialog } from './MachinePromptDialog'
 import { applyHalos, createStepColors, prefersReducedMotion } from './stepColors'
@@ -35,6 +37,18 @@ export function MachineHost({ graphId, me }: { graphId: string; me: string | nul
     useMachineRuns.getState().bind(graphId, me)
   }, [graphId, me])
   useEffect(() => () => useMachineRuns.getState().bind(null), [])
+  // el enlace de un aviso lleva `?machine_run=<id>`: se muestra esa ejecución y se limpia la dirección
+  const [params, setParams] = useSearchParams()
+  const wanted = params.get('machine_run')
+  useEffect(() => {
+    if (!wanted) return
+    setParams((p) => (p.delete('machine_run'), p), { replace: true })
+    getMachineRun(wanted)
+      .then((run) => useMachineRuns.getState().attach(run))
+      .catch(() => {
+        /* la ejecución ya no existe o no se puede ver: el grafo se abre igual */
+      })
+  }, [wanted, setParams])
   useStepColors()
   return (
     <>

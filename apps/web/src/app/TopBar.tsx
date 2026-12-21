@@ -1,3 +1,4 @@
+import { lazy, Suspense } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { LogOut, Moon, Sun } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
@@ -8,6 +9,9 @@ import { LOCALES, setLocale } from '@/i18n'
 import type { Locale } from '@/i18n'
 import { cn } from '@/ui/cn'
 import { useTheme } from './theme'
+
+// la campana (sondeo de avisos y su lista) va en su propio trozo: no pesa en el bundle inicial
+const NotificationsBell = lazy(() => import('@/features/notifications/NotificationsBell'))
 
 const link = ({ isActive }: { isActive: boolean }) =>
   cn(
@@ -61,6 +65,11 @@ export function TopBar() {
             {t('remote.nav')}
           </NavLink>
         )}
+        {canSeeUsers(me?.role) && (
+          <NavLink to="/admin/automation" className={link}>
+            {t('automation.nav')}
+          </NavLink>
+        )}
         {canSeeAudit(me?.role) && (
           <NavLink to="/audit" className={link}>
             {t('nav.audit')}
@@ -70,6 +79,9 @@ export function TopBar() {
           {t('nav.account')}
         </NavLink>
       </nav>
+      <Suspense fallback={null}>
+        <NotificationsBell />
+      </Suspense>
       <label className="sr-only" htmlFor="lang-select">
         {t('nav.language')}
       </label>

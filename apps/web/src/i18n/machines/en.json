@@ -171,6 +171,7 @@
     "cached_other": "{{count}} from cache",
     "failed_one": "{{count}} failed",
     "failed_other": "{{count}} failed",
+    "step_label": "Step {{n}}: {{name}}, {{status}}. Focusing it highlights in the graph the entities it produced.",
     "answer": "Answer",
     "undo_one": "Undo the deletion ({{count}} entity)",
     "undo_other": "Undo the deletion ({{count}} entities)",
@@ -192,7 +193,8 @@
     "internal": "Internal machine error. Try again.",
     "quota_exceeded": "An API key used by the machine ran out of quota.",
     "api_key_missing": "A transform in the machine needs an API key that is not configured.",
-    "unknown": "The machine ended with an error."
+    "unknown": "The machine ended with an error.",
+    "machine_readonly": "Package machines are read-only. Duplicate it to get a copy you can edit."
   },
   "prompt": {
     "title": "The machine is waiting for your answer",
@@ -203,5 +205,7 @@
     "stop": "Stop the machine",
     "continue": "Continue",
     "late": "Someone else already answered or the deadline passed."
-  }
+  },
+  "retry": "Try again",
+  "empty_cta": "Create your first machine to chain transforms and run them for you."
 }

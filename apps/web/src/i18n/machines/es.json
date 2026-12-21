@@ -171,6 +171,7 @@
     "cached_other": "{{count}} de caché",
     "failed_one": "{{count}} con error",
     "failed_other": "{{count}} con error",
+    "step_label": "Paso {{n}}: {{name}}, {{status}}. Al enfocarlo se resaltan en el grafo las entidades que ha producido.",
     "answer": "Responder",
     "undo_one": "Deshacer el borrado ({{count}} entidad)",
     "undo_other": "Deshacer el borrado ({{count}} entidades)",
@@ -192,7 +193,8 @@
     "internal": "Error interno de la machine. Vuelve a intentarlo.",
     "quota_exceeded": "Se agotó la cuota de una clave de API de la machine.",
     "api_key_missing": "Un transform de la machine necesita una clave de API que no está configurada.",
-    "unknown": "La machine terminó con un error."
+    "unknown": "La machine terminó con un error.",
+    "machine_readonly": "Las machines de paquete son de solo lectura. Duplícala para tener una copia que puedas editar."
   },
   "prompt": {
     "title": "La machine espera tu respuesta",
@@ -203,5 +205,7 @@
     "stop": "Detener la machine",
     "continue": "Continuar",
     "late": "Ya respondió otra persona o el plazo terminó."
-  }
+  },
+  "retry": "Reintentar",
+  "empty_cta": "Crea tu primera machine para encadenar transforms y ejecutarlos por ti."
 }

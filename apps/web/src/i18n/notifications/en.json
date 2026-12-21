@@ -20,11 +20,11 @@
     "schedule_skipped": "A scheduled run of \"{{name}}\" was skipped because the previous one was still going.",
     "schedule_stopped": "The schedule of \"{{name}}\" has stopped: {{reason}}.",
     "prompt_pending": "\"{{name}}\" is waiting for your answer to continue.",
-    "trigger_throttled": "\"{{name}}\": triggers reached the hourly cap ({{limit}}) and skipped {{skipped}} inputs.",
+    "trigger_throttled": "\"{{name}}\": {{skipped}} inputs were skipped because the graph reached the cap of {{limit}} per hour. Wait for the next hour or ask an administrator to raise the cap.",
     "trigger_disabled": "The trigger of \"{{name}}\" was disabled: {{reason}}.",
-    "machine_failed": "\"{{name}}\" finished with an error.",
+    "machine_failed": "\"{{name}}\" finished with an error: {{reason}}",
     "unknown": "You have a new notification.",
-    "trigger_skipped": "\"{{name}}\": triggers skipped operations ({{reason}})."
+    "trigger_skipped": "\"{{name}}\": {{skipped}} graph changes were skipped {{reason}}. If you need them, launch the machine by hand on those entities."
   },
   "reason": {
     "legal_basis": "the case lost its legal basis",
@@ -33,7 +33,17 @@
     "machine_missing": "the machine no longer exists",
     "machine_unavailable": "the machine is no longer available",
     "other": "unknown reason",
-    "resumed": "they resumed after a pause",
-    "lagging": "they were lagging"
+    "disclaimer_required": "the sources' notices are still to be accepted: launch the machine by hand once and accept them",
+    "cron_invalid": "its time is no longer valid: delete it and create a new one with a valid time"
+  },
+  "answer": "Answer",
+  "view_run": "View the run",
+  "new_notifications_one": "You have 1 new notification.",
+  "new_notifications_other": "You have {{count}} new notifications.",
+  "unread_dot": "Unread",
+  "skipped_reason": {
+    "resumed": "while triggers were off",
+    "lagging": "because triggers were lagging",
+    "other": "for a reason I do not know"
   }
 }

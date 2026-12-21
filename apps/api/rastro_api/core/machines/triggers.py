@@ -16,12 +16,12 @@ El barrido (`trigger_fire.py`) desactiva la fila si quien la activó pierde la e
 import uuid
 from typing import Any
 
-from sqlalchemy import select, text
+from sqlalchemy import func, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from rastro_api.core.audit.log import record
 from rastro_api.core.catalog.service import CatalogService
-from rastro_api.core.machines import scope, trigger_scan
+from rastro_api.core.machines import caps, scope, trigger_scan
 from rastro_api.core.machines.launch import MAX_REF, LaunchRejected
 from rastro_api.core.machines.perms import author_problem
 from rastro_api.core.machines.registry import MachineEntry, MachineRegistry
@@ -103,6 +103,31 @@ async def _check_enable(
     return bool(reasons) and confirm
 
 
+async def _check_cap(db: AsyncSession, user: User, graph: Graph, row: GraphTrigger | None) -> None:
+    """Activaciones simultáneas: 50 por usuario y 20 por grafo (429 `trigger_limit`). Reactivar
+    una ya activa no cuenta de más. El cerrojo del usuario dura hasta el `commit`."""
+    if row is not None and row.enabled:
+        return
+    await db.execute(
+        text("SELECT pg_advisory_xact_lock(hashtextextended(:k, 0))"),
+        {"k": f"graph_trigger_cap:{user.id}"},
+    )
+    mine = await db.scalar(
+        select(func.count())
+        .select_from(GraphTrigger)
+        .where(GraphTrigger.enabled.is_(True), GraphTrigger.enabled_by == user.id)
+    )
+    here = await db.scalar(
+        select(func.count())
+        .select_from(GraphTrigger)
+        .where(GraphTrigger.enabled.is_(True), GraphTrigger.graph_id == graph.id)
+    )
+    if (mine or 0) >= caps.MAX_TRIGGERS_PER_USER:
+        raise LaunchRejected(429, "trigger_limit", limit=caps.MAX_TRIGGERS_PER_USER, scope="user")
+    if (here or 0) >= caps.MAX_TRIGGERS_PER_GRAPH:
+        raise LaunchRejected(429, "trigger_limit", limit=caps.MAX_TRIGGERS_PER_GRAPH, scope="graph")
+
+
 async def set_trigger(
     db: AsyncSession,
     *,
@@ -150,6 +175,7 @@ async def set_trigger(
     if (problem := await author_problem(db, user, case)) is not None:
         raise LaunchRejected(403, problem)
     assert entry is not None
+    await _check_cap(db, user, graph, row)
     confirmed = await _check_enable(
         db, transforms=transforms, catalog=catalog, user=user, entry=entry,
         confirm=confirm, disclaimers_accepted=disclaimers_accepted,

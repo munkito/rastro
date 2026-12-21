@@ -40,6 +40,8 @@ STOP_FOR = {
     "invalid_entity_id": "input_missing", "invalid_entity_count": "input_missing",
     "disclaimer_required": "disclaimer_required",
 }  # fmt: skip
+# rechazos que no paran la programación: se reintentan en el barrido (ventana de `RETRY_WINDOW`)
+RETRY_CODES = ("machine_run_active", "machine_runs_limit")
 
 
 @dataclass
@@ -153,7 +155,7 @@ async def fire(db: AsyncSession, sched: MachineSchedule, eng: Engines, now: date
             cache_not_before=await _cache_not_before(db, sched),
         )  # fmt: skip
     except LaunchRejected as exc:
-        if exc.code != "machine_run_active":
+        if exc.code not in RETRY_CODES:
             return await stopped(STOP_FOR.get(exc.code, "machine_unavailable"))
         if sched.retry_until is None:
             sched.retry_until = now + RETRY_WINDOW

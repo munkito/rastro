@@ -3,6 +3,10 @@
 
 Un paso con más entradas aplicables que el tope de jobs pendientes del usuario (2.000) nunca
 cabría: termina en `max_jobs` en vez de esperar para siempre. Decidido por Claude; revisable.
+
+Reparto entre usuarios (S5c; Decidido por Claude;
+revisable): 5 ejecuciones activas a la vez por usuario (429 `machine_runs_limit`), 50
+activaciones de triggers por usuario y 20 por grafo (429 `trigger_limit`).
 """
 
 import uuid
@@ -12,6 +16,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from rastro_api.core.machines.state import MAX_JOBS
 from rastro_api.core.transforms.runs import MAX_PENDING_JOBS_PER_USER, pending_jobs
+
+MAX_ACTIVE_RUNS_PER_USER = 5
+MAX_TRIGGERS_PER_USER = 50
+MAX_TRIGGERS_PER_GRAPH = 20
 
 
 class Fit(Enum):

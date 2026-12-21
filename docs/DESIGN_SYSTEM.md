@@ -457,3 +457,43 @@ La prueba `stepColors.test.ts` comprueba el contraste, la paridad con `tokens.cs
 - **Textos de parada:** toda razón de parada dice qué hacer y tiene un texto de reserva (`stopped.other`) para que
   nunca se vea una clave cruda. Los topes se explican sin «despliegue» ni «operaciones».
 - **Botón cargando:** el giro del icono es `motion-safe:animate-spin`.
+
+## 18. Agentes: tokens y aprobaciones (F7, plan en F7-PLAN.md)
+
+Decidido por Claude; revisable. Se implementa en E6 y la revisión de frontend de
+E8 se hace contra esta sección. Sin tokens de color nuevos: se reutilizan `--warn`, `--err`, `--ok`, `--accent`,
+`--ink-2` y `--line`.
+
+- **Panel «Acceso de agentes (MCP)»** (`AgentTokensPanel`, en «Mi cuenta», tras las claves de API). Abre con una
+  frase en llano: qué es un token y que lo que lea el agente sale hacia el proveedor del modelo que uses. Tabla
+  (`TableWrap cards` en móvil): nombre, prefijo en mono (`rst_pat_ab12…`), chip de alcance («Solo lectura» o «Lectura
+  y escritura»), caduca (fecha relativa y absoluta en `title`), último uso, estado («Activo», «Caducado» o «Revocado»
+  en texto, nunca solo color). «Nuevo token» es el único primario. «Revocar» usa el patrón destructivo (`danger`, foco
+  en «Cancelar»). Con `RASTRO_MCP_ENABLED=false`, un `Alert` lo dice y el botón queda deshabilitado con el motivo.
+- **Crear** (`CreateAgentTokenDialog`, estrecho): nombre, `RadioGroup` de alcance (lectura por defecto; a `viewer` y
+  `auditor` solo se les ofrece lectura), `RadioGroup` de caducidad (7, 30 —por defecto— o 90 días) y contraseña actual
+  (`type="password"`, `autoComplete="current-password"`). Los errores van bajo su campo con `aria-invalid`.
+- **Token mostrado una vez:** el patrón `SecretView` de §17.5 (Escape no lo destruye, «¿Ya lo has copiado?»), con el
+  token en mono y «Copiar». Debajo, «Cómo conectar» en un `<details>`: el comando de Claude Code y la configuración
+  de Claude Desktop con el token ya puesto, y la nota de la CA de Caddy. El token nunca pasa por la caché de consultas
+  ni queda en el DOM al cerrar.
+- **Página «Solicitudes del agente»** (`AgentRequestsPage`, `/agent-requests`, enlace en el menú de usuario con el
+  número de pendientes). Pendientes primero, cada una con transform o machine, grafo, nº de entidades, motivos en chips
+  y tiempo restante (`role="timer"` sin anunciar cada segundo; aviso `--warn` en el último minuto). Debajo, el
+  historial con su estado en texto. Vacío: «No hay solicitudes pendientes».
+- **Diálogo de aprobación** (`AgentRequestDialog`, ancho). Cabecera con lo que se ejecutará; chips de motivo
+  (`AgentReasonChip`: «Datos personales», «Gasta cuota», «Activo: deja rastro en el objetivo», «Disclaimer»,
+  «Machine»), con icono y texto. Lista de entidades con su valor como texto (como mucho 100, con desplazamiento
+  propio), settings y límite; en machines, los pasos que se confirman y los disclaimers. «Motivo que da el agente (sin
+  verificar)» en un recuadro `--line` con texto plano en `--ink-2`, nunca como HTML ni enlaces activos. Botones
+  «Rechazar» (secundario, **foco inicial**) y «Aprobar y ejecutar» (primario, con `loading`). Tras decidir, un `Alert`
+  dice el resultado y el foco vuelve a la fila. Una solicitud que caduca con el diálogo abierto lo cierra con un aviso.
+- **Campana:** aviso `agent_request` «El agente propone ejecutar «X» sobre N entidades» con la acción «Revisar», que
+  abre el diálogo.
+- **Auditoría:** chip «agente» con el nombre del token para `actor_kind = agent`, y filtro por tipo de actor.
+- **Textos** (`agents.*` en `es.json` y `en.json`): «token» se explica la primera vez; «MCP» solo aparece entre
+  paréntesis en el título del panel; los errores dicen qué pasó y qué hacer (`request_stale`: «El agente debe
+  proponerla otra vez»).
+- **Componentes nuevos:** `AgentTokensPanel`, `CreateAgentTokenDialog`, `AgentRequestsPage`, `AgentRequestDialog` y
+  `AgentReasonChip`. Reutiliza `SecretView`, `Dialog`, `Alert`, `TableWrap` y `RadioGroup`.
+

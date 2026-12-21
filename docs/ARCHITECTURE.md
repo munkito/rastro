@@ -138,7 +138,10 @@ apps/api/rastro_api/
   settings.py
   core/                 # núcleo: no importa nada de plugins/
     auth/               # login, MFA, sesiones, RBAC (dependencias FastAPI)
-    audit/              # escritura append-only
+    audit/              # escritura append-only; context.py (F7): actor del agente en un ContextVar que lee record()
+    agents/             # F7: tokens personales (tokens.py), Principal, límites por token, solicitudes del agente
+                        #     (requests.py, requests_run.py) y su aviso; search/ y los *_service/listing de F7 · E2
+                        #     son servicios sacados de los routers para que REST y MCP compartan la lógica
     cases/              # casos y grafos
     graph/              # núcleo del grafo (F1, B2): normalizadores, fusión pura y motor de operaciones (§9)
     catalog/            # servicio de catálogo: carga plugins/*, herencia, aplicabilidad de transforms, iconos
@@ -200,6 +203,7 @@ apps/worker/rastro_worker/
                         #     hija (llamado desde execute.py); recovery.py: al arrancar, los jobs de transform
                         #     «en curso» pasan a error con `finish()` (y su machine sigue); webhook_job.py: job
                         #     deliver_webhook (una entrega firmada, reintentos aplazados 30 s/2 min/10 min)
+  agent_tick.py         # F7: gancho del barrido que caduca las solicitudes del agente vencidas
   context.py            # implementación de TransformContext (tacha la clave de API, también codificada para URL, en logs, errores y procedencia; los loggers de httpx van a WARNING)
 packages/sdk-python/rastro_sdk/
   schemas.py, catalog.py, catalog_build.py, loader.py, svg.py, verify.py, cli.py   # F1: catálogo y verificador
@@ -209,9 +213,13 @@ packages/sdk-python/rastro_sdk/
   safe_yaml.py (F5: YAML sin alias y con anidamiento y tamaño acotados, sacado de package_archive)
   machines/ (F5): expr_lex.py, expr_parse.py, expr_eval.py (evaluador restringido), model.py, load.py,
   validate.py (contrato de machine) y cron.py (subconjunto de 5 campos y siguiente disparo con zona horaria)
+mcp/rastro_mcp/ (F7, ADR 0014)   # plugin de interfaz: la API lo monta en /mcp solo con RASTRO_MCP_ENABLED
+  mount.py (FastMCP sin estado, JSON, TransportSecuritySettings), auth.py (BearerAuth: solo bearer, sin cookies),
+  envelope.py (catálogo, sesión, errores, agent.call, corte de tamaño, `untrusted`), cursor.py (cursor firmado),
+  schemas.py, tools_read.py, tools_graph.py, tools_write.py, tools_run.py
 ```
 
-Reglas de dependencia: `routers` → `core`; `core` no conoce `routers` ni `plugins/`; los paquetes solo importan `rastro_sdk`, nunca `rastro_api`. Una prueba de arquitectura (import-linter) lo comprueba en CI.
+Reglas de dependencia: `routers` → `core`; `core` no conoce `routers` ni `plugins/`; los paquetes solo importan `rastro_sdk`, nunca `rastro_api`. Desde F7, `rastro_mcp` → `rastro_api.core` (nunca `routers`), y `core` no importa `rastro_mcp`; `main.py` lo carga con `importlib`. Una prueba de arquitectura (import-linter) lo comprueba en CI.
 
 ### 3.2 Frontend (`apps/web`)
 
@@ -277,7 +285,7 @@ Caddy publica 443 y 80 **solo en IPv4** (`0.0.0.0:…`). Sin IPv6 en la red de D
 
 | Servicio | Imagen | Expone | Notas |
 |---|---|---|---|
-| caddy | caddy:2 | 443 (y 80 → 443) | TLS interno en localhost, HSTS, CSP y cabeceras |
+| caddy | caddy:2 | 443 (y 80 → 443) | TLS interno en localhost, HSTS, CSP y cabeceras. `/api/*` y `/mcp*` (F7) van a la api |
 | web | build multi-etapa → estáticos servidos por caddy | — | |
 | api | python:3.12-slim + uv | 8000 (solo red interna) | Usuario no root, FS de solo lectura salvo `/tmp` |
 | worker | misma imagen que api | — | Límite de memoria de 1 GiB. En `backend` y `egress`. Jobs de arq en JSON, no pickle, con `max_tries = 1` (un job que falla no se repite solo) |
@@ -307,6 +315,8 @@ Volúmenes: `pgdata` y `evidence`. Límites de memoria pensados para el PC de re
 | Automatización desatendida (F5) | Gasto de cuota o tratamiento de datos personales que nadie decidió, bucles, ejecuciones eternas, escalada a través de la machine de otro | Corre como su autor, con usuario activo, escritura en el caso y base jurídica comprobados **en el worker antes de cada paso**; confirmación explícita o implícita antes de gastar cuota de una clave o tratar datos personales; topes de pasos, entidades, jobs y duración; memoria del worker acotada al leer propiedades y operaciones (tandas de 4 MiB, 128 MiB por paso o barrido, `props_too_large`); una ejecución activa por grafo y usuario; triggers con profundidad 3, sin auto-disparo, tope por hora e interruptor global; `delete_unselected` solo sobre lo creado por la propia ejecución. Todo auditado |
 | worker → webhooks (F5) | SSRF, fuga de datos personales, falsificación de avisos | URL solo del `admin`; `POST` por `SafeClient` (redes privadas solo con `RASTRO_EGRESS_ALLOW`); cuerpo con ids, recuentos y enlaces, sin valores ni nombres; HMAC-SHA256 con marca de tiempo; secreto generado por el servidor, cifrado con la clave maestra y mostrado una vez |
 | WebSocket de machines (F5) | Escucha desde otra web o tras perder el acceso | Igual que el de ejecuciones: `Origin`, cookie de sesión, recomprobación periódica y topes por usuario y proceso |
+| Cliente MCP → api (F7) | Token robado o filtrado, CSRF con el token, agente que se aprueba a sí mismo, DNS rebinding, abuso de llamadas | Token `rst_pat_` de 256 bits guardado como SHA-256, con caducidad, alcance y revocación (también al cambiar la contraseña); permisos del usuario leídos en cada llamada; **solo** `Authorization: Bearer` y **solo** en `/mcp` (que ignora cookies), nunca en `/api/*`; `Host` y `Origin` comprobados, sin CORS; aprobación de lo que gasta cuota, trata datos personales o lanza una machine solo por el dueño en la web (sesión + CSRF), con recomprobación; límites por token e IP y respuestas acotadas; todo auditado como `agent` |
+| api → modelo del agente (F7) | Prompt injection con datos de entidades, fuga de secretos | Valores de entidades bajo `untrusted`, sin caracteres de control y cortados; descripciones que los declaran datos; nada que gaste o trate datos personales sin aprobación humana; ninguna salida con claves, tokens o secretos (prueba de centinelas) |
 
 ## 6. Límites del código
 

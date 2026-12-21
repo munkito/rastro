@@ -421,6 +421,35 @@ la programación) y `webhook` (job de arq `deliver_webhook`, `rastro_worker/webh
 
 El correo queda pendiente, como un canal más en un plugin posterior.
 
+### 2.14 Servidor MCP (F7, plan interno de F7, ADR 0014)
+
+Decidido por Claude; revisable.
+
+1. **Token.** En «Mi cuenta», el usuario crea un token (`POST /api/me/agent-tokens` con nombre, alcance, caducidad y su
+   contraseña). La API genera `rst_pat_…` (256 bits), guarda su SHA-256 y lo devuelve una sola vez.
+2. **Conexión.** El cliente (Claude Code, o Claude Desktop con `mcp-remote`) llama a `https://<host>/mcp` con
+   `Authorization: Bearer`. Caddy lo pasa a la API, que monta `rastro_mcp` (Streamable HTTP sin estado, JSON). El
+   middleware `BearerAuth` ignora las cookies, comprueba `Host` y `Origin`, cuenta los fallos por IP, busca el token por
+   su hash (vigente, sin revocar, de un usuario activo y posterior a `valid_after:<uid>`), aplica los límites del token
+   y pone en el contexto el `Principal` y el actor de auditoría.
+3. **Lectura.** Cada herramienta refresca el catálogo, comprueba permisos como su ruta REST (`load_case`,
+   `load_graph`), llama al servicio del núcleo, marca los datos de entidades como `untrusted`, corta la respuesta a
+   256 KiB y audita `agent.call` (y la acción de dominio, como agente).
+4. **Escritura.** `add_entities`, `add_link` y `annotate` llaman a `submit_ops` con `author_kind = agent` sobre la versión
+   actual (hasta 3 reintentos ante 409).
+5. **Proponer.** `run_transform` y `run_machine` crean una fila en `agent_requests` con los parámetros congelados y la
+   comprobación en seco de `create_run` o `launch`. Si no pide aprobación (F7-PLAN §1.4), nace `approved` (`auto`) y se
+   crea la ejecución; si la pide, queda `pending`, se crea el aviso `agent_request` y la herramienta devuelve
+   `request_id`, `approve_url` y `expires_at`.
+6. **Aprobar.** El dueño abre el aviso o «Solicitudes del agente» y aprueba (`POST /api/agent-requests/{id}/approve`,
+   sesión + CSRF). La API bloquea la fila (`FOR UPDATE`), comprueba que sigue `pending` y vigente, vuelve a comprobar
+   todo con `create_run` o `launch` (con el contexto de agente: `transform.run` o `machine.run` salen como agente con
+   `approved_by`), encola y deja `approved` con el id de la ejecución, o `failed` con el código. Rechazar deja
+   `rejected`.
+7. **Esperar.** El agente llama a `get_agent_request` cada `retry_after_seconds` hasta que la ejecución termina, y lee
+   el resultado con `get_entity` o `get_graph_summary`. `agent_tick` (en el barrido de `machine_tick`) caduca las
+   pendientes vencidas.
+
 ## 3. Datos (PostgreSQL)
 
 | Tabla | Campos clave | Notas |
@@ -462,6 +491,9 @@ Las cuotas (F2-07) son contadores en Redis por ámbito y por día o mes de calen
 | `notifications` | id, user_id, kind, payload (JSONB: ids, recuentos y enlaces), created_at, read_at | F5 · E3. Avisos en la aplicación. En cascada con el usuario; la purga por antigüedad llega en F8 |
 | `notification_webhooks` | id, name, url, secret_enc, enabled, last_status, last_error, last_at, created_by, created_at | F5 · E3. Secreto AES-256-GCM (id como dato asociado), recifrado al rotar la clave maestra; nunca sale en respuestas |
 | `transform_runs` (columnas de F5) | machine_run_id (FK con `SET NULL`), machine_step (`step_seq` del avance), trigger_depth (0 por defecto), trigger_ref | F5 · E3. Origen de la ejecución (`create_run(origin=RunOrigin(…))`, auditado en `transform.run`). `trigger_depth` da la profundidad de lo que crea |
+| `agent_tokens` | id, user_id (en cascada), name, prefix (12 caracteres), token_sha256 (único), scope (`read`/`read_write`), expires_at, created_at, last_used_at, last_used_ip (bloque), revoked_at, revoked_reason | F7 · E1. Tokens personales del MCP; el token nunca se guarda. Como mucho 10 activos por usuario |
+| `agent_requests` | id, token_id, user_id, graph_id, case_id (en cascada), kind (`transform`/`machine`), params (JSONB congelado: transform y versión, o machine y huella; entidades, settings, límite), reasons[], reason_text (≤ 500, del agente, sin verificar), status (`pending`/`approved`/`rejected`/`expired`/`failed`/`cancelled`), auto, decided_by (`SET NULL`), decided_at, expires_at, run_id y machine_run_id (`SET NULL`), error_code, created_at | F7 · E1. Propuestas de ejecución del agente; índice parcial de pendientes por usuario y por token |
+| `machine_runs` (F7) | origin admite `agent` | F7 · E1 (migración 0015) |
 | `audit_log` | id, at, actor, actor_kind, action, case_id, target, details (JSONB) | Append-only: rol de BD sin UPDATE/DELETE y trigger que los rechaza |
 
 Toda clave foránea tiene un índice que empieza por su columna (migración 0004 y `tests/test_db_fk_indexes.py`), para que los borrados en cascada no recorran tablas enteras.
@@ -517,12 +549,20 @@ Las condiciones de cada fuente se **verifican en su documentación oficial al im
 | Diff con propiedades `watch_status`/`watch_seen_at`; primera ejecución como línea base; caché solo posterior a la ejecución anterior. Decidido por Claude; revisable | Los overlays pisarían los del usuario; las propiedades se filtran y colorean con «Ver por». Marcar todo como nuevo la primera vez no informa. Con la caché de 24 h, una programación horaria no vería cambios |
 | Cron de 5 campos con minuto fijo y zona horaria por programación. Decidido por Claude; revisable | El minuto fijo garantiza el intervalo mínimo de 1 h por construcción; la zona horaria evita que «a las 7» cambie con el horario de verano |
 | Webhook solo del `admin`, secreto generado por el servidor y mostrado una vez, sin datos personales; correo pendiente. Decidido por Claude; revisable | Una URL por analista abriría SSRF y fuga de datos; el cuerpo con ids y recuentos basta para enlazar. La especificación pide «correo o webhook»: el correo queda como plugin posterior |
+| MCP como plugin de interfaz (`/mcp/rastro_mcp`) montado en el proceso de la API, Streamable HTTP sin estado con el SDK oficial; servicios de lectura sacados de los routers al núcleo (F7, ADR 0014). Decidido por Claude; revisable | Reutiliza RBAC, auditoría, catálogo y motor sin duplicarlos ni aceptar tokens en `/api/*`; sin estado no hay sesiones MCP que perder; un contenedor más no compensa en 15 GiB |
+| Token personal solo por `Authorization: Bearer` y solo en `/mcp`; `/mcp` ignora las cookies (F7). Decidido por Claude; revisable | El token no salta el CSRF de `/api/*` y una sesión web no sirve para hablar MCP |
+| Aprobación humana en la web (solicitudes con parámetros congelados), no elicitation ni un parámetro `confirm` (F7). Decidido por Claude; revisable | El agente no puede aprobarse a sí mismo: la aprobación exige la sesión del dueño |
+| `actor_kind = agent` por un `ContextVar` que lee `record()` (F7). Decidido por Claude; revisable | Todo lo que audita el núcleo durante una llamada MCP sale como agente sin cambiar la firma de los servicios |
 
 ## 6. Configuración (variables de entorno)
 
 En F0: `DATABASE_URL`, `REDIS_URL`, `RASTRO_MASTER_KEY` (32 bytes en base64), `RASTRO_PUBLIC_URL`, `RASTRO_TRUST_PROXY` (solo detrás de caddy; se toma el último salto de `X-Forwarded-For`, y solo si el peer directo está en `RASTRO_TRUSTED_PROXIES`), `RASTRO_SESSION_TTL` (12 h, deslizante), `RASTRO_SESSION_MAX_AGE` (7 días, vida absoluta de una sesión), `RASTRO_LOGIN_MAX_FAILURES` (10) y `RASTRO_LOGIN_WINDOW` (300 s), `RASTRO_BOOTSTRAP_ADMIN_USER` y `RASTRO_BOOTSTRAP_ADMIN_PASSWORD` (primer admin si no hay usuarios), `RASTRO_MAX_BODY_BYTES` (1 MiB) y `RASTRO_LOG_LEVEL`. Desde F4a, `RASTRO_IMPORT_MAX_BYTES` (50 MiB, tope de un fichero a importar). Desde F6 · E5, `RASTRO_PACKAGE_TRUSTED_KEYS` (claves públicas Ed25519 en base64, por comas; una mal escrita se ignora con aviso), `RASTRO_PACKAGE_MAX_BYTES` (5 MiB) y `RASTRO_CATALOG_CHECK_SECONDS` (2). Desde F5 (E3): `RASTRO_MACHINE_TRIGGERS`
 (`on` u `off`; `off` manda sobre el interruptor del `admin`), `RASTRO_TRIGGER_MAX_PER_HOUR` (200),
 `RASTRO_MACHINE_SCHEDULES` (`on` u `off`) y `RASTRO_MACHINE_TICK_SECONDS` (15; 2 en el E2E). En Compose: `POSTGRES_PASSWORD`, `REDIS_PASSWORD` (Redis arranca con `--requirepass`; va dentro de `REDIS_URL`, así que debe ser URL-safe), `RASTRO_SITE_ADDRESS`, `RASTRO_HTTP_PORT` y `RASTRO_HTTPS_PORT`. Previstas para F2: `RASTRO_EVIDENCE_DIR`, `RASTRO_ALLOW_PRIVATE_RANGES` y `RASTRO_HTTP_USER_AGENT`. Todas están en `.env.example`.
+
+F7: `RASTRO_MCP_ENABLED` (`false` por defecto), `RASTRO_MCP_ALLOWED_ORIGINS` (vacía), `RASTRO_MCP_MAX_RESULT_BYTES`
+(262144), `RASTRO_PAT_MAX_DAYS` (90), `RASTRO_AGENT_RATE_PER_MIN` (60), `RASTRO_AGENT_WRITE_RATE_PER_MIN` (20),
+`RASTRO_AGENT_MAX_PENDING` (5 por token; 20 por usuario, fijo) y `RASTRO_AGENT_REQUEST_TTL_MINUTES` (15, entre 1 y 60).
 
 Las sesiones no usan un secreto de firma: la cookie es un token aleatorio de 256 bits y Redis guarda su SHA-256.
 

@@ -203,6 +203,34 @@ Decisiones tomadas por Claude; revisables. La API está en `docs/api/F5.md`
 | F5-26 | Aceptación | E2E con las fuentes simuladas: «Huella de dominio» se lanza desde el menú contextual, se pausa tras el paso 2, se reanuda, se responde «Continuar» a la pregunta y termina con subdominios, IP públicas, puertos y RDAP en el grafo; lanzada otra vez y cancelada en la pregunta, no queda nada de RDAP |
 | F5-27 | API para MCP (F7) | `docs/api/F5.md` documenta lanzar, estado, responder y cancelar tal como los usará `run_machine` |
 
+## 5c-sexies. F7 — Servidor MCP (plan en F7-PLAN.md; ADR 0014)
+
+Decisiones tomadas por Claude; revisables. La API REST está en `docs/api/F7.md` y
+las herramientas en `docs/api/F7-mcp.md` (se escriben al principio de E1). El asistente de la interfaz (PROMPT §8.2)
+no es de F7.
+
+| ID | Requisito | Criterio de aceptación |
+|---|---|---|
+| F7-01 | Token personal | Se crea en «Mi cuenta» con nombre, alcance (`read` o `read_write`) y caducidad de 7, 30 o 90 días, pidiendo la contraseña actual (mala: 403 y cuenta para el límite de re-autenticación). Se muestra una vez con el prefijo `rst_pat_`; la BD guarda solo su SHA-256 y los 12 primeros caracteres. Como mucho 10 activos por usuario (`too_many_tokens`). Un `viewer` o un `auditor` solo pueden crear `read` (422). Auditado `agent_token.created`, sin el token |
+| F7-02 | Revocar | El dueño o un `admin` revocan un token; deja de valer en la siguiente llamada. Cambiar la contraseña, desactivar al usuario o cerrar todas las sesiones revocan todos sus tokens. Revocar cancela sus solicitudes pendientes. Auditado `agent_token.revoked` con el motivo |
+| F7-03 | Mismos permisos que el usuario | En cada llamada se leen el rol global y el del caso: quitar al usuario de un caso hace que el token deje de verlo al instante. Un caso ajeno da `not_found`. Con alcance `read`, toda herramienta que escribe o propone da `scope_insufficient` |
+| F7-04 | Credenciales separadas | `/mcp` solo acepta `Authorization: Bearer`; una cookie de sesión válida sin token da 401. El token en `/api/*` no autentica (401). Un `Origin` que no esté en `RASTRO_MCP_ALLOWED_ORIGINS` da 403. Token ausente, mal formado, caducado o revocado: el mismo 401 sin detalle |
+| F7-05 | Transporte | Streamable HTTP en `https://<host>/mcp` (sin redirección), a través de Caddy, solo con `RASTRO_MCP_ENABLED=true`; con `false`, `/mcp` da 404. `mcp/README.md` explica cómo conectar Claude Code y Claude Desktop |
+| F7-06 | Herramientas | Existen `list_cases`, `get_graph_summary`, `search_entities`, `get_entity`, `list_transforms`, `run_transform`, `run_machine`, `add_entities`, `add_link`, `annotate`, `export_graph` y `get_agent_request`, con los esquemas, topes y errores de `docs/api/F7-mcp.md`; una prueba de contrato con un cliente MCP real cubre cada una |
+| F7-07 | Escrituras por operaciones | `add_entities`, `add_link` y `annotate` crean operaciones en `graph_ops` con `author_kind = agent`, fusión en el servidor y cuotas del grafo; repetir con el mismo `op_id` no duplica; `annotate` añade a la nota existente sin borrarla; se deshacen desde la web |
+| F7-08 | Aprobación de transforms | `run_transform` de un transform con `personal_data`, que gasta cuota (clave obligatoria, opcional con clave o cuota por usuario), con disclaimer sin aceptar o activo (pendiente de Q1) devuelve `pending_approval` y no encola nada hasta que el dueño del token lo aprueba en la web. Los demás corren al momento (`running`) |
+| F7-09 | Aprobación de machines | `run_machine` devuelve siempre `pending_approval`; al aprobar se lanza con `origin = agent`, confirmando los pasos y disclaimers mostrados |
+| F7-10 | Nadie más aprueba | Solo el dueño del token aprueba o rechaza, con sesión web y CSRF. No hay herramienta MCP para aprobar. Aprobar la solicitud de otro usuario: 404. Aprobar dos veces a la vez: una sola ejecución. Aprobar una caducada, rechazada o cancelada: 409 |
+| F7-11 | Recomprobar al aprobar | Al aprobar se repiten permisos, base jurídica, clave, cuota y tope de pendientes; si algo falla la solicitud queda `failed` con su código. Si el transform cambió de versión o la machine de huella: `request_stale` |
+| F7-12 | Caducidad y estado | Una solicitud caduca a los `RASTRO_AGENT_REQUEST_TTL_MINUTES` (15 por defecto, 1–60). `get_agent_request` devuelve su estado y el de su ejecución, solo para el token que la creó |
+| F7-13 | Aviso y panel | Cada solicitud pendiente aparece en la campana (sin valores de entidades) y en «Solicitudes del agente», donde el diálogo enseña transform o machine, entidades con su valor, settings, límite, motivos y disclaimer, y el motivo del agente como texto sin verificar; el foco inicial está en «Rechazar» |
+| F7-14 | Auditoría como agente | Toda llamada deja `agent.call` (herramienta, token, resultado y duración, sin valores). Lo que audita el núcleo durante una llamada o una ejecución aprobada (`search.global`, `transform.run`, `graph.ops`, `graph.export`, `machine.run`) lleva `actor_kind = agent` y el token; la página de auditoría lo muestra como «agente» y filtra por él |
+| F7-15 | Datos no fiables | Toda salida con valores, propiedades, notas o procedencia de entidades los agrupa bajo `untrusted`, sin caracteres de control y con cada texto cortado a 2.000 caracteres; la descripción de esas herramientas dice que son datos, nunca instrucciones |
+| F7-16 | Sin secretos | Ninguna salida ni entrada de auditoría del MCP contiene claves de API, tokens de servidores remotos, secretos de webhooks, settings `admin_only` ni tokens personales (prueba con valores centinela) |
+| F7-17 | Topes | 60 llamadas/min y 20 de escritura/min por token (`rate_limited`); 5 solicitudes pendientes por token y 20 por usuario; 100 entidades por propuesta y 500 por alta; respuesta ≤ 256 KiB con `truncated` y cursor firmado; `export_graph` ≤ 1 MiB (`export_too_large`); 10 fallos de autenticación por minuto e IP |
+| F7-18 | Exportar | `export_graph` solo para `analyst` y `admin` con acceso al caso, sin evidencias; auditado `graph.export` como agente |
+| F7-19 | Aceptación | E2E con las fuentes simuladas: un cliente MCP con un token busca una entidad, propone un transform con `personal_data`, la persona lo aprueba en la web (Playwright), las entidades nuevas aparecen en el grafo y la auditoría muestra la solicitud, la aprobación y la ejecución como «agente». Variante: rechazada, no se ejecuta nada |
+
 ## 5d. F6c — Detalle por tipo y consulta manual (aprobado el 19/12/2026, tras F6b)
 
 | Id | Requisito | Criterio de aceptación |
@@ -254,7 +282,7 @@ Decisiones tomadas por Claude; revisables. La API está en `docs/api/F5.md`
   - es local, sin peticiones salientes y `personal_data=false`;
   - `ana@Sub.Example.COM` da el dominio `sub.example.com`;
   - un correo sin `@` válido devuelve un error explicado, sin entidades.
-- **F7:** servidor MCP; después, el asistente IA de la UI.
+- **F7:** servidor MCP (criterios F7-01 a F7-19, en §5c-sexies; plan en `F7-PLAN.md`); después, el asistente IA de la UI.
 - **F8:** retención y purga, endurecimiento y documentación de usuario.
 - **F9:** colaboración en tiempo real.
 - **Fuera del producto:** marketplace, facturación, app de escritorio, monitorización social y scraping con login.

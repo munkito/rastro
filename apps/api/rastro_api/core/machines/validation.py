@@ -11,19 +11,18 @@ E4 también lo usa al lanzar: `available` (409 `machine_unavailable`), `confirm_
 
 import hashlib
 import json
-import uuid
 from collections.abc import Iterator, Mapping
 from dataclasses import dataclass
 from typing import Any
 
-from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from rastro_api.core.catalog.service import CatalogService
+from rastro_api.core.transforms.confirm import key_sources as key_sources
+from rastro_api.core.transforms.confirm import step_reasons
 from rastro_api.core.transforms.registry import TransformRegistry
 from rastro_api.core.transforms.remote import with_remotes
 from rastro_api.core.transforms.runs import disclaimer_hash
-from rastro_api.db.transform_models import ApiKey
 from rastro_sdk import TransformSpec
 from rastro_sdk.machines.load import machine_from_data
 from rastro_sdk.machines.model import (
@@ -35,6 +34,9 @@ from rastro_sdk.machines.model import (
     blocking,
 )
 from rastro_sdk.machines.validate import validate_machine
+
+# la regla vive en core/transforms/confirm.py (la comparten F5 y F7); se reexporta
+confirm_reasons = step_reasons
 
 # problemas que hacen que un transform «falte» para lanzar (`unavailable`)
 MISSING_CODES = ("unknown_transform", "disabled_transform")
@@ -117,29 +119,6 @@ def run_steps(defn: MachineDef) -> Iterator[tuple[str, RunStep]]:
         elif isinstance(step, ParallelStep):
             for j, branch in enumerate(step.branches):
                 yield f"steps/{i}/parallel/{j}", branch
-
-
-async def key_sources(db: AsyncSession, user_id: uuid.UUID, sources: set[str]) -> set[str]:
-    """De estas fuentes, las que tienen clave para el usuario (la suya o la de la organización)."""
-    if not sources:
-        return set()
-    rows = await db.scalars(
-        select(ApiKey.source_id).where(
-            ApiKey.source_id.in_(sorted(sources)),
-            or_(ApiKey.owner_user_id == user_id, ApiKey.owner_user_id.is_(None)),
-        )
-    )
-    return set(rows.all())
-
-
-def confirm_reasons(spec: TransformSpec, with_key: set[str]) -> list[str]:
-    """Por qué un paso con este transform pide confirmación (F5-11): vacío si no la pide."""
-    reasons = []
-    if spec.requires_api_key or (spec.optional_api_key and spec.optional_api_key in with_key):
-        reasons.append("api_key")
-    if spec.personal_data:
-        reasons.append("personal_data")
-    return reasons
 
 
 def optional_sources(defn: MachineDef, transforms: Transforms) -> set[str]:

@@ -58,7 +58,7 @@ async def create_case(body: CaseFields, user: Creator, db: DB) -> CaseOut:
         action="case.created",
         case_id=case.id,
         target=case.name,
-        details={"legal_basis": case.legal_basis},
+        details={"legal_basis": case.legal_basis, "agent_access": case.agent_access},
     )
     record(db, actor=user.username, action="graph.created", case_id=case.id, target=graph.name)
     await db.commit()
@@ -84,6 +84,17 @@ async def update_case(case_id: str, patch: dict[str, object], user: CurrentUser,
             422, exc.errors(include_url=False, include_context=False, include_input=False)
         ) from exc
     changed = sorted(k for k in patch if k in CaseFields.model_fields)
+    access_changed = "agent_access" in changed and merged.agent_access != case.agent_access
+    if access_changed:
+        ensure_owner(user, role)  # F7 (Q2): el acceso del agente lo decide el dueño
+        record(
+            db,
+            actor=user.username,
+            action="case.agent_access_changed",
+            case_id=case.id,
+            target=case.name,
+            details={"agent_access": merged.agent_access},
+        )
     for field in changed:
         setattr(case, field, getattr(merged, field))
     record(

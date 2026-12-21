@@ -21,11 +21,12 @@ from redis.asyncio import Redis
 from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from rastro_api.core.agents import requests
 from rastro_api.core.agents.principal import Principal
 from rastro_api.core.audit.log import record
 from rastro_api.core.auth import sessions
 from rastro_api.core.auth.ratelimit import ip_bucket
-from rastro_api.db.agent_models import REVOKE_REASONS, TOKEN_SCOPES, AgentRequest, AgentToken
+from rastro_api.db.agent_models import REVOKE_REASONS, TOKEN_SCOPES, AgentToken
 from rastro_api.db.models import User
 from rastro_api.settings import get_settings
 
@@ -173,17 +174,6 @@ async def authenticate(
     return Principal(user=user, token=token, scope=token.scope)
 
 
-async def _cancel_pending(db: AsyncSession, token_id: uuid.UUID, now: datetime) -> int:
-    """Revocar cancela las solicitudes pendientes del token (F7-02)."""
-    res = await db.execute(
-        update(AgentRequest)
-        .where(AgentRequest.token_id == token_id, AgentRequest.status == "pending")
-        .values(status="cancelled", error_code="token_revoked", decided_at=now)
-        .returning(AgentRequest.id)
-    )
-    return len(res.all())
-
-
 async def revoke(
     db: AsyncSession, token: AgentToken, *, actor: str, reason: str, actor_kind: str = "user"
 ) -> bool:
@@ -195,7 +185,7 @@ async def revoke(
         return False
     now = datetime.now(UTC)
     token.revoked_at, token.revoked_reason = now, reason
-    cancelled = await _cancel_pending(db, token.id, now)
+    cancelled = await requests.cancel_pending(db, token.id, actor=actor, actor_kind=actor_kind)
     record(
         db,
         actor=actor,

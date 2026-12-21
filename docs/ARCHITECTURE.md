@@ -140,6 +140,10 @@ apps/api/rastro_api/
     auth/               # login, MFA, sesiones, RBAC (dependencias FastAPI)
     audit/              # escritura append-only; context.py (F7): actor del agente en un ContextVar que lee record()
     agents/             # F7: tokens personales (tokens.py), Principal, límites por token, solicitudes del agente
+                        # F7 · E3: requests.py (proponer con comprobación en seco, auto-aprobar, aprobar con
+                        # FOR UPDATE y recomprobación, rechazar, caducar, cancelar; `agent_allowed`),
+                        # requests_run.py (precheck y ejecución con `agent_actor`, `dispatch` tras confirmar),
+                        # requests_view.py (forma REST y la de `get_agent_request`) y notify.py (aviso `agent_request`)
                         #     (requests.py, requests_run.py) y su aviso
     search/             # F7 · E2: service.py, `search_entities` (filtros caso, grafo y tipo que solo restan a
                         #     la pertenencia; deja `search.global`); lo usan la ruta REST y el MCP
@@ -151,6 +155,8 @@ apps/api/rastro_api/
                         #     hueco y auditoría `graph.export`) para la ruta REST y el MCP
     secrets/            # AES-256-GCM (crypto.py) y claves de API de las fuentes con rotación (keys.py)
     transforms/         # F7 · E2: listing.py (`spec_out`, `transform_card` con cuota, `list_transforms`).
+                        # F7 · E3: confirm.py (la regla de «pide confirmación» de F5 y F7); runs.py gana
+                        # `check_run(dry_run=)` y `quota_fits`; machines/launch.py, `plan_launch` (en seco)
                         #     F2: registro de transforms de los paquetes y su activación (registry.py),
                         #     cliente HTTP seguro (http.py: SSRF sin rebinding, rate limit, reintentos,
                         #     tope de tamaño), caché (cache.py), cuotas (quota.py), alta y cancelación de

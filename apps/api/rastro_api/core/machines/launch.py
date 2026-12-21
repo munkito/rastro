@@ -8,6 +8,8 @@ llama confirma y después encola el primer avance (`events.enqueue_advance(pool,
 """
 
 import uuid
+from collections.abc import Mapping
+from dataclasses import dataclass
 from datetime import datetime
 from typing import Any
 
@@ -19,13 +21,17 @@ from rastro_api.core.audit.log import record
 from rastro_api.core.catalog.service import CatalogService
 from rastro_api.core.machines import caps, scope
 from rastro_api.core.machines.perms import author_problem
-from rastro_api.core.machines.registry import MachineRegistry
+from rastro_api.core.machines.registry import MachineEntry, MachineRegistry
 from rastro_api.core.machines.state import ACTIVE, MAX_DURATION
 from rastro_api.core.machines.validation import (
+    Transforms,
     check,
+    confirm_steps,
     current_transforms,
     disclaimers,
     freeze,
+    key_sources,
+    optional_sources,
 )
 from rastro_api.core.transforms.registry import TransformRegistry
 from rastro_api.core.transforms.runs import MAX_INPUTS, accepted_disclaimers, disclaimer_ok
@@ -94,7 +100,21 @@ async def _inputs(
     return ids
 
 
-async def launch(
+@dataclass(frozen=True)
+class Plan:
+    """Lo que se lanzaría (comprobación en seco, F7): definición congelada y su huella, entradas,
+    pasos que pedirían confirmación y disclaimers sin aceptar."""
+
+    entry: MachineEntry
+    definition: dict[str, Any]
+    sha: str
+    ids: list[uuid.UUID]
+    confirm_steps: list[dict[str, Any]]
+    disclaimers: list[dict[str, Any]]
+    transforms: Transforms
+
+
+async def plan_launch(
     db: AsyncSession,
     *,
     machines: MachineRegistry,
@@ -105,18 +125,9 @@ async def launch(
     case: Case,
     machine_ref: str,
     entity_ids: list[str],
-    confirm: bool = False,
-    disclaimers_accepted: bool = False,
-    origin: str = "manual",
-    schedule_id: uuid.UUID | None = None,
-    cache_not_before: datetime | None = None,
     definition_sha256: str | None = None,
-) -> MachineRun:
-    """Crea la ejecución (en `queued`) o lanza `LaunchRejected` con el código del contrato.
-
-    `definition_sha256`: la huella de la versión que se revisó (`fingerprint.of`). Si se da y ya
-    no es la actual, `409 machine_changed`: `confirm` y `disclaimers_accepted` valían para otra."""
-    assert origin in MACHINE_RUN_ORIGINS
+) -> Plan:
+    """Todas las comprobaciones de `launch` sin escribir nada (ni aceptar disclaimers)."""
     if (problem := await author_problem(db, user, case)) is not None:
         raise LaunchRejected(403, problem)
     entry = await machines.get(db, machine_ref) if len(machine_ref) <= MAX_REF else None
@@ -138,13 +149,49 @@ async def launch(
     ids = await _inputs(db, catalog, graph, defn.inputs, entity_ids)
     pending = [d for d in disclaimers(defn, current, await accepted_disclaimers(db, user))
                if not d["accepted"]]  # fmt: skip
+    with_key = await key_sources(db, user.id, optional_sources(defn, current))
+    steps = confirm_steps(defn, current, with_key)
+    return Plan(entry, definition, sha, ids, steps, pending, current)
+
+
+async def launch(
+    db: AsyncSession,
+    *,
+    machines: MachineRegistry,
+    transforms: TransformRegistry,
+    catalog: CatalogService,
+    user: User,
+    graph: Graph,
+    case: Case,
+    machine_ref: str,
+    entity_ids: list[str],
+    confirm: bool = False,
+    disclaimers_accepted: bool = False,
+    origin: str = "manual",
+    schedule_id: uuid.UUID | None = None,
+    cache_not_before: datetime | None = None,
+    definition_sha256: str | None = None,
+    audit_extra: Mapping[str, Any] | None = None,
+) -> MachineRun:
+    """Crea la ejecución (en `queued`) o lanza `LaunchRejected` con el código del contrato.
+
+    `definition_sha256`: la huella de la versión que se revisó (`fingerprint.of`). Si se da y ya
+    no es la actual, `409 machine_changed`: `confirm` y `disclaimers_accepted` valían para otra.
+    `audit_extra` (F7): campos más para `machine.run` (solicitud del agente y quién la aprobó)."""
+    assert origin in MACHINE_RUN_ORIGINS
+    plan = await plan_launch(
+        db, machines=machines, transforms=transforms, catalog=catalog, user=user, graph=graph,
+        case=case, machine_ref=machine_ref, entity_ids=entity_ids,
+        definition_sha256=definition_sha256,
+    )  # fmt: skip
+    definition, sha, ids, pending = plan.definition, plan.sha, plan.ids, plan.disclaimers
     if pending and not disclaimers_accepted:
         raise LaunchRejected(
             428, "disclaimer_required",
             disclaimers=[{"transform": d["transform"], "text": d["text"]} for d in pending],
         )  # fmt: skip
     for d in pending:
-        await disclaimer_ok(db, user, current.specs[d["transform"]], accept=True)
+        await disclaimer_ok(db, user, plan.transforms.specs[d["transform"]], accept=True)
     now = scope.now()
     run = MachineRun(
         id=uuid.uuid4(), graph_id=graph.id, case_id=case.id, machine_ref=machine_ref,
@@ -167,6 +214,7 @@ async def launch(
             "definition_sha256": sha, "graph_id": str(graph.id), "confirm": confirm,
             "input_entity_ids": [str(i) for i in ids],
             **({"schedule_id": str(schedule_id)} if schedule_id else {}),
+            **(dict(audit_extra) if audit_extra else {}),
         },
     )  # fmt: skip
     return run

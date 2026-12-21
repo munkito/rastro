@@ -73,6 +73,11 @@ class Case(Base):
     keep_evidence: Mapped[bool] = mapped_column(
         Boolean, default=False, server_default="false", nullable=False
     )
+    # F7 (Q2): el agente (MCP) puede ver y proponer en el caso. Apagado por defecto; solo su
+    # dueño lo enciende
+    agent_access: Mapped[bool] = mapped_column(
+        Boolean, default=False, server_default="false", nullable=False
+    )
     created_by: Mapped[uuid.UUID] = mapped_column(
         ForeignKey("users.id"), nullable=False, index=True
     )

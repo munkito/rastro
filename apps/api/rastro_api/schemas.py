@@ -127,6 +127,7 @@ class CaseFields(Strict):
     retention_until: date
     status: CaseStatus = "open"
     tags: list[str] = Field(default_factory=list, max_length=20)
+    agent_access: bool = False  # F7 (Q2): apagado por defecto; cambiarlo es solo del dueño
 
     @field_validator("name")
     @classmethod
@@ -175,6 +176,7 @@ class CaseOut(BaseModel):
     retention_until: date
     status: CaseStatus
     tags: list[str]
+    agent_access: bool = False
     created_by: uuid.UUID
     created_at: datetime
     my_role: CaseRole | None = None

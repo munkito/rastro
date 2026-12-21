@@ -1,10 +1,145 @@
-"""Programaciones del barrido (F5 · E6). E4 lo deja vacío; E6 solo edita este fichero.
+"""Programaciones del barrido (F5 · E6). `machine_tick` llama a `run(ctx)` en cada barrido, con
+el cerrojo consultivo ya tomado.
 
-`machine_tick` llama a `run(ctx)` en cada barrido, con el cerrojo consultivo ya tomado.
+1. Cierra las ejecuciones programadas que terminaron (`done` sin `diff`): diff, marcas y aviso.
+2. Si las programaciones están encendidas (variable y admin), dispara las vencidas
+   (`next_run_at <= ahora`, `FOR UPDATE SKIP LOCKED`), cada una en su transacción.
+
+El reloj se inyecta con `ctx["clock"]` (una función sin argumentos que da la hora UTC) o con
+`now=`; todo lo demás va en UTC.
 """
 
+import uuid
+from collections.abc import Callable
+from datetime import UTC, datetime
 from typing import Any
 
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
 
-async def run(ctx: dict[str, Any]) -> None:
-    return None
+from rastro_api.core.catalog.generation import CatalogChanged
+from rastro_api.core.machines import notify
+from rastro_api.core.machines.events import enqueue_advance
+from rastro_api.core.machines.registry import MachineRegistry
+from rastro_api.core.machines.schedule import schedules_enabled
+from rastro_api.core.machines.schedule_fire import Engines, close_run, fire
+from rastro_api.core.packages.runtime import refresh_ctx
+from rastro_api.db.base import get_engine
+from rastro_api.db.machine_models import MachineRun, MachineSchedule
+from rastro_api.logging_setup import log
+from rastro_api.settings import get_settings
+
+BATCH = 100
+
+
+def clock(ctx: dict[str, Any]) -> datetime:
+    fn: Callable[[], datetime] | None = ctx.get("clock")
+    return fn() if fn is not None else datetime.now(UTC)
+
+
+def engines(ctx: dict[str, Any]) -> Engines:
+    machines = ctx.get("machines")
+    if machines is None:
+        machines = ctx["machines"] = MachineRegistry(
+            plugins_dir=get_settings().plugins_dir, runtime=ctx.get("catalog_rt")
+        )
+    return Engines(machines, ctx["registry"], ctx["catalog"])
+
+
+async def close_finished(ctx: dict[str, Any], now: datetime) -> int:
+    async with AsyncSession(get_engine()) as db:
+        ids = list(
+            (
+                await db.scalars(
+                    select(MachineRun.id)
+                    .where(
+                        MachineRun.origin == "schedule",
+                        MachineRun.status == "done",
+                        MachineRun.diff.is_(None),
+                        MachineRun.schedule_id.is_not(None),
+                    )
+                    .order_by(MachineRun.created_at)
+                    .limit(BATCH)
+                )
+            ).all()
+        )
+    for rid in ids:
+        await _close_one(ctx, rid, now)
+    return len(ids)
+
+
+async def _close_one(ctx: dict[str, Any], rid: uuid.UUID, now: datetime) -> None:
+    async with AsyncSession(get_engine(), expire_on_commit=False) as db:
+        try:
+            run = await db.scalar(
+                select(MachineRun)
+                .where(MachineRun.id == rid, MachineRun.diff.is_(None))
+                .with_for_update(skip_locked=True)
+            )
+            sched = (
+                await db.get(MachineSchedule, run.schedule_id) if run and run.schedule_id else None
+            )
+            if run is None or sched is None:
+                return
+            out = await close_run(db, run, sched, catalog=ctx["catalog"], now=now)
+            await db.commit()
+        except Exception as exc:  # una ejecución rota no para el barrido
+            await db.rollback()
+            if isinstance(exc, CatalogChanged):
+                await refresh_ctx(ctx, force=True)
+            log.error("schedule.diff_failed", run_id=str(rid), error=type(exc).__name__)
+            return
+    await notify.enqueue(ctx["redis"], out)
+
+
+async def fire_due(ctx: dict[str, Any], now: datetime) -> int:
+    async with AsyncSession(get_engine()) as db:
+        if not await schedules_enabled(db):
+            return 0
+        ids = list(
+            (
+                await db.scalars(
+                    select(MachineSchedule.id)
+                    .where(MachineSchedule.enabled, MachineSchedule.next_run_at <= now)
+                    .order_by(MachineSchedule.next_run_at)
+                    .limit(BATCH)
+                )
+            ).all()
+        )
+    for sid in ids:
+        await _fire_one(ctx, sid, now)
+    return len(ids)
+
+
+async def _fire_one(ctx: dict[str, Any], sid: uuid.UUID, now: datetime) -> None:
+    async with AsyncSession(get_engine(), expire_on_commit=False) as db:
+        try:
+            sched = await db.scalar(
+                select(MachineSchedule)
+                .where(
+                    MachineSchedule.id == sid,
+                    MachineSchedule.enabled,
+                    MachineSchedule.next_run_at <= now,
+                )
+                .with_for_update(skip_locked=True)
+            )
+            if sched is None:
+                return
+            fired = await fire(db, sched, engines(ctx), now)
+            await db.commit()
+        except Exception as exc:
+            await db.rollback()
+            if isinstance(exc, CatalogChanged):
+                await refresh_ctx(ctx, force=True)
+            log.error("schedule.fire_failed", schedule_id=str(sid), error=type(exc).__name__)
+            return
+    if fired.run is not None:
+        await enqueue_advance(ctx["redis"], fired.run.id, 0)
+    await notify.enqueue(ctx["redis"], fired.deliveries)
+
+
+async def run(ctx: dict[str, Any], *, now: datetime | None = None) -> None:
+    now = now or clock(ctx)
+    await refresh_ctx(ctx)
+    await close_finished(ctx, now)
+    await fire_due(ctx, now)

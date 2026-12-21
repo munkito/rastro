@@ -53,15 +53,17 @@ Raw = dict[str, str]
 
 
 async def get_entry(
-    db: AsyncSession, key: str, *, now: datetime | None = None
+    db: AsyncSession, key: str, *, now: datetime | None = None, not_before: datetime | None = None
 ) -> tuple[list[OutEntity], list[Raw]] | None:
-    """Resultados y huellas de las respuestas, o `None` si no hay o caducó."""
+    """Resultados y huellas de las respuestas, o `None` si no hay, caducó o es anterior a
+    `not_before` (ejecuciones programadas, F5-19: solo lo posterior a la ejecución anterior)."""
     now = now or datetime.now(UTC)
-    row = await db.scalar(
-        select(TransformCache.results).where(
-            TransformCache.key == key, TransformCache.expires_at > now
-        )
+    stmt = select(TransformCache.results).where(
+        TransformCache.key == key, TransformCache.expires_at > now
     )
+    if not_before is not None:
+        stmt = stmt.where(TransformCache.created_at >= not_before)
+    row = await db.scalar(stmt)
     if row is None:
         return None
     if isinstance(row, list):

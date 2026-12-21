@@ -171,7 +171,8 @@ apps/api/rastro_api/
                         #     encolado de advance_machine (events.py), salida de la API (views.py), triggers:
                         #     activar por grafo (triggers.py), leer graph_ops por cursor (trigger_scan.py),
                         #     disparar una fila (trigger_fire.py) e interruptores y tope por hora en Redis
-                        #     (trigger_settings.py), cron y programación (schedule.py), diff (diff.py), canales de
+                        #     (trigger_settings.py), cron y programación (schedule.py; disparo y cierre en
+                        #     schedule_fire.py), diff (diff.py), canales de
                         #     aviso (notify.py) y webhooks firmados por SafeClient (webhooks.py)
   routers/              # una capa fina por recurso, sin lógica de negocio (catalog.py: /api/catalog/*,
                         #     runs.py: /api/transforms y /api/runs, ws.py: WebSocket de una ejecución,
@@ -193,7 +194,8 @@ apps/worker/rastro_worker/
                         #     triggers_tick.py y schedule_tick.py (ganchos `run(ctx)` de E5 y E6); machine_hooks.py:
                         #     apuntar entidades, publicar ops_hint y encolar el avance al terminar una ejecución
                         #     hija (llamado desde execute.py); recovery.py: al arrancar, los jobs de transform
-                        #     «en curso» pasan a error con `finish()` (y su machine sigue)
+                        #     «en curso» pasan a error con `finish()` (y su machine sigue); webhook_job.py: job
+                        #     deliver_webhook (una entrega firmada, reintentos aplazados 30 s/2 min/10 min)
   context.py            # implementación de TransformContext (tacha la clave de API, también codificada para URL, en logs, errores y procedencia; los loggers de httpx van a WARNING)
 packages/sdk-python/rastro_sdk/
   schemas.py, catalog.py, catalog_build.py, loader.py, svg.py, verify.py, cli.py   # F1: catálogo y verificador

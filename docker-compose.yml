@@ -7,8 +7,9 @@ x-python-env: &python-env
   RASTRO_MASTER_KEY: ${RASTRO_MASTER_KEY:?define RASTRO_MASTER_KEY en .env}
   RASTRO_PUBLIC_URL: ${RASTRO_PUBLIC_URL:-https://localhost}
   RASTRO_TRUST_PROXY: "true"
-  # X-Forwarded-For solo vale si lo manda un peer de la red edge (caddy); el resto de redes no
-  RASTRO_TRUSTED_PROXIES: ${RASTRO_EDGE_SUBNET:-172.28.250.0/24}
+  # X-Forwarded-For solo vale de RASTRO_TRUSTED_PROXIES (por defecto, los rangos privados de Docker:
+  # las redes de la pila, donde solo hay contenedores propios; Caddy es el único con puertos al host)
+  RASTRO_TRUSTED_PROXIES: ${RASTRO_TRUSTED_PROXIES:-172.16.0.0/12,10.0.0.0/8,192.168.0.0/16}
   RASTRO_LOG_LEVEL: ${RASTRO_LOG_LEVEL:-INFO}
   RASTRO_EGRESS_ALLOW: ${RASTRO_EGRESS_ALLOW:-}
 
@@ -172,12 +173,7 @@ services:
 
 networks:
   # caddy, web y api. Es la única con salida al exterior.
-  # Subnet fija para poder decir a la API de qué red acepta X-Forwarded-For (RASTRO_TRUSTED_PROXIES).
-  # Si choca con una red de tu host, cambia RASTRO_EDGE_SUBNET en .env.
-  edge:
-    ipam:
-      config:
-        - subnet: ${RASTRO_EDGE_SUBNET:-172.28.250.0/24}
+  edge: {}
   # postgres, redis, api y worker. internal: sin salida a Internet ni acceso desde el host.
   backend:
     internal: true

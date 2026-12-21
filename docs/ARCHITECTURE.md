@@ -169,7 +169,7 @@ apps/api/rastro_api/
                         #     (steps_run.py, steps_select.py, steps_misc.py; deps.py), lanzar (launch.py),
                         #     permisos del autor antes de cada paso (perms.py), topes (caps.py), canal y
                         #     encolado de advance_machine (events.py), salida de la API (views.py), triggers:
-                        #     activar por grafo (triggers.py), leer graph_ops por cursor (trigger_scan.py),
+                        #     activar por grafo (triggers.py: referencia canónica, topes y huella revisada), leer graph_ops por cursor (trigger_scan.py),
                         #     disparar una fila (trigger_fire.py) e interruptores y tope por hora en Redis
                         #     (trigger_settings.py), cron y programación (schedule.py; disparo y cierre en
                         #     schedule_fire.py), diff (diff.py), canales de

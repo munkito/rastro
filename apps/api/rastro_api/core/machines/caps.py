@@ -22,6 +22,7 @@ MAX_ACTIVE_RUNS_PER_USER = 5
 MAX_TRIGGERS_PER_USER = 50
 MAX_TRIGGERS_PER_GRAPH = 20
 MAX_SCHEDULES_PER_USER = 50
+MAX_TRIGGER_ROWS_PER_GRAPH = 200  # filas de `graph_triggers` por grafo, activas o no (F3)
 
 
 class Fit(Enum):

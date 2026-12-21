@@ -42,6 +42,7 @@
     "schedule_limit": "You have reached the maximum of active schedules. Pause or delete one to create another."
   },
   "triggers": {
+    "changed": "The machine changed while you were reviewing it. The new version is now shown: review it and enable the trigger again.",
     "intro": "A trigger runs a transform on its own when new entities appear. It acts with the account of whoever enabled it and with the same permissions.",
     "global_off": "An administrator has paused triggers: changes are saved, but none will fire.",
     "load_error": "Triggers could not be loaded.",

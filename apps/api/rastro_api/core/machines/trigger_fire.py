@@ -206,6 +206,7 @@ async def _choose(
                         budget=budget, resume_seq=seq)  # fmt: skip
             return groups, seq
         done_ops += 1
+        meter.budget = budget  # el levantamiento de `_matches` valía solo para la primera operación
         for i, depth, eid in staged:
             groups[(i, depth)].append(eid)
             next(s for j, _, s in ready if j == i).add(eid)
@@ -219,7 +220,9 @@ def _matches(meter: Meter, expr: Any, view: Any, *, unlimited: bool) -> bool:
         except BudgetExhausted:
             if not unlimited:
                 raise
-            meter.budget = sys.maxsize  # primera operación: se evalúa entera
+            meter.budget = (
+                sys.maxsize
+            )  # primera operación: se evalúa entera (`_choose` lo restaura)
             return meter.evaluate(expr, view)
     except BudgetExhausted:
         raise

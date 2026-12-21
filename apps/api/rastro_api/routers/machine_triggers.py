@@ -5,7 +5,7 @@ from typing import Any
 
 from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
 from rastro_api.core.auth.deps import DB, CurrentUser
 from rastro_api.core.cases.access import ensure_can_write, load_case, load_graph
@@ -24,6 +24,7 @@ class TriggerIn(BaseModel):
     enabled: bool
     confirm: bool = False
     disclaimers_accepted: bool = False
+    definition_sha256: str | None = Field(default=None, max_length=64)
 
 
 async def _globally_on(db: DB) -> bool:
@@ -73,6 +74,7 @@ async def put_trigger(
             enabled=body.enabled,
             confirm=body.confirm,
             disclaimers_accepted=body.disclaimers_accepted,
+            definition_sha256=body.definition_sha256,
         )
     except LaunchRejected as exc:
         await db.rollback()

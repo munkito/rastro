@@ -860,7 +860,8 @@ La tabla de webhooks (nombre, activo, última entrega) con «Probar», «Rotar s
 | `machine_unavailable` | 409 | Algún transform de la machine está deshabilitado o ya no existe | Pedir al `admin` que habilite el transform; la lista «falta <transform>» dice cuál |
 | `machine_run_active` | 409 | Ya tienes una ejecución activa en ese grafo (`run_id` la nombra) | Termina o cancela la activa |
 | `machine_runs_limit` | 429 | Ya tienes 5 ejecuciones activas en total (`limit`) | Espera a que acaben o cancela alguna. Una programación que choca con este tope reintenta durante 1 h y luego se salta |
-| `trigger_limit` | 429 | Ya tienes 50 triggers activados, o el grafo tiene 20 (`scope`, `limit`) | Desactiva alguno |
+| `trigger_limit` | 429 | Ya tienes 50 triggers activados (también al tomar el de otra persona), el grafo tiene 20 o 200 filas (`scope`, `limit`) | Desactiva alguno |
+| `machine_changed` | 409 | La machine cambió desde que la revisaste al activar el trigger (trae la `definition_sha256` actual) | Revisarla y volver a activar con confirmación |
 | `invalid_entity_id` | 422 | Algún id de entrada no es válido | Reseleccionar |
 | `invalid_entity_count` | 422 | 0 entidades o más de 1.000 | Elegir entre 1 y 1.000 |
 | `entity_not_found` | 422 | Una entidad ya no está en el grafo | Recargar y volver a elegir |

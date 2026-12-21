@@ -19,6 +19,15 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 - F14 (medio): confirmar una programación no estaba ligado a la definición revisada. `POST` y `PATCH` aceptan
   `definition_sha256` (la del detalle de la machine) y, si ya no es la actual, responden `409 machine_changed` sin
   crear ni cambiar nada. La web la manda al crear y, ante el 409, avisa, quita las confirmaciones y recarga la machine.
+- F3: desactivar un trigger con otra grafía del UUID de una machine propia insertaba una fila nueva por grafía y el
+  listado no tenía tope. Ahora la referencia se canonicaliza (`custom.<uuid>` en minúsculas y con guiones) en la
+  frontera de la API, hay como mucho 200 filas por grafo (429 `trigger_limit`, `scope: rows`) y el listado las limita.
+- F13: tomar la fila que había activado otra persona se saltaba el tope de 50 triggers por usuario; ahora cuenta.
+- F16: activar un trigger acepta la `definition_sha256` revisada; si ya no es la actual, `409 machine_changed`, igual
+  que al lanzar. La web la manda (la de la lista, o la del detalle si la machine no tenía fila), avisa, recarga y
+  descarta la confirmación.
+- F8: el barrido de triggers dejaba su presupuesto de expresiones en `sys.maxsize` tras la primera operación; ahora
+  el tope vuelve para las siguientes y lo que no cabe se aplaza al barrido siguiente.
 
 ## [Seguridad] — 21/12/2026: la confirmación de una machine vale para la versión confirmada
 

@@ -358,8 +358,14 @@ def test_max_cost_expression_on_8192_chars_is_fast():
     t0 = time.perf_counter()
     assert evaluate(many, EntityView("t", "a" * 8192)) is False
     assert time.perf_counter() - t0 < 0.2
+    # Desde F9 (21/12/2026) buscar en 2 millones de caracteres cuesta según su longitud y pasa
+    # del tope (`expr_cost`) en vez de contar como un nodo; lo que se vigila sigue siendo que
+    # termine rápido. (Un `value` real no pasa de 2.048 caracteres.)
     t0 = time.perf_counter()
-    evaluate(parse("value contains 'zz' or value matches 'q'"), EntityView("t", "a" * 2_000_000))
+    with pytest.raises(ExprCostExceeded):
+        evaluate(
+            parse("value contains 'zz' or value matches 'q'"), EntityView("t", "a" * 2_000_000)
+        )
     assert time.perf_counter() - t0 < 0.2
 
 

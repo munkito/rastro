@@ -365,7 +365,9 @@ Concreción de E5 (decidido por Claude; revisable):
   entidades nuevas (memoria acotada: una página a la vez; el cursor llega solo hasta lo leído).
 - Presupuesto de evaluación compartido (`core/machines/expr_budget.py`): 1.000.000 de nodos por paso `filter`/`select`
   (`expr_cost` si se pasa) y 1.000.000 por barrido de trigger (al agotarse, se corta entre operaciones: el cursor queda antes de la primera sin evaluar y el resto va en el barrido siguiente, sin perder entidades; la primera operación se evalúa entera para garantizar avance; aviso en el log); el bucle cede cada 256
-  evaluaciones. Decidido por Claude; revisable.
+  evaluaciones. Decidido por Claude; revisable. Las operaciones de texto cuestan
+  según sus operandos (1 por cada 1.024 caracteres comparados en el peor caso; hallazgo F9 del 21/12/2026), así que
+  el presupuesto también acota el tiempo de las búsquedas de subcadena.
 
 **Programación** (`schedule_tick`, E6; lógica en `core/machines/{schedule,schedule_fire,diff}.py`). Reloj
 inyectable (`ctx["clock"]`); todo en UTC.
@@ -375,8 +377,12 @@ inyectable (`ctx["clock"]`); todo en UTC.
      cambiaron la machine o las entradas (`inputs_sha`);
    - marca `watch_status` (`new`/`gone`) y `watch_seen_at` con `update_entity` de autor `machine:<ref>` sobre las
      propiedades actuales (una entidad que no admite la marca se salta); nunca borra;
-   - guarda `{new, gone, produced, baseline, inputs_sha}` en `machine_runs.diff` y, si hubo cambios, avisa por los
-     canales de la programación (`schedule_diff`).
+   - trabajo acotado (hallazgo F12 del 21/12/2026): una marca que pasaría de 100 propiedades o de 64 KiB se salta
+     sin enviarla; un lote rechazado quita la operación que señala el error (o se parte si no señala ninguna); cada
+     cierre hace como mucho `diff.MAX_SUBMITS_PER_CLOSE` (64) envíos de operaciones y el barrido deja de cerrar al
+     gastar `TICK_SUBMITS` (256): las demás esperan al siguiente, sin retener el barrido de todos;
+   - guarda `{new, gone, produced, baseline, inputs_sha, unmarked}` en `machine_runs.diff` y, si hubo cambios, avisa
+     por los canales de la programación (`schedule_diff`).
 2. Con las programaciones encendidas (variable y `machine_settings`), toma las vencidas (`enabled`,
    `next_run_at <= ahora`, como mucho 100, `FOR UPDATE SKIP LOCKED`, una transacción cada una):
    - se detiene con aviso (`enabled = false`, `stopped_reason`) si la base jurídica venció (con la fecha del reloj),

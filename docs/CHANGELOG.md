@@ -2,6 +2,23 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 
+## [Seguridad] — 21/12/2026: escaneo dirigido de F5 (pistas y worker)
+
+- F9 (medio): el tope de coste de las expresiones cobraba 1 nodo por una búsqueda de subcadena de cualquier
+  tamaño, y una aguja de 99 caracteres contra 29.999 hacía ~3 millones de comparaciones por nodo en el bucle del
+  worker. Ahora las operaciones de texto suman 1 por cada 1.024 caracteres comparados en el peor caso (`in` y
+  `contains`: posiciones × largo de la aguja; `==`, `!=`, `<`…, `startswith` y `endswith`: el texto más corto).
+  Esa búsqueda pasa del tope (`expr_cost`) y lo más caro que cabe tarda por unidad lo mismo, en orden de
+  magnitud, que una expresión corriente (prueba contra una referencia de la misma ejecución).
+- F11 (medio): `GET /api/machines` volvía a validar (analizar expresiones, compilar regex) todas las machines
+  listadas en cada petición. La validación se guarda en caché (`core/machines/check_cache.py`, 2.048 entradas) por
+  huella de la definición, versión del catálogo y huella de los transforms en uso; cambiar cualquiera de las tres
+  da el resultado actual.
+- F12 (medio): el cierre de una ejecución programada, dentro del barrido global, partía un lote de marcas que
+  fallaba hasta operaciones sueltas (2n-1 envíos) sin tope. Ahora una marca que no cabe en la entidad se salta sin
+  enviarla, un lote rechazado quita la operación que señala el error, cada cierre hace como mucho 64 envíos y el
+  barrido deja de cerrar al gastar 256 (las demás, al siguiente). `diff.unmarked` cuenta lo que quedó sin marcar.
+
 ## [Seguridad] — 21/12/2026: la confirmación de una machine vale para la versión confirmada
 
 - F2 (con F16, medio): al editar una machine compartida, las programaciones y los triggers de otras personas seguían

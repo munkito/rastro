@@ -9,8 +9,11 @@
 - `in` con una lista (pertenencia) o un texto (subcadena); `contains`, `startswith` y
   `endswith` solo con texto; `matches` busca el patrón RE2 compilado al analizar.
 - Un término suelto (`properties.open`) solo es verdadero si vale `true`.
-- Cada nodo visitado cuesta 1 y cada elemento de lista comparado, otro. Pasar de 2.000 lanza
-  `ExprCostExceeded` (`expr_cost`); también un árbol hecho a mano demasiado hondo.
+- Cada nodo visitado cuesta 1 y cada elemento de lista comparado, otro. Las operaciones de texto
+  cuestan además según sus operandos (hallazgo F9 del 21/12/2026): `in`/`contains`, el peor caso
+  de la búsqueda de CPython (posiciones x largo de la aguja); `==`, `!=`, `<`…, `startswith` y
+  `endswith`, los caracteres comparados; en los dos casos, 1 por cada `CHARS_PER_UNIT`. Pasar de
+  2.000 lanza `ExprCostExceeded` (`expr_cost`); también un árbol hecho a mano demasiado hondo.
 """
 
 import ipaddress
@@ -22,6 +25,9 @@ from rastro_sdk.machines.expr_lex import ExprCostExceeded
 from rastro_sdk.machines.expr_parse import And, Cmp, Expr, ListLit, Lit, Not, Or, Path
 
 MAX_COST = 2_000
+# Comparaciones de caracteres por unidad de coste: medido, una unidad de texto tarda lo mismo en
+# orden de magnitud que un nodo de una expresión corriente (test_expr_string_cost).
+CHARS_PER_UNIT = 1_024
 # Un árbol de `parse` no pasa de ~100 niveles (32 de anidamiento por 3 nodos); esto solo
 # detiene árboles hechos a mano antes de agotar la pila de Python.
 _MAX_NODE_DEPTH = 200
@@ -125,6 +131,8 @@ class _Run:
         a = self.visit(node.left, depth)
         b = self.visit(node.right, depth)
         op = node.op
+        if isinstance(a, str) and isinstance(b, str):
+            self.charge(_text_work(op, a, b) // CHARS_PER_UNIT)
         if op in ("==", "!="):
             if isinstance(a, list | tuple) and isinstance(b, list | tuple) and len(a) == len(b):
                 self.charge(len(a))
@@ -149,6 +157,26 @@ class _Run:
         if op == "endswith":
             return a.endswith(b)
         return False
+
+
+def _find_work(text: str, needle: str) -> int:
+    """Peor caso de `needle in text` en CPython: cada posición compara hasta toda la aguja."""
+    if len(needle) > len(text):
+        return 0
+    return (len(text) - len(needle) + 1) * max(1, len(needle))
+
+
+def _text_work(op: str, a: str, b: str) -> int:
+    """Caracteres que compara `op` entre dos textos, en el peor caso."""
+    if op == "in":
+        return _find_work(b, a)
+    if op == "contains":
+        return _find_work(a, b)
+    if op in ("startswith", "endswith"):
+        return min(len(a), len(b))
+    if op == "matches":
+        return 0  # RE2, lineal y con el texto ya acotado a 8.192 caracteres
+    return min(len(a), len(b))  # ==, !=, <, <=, >, >=
 
 
 def _is_num(x: object) -> bool:

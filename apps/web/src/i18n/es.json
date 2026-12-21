@@ -22,6 +22,8 @@
     "theme_dark": "Cambiar a tema oscuro",
     "logout": "Cerrar sesión",
     "skip": "Saltar al contenido",
+    "agent_requests": "Solicitudes del agente",
+    "agent_requests_pending": "Solicitudes del agente ({{count}} pendientes)",
     "search": "Buscar"
   },
   "errors": {
@@ -164,6 +166,10 @@
     "all": "Todos",
     "empty": "No hay entradas para estos filtros.",
     "when": "Fecha",
+    "actor_kind": "Tipo de actor",
+    "kind_user": "Persona",
+    "kind_agent": "Agente",
+    "kind_system": "Sistema",
     "actor": "Actor",
     "target": "Objetivo",
     "details": "Detalles",

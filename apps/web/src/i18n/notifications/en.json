@@ -26,7 +26,10 @@
     "unknown": "You have a new notification.",
     "schedule_machine_changed": "\"{{name}}\" has changed since you confirmed its schedule. It will now ask for confirmation before every step that spends quota or handles personal data. Review it and confirm the schedule again.",
     "trigger_machine_changed": "\"{{name}}\" has changed since you enabled its trigger. Steps that need confirmation will not run until you review the machine and confirm the trigger again.",
-    "trigger_skipped": "\"{{name}}\": {{skipped}} graph changes were skipped {{reason}}. If you need them, launch the machine by hand on those entities."
+    "trigger_skipped": "\"{{name}}\": {{skipped}} graph changes were skipped {{reason}}. If you need them, launch the machine by hand on those entities.",
+    "agent_request_other": "The agent proposes running \"{{name}}\" on {{count}} entities.",
+    "agent_request_one": "The agent proposes running \"{{name}}\" on {{count}} entity.",
+    "agent_request_machine": "The agent proposes running the machine \"{{name}}\"."
   },
   "reason": {
     "legal_basis": "the case lost its legal basis",
@@ -47,5 +50,7 @@
     "resumed": "while triggers were off",
     "lagging": "because triggers were lagging",
     "other": "for a reason I do not know"
-  }
+  },
+  "review": "Review",
+  "a_transform": "an action"
 }

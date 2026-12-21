@@ -4,6 +4,7 @@ import { LogOut, Moon, Sun } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { NavLink, useNavigate } from 'react-router-dom'
 import { logout } from '@/features/auth/api'
+import { AgentRequestsNavLink } from '@/features/agents/AgentRequestsNavLink'
 import { canSeeAudit, canSeeUsers, ME_KEY, useMe } from '@/features/auth/useAuth'
 import { LOCALES, setLocale } from '@/i18n'
 import type { Locale } from '@/i18n'
@@ -75,6 +76,7 @@ export function TopBar() {
             {t('nav.audit')}
           </NavLink>
         )}
+        <AgentRequestsNavLink />
         <NavLink to="/account" className={link}>
           {t('nav.account')}
         </NavLink>

@@ -24,6 +24,8 @@ const GraphPage = lazy(() => import('@/features/graph/GraphPage').then((m) => ({
 const MachinesPage = lazy(() => import('@/features/machines/MachinesPage').then((m) => ({ default: m.MachinesPage })))
 // administración de la automatización (F5 · E8): solo la pide un administrador
 const AutomationPage = lazy(() => import('@/features/admin/automation/AutomationPage').then((m) => ({ default: m.AutomationPage })))
+// solicitudes del agente (F7 · E6): su página y su diálogo van en su propio trozo
+const AgentRequestsPage = lazy(() => import('@/features/agents/AgentRequestsPage').then((m) => ({ default: m.AgentRequestsPage })))
 const MachineEditor = lazy(() => import('@/features/machines/MachineEditor').then((m) => ({ default: m.MachineEditor })))
 
 /**
@@ -107,6 +109,7 @@ export function App() {
         <Route path="/admin/automation" element={<Guard allow={canSeeUsers}><Suspense fallback={<Loading />}><AutomationPage /></Suspense></Guard>} />
         <Route path="/audit" element={<Guard allow={canSeeAudit}><AuditPage /></Guard>} />
         <Route path="/search" element={<SearchPage />} />
+        <Route path="/agent-requests" element={<Suspense fallback={<Loading />}><AgentRequestsPage /></Suspense>} />
         <Route path="/account" element={<AccountPage />} />
       </Route>
       <Route path="*" element={<Navigate to="/cases" replace />} />

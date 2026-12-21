@@ -26,7 +26,10 @@
     "unknown": "Tienes un aviso nuevo.",
     "schedule_machine_changed": "«{{name}}» ha cambiado desde que confirmaste su programación. Ahora te pedirá confirmación antes de cada paso que gasta cuota o trata datos personales. Revísala y confirma la programación de nuevo.",
     "trigger_machine_changed": "«{{name}}» ha cambiado desde que activaste su trigger. Los pasos que necesitan confirmación no se ejecutarán hasta que revises la machine y vuelvas a confirmar el trigger.",
-    "trigger_skipped": "«{{name}}»: se han saltado {{skipped}} cambios del grafo {{reason}}. Si los necesitas, lanza la machine a mano sobre esas entidades."
+    "trigger_skipped": "«{{name}}»: se han saltado {{skipped}} cambios del grafo {{reason}}. Si los necesitas, lanza la machine a mano sobre esas entidades.",
+    "agent_request_other": "El agente propone ejecutar «{{name}}» sobre {{count}} entidades.",
+    "agent_request_one": "El agente propone ejecutar «{{name}}» sobre {{count}} entidad.",
+    "agent_request_machine": "El agente propone ejecutar la machine «{{name}}»."
   },
   "reason": {
     "legal_basis": "el caso perdió su base jurídica",
@@ -47,5 +50,7 @@
     "resumed": "mientras los triggers estaban apagados",
     "lagging": "porque los triggers iban retrasados",
     "other": "por un motivo que no conozco"
-  }
+  },
+  "review": "Revisar",
+  "a_transform": "una acción"
 }

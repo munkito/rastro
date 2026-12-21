@@ -9,7 +9,7 @@ import { Button } from '@/ui/Button'
 import { Dialog } from '@/ui/Dialog'
 import { TextInput } from '@/ui/Field'
 import { createWebhook, WEBHOOKS_KEY } from './api'
-import { SecretView, useSecretExit } from './SecretView'
+import { WebhookSecret, useSecretExit } from './WebhookSecret'
 
 /** Largo máximo del nombre de un webhook (docs/api/F5.md §6.2: 1-64 caracteres). */
 export const NAME_MAX = 64
@@ -58,7 +58,7 @@ export function WebhookCreateDialog({ onClose, onCreated }: { onClose: () => voi
   return (
     <Dialog open title={t(secret ? 'automation.webhooks.created_title' : 'automation.webhooks.create_title')} onClose={secret ? exit.request : finish}>
       {secret ? (
-        <SecretView secret={secret} exit={exit} />
+        <WebhookSecret secret={secret} exit={exit} />
       ) : (
         <form
           onSubmit={(e) => {

@@ -1,7 +1,7 @@
 import type { TFunction } from 'i18next'
 import type { AppNotification } from './api'
 
-const KINDS = new Set(['schedule_diff', 'schedule_skipped', 'schedule_stopped', 'prompt_pending', 'trigger_throttled', 'trigger_disabled', 'trigger_skipped', 'machine_failed', 'schedule_machine_changed', 'trigger_machine_changed'])
+const KINDS = new Set(['schedule_diff', 'schedule_skipped', 'schedule_stopped', 'prompt_pending', 'trigger_throttled', 'trigger_disabled', 'trigger_skipped', 'machine_failed', 'schedule_machine_changed', 'trigger_machine_changed', 'agent_request'])
 const REASONS = new Set(['legal_basis', 'access_lost', 'input_missing', 'machine_missing', 'machine_unavailable', 'disclaimer_required', 'cron_invalid'])
 const SKIPPED_REASONS = new Set(['resumed', 'lagging'])
 
@@ -9,6 +9,10 @@ const SKIPPED_REASONS = new Set(['resumed', 'lagging'])
 export function notificationText(t: TFunction, n: AppNotification, nameOf: (ref: string | undefined) => string): string {
   if (!KINDS.has(n.kind)) return t('notifications.kind.unknown')
   const p = n.payload ?? {}
+  if (n.kind === 'agent_request') {
+    if (p.kind === 'machine') return t('notifications.kind.agent_request_machine', { name: nameOf(p.machine_ref) })
+    return t('notifications.kind.agent_request', { name: p.transform_id ?? t('notifications.a_transform'), count: p.entity_count ?? 0 })
+  }
   const reason =
     n.kind === 'machine_failed'
       ? t(`machines.error.${p.code ?? 'unknown'}`, { defaultValue: t('machines.error.unknown') })
@@ -30,13 +34,16 @@ export function notificationText(t: TFunction, n: AppNotification, nameOf: (ref:
 /** Enlace al grafo (y a la ejecución, si la hay). Necesita `case_id`; sin él, el aviso no enlaza. */
 export function notificationLink(n: AppNotification): string | null {
   const p = n.payload
+  // la solicitud del agente abre su diálogo de aprobación (docs/api/F7.md §2.3)
+  if (n.kind === 'agent_request') return p?.request_id ? `/agent-requests?request=${encodeURIComponent(p.request_id)}` : null
   if (!p?.case_id || !p.graph_id) return null
   const base = `/cases/${encodeURIComponent(p.case_id)}/graphs/${encodeURIComponent(p.graph_id)}`
   return p.machine_run_id ? `${base}?machine_run=${encodeURIComponent(p.machine_run_id)}` : base
 }
 
 /** Qué hace el enlace de un aviso: responder, ver la ejecución o abrir el grafo (clave de `notifications.*`). */
-export function notificationAction(n: AppNotification): 'answer' | 'view_run' | 'open' {
+export function notificationAction(n: AppNotification): 'answer' | 'view_run' | 'open' | 'review' {
+  if (n.kind === 'agent_request') return 'review'
   if (!n.payload?.machine_run_id) return 'open'
   return n.kind === 'prompt_pending' ? 'answer' : n.kind === 'machine_failed' ? 'view_run' : 'open'
 }

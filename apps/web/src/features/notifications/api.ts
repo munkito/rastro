@@ -12,6 +12,7 @@ export type NotificationKind =
   | 'machine_failed'
   | 'schedule_machine_changed'
   | 'trigger_machine_changed'
+  | 'agent_request'
 
 /** Solo ids, recuentos y enlaces: nunca valores de entidades. `case_id` (si llega) permite enlazar al grafo. */
 export interface NotificationPayload {
@@ -26,6 +27,13 @@ export interface NotificationPayload {
   reason?: string
   /** Código del error de una machine fallida (`machines.error.<code>`). */
   code?: string
+  /** `agent_request` (docs/api/F7.md §2.3): nunca valores de entidades ni el motivo del agente. */
+  request_id?: string
+  kind?: 'transform' | 'machine'
+  transform_id?: string
+  entity_count?: number
+  token_name?: string
+  expires_at?: string
 }
 
 export interface AppNotification {

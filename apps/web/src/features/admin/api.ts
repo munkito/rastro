@@ -7,6 +7,8 @@ export const createUser = (body: { username: string; password: string; role: Glo
 
 export interface AuditQuery {
   action?: string
+  /** `user`, `agent` o `system` (docs/api/F7.md §4). */
+  actor_kind?: string
   case_id?: string
   before_id?: number | string
   limit: number
@@ -29,4 +31,13 @@ export const AUDIT_ACTIONS = [
   'graph.created',
   'graph.renamed',
   'graph.deleted',
+  'agent_token.created',
+  'agent_token.revoked',
+  'agent.call',
+  'agent.request_created',
+  'agent.request_approved',
+  'agent.request_rejected',
+  'agent.request_expired',
+  'agent.request_failed',
+  'agent.request_cancelled',
 ] as const

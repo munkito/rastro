@@ -8,7 +8,7 @@ import { Button } from '@/ui/Button'
 import { Dialog } from '@/ui/Dialog'
 import { rotateWebhook } from './api'
 import type { Webhook } from './api'
-import { SecretView, useSecretExit } from './SecretView'
+import { WebhookSecret, useSecretExit } from './WebhookSecret'
 
 /** Rotar el secreto: pide confirmación (el anterior deja de valer) y enseña el nuevo una sola vez. */
 export function WebhookRotateDialog({ hook, onClose }: { hook: Webhook; onClose: () => void }) {
@@ -24,7 +24,7 @@ export function WebhookRotateDialog({ hook, onClose }: { hook: Webhook; onClose:
   return (
     <Dialog open title={t(secret ? 'automation.webhooks.rotated_title' : 'automation.webhooks.rotate_title', { name: hook.name })} onClose={secret ? exit.request : finish} initialFocus={cancel}>
       {secret ? (
-        <SecretView secret={secret} exit={exit} />
+        <WebhookSecret secret={secret} exit={exit} />
       ) : (
         <div className="flex flex-col gap-s3 text-14">
           <p>{t('automation.webhooks.rotate_text', { name: hook.name })}</p>

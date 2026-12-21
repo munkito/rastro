@@ -1,0 +1,32 @@
+"""Topes de un paso `run`/`parallel` antes de lanzarlo (F5-13): jobs de la ejecución
+(`max_jobs`) y sitio en la cola del usuario (`waiting_capacity`).
+
+Un paso con más entradas aplicables que el tope de jobs pendientes del usuario (2.000) nunca
+cabría: termina en `max_jobs` en vez de esperar para siempre. Decidido por Claude; revisable.
+"""
+
+import uuid
+from enum import Enum
+
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from rastro_api.core.machines.state import MAX_JOBS
+from rastro_api.core.transforms.runs import MAX_PENDING_JOBS_PER_USER, pending_jobs
+
+
+class Fit(Enum):
+    OK = "ok"
+    MAX_JOBS = "max_jobs"
+    FULL = "full"
+
+
+async def fits(db: AsyncSession, user_id: uuid.UUID, used: int, needed: int) -> Fit:
+    """¿Se pueden lanzar `needed` jobs más en una ejecución que ya lanzó `used`?
+
+    `pending_jobs` toma el cerrojo del usuario hasta el `commit`: las ejecuciones que se creen
+    en la misma transacción no compiten con otra petición del mismo usuario."""
+    if used + needed > MAX_JOBS or needed > MAX_PENDING_JOBS_PER_USER:
+        return Fit.MAX_JOBS
+    if await pending_jobs(db, user_id) + needed > MAX_PENDING_JOBS_PER_USER:
+        return Fit.FULL
+    return Fit.OK

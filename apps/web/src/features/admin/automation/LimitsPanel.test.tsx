@@ -24,14 +24,14 @@ describe('límites de la automatización', () => {
     renderApp(<LimitsPanel />)
     const triggers = await screen.findByRole('switch', { name: 'Triggers activados' })
     expect(triggers).toBeChecked()
-    expect(screen.getByText(/Ahora mismo: triggers activos, programaciones activas, tope de 200 por grafo y hora \(el del servidor: 200.*\)\. Cambiado por root/)).toBeInTheDocument()
+    expect(screen.getByText(/Ahora mismo los triggers están activos, las programaciones están activas y el tope es de 200 por grafo y hora\. Cambiado por root/)).toBeInTheDocument()
     await u.click(triggers)
     await u.type(screen.getByRole('textbox', { name: /Tope de entradas por grafo y hora/ }), '50')
     await u.click(screen.getByRole('button', { name: 'Guardar límites' }))
     await waitFor(() => expect(srv.sent('PUT')).toHaveLength(1))
     expect(srv.sent('PUT')[0]!.body).toEqual({ triggers_enabled: false, schedules_enabled: true, triggers_per_graph_hour: 50 })
     expect(await screen.findByText('Límites guardados.')).toBeInTheDocument()
-    expect(screen.getByText(/triggers apagados, programaciones activas/)).toBeInTheDocument()
+    expect(screen.getByText(/los triggers están apagados, las programaciones están activas y el tope es de 50 por grafo y hora/)).toBeInTheDocument()
   })
 
   it('un tope vacío se envía como null (el del servidor)', async () => {

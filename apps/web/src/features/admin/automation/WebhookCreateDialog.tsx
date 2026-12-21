@@ -9,7 +9,10 @@ import { Button } from '@/ui/Button'
 import { Dialog } from '@/ui/Dialog'
 import { TextInput } from '@/ui/Field'
 import { createWebhook, WEBHOOKS_KEY } from './api'
-import { SecretView } from './SecretView'
+import { SecretView, useSecretExit } from './SecretView'
+
+/** Largo máximo del nombre de un webhook (docs/api/F5.md §6.2: 1-64 caracteres). */
+export const NAME_MAX = 64
 
 /** Una URL http(s) sin usuario ni contraseña, de 2.048 caracteres como mucho (la API lo vuelve a comprobar). */
 export function urlProblem(raw: string): 'empty' | 'invalid_url' | null {
@@ -34,16 +37,17 @@ export function WebhookCreateDialog({ onClose, onCreated }: { onClose: () => voi
   const [secret, setSecret] = useState<string | null>(null)
   const create = useAction(createWebhook)
   const code = create.error instanceof ApiError ? create.error.code : create.error ? 'unknown' : null
-  const nameErr = shown && (name.trim() === '' ? t('automation.webhooks.name_required') : name.trim().length > 64 ? t('automation.webhooks.name_long') : code === 'name_taken' ? t('automation.errors.name_taken') : undefined)
+  const nameErr = shown && (name.trim() === '' ? t('automation.webhooks.name_required') : name.trim().length > NAME_MAX ? t('automation.webhooks.name_long') : code === 'name_taken' ? t('automation.errors.name_taken') : undefined)
   const urlErr = shown && (urlProblem(url) ? t(urlProblem(url) === 'empty' ? 'automation.webhooks.url_required' : 'automation.errors.invalid_url') : code === 'invalid_url' ? t('automation.errors.invalid_url') : undefined)
 
   const finish = () => {
     setSecret(null)
     onClose()
   }
+  const exit = useSecretExit(finish)
   const submit = async () => {
     setShown(true)
-    if (name.trim() === '' || name.trim().length > 64 || urlProblem(url)) return
+    if (name.trim() === '' || name.trim().length > NAME_MAX || urlProblem(url)) return
     const r = await create.run({ name: name.trim(), url: url.trim() })
     if (!r.ok) return
     // el secreto solo se guarda en este estado; la lista se refresca sin él
@@ -52,9 +56,9 @@ export function WebhookCreateDialog({ onClose, onCreated }: { onClose: () => voi
     void qc.invalidateQueries({ queryKey: WEBHOOKS_KEY })
   }
   return (
-    <Dialog open title={t(secret ? 'automation.webhooks.created_title' : 'automation.webhooks.create_title')} onClose={finish}>
+    <Dialog open title={t(secret ? 'automation.webhooks.created_title' : 'automation.webhooks.create_title')} onClose={secret ? exit.request : finish}>
       {secret ? (
-        <SecretView secret={secret} onClose={finish} />
+        <SecretView secret={secret} exit={exit} />
       ) : (
         <form
           onSubmit={(e) => {
@@ -64,7 +68,7 @@ export function WebhookCreateDialog({ onClose, onCreated }: { onClose: () => voi
           className="flex flex-col gap-s3"
           noValidate
         >
-          <TextInput label={t('automation.webhooks.name')} value={name} onChange={(e) => setName(e.target.value)} error={nameErr || undefined} maxLength={80} required autoComplete="off" />
+          <TextInput label={t('automation.webhooks.name')} value={name} onChange={(e) => setName(e.target.value)} error={nameErr || undefined} maxLength={NAME_MAX} required autoComplete="off" />
           <TextInput label={t('automation.webhooks.url')} hint={t('automation.webhooks.url_hint')} value={url} onChange={(e) => setUrl(e.target.value)} error={urlErr || undefined} type="url" inputMode="url" required autoComplete="off" spellCheck={false} />
           {code && code !== 'name_taken' && code !== 'invalid_url' && <Alert>{t(`automation.errors.${code}`, { defaultValue: t('automation.errors.unknown') })}</Alert>}
           <div className="flex justify-end gap-s2">

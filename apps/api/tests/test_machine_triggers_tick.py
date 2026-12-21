@@ -114,6 +114,7 @@ async def test_500_importadas_dan_200_entradas_y_un_aviso(
     assert entry["details"]["limit"] == 200
     [notice] = await notifications("trigger_throttled")
     assert notice.payload["graph_id"] == gid and "value" not in str(notice.payload)
+    assert notice.payload["case_id"]  # el enlace del aviso lleva al caso (F5 · E8)
     await _add_dns(admin, gid, "otra.ejemplo.com")
     await tick(ctx)
     assert sum(r.total for r in await trigger_runs(gid)) == 200  # sigue el tope de la hora
@@ -189,7 +190,7 @@ async def test_quien_lo_activo_pierde_la_escritura(
     [entry] = await audit_log(action="trigger.disabled")
     assert entry["details"]["reason"] == "access_lost" and entry["actor_kind"] == "machine"
     [notice] = await notifications("trigger_disabled")
-    assert notice.payload["reason"] == "access_lost"
+    assert notice.payload["reason"] == "access_lost" and notice.payload["case_id"]
     [listed] = (await admin.get(f"/api/graphs/{gid}/triggers")).json()
     assert listed["disabled_reason"] == "access_lost"
 

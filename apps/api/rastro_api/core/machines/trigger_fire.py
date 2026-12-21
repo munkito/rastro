@@ -104,7 +104,7 @@ async def _skip_old(db: AsyncSession, t: Loaded, head: int, cutoff: datetime | N
     skipped = new - row.cursor_seq
     log.warning("trigger.skipped", graph_id=str(gid), machine_ref=row.machine_ref,
                 reason=reason, skipped_ops=skipped)  # fmt: skip
-    triggers.notify(db, row, "trigger_skipped", reason=reason, skipped_ops=skipped)
+    triggers.notify(db, row, "trigger_skipped", t.case.id, reason=reason, skipped_ops=skipped)
     row.cursor_seq = new
 
 
@@ -182,7 +182,7 @@ async def _budget(
             details={"graph_id": str(t.graph.id), "machine_ref": row.machine_ref,
                      "limit": deps.per_hour, "skipped": total - took},
         )  # fmt: skip
-        triggers.notify(db, row, "trigger_throttled", counts={"skipped": total - took},
+        triggers.notify(db, row, "trigger_throttled", t.case.id, counts={"skipped": total - took},
                         limit=deps.per_hour)  # fmt: skip
     out: Groups = {}
     for key in sorted(groups):

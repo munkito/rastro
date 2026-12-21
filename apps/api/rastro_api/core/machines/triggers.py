@@ -174,14 +174,22 @@ def disable(
         details={"graph_id": str(row.graph_id), "machine_ref": row.machine_ref,
                  "reason": reason},
     )  # fmt: skip
-    notify(db, row, "trigger_disabled", reason=reason)
+    notify(db, row, "trigger_disabled", case_id, reason=reason)
 
 
-def notify(db: AsyncSession, row: GraphTrigger, kind: str, **extra: Any) -> None:
-    """Aviso en la aplicación a quien lo activó: solo ids, recuentos y motivos."""
+def notify(
+    db: AsyncSession, row: GraphTrigger, kind: str, case_id: uuid.UUID, **extra: Any
+) -> None:
+    """Aviso en la aplicación a quien lo activó: solo ids, recuentos y motivos. Lleva el caso para
+    que la interfaz pueda enlazar al grafo (`/cases/:caseId/graphs/:graphId`)."""
     if row.enabled_by is None:
         return
-    payload = {"graph_id": str(row.graph_id), "machine_ref": row.machine_ref, **extra}
+    payload = {
+        "case_id": str(case_id),
+        "graph_id": str(row.graph_id),
+        "machine_ref": row.machine_ref,
+        **extra,
+    }
     db.add(Notification(user_id=row.enabled_by, kind=kind, payload=payload))
 
 

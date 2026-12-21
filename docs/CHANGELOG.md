@@ -14,7 +14,7 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 - F17 (bajo): sumar enlaces repetidos de un `.rastro` pasaba del tope por enlace y podía llegar al límite del entero de
   la base de datos. La suma queda en 1.000.000.000.
 - F10 (medio): las programaciones solo tenían tope por grafo (100), así que un usuario podía acumular miles repartidas
-  en sus grafos y saturar el barrido. Ahora hay un tope de 50 activas por usuario (429 `schedule_limit`, con cerrojo
+  en sus grafos y saturar el barrido. Ahora hay un tope de 200 activas por usuario (por encima del de 100 por grafo, que así sigue alcanzable) (429 `schedule_limit`, con cerrojo
   consultivo por usuario); crear o reactivar por encima del tope se rechaza, las desactivadas no cuentan.
 - F14 (medio): confirmar una programación no estaba ligado a la definición revisada. `POST` y `PATCH` aceptan
   `definition_sha256` (la del detalle de la machine) y, si ya no es la actual, responden `409 machine_changed` sin

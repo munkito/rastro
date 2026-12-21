@@ -65,7 +65,7 @@ def _types(name: str, raw: object, *, allow_empty: bool) -> tuple[str, ...]:
     if not items and not allow_empty:
         raise _fail(name, "hace falta al menos un tipo de entidad")
     for t in items:
-        if not isinstance(t, str) or not TYPE_RE.match(t):
+        if not isinstance(t, str) or not TYPE_RE.fullmatch(t):
             raise _fail(name, f"tipo de entidad inválido {t!r} (forma paquete.Tipo)")
     return items
 
@@ -115,7 +115,7 @@ def transform(
         if given[name] is None:
             raise _fail(name, "es obligatorio")
     assert id is not None and version is not None
-    if not ID_RE.match(id):
+    if not ID_RE.fullmatch(id):
         raise _fail("id", f"{id!r} no sigue paquete.fuente.accion en minúsculas")
     if not isinstance(active, bool):
         raise _fail("active", "debe ser True (deja rastro en el objetivo) o False")
@@ -125,11 +125,11 @@ def transform(
         raise _fail("optional_api_key", "debe ser el id de una fuente")
     if optional_api_key and requires_api_key:
         raise _fail("optional_api_key", "no se combina con requires_api_key")
-    if not SEMVER_RE.match(version):
+    if not SEMVER_RE.fullmatch(version):
         raise _fail("version", f"{version!r} no es semver (x.y.z)")
     inputs = _types("input", input, allow_empty=False)
     outs = _types("outputs", list(outputs), allow_empty=False)
-    if rate_limit is not None and not RATE_RE.match(rate_limit):
+    if rate_limit is not None and not RATE_RE.fullmatch(rate_limit):
         raise _fail("rate_limit", f"{rate_limit!r} debe ser N/s, N/m o N/h con N > 0")
     if isinstance(timeout, bool) or not isinstance(timeout, int | float) or timeout <= 0:
         raise _fail("timeout", "debe ser un número de segundos mayor que 0")

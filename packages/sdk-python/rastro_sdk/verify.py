@@ -137,7 +137,7 @@ def _machine_files(root: Path) -> tuple[list[Path], list[str]]:
             continue
         if path.is_dir():
             continue
-        if len(rel.parts) == 1 and MACHINE_FILE.match(path.name):
+        if len(rel.parts) == 1 and MACHINE_FILE.fullmatch(path.name):
             files.append(path)
         else:
             problems.append(

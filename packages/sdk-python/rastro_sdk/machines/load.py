@@ -91,6 +91,7 @@ class _Locator:
 
 def _schema_problems(data: Any, loc: _Locator) -> list[Problem]:
     out: list[Problem] = []
+    missing: set[tuple[str, str]] = set()  # jsonschema da un `required` por cada clave que falta
     for err in validator("machine").iter_errors(data):
         path = _path(err.absolute_path)
         prefix = f"{path}/" if path else ""
@@ -103,7 +104,8 @@ def _schema_problems(data: Any, loc: _Locator) -> list[Problem]:
             continue
         if err.validator == "required" and isinstance(err.instance, dict):
             for k in err.validator_value:
-                if k not in err.instance:
+                if k not in err.instance and (path, k) not in missing:
+                    missing.add((path, k))
                     out.append(loc.problem(path, "missing_key", f"falta la clave «{k}»"))
             continue
         code, msg = _message(err)

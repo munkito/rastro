@@ -30,10 +30,6 @@ def test_bad_core_tags_never_escape(tag: str) -> None:
     # si carga, vale; lo que no vale es otra excepción
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="HALLAZGO: `display_name: !!bool maybe` lanza KeyError de PyYAML, no MachineError",
-)
 def test_bad_bool_tag_never_escapes() -> None:
     with contextlib.suppress(MachineError):
         load_machine(
@@ -318,21 +314,12 @@ def test_unknown_top_level_and_case_variants() -> None:
         has(BASE + f"{k}: 1\n", "unknown_key")
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="HALLAZGO: un documento sin claves obligatorias da cada `missing_key` tres veces "
-    "(problemas idénticos duplicados)",
-)
 def test_missing_keys_each_reported_once() -> None:
     ps = problems_of("id: core.m1\n")
     keyed = [p.message for p in ps if p.code == "missing_key"]
     assert len(keyed) == len(set(keyed)), keyed
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="HALLAZGO: la lista de problemas repite `missing_key` (3 veces cada uno)",
-)
 def test_problems_have_no_exact_duplicates_and_sorted() -> None:
     t = "id: core.m1\nzz: 1\naa: 2\ndisplay_name: ''\n"
     ps = problems_of(t)
@@ -403,11 +390,6 @@ def test_empty_or_odd_source() -> None:
 NL = '"{}\\n"'
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="HALLAZGO: los patrones del schema usan `$`, que casa antes de un salto final: "
-    '`id: "core.m1\\n"` carga con el salto dentro del id (inyección en cabeceras, logs y claves)',
-)
 def test_id_with_trailing_newline_rejected() -> None:
     t = BASE.replace("id: core.m1", "id: " + NL.format("core.m1"))
     assert problems_of(t)
@@ -418,26 +400,13 @@ def test_id_with_trailing_newline_rejected() -> None:
     assert "\n" not in m.id
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason='HALLAZGO: `run: "core.dns.domain_to_ipv4\\n"` pasa la forma (patrón con `$`); '
-    "el transform queda con un salto de línea dentro",
-)
 def test_transform_id_with_trailing_newline_rejected() -> None:
     assert problems_of(steps_yaml("run: " + NL.format("core.dns.domain_to_ipv4")))
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason='HALLAZGO: `input: "rastro.Domain\\n"` pasa la forma (patrón con `$`)',
-)
 def test_input_type_with_trailing_newline_rejected() -> None:
     assert problems_of(BASE.replace("input: rastro.Domain", "input: " + NL.format("rastro.Domain")))
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason='HALLAZGO: `filter.type: "rastro.Domain\\n"` pasa la forma (patrón con `$`)',
-)
 def test_filter_type_with_trailing_newline_rejected() -> None:
     assert problems_of(steps_yaml("filter: {type: " + NL.format("rastro.Domain") + "}"))

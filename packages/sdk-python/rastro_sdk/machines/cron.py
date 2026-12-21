@@ -46,7 +46,7 @@ class CronSpec:
 
 
 def _number(raw: str, name: str, lo: int, hi: int) -> int:
-    if not _NUM.match(raw):
+    if not _NUM.fullmatch(raw):
         raise CronError("cron_syntax", f"{name}: «{raw[:20]}» no es un número")
     value = int(raw)
     if not lo <= value <= hi:

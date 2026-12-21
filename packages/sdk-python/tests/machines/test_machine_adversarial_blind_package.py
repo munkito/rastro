@@ -88,11 +88,6 @@ def test_symlink_entry_rejected() -> None:
         read_package(with_info(files(), info, b"/etc/passwd"))
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="HALLAZGO: el nombre `machines/a.yaml\\n` (salto final) pasa el patrón de nombres "
-    "(`$` casa antes del salto) y se acepta como machine",
-)
 def test_machine_filename_with_trailing_newline_rejected() -> None:
     with pytest.raises(PackageError):
         read_package(pkg({"machines/a.yaml\n": M.encode()}))

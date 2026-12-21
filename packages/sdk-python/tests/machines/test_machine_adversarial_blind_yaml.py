@@ -64,11 +64,6 @@ def test_tags_never_produce_a_machine(tag: str) -> None:
     assert ei.value.problems
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="HALLAZGO: `display_name: !!timestamp Prueba` lanza AttributeError desde PyYAML "
-    "en vez de un MachineError (yaml_syntax)",
-)
 def test_explicit_timestamp_tag_with_garbage_is_machine_error() -> None:
     with pytest.raises(MachineError):
         load(BASE.replace("display_name: Prueba", "display_name: !!timestamp Prueba"))
@@ -292,22 +287,12 @@ def test_load_machine_never_raises_other_than_machine_error() -> None:
             assert e.problems
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="HALLAZGO: safe_load acepta claves repetidas (devuelve la última); "
-    "la arquitectura dice que el YAML seguro las rechaza (duplicate_key)",
-)
 def test_safe_load_rejects_duplicate_keys() -> None:
     with pytest.raises(SafeYamlError) as ei:
         safe_load("a: 1\na: 2\n")
     assert ei.value.code == "duplicate_key"
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="HALLAZGO: safe_load expande la clave de fusión `<<` y acepta claves no textuales "
-    "(1, true); parse_with_marks sí las rechaza (yaml_syntax)",
-)
 @pytest.mark.parametrize("text", ["c:\n  <<: {b: 2}\n", "1: a\n", "true: a\n"])
 def test_safe_load_rejects_merge_and_non_string_keys(text: str) -> None:
     with pytest.raises(SafeYamlError):

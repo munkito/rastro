@@ -1,6 +1,7 @@
 """Definiciones de machines: listar, ver, crear, editar, borrar, duplicar y validar
 (F5-05, F5-06; docs/api/F5.md §1). La lógica está en `core/machines`."""
 
+import asyncio
 import uuid
 from typing import Annotated, Any
 
@@ -148,7 +149,7 @@ async def detail(
 
 
 async def _row_detail(db: AsyncSession, row: Machine, user: User, ctx: defs.Context) -> Any:
-    return await detail(db, custom_entry(row), user, ctx)
+    return await detail(db, await asyncio.to_thread(custom_entry, row), user, ctx)
 
 
 @router.get("/api/machines")
@@ -162,7 +163,9 @@ async def list_machines(
     entries = await registry(request).page(db, limit=limit, offset=offset)
     ctx = await context(request, db)
     authors = await _authors(db, entries)
-    return [summary(e, entry_check(e, ctx), user, authors) for e in entries]
+    return await asyncio.to_thread(
+        lambda: [summary(e, entry_check(e, ctx), user, authors) for e in entries]
+    )
 
 
 @router.post("/api/machines/validate")
@@ -171,11 +174,11 @@ async def validate(body: YamlIn, request: Request, user: CurrentUser, db: DB) ->
     ctx = await context(request, db)
     defn: MachineDef | None = None
     try:
-        defn = load_machine(body.yaml, source=CUSTOM_SOURCE)
+        defn = await asyncio.to_thread(load_machine, body.yaml, source=CUSTOM_SOURCE)
     except MachineError as exc:
         chk = Check(exc.problems)
     else:
-        chk = check(defn, ctx.catalog, ctx.transforms)
+        chk = await asyncio.to_thread(check, defn, ctx.catalog, ctx.transforms)
     return {
         "valid": chk.valid,
         "available": chk.available,

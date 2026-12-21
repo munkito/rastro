@@ -18,7 +18,7 @@ from f6_e2_helpers import flat, values_of
 from rastro_sdk import InEntity
 from rastro_sdk.testing import FakeContext
 
-KEY = "SECRETKEY-abc123XYZ"
+KEY = "fake-test-key-virustotal"
 VT = {
     "hash": ("core.virustotal.hash", "rastro.SHA256Hash", "a" * 64),
     "domain": ("core.virustotal.domain", "rastro.Domain", "ejemplo.com"),

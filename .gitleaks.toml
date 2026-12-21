@@ -7,5 +7,7 @@ paths = [
   '''apps/api/tests/''',
   '''apps/api/tests_adversarial/''',
   '''apps/web/src/.*\.test\.tsx?''',
+  '''apps/web/src/.*[tT]estkit\.ts''',  # datos de prueba compartidos por los tests de la web
+  '''plugins/[^/]+/tests/''',            # tests de los paquetes: claves ficticias (fake-test-…)
   '''\.github/workflows/ci\.yml''',
 ]

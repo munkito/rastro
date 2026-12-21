@@ -14,7 +14,7 @@ from conftest import spec
 from rastro_sdk import InEntity
 from rastro_sdk.testing import FakeContext
 
-KEY = "clave-falsa-0123456789abcdef"
+KEY = "fake-test-key-vt-abuse"
 VT = "https://www.virustotal.com/api/v3"
 ABUSE = "https://api.abuseipdb.com/api/v2/check"
 SHA256 = "a" * 64

@@ -1,6 +1,6 @@
 import type { RemoteServer } from './remoteApi'
 
-export const SECRET = 'tok-SECRETO-0123456789abcdef'
+export const SECRET = 'fake-test-token-remote'
 
 export const server = (over: Partial<RemoteServer> = {}): RemoteServer => ({
   id: 's1',

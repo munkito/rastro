@@ -18,7 +18,7 @@ from f6_e2_helpers import flat, invoke, values_of
 
 WAYBACK = "core.wayback.domain_to_urls"
 NVD = "core.nvd.cve"
-KEY = "NVDSECRETKEY0123"
+KEY = "fake-test-key-nvd"
 
 
 def test_flags_de_actividad() -> None:

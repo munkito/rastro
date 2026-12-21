@@ -104,7 +104,10 @@ export const useRuns = create<RunsStore>((set, get) => {
       })
       // se cambió de grafo mientras respondía la API, o la respuesta es de otro grafo: no se muestra
       if (get().graphId !== graphId || info.graph_id !== graphId) return
-      const view = fromRun(info, t.display_name)
+      // el valor de la entrada solo se muestra si es una entidad; con varias, el panel dice cuántas
+      const model = useGraphStore.getState().engine?.model
+      const first = ids.length === 1 ? (model?.entities.get(ids[0]!)?.value ?? null) : null
+      const view = { ...fromRun(info, t.display_name, first), inputCount: ids.length }
       set({ runs: trim([view, ...get().runs]), panelOpen: true })
       connect(info.id)
     },

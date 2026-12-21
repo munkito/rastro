@@ -11,6 +11,31 @@ const base = {
   finished: 0, failed: 0,
 }
 
+describe('valor de entrada de cada fila', () => {
+  afterEach(() => useRuns.setState({ runs: [] }))
+  const job = { id: 'j1', input_entity_id: 'a', status: 'running' as const, cached: false, results: 0, error: null }
+
+  it('una entidad: «transform · valor»; varias: cuántas', () => {
+    const one = fromRun({ ...base, id: 'r1', status: 'running', total: 1, jobs: [job] }, 'Dominio del correo', 'prensa@acme.example')
+    const many = { ...fromRun({ ...base, id: 'r2', status: 'running', total: 3, jobs: [job] }, 'RDAP del dominio'), inputCount: 3 }
+    useRuns.setState({ runs: [one, many] })
+    renderApp(<OutputPanel onClose={() => {}} />)
+    expect(screen.getByRole('button', { name: /Dominio del correo\W+prensa@acme\.example/ })).toBeInTheDocument()
+    expect(screen.getByText('prensa@acme.example')).toHaveClass('font-mono')
+    expect(screen.getByRole('button', { name: /RDAP del dominio\W+3 entidades/ })).toBeInTheDocument()
+  })
+
+  it('sin valor (la entidad ya no estaba) solo sale el nombre y un snapshot no lo pierde', () => {
+    const none = { ...fromRun({ ...base, id: 'r1', status: 'running', total: 1, jobs: [job] }, 'RDAP del dominio'), inputCount: 1 }
+    expect(applyEvent(none, { type: 'snapshot', run: { ...base, id: 'r1', status: 'running', total: 1, jobs: [job] } }).input).toBeNull()
+    const one = fromRun({ ...base, id: 'r2', status: 'running', total: 1, jobs: [job] }, 'Dominio del correo', 'prensa@acme.example')
+    expect(applyEvent(one, { type: 'snapshot', run: { ...base, id: 'r2', status: 'running', total: 1, jobs: [job] } }).input).toBe('prensa@acme.example')
+    useRuns.setState({ runs: [none] })
+    renderApp(<OutputPanel onClose={() => {}} />)
+    expect(screen.getByRole('button', { name: /^RDAP del dominio/ })).toBeInTheDocument()
+  })
+})
+
 describe('salida de transforms', () => {
   afterEach(() => {
     useRuns.setState({ runs: [] })

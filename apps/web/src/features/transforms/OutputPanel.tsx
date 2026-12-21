@@ -67,6 +67,7 @@ function RunRow({ r }: { r: RunView }) {
   }, [final, r.failed, r.logs.length])
   const [cancelling, setCancelling] = useState(false)
   const { Icon, cls } = STATUS[r.status]
+  const input = r.inputCount === 1 ? r.input : r.inputCount > 1 ? t('transforms.input_many', { count: r.inputCount }) : null
   const pct = r.total ? Math.round((100 * r.finished) / r.total) : 0
   const Chevron = open ? ChevronDown : ChevronRight
   return (
@@ -80,7 +81,18 @@ function RunRow({ r }: { r: RunView }) {
         >
           <Chevron size={16} strokeWidth={1.75} aria-hidden className="shrink-0 text-ink-2" />
           <Icon size={16} strokeWidth={1.75} aria-hidden className={`shrink-0 ${cls}`} />
-          <span className="min-w-0 flex-1 truncate font-medium">{r.title}</span>
+          <span className="min-w-0 flex-1 truncate" title={input ? `${r.title} · ${input}` : r.title}>
+            <span className="font-medium">{r.title}</span>
+            {input && (
+              <>
+                <span aria-hidden className="text-ink-2">
+                  {' · '}
+                </span>
+                <span className="sr-only">, </span>
+                <span className={r.inputCount === 1 ? 'font-mono text-13 text-ink-2' : 'text-13 text-ink-2'}>{input}</span>
+              </>
+            )}
+          </span>
           <span className="shrink-0 text-13 text-ink-2">{t(`transforms.status.${r.status}`)}</span>
         </button>
         {!isFinal(r.status) && (

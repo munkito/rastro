@@ -34,6 +34,9 @@ VERSION = 1
 MAX_GRAPH_JSON = 64 * 1024 * 1024  # json.loads cuesta ~5x en memoria; el worker tiene 1 GB
 _EVIDENCE = re.compile(r"^evidences/([0-9a-f]{64})\.gz$")
 MAX_MANIFEST_JSON = 8 * 1024 * 1024
+MAX_SCHEMA_YAML = 1024 * 1024  # PyYAML: un nodo y dos marcas por escalar
+MAX_GRAPH_CONTAINERS = 2_000_000  # `[` y `{`: un `[]` de 3 bytes cuesta ~60 B
+MAX_PROVENANCE_BYTES = 16 * 1024 * 1024  # JSON de las referencias de procedencia, una a una
 MAX_PROVENANCE_PER_OBJECT = 100  # referencias por entidad o enlace
 MAX_PROVENANCE_TOTAL = 100_000  # referencias en toda la importación
 
@@ -197,6 +200,8 @@ class _Refs:
         self.missing = 0
         self.dropped = 0
         self.left = MAX_PROVENANCE_TOTAL
+        self.bytes_left = MAX_PROVENANCE_BYTES
+        self._sizes: dict[str, int] = {}
 
     def records(self, raw: dict[str, Any]) -> list[dict[str, Any]]:
         out: list[dict[str, Any]] = []
@@ -212,12 +217,27 @@ class _Refs:
                 rec = inline
             if not isinstance(rec, dict):
                 self.missing += 1
-            elif len(out) >= MAX_PROVENANCE_PER_OBJECT or self.left <= 0:
+            elif not self._take(pid, rec, len(out)):
                 self.dropped += 1
             else:
                 out.append(rec)
-                self.left -= 1
         return out
+
+    def _take(self, pid: str, rec: dict[str, Any], have: int) -> bool:
+        if have >= MAX_PROVENANCE_PER_OBJECT or self.left <= 0:
+            return False
+        size = self._size(pid, rec)
+        if size > self.bytes_left:
+            return False
+        self.left -= 1
+        self.bytes_left -= size
+        return True
+
+    def _size(self, pid: str, rec: dict[str, Any]) -> int:
+        """Bytes que costará cada referencia al guardarse (JSON con `\\uXXXX`, el peor caso)."""
+        if pid not in self._sizes:
+            self._sizes[pid] = len(json.dumps(rec, default=str))
+        return self._sizes[pid]
 
     def warnings(self) -> list[str]:
         out = []
@@ -229,6 +249,7 @@ class _Refs:
 
 
 def _types_schema(body: bytes, warnings: list[str]) -> list[dict[str, Any]]:
+    _bounded(body, MAX_SCHEMA_YAML, "entities-schema.yaml")
     try:
         doc = yaml.safe_load(body)
     except yaml.YAMLError:
@@ -260,7 +281,10 @@ def parse(src: ImportSource) -> ParsedGraph:
     members = _verified_members(src.data)
     if "graph.json" not in members:
         raise FormatError("missing_member", "Falta graph.json")
-    doc = _json(_bounded(members["graph.json"], MAX_GRAPH_JSON, "graph.json"), "graph.json")
+    raw_graph = _bounded(members["graph.json"], MAX_GRAPH_JSON, "graph.json")
+    if raw_graph.count(b"[") + raw_graph.count(b"{") > MAX_GRAPH_CONTAINERS:
+        raise FormatError("member_too_large", "graph.json tiene demasiados objetos anidados")
+    doc = _json(raw_graph, "graph.json")
     _check_version(doc, GRAPH_FORMAT, "graph.json")
     for key, limit, what in (
         ("entities", formats.MAX_PARSED_ENTITIES, "entidades"),

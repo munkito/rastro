@@ -7,6 +7,7 @@ from rastro_api.core.graph.model import Link
 from rastro_api.core.graph.state import GraphState
 from rastro_api.core.graph.validate import Problem
 
+MAX_LINK_COUNT = 1_000_000_000  # como `NewLink.count` y el tope del importador; la columna es int32
 Loc = tuple[str | int, ...]
 LINK_DEFAULTS: dict[str, Any] = {
     "label": "",
@@ -40,12 +41,12 @@ def add_links(st: GraphState, payload: dict[str, Any]) -> None:
         label = item.get("label", "")
         prov = union_by_id([], item.get("_provenance") or [])  # solo desde el worker (ADR 0004)
         # `_count` y `_manual`: solo al importar (F4a), para conservar los del fichero
-        count = int(item.get("_count", 1))
+        count = min(max(int(item.get("_count", 1)), 1), MAX_LINK_COUNT)
         existing = st.find_link(source, target, label)
         if existing is not None:
             updated = {
                 **existing,
-                "count": existing["count"] + count,
+                "count": min(existing["count"] + count, MAX_LINK_COUNT),
                 "properties": {**existing["properties"], **(item.get("properties") or {})},
                 "provenance": union_by_id(existing["provenance"], prov),
             }

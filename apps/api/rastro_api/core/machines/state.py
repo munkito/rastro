@@ -27,6 +27,7 @@ ERROR_MESSAGES = {
     "deadline": "la ejecución pasó del plazo de 24 h",
     "prompt_timeout": "nadie respondió a la pregunta en su plazo",
     "expr_cost": "una expresión pasó del tope de coste",
+    "props_too_large": "las propiedades que debía leer el paso pasan del tope por paso",
     "forbidden": "el autor ya no tiene escritura en el caso o está desactivado",
     "legal_basis_required": "el caso está cerrado o con la revisión vencida",
     "transform_unavailable": "un transform del paso ya no está instalado o habilitado",

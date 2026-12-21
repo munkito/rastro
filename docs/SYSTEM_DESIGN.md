@@ -362,7 +362,18 @@ Concreción de E5 (decidido por Claude; revisable):
 - Tope por hora: contador `trigger_rate:<grafo>:<hora UTC>`; lo que no cabe se salta. `trigger.throttled` y el aviso
   `trigger_throttled`, una vez por hora y grafo (`trigger_throttled:<grafo>`, `SET NX EX 3600`).
 - Como mucho 100 páginas de 20 operaciones (2.000 operaciones) por trigger y barrido, y se para al reunir 20.000
-  entidades nuevas (memoria acotada: una página a la vez; el cursor llega solo hasta lo leído).
+  entidades nuevas (memoria acotada: una página a la vez; el cursor llega solo hasta lo leído). La página solo trae
+  los `seq`; las altas (`id` del `id_map` no fundido y `run_id` del primer `_provenance` de su elemento) se sacan en
+  la BD (`trigger_scan._NEW_SQL`, con `jsonb_array_elements`): ni `payload` ni `effects` enteros llegan al worker
+  (auditoría 21/12, F4).
+- Las vistas de las entidades nuevas se leen por tandas (`ViewWindow`, `core/machines/view_batches.py`: 4 MiB de JSON
+  de propiedades o 500 entidades, medidos con `octet_length` en la BD) y como mucho 128 MiB por barrido; si la tanda
+  siguiente no cabe, se corta en esa operación como con el presupuesto de nodos (`trigger.props_budget` en el log;
+  la primera operación se lee entera).
+- Pasos de machine (auditoría 21/12, F2): `scope.views` ya no lee `properties` (`run`, `parallel`, `bookmark`);
+  `filter`/`select` filtran primero por tipo y bookmark y, si hay `where`, leen las propiedades de las que quedan por
+  tandas (las mismas de 4 MiB o 500), con un tope de 128 MiB por paso medido antes de leer nada (`props_too_large`).
+  El peor caso de memoria de una tanda es unas 20 veces su JSON (~80 MiB), lejos del 1 GB del worker.
 - Presupuesto de evaluación compartido (`core/machines/expr_budget.py`): 1.000.000 de nodos por paso `filter`/`select`
   (`expr_cost` si se pasa) y 1.000.000 por barrido de trigger (al agotarse, se corta entre operaciones: el cursor queda antes de la primera sin evaluar y el resto va en el barrido siguiente, sin perder entidades; la primera operación se evalúa entera para garantizar avance; aviso en el log); el bucle cede cada 256
   evaluaciones. Decidido por Claude; revisable.

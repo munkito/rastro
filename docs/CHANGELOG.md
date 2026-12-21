@@ -38,6 +38,16 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
   editable de la machine, no la congelada que se ejecuta. `prompt` (en la ejecución y en el evento `prompt`) trae ahora
   `next_step: {index, step}` sacado de la definición congelada y la web lo usa en vez de pedir la machine
   (`docs/api/F5.md` §2.2).
+- F2 (medio): un paso `filter`, `select`, `bookmark`, `run` o `parallel` cargaba de golpe las propiedades de todo el
+  conjunto de trabajo (hasta 64 KiB de JSON hostil por entidad) y podía tumbar el worker por memoria. Ahora solo
+  `filter`/`select` con `where` leen propiedades, solo de las entidades que pasan tipo y bookmark, por tandas de 4 MiB
+  o 500 entidades (`core/machines/view_batches.py`), y con 128 MiB por paso como tope medido en la BD antes de leer:
+  si se pasa, el paso falla con `props_too_large`.
+- F4 (con F19, medio): el barrido de triggers traía 20 operaciones `add_entities` enteras (`payload` y `effects`) y las
+  propiedades de todas las entidades nuevas a la vez. Ahora las altas se extraen en la BD (solo `seq`, `id` y
+  `run_id`) y las vistas se leen por tandas, con 128 MiB por barrido: si no caben, el barrido se corta entre
+  operaciones y el resto va en el siguiente, sin perder entidades.
+- Topes decididos por Claude; revisables.
 
 ## [Seguridad] — 21/12/2026: la confirmación de una machine vale para la versión confirmada
 

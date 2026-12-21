@@ -106,7 +106,11 @@ async def _choose(
     async def entity_views(db: object, gid: object, ids: list[uuid.UUID]) -> dict[Any, Any]:
         return {i: EntityView("rastro.DNSName", "h", {}, None) for i in ids}
 
+    async def view_sizes(db: object, gid: object, ids: list[uuid.UUID]) -> dict[Any, int]:
+        return {i: 1 for i in ids}
+
     monkeypatch.setattr(trigger_scan, "origins", origins)
+    monkeypatch.setattr(trigger_scan, "view_sizes", view_sizes)
     monkeypatch.setattr(trigger_scan, "entity_views", entity_views)
     defn: Any = SimpleNamespace(triggers=[SimpleNamespace(run="x", when=when)])
     t: Any = SimpleNamespace(
@@ -162,22 +166,24 @@ class _Rows:
 
 
 class _FakeDb:
-    """Operaciones `add_entities` infinitas de 5.000 elementos; apunta cada página pedida."""
+    """Operaciones `add_entities` infinitas de 5.000 elementos; apunta cada página pedida. La
+    página trae solo `seq`; la extracción (`_NEW_SQL`) devuelve `(seq, id, run_id)`."""
 
     def __init__(self) -> None:
         self.limits: list[int] = []
         self.seq = 0
 
-    async def execute(self, stmt: Any) -> _Rows:
+    async def execute(self, stmt: Any, params: Any = None) -> _Rows:
+        if params is not None:  # extracción de una página: solo ids, nunca documentos
+            return _Rows(
+                [(s, str(uuid.uuid4()), None) for s in params["seqs"] for _ in range(5000)]
+            )
         limit = int(stmt._limit_clause.value)
         self.limits.append(limit)
         rows = []
         for _ in range(limit):
             self.seq += 1
-            items = [{"tmp_id": f"t{i}"} for i in range(5000)]
-            fx = [{"kind": "id_map", "tmp_id": f"t{i}", "id": str(uuid.uuid4())}
-                  for i in range(5000)]  # fmt: skip
-            rows.append((self.seq, {"entities": items}, fx))
+            rows.append((self.seq,))
         return _Rows(rows)
 
 
@@ -192,7 +198,7 @@ async def test_lectura_de_operaciones_acotada_en_memoria_y_en_trabajo() -> None:
 
 async def test_lectura_pequena_llega_hasta_el_final() -> None:
     class Small(_FakeDb):
-        async def execute(self, stmt: Any) -> _Rows:
+        async def execute(self, stmt: Any, params: Any = None) -> _Rows:
             return _Rows([])
 
     found, cursor = await trigger_scan.read_new(Small(), uuid.uuid4(), 5, 77)  # type: ignore[arg-type]

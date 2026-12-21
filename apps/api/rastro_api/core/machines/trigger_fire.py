@@ -38,7 +38,14 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from rastro_api.core.audit.log import record
 from rastro_api.core.catalog.service import CatalogService
-from rastro_api.core.machines import fingerprint, scope, trigger_scan, trigger_settings, triggers
+from rastro_api.core.machines import (
+    fingerprint,
+    scope,
+    trigger_scan,
+    trigger_settings,
+    triggers,
+    view_batches,
+)
 from rastro_api.core.machines.expr_budget import SWEEP_BUDGET, BudgetExhausted, Meter
 from rastro_api.core.machines.perms import can_write
 from rastro_api.core.machines.registry import MachineRegistry
@@ -163,16 +170,22 @@ async def _choose(
     found: list[trigger_scan.NewEntity],
     *,
     budget: int = SWEEP_BUDGET,
+    max_bytes: int | None = None,
 ) -> tuple[Groups, int | None]:
     """Evalúa los `when` por operación, entidad a entidad y con todos los triggers. Si el coste
     total pasa de `budget` nodos, deja sin evaluar la operación en curso y las siguientes y
     devuelve en `resume` el `seq` de esa operación: el cursor se queda justo antes y el resto se
     procesa en el barrido siguiente, sin perder nada. La primera operación se evalúa entera
-    aunque pase del tope (así siempre hay avance)."""
+    aunque pase del tope (así siempre hay avance). Igual con los bytes de propiedades leídos
+    (`max_bytes`, por defecto `view_batches.SWEEP_MAX_BYTES`): se leen por tandas acotadas y,
+    si la tanda siguiente no cabe, se corta en esa operación (auditoría 21/12, F4)."""
     meter = Meter(budget)
     ref = t.row.machine_ref
     runs = await trigger_scan.origins(db, {n.run_id for n in found if n.run_id is not None})
-    views = await trigger_scan.entity_views(db, t.graph.id, [n.entity_id for n in found])
+    views = trigger_scan.ViewWindow(
+        db, t.graph.id, view_batches.SWEEP_MAX_BYTES if max_bytes is None else max_bytes
+    )
+    await views.prepare([n.entity_id for n in found])
     ready: list[tuple[int, Any, set[uuid.UUID]]] = []
     for i, trig in enumerate(defn.triggers):
         spec = deps.registry.get(trig.run)
@@ -190,20 +203,27 @@ async def _choose(
             for n in op:
                 origin = runs.get(n.run_id) if n.run_id else None
                 depth = origin.depth if origin else 0
-                view = views.get(n.entity_id)
-                if view is None or depth >= MAX_DEPTH:
+                if depth >= MAX_DEPTH:
                     continue
                 if origin is not None and origin.trigger_ref == ref:
                     continue  # sin auto-disparo
+                view = await views.get(n.entity_id, unlimited=done_ops == 0)
+                if view is None:
+                    continue
                 await meter.tick()
                 for i, (spec, expr), seen in ready:
                     if n.entity_id in seen or not deps.registry.applies(spec, view.type_id):
                         continue
                     if _matches(meter, expr, view, unlimited=done_ops == 0):
                         staged.append((i, depth, n.entity_id))
-        except BudgetExhausted:
-            log.warning("trigger.expr_budget", graph_id=str(t.graph.id), machine_ref=ref,
-                        budget=budget, resume_seq=seq)  # fmt: skip
+        except (BudgetExhausted, trigger_scan.PropsBudgetExhausted) as exc:
+            event = (
+                "trigger.expr_budget"
+                if isinstance(exc, BudgetExhausted)
+                else "trigger.props_budget"
+            )
+            log.warning(event, graph_id=str(t.graph.id), machine_ref=ref,
+                        budget=budget, max_bytes=views.max_bytes, resume_seq=seq)  # fmt: skip
             return groups, seq
         done_ops += 1
         meter.budget = budget  # el levantamiento de `_matches` valía solo para la primera operación

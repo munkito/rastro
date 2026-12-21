@@ -18,6 +18,7 @@ from sqlalchemy import func, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from rastro_api.core.machines import view_batches
 from rastro_api.core.machines.events import MAX_PRODUCED
 from rastro_api.db.graph_models import Entity
 from rastro_api.db.machine_models import MachineRun, MachineRunEntity, MachineRunStep
@@ -68,20 +69,33 @@ async def count(db: AsyncSession, run_id: uuid.UUID) -> int:
     return int(n or 0)
 
 
-async def views(
-    db: AsyncSession, run: MachineRun, *, working: bool = True
-) -> list[tuple[uuid.UUID, EntityView]]:
-    """Las entidades de W (o de S) que siguen en el grafo, con lo que ve una expresión."""
+def _members(run: MachineRun, working: bool, *cols: Any) -> Any:
     stmt = (
-        select(Entity.id, Entity.type_id, Entity.value, Entity.properties, Entity.bookmark)
+        select(*cols)
         .join(MachineRunEntity, MachineRunEntity.entity_id == Entity.id)
         .where(MachineRunEntity.run_id == run.id, Entity.graph_id == run.graph_id)
         .order_by(MachineRunEntity.step_seq, Entity.id)
     )
-    if working:
-        stmt = stmt.where(MachineRunEntity.ws_gen == run.ws_gen)
-    rows = (await db.execute(stmt)).all()
-    return [(i, EntityView(t, v, dict(p or {}), b)) for i, t, v, p, b in rows]
+    return stmt.where(MachineRunEntity.ws_gen == run.ws_gen) if working else stmt
+
+
+async def views(
+    db: AsyncSession, run: MachineRun, *, working: bool = True
+) -> list[tuple[uuid.UUID, EntityView]]:
+    """Las entidades de W (o de S) que siguen en el grafo, **sin** `properties` (auditoría 21/12,
+    F2: `run`, `parallel` y `bookmark` no las miran; las expresiones las leen por tandas)."""
+    cols = (Entity.id, Entity.type_id, Entity.value, Entity.bookmark)
+    rows = (await db.execute(_members(run, working, *cols))).all()
+    return [(i, EntityView(t, v, {}, b)) for i, t, v, b in rows]
+
+
+async def heads(
+    db: AsyncSession, run: MachineRun, *, working: bool = True
+) -> list[tuple[uuid.UUID, EntityView, int]]:
+    """Como `views`, con los bytes de las propiedades de cada una (medidos en la BD)."""
+    cols = (Entity.id, Entity.type_id, Entity.value, Entity.bookmark, view_batches.size_column())
+    rows = (await db.execute(_members(run, working, *cols))).all()
+    return [(i, EntityView(t, v, {}, b), int(n)) for i, t, v, b, n in rows]
 
 
 async def set_working(db: AsyncSession, run: MachineRun, ids: Iterable[uuid.UUID]) -> None:

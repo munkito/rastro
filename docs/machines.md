@@ -463,6 +463,8 @@ Semántica **total**: nunca da error al evaluar por culpa de los datos.
 | Coste de patrones por expresión | 2.000 | `regex_too_complex` |
 | Nodos visitados por evaluación | 2.000 | `expr_cost` (error del **paso**, al ejecutar) |
 | Nodos visitados por paso `filter`/`select`, sumando todas las entidades | 1.000.000 | `expr_cost` (mismo código) |
+| Propiedades leídas por un paso `filter`/`select` con `where` (solo de las que pasan tipo y bookmark) | 128 MiB de JSON | `props_too_large` (error del **paso**) |
+| Propiedades leídas por barrido de un trigger | 128 MiB de JSON | el barrido se corta entre dos operaciones, como con los nodos |
 | Nodos visitados por barrido de un trigger, sumando todos sus `when` | 1.000.000 | el barrido se corta entre dos operaciones y el cursor queda justo antes de la siguiente: el resto se procesa en el barrido siguiente, sin perder nada (aviso en el log `trigger.expr_budget`). La primera operación se evalúa entera aunque pase del tope |
 
 Valores decididos por Claude; revisables.
@@ -879,6 +881,7 @@ La tabla de webhooks (nombre, activo, última entrega) con «Probar», «Rotar s
 | `max_jobs` | Más de 5.000 jobs, o un paso con más de 2.000 entradas aplicables | Filtrar antes, o dividir la entrada |
 | `deadline` | Pasaron 24 h (esperas y preguntas incluidas) | Responder antes a las preguntas; acortar `wait` |
 | `prompt_timeout` | Nadie respondió a una pregunta a tiempo (estado `cancelada`) | Subir `timeout` en el YAML o responder antes |
+| `props_too_large` | Un `filter`/`select` con `where` tendría que leer más de 128 MiB de propiedades | Filtrar antes por tipo o bookmark, o lanzar sobre menos entidades |
 | `expr_cost` | Una expresión superó los 2.000 nodos al evaluarla, o un paso `filter`/`select` pasó de 1.000.000 en total | Simplificar la expresión o acortar las listas |
 | `forbidden` | El autor perdió la escritura o fue desactivado | Que otra cuenta con escritura la relance |
 | `legal_basis_required` | El caso se cerró o venció su revisión a mitad | Actualizar la base jurídica y relanzar |

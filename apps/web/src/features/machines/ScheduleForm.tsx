@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next'
 import { useGraphStore } from '@/features/graph/store'
 import { ApiError } from '@/lib/api'
 import { Alert } from '@/ui/Alert'
+import { WarnNote } from './WarnNote'
 import { Button } from '@/ui/Button'
 import { SelectInput } from '@/ui/Field'
 import { getMachine, listMachines } from './api'
@@ -51,7 +52,7 @@ export function ScheduleForm({ graphId, onDone, onCancel }: { graphId: string; o
   const needConfirm = confirmSteps.length > 0 || need.confirm
   const needAccept = pending.length > 0 || need.accept
   const cronOk = cronProblem(cron) === null && isValidTimeZone(tz)
-  const ready = Boolean(chosen) && targets.length > 0 && cronOk && (!needConfirm || confirm) && (!needAccept || accept) && !busy
+  const ready = Boolean(chosen) && Boolean(detail.data) && targets.length > 0 && cronOk && (!needConfirm || confirm) && (!needAccept || accept) && !busy
 
   const pick = (value: string) => {
     setRef(value)
@@ -169,7 +170,13 @@ export function ScheduleForm({ graphId, onDone, onCancel }: { graphId: string; o
           </label>
         </div>
       )}
-      {error && error.code !== 'cron_invalid' && <Alert>{t(`automation.errors.${error.code}`, { defaultValue: t('automation.errors.unknown') })}</Alert>}
+      {error && error.code !== 'cron_invalid' && (
+        error.code === 'machine_changed' ? (
+          <WarnNote>{t('automation.errors.machine_changed')}</WarnNote>
+        ) : (
+          <Alert>{t(`automation.errors.${error.code}`, { defaultValue: t('automation.errors.unknown') })}</Alert>
+        )
+      )}
       <div className="flex flex-wrap justify-end gap-s2">
         <Button onClick={onCancel}>{t('common.cancel')}</Button>
         <Button type="submit" variant="primary" loading={busy} disabled={!ready}>

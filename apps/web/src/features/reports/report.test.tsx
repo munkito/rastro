@@ -7,7 +7,7 @@ import { mockFetch, renderApp } from '@/test/utils'
 import { exportErrorText } from '../importexport/importError'
 import { useImportExport } from '../importexport/store'
 import { ReportDialog, REPORT_MAX_ENTITIES } from './ReportDialog'
-import { frameWithinPixels, REPORT_MAX_PIXELS, runReport } from './runReport'
+import { frameWithinPixels, REPORT_MAX_PIXELS, ReportFailed, runReport } from './runReport'
 
 const t = i18n.t.bind(i18n)
 let saved: string[]
@@ -92,6 +92,13 @@ describe('generar el informe', () => {
     expect(exportErrorText(t, new ApiError(409, 'report_running'))).toMatch(/otro informe/)
     expect(exportErrorText(t, new ApiError(403, 'legal_basis_required'))).toMatch(/base jurídica/)
     expect(exportErrorText(t, new ApiError(422, 'bad_image'))).toMatch(/sin imagen/)
+  })
+
+  it('report_too_large del worker se explica con el máximo y sin él si falta', () => {
+    expect(exportErrorText(t, new ReportFailed('report_too_large: el informe supera 64 MiB'))).toMatch(/demasiado.*máximo 64 MiB.*CSV/)
+    const sinMax = exportErrorText(t, new ReportFailed('report_too_large'))
+    expect(sinMax).toMatch(/demasiado.*CSV/)
+    expect(sinMax).not.toMatch(/MiB|\{\{/)
   })
 })
 

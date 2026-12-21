@@ -38,7 +38,7 @@
     "validation": "Check the data: some of it is not valid.",
     "cron_invalid": "The schedule time is not valid. Fix when it should run.",
     "machine_readonly": "Package machines are read-only. Duplicate it to get a copy you can edit.",
-    "machine_changed": "The machine changed while you were reviewing it. The new version is now shown: review it and confirm the schedule again.",
+    "machine_changed": "The machine changed while you were reviewing it. The new version is now shown: review it and create the schedule again.",
     "schedule_limit": "You have reached the maximum of active schedules. Pause or delete one to create another."
   },
   "triggers": {

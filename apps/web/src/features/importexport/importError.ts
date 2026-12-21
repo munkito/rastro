@@ -44,6 +44,12 @@ export function exportErrorText(t: TFunction, e: unknown): string {
   if (e instanceof Error && e.message === 'svg_too_big') return t('imageexport.svg_too_big_short')
   if (e instanceof Error && e.message === 'no_canvas') return t('imageexport.no_canvas')
   if (e instanceof Error && e.message === 'report_timeout') return t('report.e_timeout')
-  if (e instanceof ReportFailed) return e.message || t('report.e_failed')
+  if (e instanceof ReportFailed) {
+    if (e.message.startsWith('report_too_large')) {
+      const max = /(\d+)\s*MiB/.exec(e.message)?.[1]
+      return max ? t('report.e_too_large', { max }) : t('report.e_too_large_nomax')
+    }
+    return e.message || t('report.e_failed')
+  }
   return errorText(t, e)
 }

@@ -1094,6 +1094,8 @@
     "e_running": "You are already generating another report. Wait for it to finish.",
     "e_image": "The graph image is not valid. Try without the image.",
     "e_timeout": "The report is taking too long. Try a smaller selection.",
+    "e_too_large": "The graph is too large for a report (max {{max}} MiB). Generate the report from a selection or export as CSV.",
+    "e_too_large_nomax": "The graph is too large for a report. Generate the report from a selection or export as CSV.",
     "e_failed": "The report could not be generated."
   },
   "remote": {

@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next'
 import { ApiError } from '@/lib/api'
 import { errorText } from '@/lib/errors'
 import { Alert } from '@/ui/Alert'
+import { WarnNote } from './WarnNote'
 import { Button } from '@/ui/Button'
 import { Dialog } from '@/ui/Dialog'
 import { getMachine, getMachineRun } from './api'
@@ -184,6 +185,8 @@ function Form({ detail, ids, onClose }: { detail: MachineDetail; ids: string[]; 
             {t('machines.launch.show_active')}
           </Button>
         </Alert>
+      ) : error?.code === 'machine_changed' ? (
+        <WarnNote>{t('machines.launch.error.machine_changed')}</WarnNote>
       ) : error ? (
         <Alert>{KNOWN.has(error.code) ? t(`machines.launch.error.${error.code}`) : errorText(t, error)}</Alert>
       ) : null}

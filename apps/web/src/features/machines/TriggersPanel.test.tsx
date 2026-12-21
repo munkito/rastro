@@ -13,7 +13,14 @@ const PERSONAL = transform({ id: 'core.holehe.email', display_name: 'Cuentas del
 const KEYED = transform({ id: 'core.vt.domain', display_name: 'VirusTotal del dominio', requires_api_key: 'virustotal' })
 const PLAIN = transform({ id: 'core.dns.a', display_name: 'A Direcciones IPv4' })
 const withTrigger = (run: string) => trigger({ triggers: [{ when: "entity.type == 'rastro.Domain'", run, limit: 12 }] })
-const base = { 'GET /api/transforms': { body: [PERSONAL, KEYED, PLAIN] }, 'GET /api/machines': { body: [] } }
+// sin huella revisada no se activa: el detalle de la machine tiene que poder cargarse
+const sha = { definition_sha256: 'c'.repeat(64) }
+const base = {
+  'GET /api/transforms': { body: [PERSONAL, KEYED, PLAIN] },
+  'GET /api/machines': { body: [] },
+  'GET /api/machines/core.watch_domains': { body: { ...summary({ ref: 'core.watch_domains', triggers: 1 }), yaml: '', problems: [], confirm_steps: [], disclaimers: [], ...sha } },
+  'GET /api/machines/custom.2': { body: { ...summary({ ref: 'custom.2', triggers: 1 }), yaml: '', problems: [], confirm_steps: [], disclaimers: [], ...sha } },
+}
 
 describe('triggers del grafo', () => {
   it('lista la machine con su condición en llano, la expresión si no es de tipo y quién lo activó', async () => {
@@ -49,7 +56,7 @@ describe('triggers del grafo', () => {
     renderApp(<TriggersPanel graphId="g1" readOnly={false} />)
     await u.click(await screen.findByRole('switch', { name: /Activar los triggers de Vigilar/ }))
     await waitFor(() => expect(screen.getByRole('switch')).toBeChecked())
-    expect(srv.sent('PUT')[0]!.body).toEqual({ enabled: true, confirm: false })
+    expect(srv.sent('PUT')[0]!.body).toEqual({ enabled: true, confirm: false, definition_sha256: sha.definition_sha256 })
     expect(screen.queryByRole('group', { name: 'Confirma antes de activar' })).toBeNull()
     expect(screen.getByText('Activado por ana')).toBeInTheDocument()
   })
@@ -73,7 +80,7 @@ describe('triggers del grafo', () => {
     expect(screen.getByRole('switch')).not.toBeChecked()
     await u.click(within(box).getByRole('button', { name: 'Activar con confirmación' }))
     await waitFor(() => expect(screen.getByRole('switch')).toBeChecked())
-    expect(srv.sent('PUT')[0]!.body).toEqual({ enabled: true, confirm: true })
+    expect(srv.sent('PUT')[0]!.body).toEqual({ enabled: true, confirm: true, definition_sha256: sha.definition_sha256 })
     expect(screen.queryByRole('group', { name: 'Confirma antes de activar' })).toBeNull()
   })
 
@@ -106,7 +113,7 @@ describe('triggers del grafo', () => {
     expect(within(box).getByText('trata datos personales')).toBeInTheDocument()
     await u.click(within(box).getByRole('button', { name: 'Activar con confirmación' }))
     await waitFor(() => expect(srv.sent('PUT')).toHaveLength(2))
-    expect(srv.sent('PUT')[1]!.body).toEqual({ enabled: true, confirm: true })
+    expect(srv.sent('PUT')[1]!.body).toEqual({ enabled: true, confirm: true, definition_sha256: sha.definition_sha256 })
   })
 
   it('un 428 de avisos muestra sus textos y reenvía con disclaimers_accepted', async () => {
@@ -126,7 +133,7 @@ describe('triggers del grafo', () => {
     await u.click(within(box).getByRole('checkbox'))
     await u.click(within(box).getByRole('button', { name: 'Activar con confirmación' }))
     await waitFor(() => expect(srv.sent('PUT')).toHaveLength(2))
-    expect(srv.sent('PUT')[1]!.body).toEqual({ enabled: true, confirm: true, disclaimers_accepted: true })
+    expect(srv.sent('PUT')[1]!.body).toEqual({ enabled: true, confirm: true, definition_sha256: sha.definition_sha256, disclaimers_accepted: true })
   })
 
   it('muestra los errores en llano: sin base jurídica, avisos por aceptar', async () => {
@@ -237,6 +244,22 @@ describe('triggers del grafo', () => {
     await u.click(await screen.findByRole('switch'))
     await waitFor(() => expect(srv.sent('PUT')).toHaveLength(1))
     expect(srv.sent('PUT')[0]!.body).toMatchObject({ definition_sha256: 'c'.repeat(64) })
+  })
+
+  it('si no se puede obtener la huella de la machine, avisa y no activa', async () => {
+    const srv = fakeServer({
+      ...base,
+      'GET /api/graphs/g1/triggers': { body: [] },
+      'GET /api/machines': { body: [summary({ ref: 'core.watch_domains', triggers: 1 })] },
+      'GET /api/machines/core.watch_domains': { status: 500, body: { detail: 'boom' } },
+      'PUT /api/graphs/g1/triggers/core.watch_domains': { body: { ...withTrigger('core.dns.a'), enabled: true } },
+    })
+    const u = userEvent.setup()
+    renderApp(<TriggersPanel graphId="g1" readOnly={false} />)
+    await u.click(await screen.findByRole('switch'))
+    expect(await screen.findByRole('alert')).toHaveTextContent('No se ha podido completar la acción')
+    expect(srv.sent('PUT')).toHaveLength(0)
+    expect(screen.getByRole('switch')).not.toBeDisabled()
   })
 
   it('axe no encuentra fallos, ni con la confirmación abierta', async () => {

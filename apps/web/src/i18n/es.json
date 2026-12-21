@@ -1094,6 +1094,8 @@
     "e_running": "Ya estás generando otro informe. Espera a que termine.",
     "e_image": "La imagen del grafo no es válida. Prueba sin imagen.",
     "e_timeout": "El informe tarda demasiado. Prueba con una selección más pequeña.",
+    "e_too_large": "El grafo pesa demasiado para un informe (máximo {{max}} MiB). Genera el informe de una selección o exporta en CSV.",
+    "e_too_large_nomax": "El grafo pesa demasiado para un informe. Genera el informe de una selección o exporta en CSV.",
     "e_failed": "No se pudo generar el informe."
   },
   "remote": {

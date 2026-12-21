@@ -109,8 +109,12 @@ export function TriggersPanel({ graphId, readOnly }: { graphId: string; readOnly
     if (row.definition_sha256) reviewed.current[row.machine_ref] = row.definition_sha256
     else {
       // todavía sin fila en el servidor: la huella sale del detalle de la machine, que es lo que se revisa
-      const sha = await getMachine(row.machine_ref).then((m) => m.definition_sha256, () => null)
-      if (sha) reviewed.current[row.machine_ref] = sha
+      setBusy(row.machine_ref)
+      const sha = await getMachine(row.machine_ref)
+        .then((m) => m.definition_sha256, () => null)
+        .finally(() => setBusy(null))
+      if (!sha) return void setError('unknown')
+      reviewed.current[row.machine_ref] = sha
     }
     const reasons = reasonsOf(row.triggers, byId)
     if (reasons.length) setConfirming({ ref: row.machine_ref, reasons })

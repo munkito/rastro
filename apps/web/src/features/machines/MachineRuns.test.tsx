@@ -111,6 +111,21 @@ describe('lanzar machine', () => {
     expect(within(dialog).getByRole('checkbox', { name: /Confirmo ahora/ })).not.toBeChecked()
   })
 
+  it('el 409 machine_changed es un aviso (status), no un error (alert)', async () => {
+    fakeServer({
+      'GET /api/machines/core.domain_footprint': { body: detail({ ...withConfirm, definition_sha256: 'a'.repeat(64) }) },
+      'POST /api/graphs/g1/machine-runs': { status: 409, body: { detail: 'machine_changed', definition_sha256: 'b'.repeat(64) } },
+    })
+    renderApp(<LaunchMachineDialog />)
+    act(() => st().openLaunch('core.domain_footprint', ['e1']))
+    const u = userEvent.setup()
+    const dialog = await screen.findByRole('dialog', { name: 'Lanzar machine' })
+    await u.click(await within(dialog).findByRole('checkbox', { name: /Confirmo ahora/ }))
+    await u.click(within(dialog).getByRole('button', { name: 'Lanzar machine' }))
+    const note = (await within(dialog).findByText(/La machine ha cambiado mientras la revisabas/)).closest('[role]')
+    expect(note).toHaveAttribute('role', 'status')
+  })
+
   it('si la recarga tras el 409 falla, el formulario y su aviso siguen a la vista', async () => {
     let gets = 0
     fakeServer({
@@ -179,6 +194,13 @@ describe('panel de ejecución', () => {
     showRun(baseRun({ status: 'error', finished_at: '2026-12-21T10:01:00Z', error: { code: 'max_jobs', message: 'x' } }))
     expect(await screen.findByText('Machine Huella de dominio: Con error')).toHaveAttribute('aria-live', 'polite')
     expect(screen.getByRole('alert')).toBeInTheDocument()
+  })
+
+  it('props_too_large sale en llano', async () => {
+    fakeServer({ 'GET /api/machines/core.domain_footprint': { body: detail() } })
+    renderApp(<MachineRunPanel onClose={() => {}} />)
+    showRun(baseRun({ status: 'error', finished_at: '2026-12-21T10:01:00Z', error: { code: 'props_too_large', message: 'raw' } }))
+    expect(await screen.findByText(/leer demasiados datos de las entidades/)).toBeInTheDocument()
   })
 
   it('«Deshacer el borrado» usa la entrada de deshacer del motor', async () => {

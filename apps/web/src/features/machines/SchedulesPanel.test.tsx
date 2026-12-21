@@ -194,7 +194,9 @@ describe('alta de una programación', () => {
     await u.click(screen.getByRole('button', { name: 'Crear programación' }))
     await waitFor(() => expect(srv.sent('POST')).toHaveLength(1))
     expect(srv.sent('POST')[0]!.body).toMatchObject({ confirm: true, definition_sha256: 'h1' })
-    expect(await screen.findByText(/La machine ha cambiado mientras la revisabas/)).toBeInTheDocument()
+    const note = await screen.findByText(/La machine ha cambiado mientras la revisabas/)
+    expect(note.closest('[role]')).toHaveAttribute('role', 'status')
+    expect(note).toHaveTextContent('vuelve a crear la programación')
     // la casilla vuelve a pedirse y el botón espera a la versión nueva
     await waitFor(() => expect(screen.getByRole('checkbox', { name: /Confirmo que esta programación/ })).not.toBeChecked())
     expect(screen.getByRole('button', { name: 'Crear programación' })).toBeDisabled()
@@ -202,6 +204,15 @@ describe('alta de una programación', () => {
     await u.click(screen.getByRole('button', { name: 'Crear programación' }))
     await waitFor(() => expect(srv.sent('POST')).toHaveLength(2))
     expect(srv.sent('POST')[1]!.body).toMatchObject({ definition_sha256: 'h2' })
+  })
+
+  it('sin el detalle de la machine cargado no se puede crear (falta la huella)', async () => {
+    fakeServer({ ...routes, 'GET /api/machines/core.exposed_surface': { status: 500, body: { detail: 'boom' } } })
+    const u = userEvent.setup()
+    renderApp(<SchedulesPanel graphId="g1" readOnly={false} />)
+    await u.click(await screen.findByRole('button', { name: 'Nueva programación' }))
+    await u.selectOptions(screen.getByRole('combobox', { name: /Machine/ }), 'core.exposed_surface')
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Crear programación' })).toBeDisabled())
   })
 
   it('un 428 que la interfaz no esperaba (confirmación y avisos) saca las casillas y reenvía', async () => {

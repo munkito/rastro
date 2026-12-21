@@ -106,6 +106,7 @@ describe('foco y avisos en triggers y programaciones', () => {
     fakeServer({
       'GET /api/transforms': { body: [KEYED] },
       'GET /api/machines': { body: [] },
+      'GET /api/machines/core.watch_domains': { body: detail({ definition_sha256: 'c'.repeat(64) }) },
       'GET /api/graphs/g1/triggers': { body: [withTrigger] },
       'PUT /api/graphs/g1/triggers/core.watch_domains': { status: 428, body: { detail: 'disclaimer_required', disclaimers: [{ transform: 'core.dns.a', text: 'Condiciones' }] } },
     })

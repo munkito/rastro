@@ -90,21 +90,25 @@ async def test_solo_admin_y_lista_de_eleccion(admin: Client, make_user: MakeClie
     ]
 
 
+BLOCKED = "destino bloqueado (dirección interna o reservada)"
+
+
 @pytest.mark.parametrize("host", ["169.254.169.254", "10.0.0.5"])
 async def test_probar_contra_redes_internas_se_bloquea(admin: Client, host: str) -> None:
     w = await _create(admin, url=f"http://{host}/latest/meta-data/")
     r = await admin.post(f"{BASE}/{w['id']}/test")
     assert r.status_code == 200, r.text
-    assert r.json() == {"ok": False, "status": None, "error": f"destino bloqueado: {host}"}
+    # sin la dirección: last_error nunca lleva nada de la URL (docs/api/F5.md §6.2)
+    assert r.json() == {"ok": False, "status": None, "error": BLOCKED}
     [listed] = (await admin.get(BASE)).json()
-    assert listed["last_error"] == f"destino bloqueado: {host}" and listed["last_at"]
+    assert listed["last_error"] == BLOCKED and listed["last_at"]
 
 
 @pytest.mark.parametrize("host", ["169.254.169.254", "10.0.0.5"])
 async def test_entrega_del_worker_a_redes_internas_se_bloquea(host: str) -> None:
     secret = webhooks.new_secret()
     res = await webhooks.post(f"http://{host}/", secret, "test", b"{}", allow=(), timestamp=1)
-    assert (res.ok, res.status) == (False, None) and res.error == f"destino bloqueado: {host}"
+    assert (res.ok, res.status) == (False, None) and res.error == BLOCKED
 
 
 async def test_firma_con_un_receptor_de_prueba() -> None:

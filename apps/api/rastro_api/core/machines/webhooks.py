@@ -101,9 +101,9 @@ class Result:
 
 
 def _error_text(exc: Exception) -> str:
-    """Un motivo corto y sin datos del destino más allá del host."""
+    """Un motivo corto y sin nada de la URL, ni siquiera el host (docs/api/F5.md §6.2)."""
     if isinstance(exc, BlockedAddress):
-        return f"destino bloqueado: {exc.host}"[:MAX_ERROR]
+        return "destino bloqueado (dirección interna o reservada)"
     if isinstance(exc, ResponseTooLarge):
         return "respuesta demasiado grande"
     if isinstance(exc, httpx.TooManyRedirects):

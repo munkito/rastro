@@ -145,12 +145,16 @@ def _walk(root: yaml.Node, text: str) -> dict[str, NodeMark]:
 def parse_with_marks(text: str, *, max_depth: int = MAX_YAML_DEPTH) -> MarkedDoc:
     """Un documento YAML seguro con la posición de cada ruta. Lanza `SafeYamlError`."""
     check_shape(text, max_depth=max_depth)
+    marks = _marks(text)
+    return MarkedDoc(_load(text), marks)
+
+
+def _marks(text: str) -> dict[str, NodeMark]:
     try:
         node = yaml.compose(text, Loader=YAML_LOADER)
     except yaml.YAMLError as exc:
         raise _syntax(exc) from None
-    marks = _walk(node, text) if node is not None else {}
-    return MarkedDoc(_load(text), marks)
+    return _walk(node, text) if node is not None else {}
 
 
 def _load(text: str) -> Any:
@@ -158,11 +162,12 @@ def _load(text: str) -> Any:
         return yaml.load(text, Loader=YAML_LOADER)  # noqa: S506 - SafeLoader, ya sin alias
     except yaml.YAMLError as exc:
         raise _syntax(exc) from None
-    except (ValueError, TypeError, OverflowError) as exc:  # p. ej. una fecha imposible
+    except (ValueError, TypeError, OverflowError, KeyError, AttributeError, IndexError) as exc:
+        # un constructor de etiqueta explícita que falla (`!!timestamp x`, `!!bool maybe`, fecha
+        # imposible, `!!binary` corrupto): PyYAML no los envuelve en `YAMLError`
         raise SafeYamlError("yaml_syntax", f"YAML ilegible: {str(exc)[:200]}") from None
 
 
 def safe_load(text: str, *, max_depth: int = MAX_YAML_DEPTH) -> Any:
-    """Solo los datos, con las mismas reglas de alias y anidamiento (sin posiciones)."""
-    check_shape(text, max_depth=max_depth)
-    return _load(text)
+    """Solo los datos, con las mismas reglas que `parse_with_marks` (sin devolver posiciones)."""
+    return parse_with_marks(text, max_depth=max_depth).data

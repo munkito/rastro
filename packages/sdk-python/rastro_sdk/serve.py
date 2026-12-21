@@ -74,7 +74,7 @@ def _load_specs(package_dir: Path) -> tuple[str, str, dict[str, TransformSpec]]:
     by_id: dict[str, TransformSpec] = {}
     for spec in specs:
         rid = remote_id(spec)
-        if not ID_RE.match(rid):
+        if not ID_RE.fullmatch(rid):
             raise ServeError(f"{spec.id}: el id remoto {rid!r} no cumple ^[a-z0-9_]{{1,64}}$")
         if rid in by_id:
             raise ServeError(f"{spec.id}: el id remoto {rid!r} ya lo usa {by_id[rid].id}")

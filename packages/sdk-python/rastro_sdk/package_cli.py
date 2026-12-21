@@ -33,7 +33,7 @@ def collect(root: Path) -> tuple[dict[str, bytes], list[str]]:
         if path.is_dir() or SKIP_DIRS & set(rel.parts) or rel.parts[0].startswith("."):
             continue
         name = rel.as_posix()
-        if path.is_symlink() or not ALLOWED.match(name):
+        if path.is_symlink() or not ALLOWED.fullmatch(name):
             skipped.append(name)
             continue
         files[name] = path.read_bytes()

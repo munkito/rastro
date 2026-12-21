@@ -148,12 +148,12 @@ def _fail(name: str, msg: str) -> FormatSpecError:
 
 
 def _check_id(id: str) -> None:
-    if not ID_RE.match(id):
+    if not ID_RE.fullmatch(id):
         raise _fail("id", f"{id!r} no sigue paquete.formato en minúsculas")
 
 
 def _check_ext(ext: str) -> None:
-    if not EXT_RE.match(ext):
+    if not EXT_RE.fullmatch(ext):
         raise _fail("extension", f"{ext!r} debe ser como .csv o .tar.gz, en minúsculas")
 
 
@@ -179,7 +179,7 @@ def exporter(
 ) -> Callable[[WriteFunc], ExporterSpec]:
     _check_id(id)
     _check_ext(extension)
-    if not MEDIA_RE.match(media_type):
+    if not MEDIA_RE.fullmatch(media_type):
         raise _fail("media_type", f"{media_type!r} no es un tipo MIME")
     if not display_name:
         raise _fail("display_name", "es obligatorio")

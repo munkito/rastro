@@ -138,7 +138,7 @@ def _read_files(data: bytes) -> dict[str, bytes]:
                 )
             continue
         rel = name[len(prefix) :] if prefix and name.startswith(prefix) else name
-        if not ALLOWED.match(rel):
+        if not ALLOWED.fullmatch(rel):
             raise PackageError(
                 "package_file_forbidden",
                 f"Fichero no permitido en un paquete: {rel[:200]!r}. Solo se admiten "

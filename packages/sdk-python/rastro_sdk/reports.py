@@ -63,11 +63,11 @@ class ReportWriterSpec:
 def report_writer(
     *, id: str, display_name: str, extension: str, media_type: str
 ) -> Callable[[WriteReport], ReportWriterSpec]:
-    if not ID_RE.match(id):
+    if not ID_RE.fullmatch(id):
         raise ReportSpecError(f"id: {id!r} no sigue paquete.formato en minúsculas")
-    if not EXT_RE.match(extension):
+    if not EXT_RE.fullmatch(extension):
         raise ReportSpecError(f"extension: {extension!r} debe ser como .pdf, en minúsculas")
-    if not MEDIA_RE.match(media_type):
+    if not MEDIA_RE.fullmatch(media_type):
         raise ReportSpecError(f"media_type: {media_type!r} no es un tipo MIME")
     if not display_name:
         raise ReportSpecError("display_name: es obligatorio")

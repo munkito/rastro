@@ -1,4 +1,4 @@
-"""Machines (F5): evaluador de expresiones restringido (`parse`, `evaluate`)."""
+"""Machines (F5): contrato, carga, validación, cron y expresiones (`parse`, `evaluate`)."""
 
 from rastro_sdk.machines.expr_eval import MAX_COST, EntityView, evaluate, ip_scope
 from rastro_sdk.machines.expr_lex import ExprCostExceeded, ExprError

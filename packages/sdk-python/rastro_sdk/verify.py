@@ -2,9 +2,11 @@
 
 Comprueba el manifiesto, los tipos de entidad, los iconos, los transforms (que importan, que sus
 ids son del paquete y que sus tipos de entrada y salida existen), los formatos de importación y
-exportación, los informes y el tamaño de los ficheros.
+exportación, los informes, las machines (`machines/*.yaml`: forma y validador semántico, contra
+los transforms del paquete y de los de `--with`) y el tamaño de los ficheros.
 """
 
+import re
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -12,12 +14,18 @@ from rastro_sdk.catalog import Catalog
 from rastro_sdk.errors import CatalogError
 from rastro_sdk.formats_loader import load_formats
 from rastro_sdk.loader import Package, load_catalog, load_manifest
+from rastro_sdk.machines.load import load_machine
+from rastro_sdk.machines.model import MachineDef, MachineError, Problem, TransformInfo, blocking
+from rastro_sdk.machines.validate import validate_machine
 from rastro_sdk.reports_loader import load_reports
+from rastro_sdk.transform import TransformSpec
 from rastro_sdk.transforms_loader import load_transforms
 
 MAX_LINES = 550
 CODE_SUFFIXES = {".py", ".ts", ".tsx", ".js", ".jsx", ".sh"}
 SKIP_DIRS = {"__pycache__", "node_modules", ".venv", ".mypy_cache", ".pytest_cache"}
+# Igual que en los paquetes instalables (`package_archive.ALLOWED`).
+MACHINE_FILE = re.compile(r"^[a-z0-9][a-z0-9_-]*\.yaml$")
 
 
 @dataclass
@@ -27,7 +35,9 @@ class VerifyReport:
     transforms: int = 0
     formats: int = 0
     reports: int = 0
+    machines: int = 0
     problems: list[str] = field(default_factory=list)
+    specs: list[TransformSpec] = field(default_factory=list, repr=False)
 
     @property
     def ok(self) -> bool:
@@ -69,6 +79,7 @@ def verify_package(path: Path, with_packages: list[Path] | None = None) -> Verif
     report.problems.extend(_transform_problems(report, catalog))
     report.problems.extend(_format_problems(report))
     report.problems.extend(_report_problems(report))
+    report.problems.extend(_machine_problems(report, catalog, extras))
     report.problems.extend(_size_problems(path))
     return report
 
@@ -84,6 +95,7 @@ def _transform_problems(report: VerifyReport, catalog: Catalog | None) -> list[s
     except CatalogError as exc:
         return exc.problems
     report.transforms = len(specs)
+    report.specs = specs
     if catalog is None:
         return []
     return [
@@ -112,3 +124,68 @@ def _report_problems(report: VerifyReport) -> list[str]:
         return exc.problems
     report.reports = len(specs)
     return []
+
+
+def _machine_files(root: Path) -> tuple[list[Path], list[str]]:
+    folder = root / "machines"
+    if not folder.is_dir():
+        return [], []
+    files, problems = [], []
+    for path in sorted(folder.rglob("*")):
+        rel = path.relative_to(folder)
+        if any(part.startswith(".") for part in rel.parts) or SKIP_DIRS & set(rel.parts):
+            continue
+        if path.is_dir():
+            continue
+        if len(rel.parts) == 1 and MACHINE_FILE.match(path.name):
+            files.append(path)
+        else:
+            problems.append(
+                f"machines/{rel.as_posix()}: fichero no admitido (solo machines/*.yaml)"
+            )
+    return files, problems
+
+
+def _known_transforms(
+    report: VerifyReport, extras: list[Path]
+) -> tuple[dict[str, TransformInfo], list[str]]:
+    specs = list(report.specs)
+    problems: list[str] = []
+    for extra in extras:
+        try:
+            specs.extend(load_transforms(load_manifest(extra)))
+        except CatalogError as exc:
+            problems.extend(exc.problems)
+    return {s.id: TransformInfo.from_spec(s) for s in specs}, problems
+
+
+def _machine_problems(
+    report: VerifyReport, catalog: Catalog | None, extras: list[Path]
+) -> list[str]:
+    assert report.package is not None
+    pkg = report.package
+    files, out = _machine_files(pkg.path)
+    report.machines = len(files)
+    if not files:
+        return out
+    transforms, extra_problems = _known_transforms(report, extras)
+    out.extend(extra_problems)
+    seen: dict[str, str] = {}
+    for path in files:
+        where = f"{pkg.id}/machines/{path.name}"
+        problems: list[Problem]
+        try:
+            defn: MachineDef = load_machine(path.read_bytes(), source=pkg.id)
+        except MachineError as exc:
+            problems = exc.problems
+        else:
+            problems = []
+            if defn.id in seen:
+                line, col = defn.where("id")
+                msg = f"el id {defn.id} ya está en {seen[defn.id]}"
+                problems.append(Problem("id", line, col, "duplicate_id", msg))
+            seen.setdefault(defn.id, path.name)
+            if catalog is not None:
+                problems += blocking(validate_machine(defn, catalog, transforms))
+        out.extend(f"{where}:{p.line}:{p.col}: {p.code}: {p.message}" for p in problems)
+    return out

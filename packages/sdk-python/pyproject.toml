@@ -23,3 +23,4 @@ rastro-sdk = "rastro_sdk.cli:main"
 [tool.hatch.build.targets.wheel.force-include]
 "../schema/entity-type.schema.json" = "rastro_sdk/schema/entity-type.schema.json"
 "../schema/package.schema.json" = "rastro_sdk/schema/package.schema.json"
+"../schema/machine.schema.json" = "rastro_sdk/schema/machine.schema.json"

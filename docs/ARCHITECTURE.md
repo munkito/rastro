@@ -111,6 +111,17 @@ schedule: null                     # o un cron propuesto, p. ej. '0 7 * * 1' (mi
 - **Validación:** `load_machine` (YAML seguro: sin alias, ≤ 64 KiB) → JSON Schema → `validate_machine` contra el
   catálogo y el registro de transforms. La usan `rastro-sdk verify`, la instalación de paquetes y
   `POST /api/machines/validate`.
+  - El YAML seguro (`rastro_sdk/safe_yaml.py`) también rechaza claves repetidas (`duplicate_key`), claves de
+    fusión (`<<`) y claves que no sean texto. Cada problema es `{path, line, col, code, message}`; todos impiden
+    guardar salvo `disabled_transform` (`model.blocking`).
+  - Topes de forma del schema, además de los de F5-03: como mucho 8 triggers y 16 tipos de entrada;
+    `display_name` ≤ 128 caracteres, `description` ≤ 2.000 y el texto de `prompt_user` ≤ 500.
+  - El trigger cuyo `when` es exactamente `entity.type == '<tipo>'` comprueba que ese tipo existe y que su
+    transform se le aplica; con otro `when` solo se analiza la expresión.
+  - `read_package` ya carga las machines de un paquete instalable (forma, espacio de nombres e ids únicos) y
+    lanza `PackageMachineError` (`package_machine_invalid`, con los problemas por fichero). La validación
+    contra el catálogo y los transforms instalados queda para la instalación.
+  - `cron.next_fire` devuelve la hora en UTC.
 - **Versión del contrato:** la del paquete (`contract: 1`); una machine propia guarda la versión del contrato con la que
   se validó.
 

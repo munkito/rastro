@@ -1,4 +1,5 @@
-// GENERADO por packages/schema/gen_ts.py desde plugins/*/entities/*.yaml. No lo edites a mano:
+// GENERADO por packages/schema/gen_ts.py desde plugins/*/entities/*.yaml y el contrato de machine
+// (packages/schema/machine.schema.json). No lo edites a mano:
 //   uv run python packages/schema/gen_ts.py
 // La CI falla si no está al día (`--check`).
 
@@ -182,3 +183,141 @@ export const ENTITY_TYPE_IDS: readonly EntityTypeId[] = [
   'rastro.Username',
   'rastro.Website',
 ];
+
+export type TransformLimit = 12 | 50 | 256 | 1000 | 10000;
+
+export type MachineBookmarkColor =
+  | 'red'
+  | 'orange'
+  | 'yellow'
+  | 'green'
+  | 'blue'
+  | 'purple';
+
+export type MachineStepKind =
+  | 'run'
+  | 'parallel'
+  | 'filter'
+  | 'select'
+  | 'bookmark'
+  | 'delete_unselected'
+  | 'prompt_user'
+  | 'wait';
+
+export interface MachineRunStep {
+  run: string;
+  limit?: TransformLimit;
+  settings?: Record<string, string | number | boolean>;
+  name?: string;
+}
+
+export interface MachineParallelStep {
+  /** Como mucho `MACHINE_LIMITS.maxBranches` ramas, sin parallel anidado. */
+  parallel: MachineRunStep[];
+}
+
+export interface MachineFilterStep {
+  filter: { type?: string; where?: string };
+}
+
+export interface MachineSelectStep {
+  select: { type?: string; where?: string; bookmark?: MachineBookmarkColor };
+}
+
+export interface MachineBookmarkStep {
+  bookmark: MachineBookmarkColor;
+}
+
+export interface MachineDeleteUnselectedStep {
+  delete_unselected: true;
+}
+
+export interface MachinePromptStep {
+  /** Texto, o texto y plazo en segundos (60-86400; 3600 por defecto). */
+  prompt_user: string | { text: string; timeout?: number };
+}
+
+export interface MachineWaitStep {
+  /** Segundos (1-300). */
+  wait: number;
+}
+
+export type MachineStep =
+  | MachineRunStep
+  | MachineParallelStep
+  | MachineFilterStep
+  | MachineSelectStep
+  | MachineBookmarkStep
+  | MachineDeleteUnselectedStep
+  | MachinePromptStep
+  | MachineWaitStep;
+
+export interface MachineTrigger {
+  when: string;
+  run: string;
+  limit?: TransformLimit;
+}
+
+/** Una machine tal como se escribe en YAML (packages/schema/machine.schema.json). */
+export interface MachineDef {
+  /** `<paquete>.<nombre>`; en una machine propia lo asigna el servidor (`custom.<uuid>`). */
+  id?: string;
+  display_name: string;
+  display_name_en?: string;
+  description?: string;
+  /** Uno o varios tipos de entidad; sus hijos también valen. */
+  input: string | string[];
+  max_entities?: number;
+  steps: MachineStep[];
+  triggers?: MachineTrigger[];
+  /** Cron de 5 campos con el minuto fijo, p. ej. '0 7 * * 1'. */
+  schedule?: string | null;
+}
+
+/** Un problema de validación de una machine; línea y columna desde 1. */
+export interface MachineProblem {
+  path: string;
+  line: number;
+  col: number;
+  code: string;
+  message: string;
+}
+
+export const TRANSFORM_LIMITS: readonly TransformLimit[] = [
+  12,
+  50,
+  256,
+  1000,
+  10000,
+];
+
+export const MACHINE_BOOKMARK_COLORS: readonly MachineBookmarkColor[] = [
+  'red',
+  'orange',
+  'yellow',
+  'green',
+  'blue',
+  'purple',
+];
+
+export const MACHINE_STEP_KINDS: readonly MachineStepKind[] = [
+  'run',
+  'parallel',
+  'filter',
+  'select',
+  'bookmark',
+  'delete_unselected',
+  'prompt_user',
+  'wait',
+];
+
+export const MACHINE_LIMITS = {
+  maxBytes: 65536,
+  maxSteps: 50,
+  maxBranches: 8,
+  maxWaitSeconds: 300,
+  maxWaitTotal: 1800,
+  maxEntities: 10000,
+  defaultMaxEntities: 5000,
+  defaultPromptTimeout: 3600,
+} as const;

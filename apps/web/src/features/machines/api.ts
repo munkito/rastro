@@ -47,6 +47,8 @@ export interface MachineDetail extends MachineSummary {
   problems: MachineProblem[]
   confirm_steps: ConfirmStep[]
   disclaimers: MachineDisclaimer[]
+  /** Huella de la definición actual (`null` si no carga); se manda al lanzar. */
+  definition_sha256?: string | null
   /** La definición ya cargada (opcional: con ella el diálogo de lanzar nombra cada paso). */
   definition?: MachineDef | null
 }
@@ -150,6 +152,8 @@ export interface LaunchBody {
   entity_ids: string[]
   confirm: boolean
   disclaimers_accepted: boolean
+  /** Huella de la versión revisada (`definition_sha256` del detalle): si cambió, 409 `machine_changed`. */
+  definition_sha256?: string
 }
 export const launchMachine = (graphId: string, body: LaunchBody) =>
   api<MachineRun>(`/graphs/${enc(graphId)}/machine-runs`, { method: 'POST', body })

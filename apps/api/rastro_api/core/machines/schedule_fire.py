@@ -10,6 +10,9 @@ entregas de webhook (`notify.enqueue`).
   reintenta en cada barrido durante 1 h (`retry_until`) y después se salta con aviso.
 - Cualquier otro rechazo la detiene (`enabled: false`, `stopped_reason`) con aviso.
 - Caché (F5-19): solo entradas posteriores al final de la ejecución anterior de la programación.
+- Si la definición cambió desde que el autor la confirmó (`fingerprint`), pierde `confirmed`,
+  se audita `schedule.machine_changed` y se le avisa una vez (`schedule_machine_changed`); la
+  ejecución pide entonces la confirmación implícita de F5-11 antes de cada paso sensible.
 """
 
 import uuid
@@ -21,7 +24,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from rastro_api.core.audit.log import record
 from rastro_api.core.catalog.service import CatalogService
-from rastro_api.core.machines import diff, notify
+from rastro_api.core.machines import diff, fingerprint, notify
 from rastro_api.core.machines.launch import LaunchRejected, launch
 from rastro_api.core.machines.perms import can_write
 from rastro_api.core.machines.registry import MachineRegistry
@@ -109,6 +112,29 @@ async def _skip(
     )
 
 
+async def _check_definition(
+    db: AsyncSession, sched: MachineSchedule, eng: Engines, case_id: uuid.UUID, user: User,
+    now: datetime,
+) -> tuple[str | None, list[notify.Delivery]]:  # fmt: skip
+    """Huella actual y, si cambió desde la confirmada, deja de estar confirmada y avisa. Una fila
+    anterior a la huella (`NULL`) adopta la actual sin aviso."""
+    fp = fingerprint.of(await eng.machines.get(db, sched.machine_ref))
+    if fp is None or sched.definition_sha256 == fp:
+        return fp, []
+    out: list[notify.Delivery] = []
+    if sched.definition_sha256 is not None:
+        was = sched.confirmed
+        sched.confirmed = False
+        _audit(db, sched, case_id, user, "schedule.machine_changed", was_confirmed=was,
+               definition_sha256=fp)  # fmt: skip
+        out = await notify.send(
+            db, sched, "schedule_machine_changed", case_id=case_id, at=now,
+            reason="machine_changed",
+        )  # fmt: skip
+    sched.definition_sha256, sched.updated_at = fp, now
+    return fp, out
+
+
 async def _cache_not_before(db: AsyncSession, sched: MachineSchedule) -> datetime | None:
     row = (
         await db.execute(
@@ -144,28 +170,33 @@ async def fire(db: AsyncSession, sched: MachineSchedule, eng: Engines, now: date
         return await stopped("legal_basis")
     if user is None or not await can_write(db, user, case):
         return await stopped("access_lost")
+    fp, changed = await _check_definition(db, sched, eng, case.id, user, now)
     try:
         run = await launch(
             db, machines=eng.machines, transforms=eng.transforms, catalog=eng.catalog,
             user=user, graph=graph, case=case, machine_ref=sched.machine_ref,
             entity_ids=[str(i) for i in sched.input_entity_ids], confirm=sched.confirmed,
             origin="schedule", schedule_id=sched.id,
-            cache_not_before=await _cache_not_before(db, sched),
+            cache_not_before=await _cache_not_before(db, sched), definition_sha256=fp,
         )  # fmt: skip
     except LaunchRejected as exc:
+        if exc.code == "machine_changed":  # cambió entre la comprobación y el lanzamiento
+            return Fired("retry", deliveries=changed)
         if exc.code != "machine_run_active":
-            return await stopped(STOP_FOR.get(exc.code, "machine_unavailable"))
+            out = await stopped(STOP_FOR.get(exc.code, "machine_unavailable"))
+            out.deliveries = changed + out.deliveries
+            return out
         if sched.retry_until is None:
             sched.retry_until = now + RETRY_WINDOW
             sched.updated_at = now
-            return Fired("retry")
+            return Fired("retry", deliveries=changed)
         if now < sched.retry_until:
-            return Fired("retry")
-        return Fired("skipped", deliveries=await _skip(db, sched, case.id, user, now))
+            return Fired("retry", deliveries=changed)
+        return Fired("skipped", deliveries=changed + await _skip(db, sched, case.id, user, now))
     sched.last_run_id, sched.retry_until = run.id, None
     sched.next_run_at = next_fire(spec, now, sched.tz)
     sched.updated_at = now
-    return Fired("launched", run=run)
+    return Fired("launched", run=run, deliveries=changed)
 
 
 async def close_run(

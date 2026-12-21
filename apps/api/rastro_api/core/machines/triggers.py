@@ -21,7 +21,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from rastro_api.core.audit.log import record
 from rastro_api.core.catalog.service import CatalogService
-from rastro_api.core.machines import scope, trigger_scan
+from rastro_api.core.machines import fingerprint, scope, trigger_scan
 from rastro_api.core.machines.launch import MAX_REF, LaunchRejected
 from rastro_api.core.machines.perms import author_problem
 from rastro_api.core.machines.registry import MachineEntry, MachineRegistry
@@ -160,6 +160,7 @@ async def set_trigger(
     if not row.enabled:  # nuevo o reactivado: empieza en lo más reciente
         row.cursor_seq = await trigger_scan.head_seq(db, graph.id)
     row.enabled, row.enabled_by, row.confirmed = True, user.id, confirmed
+    row.definition_sha256 = fingerprint.of(entry)
     row.disabled_reason, row.updated_at = None, now
     record(
         db, actor=user.username, action="trigger.enabled", case_id=case.id, target=machine_ref,

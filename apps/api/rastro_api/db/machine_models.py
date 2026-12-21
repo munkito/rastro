@@ -206,6 +206,8 @@ class GraphTrigger(Base):
         ForeignKey("users.id", ondelete="SET NULL")
     )
     confirmed: Mapped[bool] = _false()
+    # huella de la definición al activar o confirmar (`fingerprint.of`); NULL en filas anteriores
+    definition_sha256: Mapped[str | None] = mapped_column(String(64))
     cursor_seq: Mapped[int] = mapped_column(
         BigInteger, default=0, server_default=text("0"), nullable=False
     )
@@ -235,6 +237,8 @@ class MachineSchedule(Base):
     )
     enabled: Mapped[bool] = _true()
     confirmed: Mapped[bool] = _false()
+    # huella de la definición al crear o confirmar (`fingerprint.of`); NULL en filas anteriores
+    definition_sha256: Mapped[str | None] = mapped_column(String(64))
     webhook_id: Mapped[uuid.UUID | None] = mapped_column(
         UUID(as_uuid=True), ForeignKey("notification_webhooks.id", ondelete="SET NULL")
     )

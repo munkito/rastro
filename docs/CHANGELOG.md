@@ -2,6 +2,19 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 
+## [Seguridad] — 21/12/2026: la confirmación de una machine vale para la versión confirmada
+
+- F2 (con F16, medio): al editar una machine compartida, las programaciones y los triggers de otras personas seguían
+  con `confirmed` y corrían la versión nueva como su dueño sin volver a confirmarla. Ahora guardan la huella de la
+  definición (`definition_sha256`, SHA-256 de la definición congelada; migración `0014`) al crearse o confirmarse; si
+  al disparar ya no coincide, pierden `confirmed` (vuelve la pregunta implícita de F5-11), se audita
+  `schedule.machine_changed` / `trigger.machine_changed` y su dueño recibe un aviso una vez
+  (`schedule_machine_changed`, también por webhook, o `trigger_machine_changed`). Un `PATCH` de la programación tras
+  el cambio pide `confirm: true` otra vez. Las filas anteriores adoptan la huella actual en el primer barrido.
+- F13 (bajo): `confirm` y `disclaimers_accepted` de un lanzamiento manual valían para la versión que hubiera al
+  lanzar. El detalle de la machine trae `definition_sha256`, la web la manda al lanzar y una huella que ya no es la
+  actual da `409 machine_changed` (el diálogo lo explica, quita la confirmación y recarga la versión nueva).
+
 ## [Proceso] — 21/12/2026: sin CI de GitHub
 
 - los workflows de GitHub Actions `ci.yml` y `full.yml` quedan

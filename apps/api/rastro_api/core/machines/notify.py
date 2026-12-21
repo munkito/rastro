@@ -24,7 +24,8 @@ from rastro_api.settings import get_settings
 
 DELIVER_FUNCTION = "deliver_webhook"
 EVENTS = {"schedule_diff": "schedule.diff", "schedule_skipped": "schedule.skipped",
-          "schedule_stopped": "schedule.stopped"}  # fmt: skip
+          "schedule_stopped": "schedule.stopped",
+          "schedule_machine_changed": "schedule.machine_changed"}  # fmt: skip
 
 
 @dataclass(frozen=True)

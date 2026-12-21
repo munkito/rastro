@@ -37,6 +37,8 @@ class LaunchIn(BaseModel):
     entity_ids: list[str] = Field(max_length=10_000)
     confirm: bool = False
     disclaimers_accepted: bool = False
+    # la huella que el cliente revisó (`definition_sha256` del detalle); si cambió, 409
+    definition_sha256: str | None = Field(default=None, pattern=r"^[0-9a-f]{64}$")
 
 
 class AnswerIn(BaseModel):
@@ -68,6 +70,7 @@ async def start(graph_id: str, body: LaunchIn, request: Request, user: CurrentUs
             entity_ids=body.entity_ids,
             confirm=body.confirm,
             disclaimers_accepted=body.disclaimers_accepted,
+            definition_sha256=body.definition_sha256,
         )
     except LaunchRejected as exc:
         return JSONResponse(exc.body(), status_code=exc.status)

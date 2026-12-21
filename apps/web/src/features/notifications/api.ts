@@ -10,6 +10,8 @@ export type NotificationKind =
   | 'trigger_disabled'
   | 'trigger_skipped'
   | 'machine_failed'
+  | 'schedule_machine_changed'
+  | 'trigger_machine_changed'
 
 /** Solo ids, recuentos y enlaces: nunca valores de entidades. `case_id` (si llega) permite enlazar al grafo. */
 export interface NotificationPayload {

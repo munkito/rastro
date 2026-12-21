@@ -6,10 +6,9 @@ analizador estima el tamaño desplegado de cada patrón y limita la suma por exp
 """
 
 import random
-import sys
-import time
 
 import pytest
+from machines_timing import best_of, limit
 
 from rastro_sdk.machines.expr_eval import EntityView, evaluate
 from rastro_sdk.machines.expr_lex import MAX_PATTERN_COST, ExprError, pattern_cost
@@ -100,13 +99,13 @@ ACCEPTED_WORST_CASES = [
 
 
 @pytest.mark.parametrize("pattern", ACCEPTED_WORST_CASES)
-def test_accepted_patterns_parse_fast_and_search_8192_chars_under_100ms(pattern: str) -> None:
+def test_accepted_patterns_parse_and_search_8192_chars_fast(pattern: str) -> None:
+    """Relativo a una referencia de la misma ejecución y con la mejor de varias medidas (ver
+    `machines_timing`): un umbral absoluto fallaba con la máquina cargada."""
     rng = random.Random(5)  # noqa: S311 - datos de prueba
     texts = ["a" * 8_191 + "!", "".join(rng.choice("ab") for _ in range(8_192))]
-    start = time.perf_counter()
+    cap = limit()
     expr = parse(f"value matches '{pattern}'")
-    assert time.perf_counter() - start < 0.01 * (5 if sys.gettrace() is not None else 1)
+    assert best_of(lambda: parse(f"value matches '{pattern}'")) < cap
     for text in texts:
-        start = time.perf_counter()
-        evaluate(expr, EntityView("t", text))
-        assert time.perf_counter() - start < 0.1
+        assert best_of(lambda text=text: evaluate(expr, EntityView("t", text))) < cap

@@ -132,16 +132,9 @@ async def create(
     )
     if busy is not None:
         raise ImportRejected(409, "import_running", str(busy))
-    if spec.needs_mapping:
-        # el bloqueo del usuario ordena las subidas a la vez: nadie cuela una cuarta pendiente
-        await db.scalar(select(User.id).where(User.id == user.id).with_for_update())
-        pending = await db.scalar(
-            select(func.count())
-            .select_from(ImportJob)
-            .where(ImportJob.user_id == user.id, ImportJob.status == "awaiting_mapping")
-        )
-        if int(pending or 0) >= limits.MAX_PENDING_PER_USER:
-            raise limits.busy("Tienes demasiadas importaciones sin terminar: cancela alguna")
+    # el bloqueo del usuario ordena las subidas a la vez: nadie cuela una pendiente de más
+    await db.scalar(select(User.id).where(User.id == user.id).with_for_update())
+    await _check_user_caps(db, user, spec.needs_mapping, len(data))
     pv = await preview(spec, data, filename, options, str(user.id)) if spec.needs_mapping else None
     job = ImportJob(
         id=uuid.uuid4(),
@@ -160,6 +153,30 @@ async def create(
     )
     db.add(job)
     return job, pv
+
+
+async def _check_user_caps(db: AsyncSession, user: User, needs_mapping: bool, nbytes: int) -> None:
+    """Topes por usuario sobre lo que guarda Postgres hasta que la importación acaba (F10)."""
+    mine = ImportJob.user_id == user.id
+    counts = dict(
+        (
+            await db.execute(
+                select(ImportJob.status, func.count())
+                .where(mine, ImportJob.status.in_(ACTIVE))
+                .group_by(ImportJob.status)
+            )
+        ).all()
+    )
+    if needs_mapping and counts.get("awaiting_mapping", 0) >= limits.MAX_PENDING_PER_USER:
+        raise limits.busy("Tienes demasiadas importaciones sin terminar: cancela alguna")
+    queued = counts.get("queued", 0) + counts.get("running", 0)
+    if not needs_mapping and queued >= limits.MAX_QUEUED_PER_USER:
+        raise limits.busy("Tienes demasiadas importaciones en cola: espera a que acaben")
+    stored = await db.scalar(
+        select(func.coalesce(func.sum(ImportJob.size), 0)).where(mine, ImportJob.status.in_(ACTIVE))
+    )
+    if int(stored or 0) + nbytes > limits.MAX_STORED_BYTES_PER_USER:
+        raise limits.busy("Tus importaciones sin acabar ocupan demasiado: espera o cancela alguna")
 
 
 def check_mapping(mapping: Any) -> dict[str, Any]:

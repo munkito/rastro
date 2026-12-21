@@ -22,23 +22,29 @@ from rastro_api.core.graph.ops import InvalidOps, QuotaExceeded, VersionConflict
 from rastro_api.core.imports import jobs
 from rastro_api.core.imports.apply import apply_import, free_space
 from rastro_api.core.imports.build import TooMany, build
+from rastro_api.core.machines.perms import can_write
 from rastro_api.core.packages.runtime import refresh_ctx
 from rastro_api.core.transforms.runs import legal_basis_ok
 from rastro_api.db.base import get_engine
 from rastro_api.db.graph_models import Entity, Link
 from rastro_api.db.import_models import ImportJob
-from rastro_api.db.models import Case, Graph
+from rastro_api.db.models import Case, Graph, User
 from rastro_api.logging_setup import log
 from rastro_sdk.formats import ImporterSpec, ImportSource, ParsedGraph
 from rastro_sdk.safe_io import FormatError
 
 PARSE_TIMEOUT = 300.0
 MAX_PARALLEL = 2
+# Huecos que un mismo usuario puede tener a la vez: con 2 en total, uno no acapara los dos
+# mientras otros esperan (auditoría S5e, F15). Decidido por Claude; revisable.
+MAX_PER_USER = 1
 MAX_IMPORT_ENTITIES = 100_000
 MAX_IMPORT_LINKS = 200_000
 INTERRUPTED = "El trabajo se interrumpió (tiempo máximo o reinicio del worker)"
 SLOT_KEY = "imports:slots"
 SLOT_TTL = int(PARSE_TIMEOUT) * 4
+USER_SLOT_KEY = "imports:slots:user:"
+_SLOT_USERS: dict[str, str] = {}  # importación -> usuario, para soltar también su cuota
 
 
 # Parseos cuyo hilo sigue vivo, por id de importación. `wait_for` no para el hilo: el hueco de
@@ -54,6 +60,10 @@ class Cancelled(Exception):
 
 
 class NoLegalBasis(Exception):
+    pass
+
+
+class LostAccess(Exception):
     pass
 
 
@@ -91,25 +101,50 @@ async def _finish(
 _ACQUIRE = """
 local now = tonumber(ARGV[1])
 redis.call('ZREMRANGEBYSCORE', KEYS[1], '-inf', now)
+redis.call('ZREMRANGEBYSCORE', KEYS[2], '-inf', now)
 if redis.call('ZSCORE', KEYS[1], ARGV[2]) then return 1 end
 if redis.call('ZCARD', KEYS[1]) >= tonumber(ARGV[4]) then return 0 end
+if tonumber(ARGV[5]) > 0 and redis.call('ZCARD', KEYS[2]) >= tonumber(ARGV[5]) then
+  return 0
+end
 redis.call('ZADD', KEYS[1], now + tonumber(ARGV[3]), ARGV[2])
+redis.call('ZADD', KEYS[2], now + tonumber(ARGV[3]), ARGV[2])
 return 1
 """
 
 
-async def _slot(redis: Any, import_id: str) -> bool:
-    """Un hueco por importación: miembro de un conjunto ordenado con su caducidad. Si el worker
-    muere con el hueco cogido, caduca solo; pedir hueco y no obtenerlo no toca nada (antes cada
-    reintento renovaba la caducidad de un contador y la fuga duraba para siempre)."""
-    ok = await redis.eval(_ACQUIRE, 1, SLOT_KEY, time.time(), import_id, SLOT_TTL, MAX_PARALLEL)
+async def _slot(redis: Any, import_id: str, user: str = "") -> bool:
+    """Un hueco por importación: miembro de un conjunto ordenado con su caducidad, y otro por
+    usuario con la misma caducidad para su cuota. Si el worker muere con el hueco cogido, caduca
+    solo; pedir hueco y no obtenerlo no toca nada (antes cada reintento renovaba la caducidad de
+    un contador y la fuga duraba para siempre)."""
+    ok = await redis.eval(
+        _ACQUIRE,
+        2,
+        SLOT_KEY,
+        USER_SLOT_KEY + user,
+        time.time(),
+        import_id,
+        SLOT_TTL,
+        MAX_PARALLEL,
+        MAX_PER_USER if user else 0,  # sin usuario, sin cuota
+    )
+    if ok:
+        _SLOT_USERS[import_id] = user
     return bool(ok)
 
 
-async def _can_start(redis: Any, import_id: str) -> bool:
+async def _can_start(redis: Any, import_id: str, user: str = "") -> bool:
     if len(_LIVE_PARSES) >= MAX_PARALLEL:
         return False
-    return await _slot(redis, import_id)
+    return await _slot(redis, import_id, user)
+
+
+async def _zrem(redis: Any, import_id: str) -> None:
+    user = _SLOT_USERS.pop(import_id, None)
+    await redis.zrem(SLOT_KEY, import_id)
+    if user is not None:
+        await redis.zrem(USER_SLOT_KEY + user, import_id)
 
 
 async def _release_slot(redis: Any, import_id: str) -> None:
@@ -117,7 +152,7 @@ async def _release_slot(redis: Any, import_id: str) -> None:
     if import_id in _LIVE_PARSES:
         _ORPHANS.add(import_id)
         return
-    await redis.zrem(SLOT_KEY, import_id)
+    await _zrem(redis, import_id)
 
 
 def _parse_ended(redis: Any, import_id: str, work: "asyncio.Future[Any]") -> None:
@@ -126,15 +161,16 @@ def _parse_ended(redis: Any, import_id: str, work: "asyncio.Future[Any]") -> Non
         work.exception()  # se da por leída: el resultado ya se descartó
     if import_id in _ORPHANS:
         _ORPHANS.discard(import_id)
-        task = asyncio.ensure_future(redis.zrem(SLOT_KEY, import_id))
+        task = asyncio.ensure_future(_zrem(redis, import_id))
         _BG.add(task)
         task.add_done_callback(_BG.discard)
 
 
-async def _still_queued(job_id: uuid.UUID) -> bool:
+async def _queued_owner(job_id: uuid.UUID) -> str | None:
+    """El usuario de la importación si sigue en cola; `None` si se canceló o ya no existe."""
     async with AsyncSession(get_engine()) as db:
         job = await db.get(ImportJob, job_id)
-        return job is not None and job.status == "queued"
+        return str(job.user_id) if job is not None and job.status == "queued" else None
 
 
 async def _abort_running(job_id: uuid.UUID) -> None:
@@ -148,9 +184,10 @@ async def _abort_running(job_id: uuid.UUID) -> None:
 async def run_import(ctx: dict[str, Any], import_id: str) -> str:
     redis = ctx["redis"]
     job_id = uuid.UUID(import_id)
-    if not await _can_start(redis, import_id):
-        if not await _still_queued(job_id):  # cancelada o ya hecha: no se reencola
-            return "skipped"
+    owner = await _queued_owner(job_id)
+    if owner is None:  # cancelada o ya hecha: no se reencola ni coge hueco
+        return "skipped"
+    if not await _can_start(redis, import_id, owner):
         # sin sitio: se vuelve a encolar dentro de unos segundos (arq conserva el mismo id)
         await ctx["redis"].enqueue_job(
             "run_import", import_id, _defer_by=5, _job_id=f"imp:{import_id}:{uuid.uuid4().hex[:8]}"
@@ -221,6 +258,10 @@ async def _run(ctx: dict[str, Any], job_id: uuid.UUID) -> str:
     except NoLegalBasis:
         await _finish(job_id, "error", error="El caso ya no tiene base jurídica válida")
         return "error"
+    except LostAccess:
+        msg = "El autor ya no tiene permiso de escritura en el caso: importación no aplicada"
+        await _finish(job_id, "error", error=msg)
+        return "error"
     except TooMany as exc:
         await _finish(job_id, "error", error=f"Demasiado para un grafo: {exc}")
         return "error"
@@ -249,6 +290,13 @@ async def _run(ctx: dict[str, Any], job_id: uuid.UUID) -> str:
     return "done"
 
 
+async def _check_author(db: AsyncSession, job: ImportJob, case: Case) -> None:
+    """Quien subió el fichero sigue pudiendo escribir en el caso (S5e F12): se mira al aplicar,
+    no solo al subir, con los mismos criterios que las machines (`can_write`)."""
+    if not await can_write(db, await db.get(User, job.user_id), case):
+        raise LostAccess
+
+
 async def _apply(
     ctx: dict[str, Any], job: ImportJob, parsed: ParsedGraph, progress: Any
 ) -> dict[str, Any]:
@@ -259,6 +307,7 @@ async def _apply(
             raise Cancelled
         if not legal_basis_ok(case):  # el caso pudo cerrarse entre empezar y ejecutar
             raise NoLegalBasis
+        await _check_author(db, job, case)
         n_ent = await db.scalar(
             select(func.count()).select_from(Entity).where(Entity.graph_id == graph.id)
         )
@@ -289,6 +338,7 @@ async def _apply(
             max_entities=min(MAX_IMPORT_ENTITIES, MAX_ENTITIES_PER_GRAPH - int(n_ent or 0)),
             max_links=min(MAX_IMPORT_LINKS, MAX_LINKS_PER_GRAPH - int(n_lnk or 0)),
         )
+        await _check_author(db, job, case)  # otra vez: el análisis y `build` pueden tardar
         out = await apply_import(
             db,
             job_id=job.id,

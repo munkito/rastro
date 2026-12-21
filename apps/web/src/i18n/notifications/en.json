@@ -24,6 +24,8 @@
     "trigger_disabled": "The trigger of \"{{name}}\" was disabled: {{reason}}.",
     "machine_failed": "\"{{name}}\" finished with an error: {{reason}}",
     "unknown": "You have a new notification.",
+    "schedule_machine_changed": "\"{{name}}\" has changed since you confirmed its schedule: it will ask you before every step that spends quota or handles personal data. Review the machine and confirm the schedule again.",
+    "trigger_machine_changed": "\"{{name}}\" has changed since you enabled its trigger: anything that needs confirmation will not run until you enable and confirm it again.",
     "trigger_skipped": "\"{{name}}\": {{skipped}} graph changes were skipped {{reason}}. If you need them, launch the machine by hand on those entities."
   },
   "reason": {

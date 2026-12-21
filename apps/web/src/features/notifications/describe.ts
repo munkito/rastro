@@ -1,7 +1,7 @@
 import type { TFunction } from 'i18next'
 import type { AppNotification } from './api'
 
-const KINDS = new Set(['schedule_diff', 'schedule_skipped', 'schedule_stopped', 'prompt_pending', 'trigger_throttled', 'trigger_disabled', 'trigger_skipped', 'machine_failed'])
+const KINDS = new Set(['schedule_diff', 'schedule_skipped', 'schedule_stopped', 'prompt_pending', 'trigger_throttled', 'trigger_disabled', 'trigger_skipped', 'machine_failed', 'schedule_machine_changed', 'trigger_machine_changed'])
 const REASONS = new Set(['legal_basis', 'access_lost', 'input_missing', 'machine_missing', 'machine_unavailable', 'disclaimer_required', 'cron_invalid'])
 const SKIPPED_REASONS = new Set(['resumed', 'lagging'])
 

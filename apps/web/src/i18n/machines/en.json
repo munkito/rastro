@@ -126,7 +126,8 @@
       "not_applicable": "The chosen entities are not of the machine's input type.",
       "invalid_entity_count": "Choose between 1 and 1,000 entities.",
       "entity_not_found": "Some entity is no longer in the graph. Reload and choose again.",
-      "not_found": "The machine no longer exists."
+      "not_found": "The machine no longer exists.",
+      "machine_changed": "The machine changed while you were reviewing it. The new version is now shown: review it and launch again."
     }
   },
   "status": {

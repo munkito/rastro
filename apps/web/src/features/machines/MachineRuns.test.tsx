@@ -89,6 +89,28 @@ describe('lanzar machine', () => {
     expect(screen.queryByRole('dialog')).toBeNull()
   })
 
+  it('manda la huella revisada y, si la machine cambió, lo dice y recarga el detalle', async () => {
+    let gets = 0
+    const srv = fakeServer({
+      'GET /api/machines/core.domain_footprint': () => {
+        gets += 1
+        return { body: detail({ ...withConfirm, definition_sha256: gets === 1 ? 'a'.repeat(64) : 'b'.repeat(64) }) }
+      },
+      'POST /api/graphs/g1/machine-runs': { status: 409, body: { detail: 'machine_changed', definition_sha256: 'b'.repeat(64) } },
+    })
+    renderApp(<LaunchMachineDialog />)
+    act(() => st().openLaunch('core.domain_footprint', ['e1']))
+    const u = userEvent.setup()
+    const dialog = await screen.findByRole('dialog', { name: 'Lanzar machine' })
+    await u.click(await within(dialog).findByRole('checkbox', { name: /Confirmo ahora/ }))
+    await u.click(within(dialog).getByRole('button', { name: 'Lanzar machine' }))
+    expect(await within(dialog).findByText(/La machine ha cambiado mientras la revisabas/)).toBeInTheDocument()
+    expect(srv.sent('POST /api/graphs/g1/machine-runs')[0]?.body).toMatchObject({ confirm: true, definition_sha256: 'a'.repeat(64) })
+    // la confirmación no se arrastra a la versión nueva
+    await waitFor(() => expect(gets).toBe(2))
+    expect(within(dialog).getByRole('checkbox', { name: /Confirmo ahora/ })).not.toBeChecked()
+  })
+
   it('axe no encuentra fallos en el diálogo', async () => {
     fakeServer({ 'GET /api/machines/core.domain_footprint': { body: detail({ ...withConfirm, disclaimers: [{ transform: 'x.y', text: 'Aviso', accepted: false }] }) } })
     renderApp(<LaunchMachineDialog />)

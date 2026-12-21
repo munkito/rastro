@@ -264,7 +264,9 @@ Concreción de E3 (decidido por Claude; revisable):
 
 **Lanzar** (`POST /api/graphs/{id}/machine-runs`):
 1. Comprueba escritura en el caso, base jurídica, que la machine esté disponible, que las entradas sean del grafo y
-   de su tipo, los disclaimers y que no haya otra ejecución activa del usuario en el grafo.
+   de su tipo, los disclaimers y que no haya otra ejecución activa del usuario en el grafo. Si el cliente manda la
+   huella que revisó (`definition_sha256` del detalle) y ya no es la actual, `409 machine_changed`: la confirmación
+   y los disclaimers aceptados eran para otra versión (hallazgo F13 del 21/12/2026).
 2. Congela la definición (JSON y SHA-256) en `machine_runs`, apunta las entradas en `machine_run_entities` (con el
    conjunto de trabajo inicial) y audita `machine.run`.
 3. Encola `advance_machine`.
@@ -375,8 +377,12 @@ inyectable (`ctx["clock"]`); todo en UTC.
    - se detiene con aviso (`enabled = false`, `stopped_reason`) si la base jurídica venció (con la fecha del reloj),
      el autor perdió la escritura, o `launch` rechaza por machine ausente (`machine_missing`), no disponible,
      entradas (`input_missing`) o un disclaimer nuevo (`disclaimer_required`);
-   - lanza como en «Lanzar», con origen `schedule`, la confirmación guardada y `cache_not_before` = final de la
-     ejecución anterior de la programación;
+   - si la huella de la definición (`core/machines/fingerprint.py`, SHA-256 de la definición congelada) ya no es
+     la guardada al confirmar, quita `confirmed`, audita `schedule.machine_changed` y avisa una vez
+     (`schedule_machine_changed`); una fila sin huella la adopta (hallazgos F2 y F16 del 21/12/2026);
+   - lanza como en «Lanzar», con origen `schedule`, la confirmación guardada, la huella comprobada (si cambia entre
+     medias, reintenta en el barrido siguiente) y `cache_not_before` = final de la ejecución anterior de la
+     programación;
    - si el autor ya tiene otra activa en el grafo (programada o manual), pone `retry_until = ahora + 1 h` y
      reintenta en cada barrido; pasado el plazo la salta (`schedule_skipped`, auditado `schedule.skipped`);
    - calcula el siguiente `next_run_at` con el cron y la zona después de ahora: las ejecuciones perdidas (worker
@@ -428,8 +434,8 @@ Las cuotas (F2-07) son contadores en Redis por ámbito y por día o mes de calen
 | `machine_runs` | id, graph_id, case_id, machine_ref, definition (JSONB congelado), definition_sha256, origin (`manual`/`schedule`/`trigger`), schedule_id, status, step_index, step_seq, ws_gen, pause_requested, confirmed, prompt (JSONB: prompt_id, texto, plazo), resume_at, deadline_at, cache_not_before (programadas: caché solo posterior), jobs, error (JSONB `{code, message}`), diff (JSONB), created_by, created_at, updated_at, finished_at | F5 · E3. Índice único parcial (graph_id, created_by) con estado activo: una ejecución activa por grafo y usuario; índice parcial por `status` de las activas para el barrido. En cascada con el grafo |
 | `machine_run_steps` | run_id, seq, path (p. ej. `3` o `2.1`), index, kind, status, transform_run_ids[], inputs, outputs, op_seq_from, op_seq_to, note, started_at, finished_at | F5 · E3. PK (run_id, seq, path). Avance paso a paso; `op_seq_*` permite deshacer `delete_unselected` |
 | `machine_run_entities` | run_id, entity_id, step_seq, created (bool), ws_gen | F5 · E3. Alcance S (todas), creadas C (`created`) y conjunto de trabajo W (`ws_gen` = el de la ejecución). PK (run_id, entity_id). Como mucho `max_entities` + un paso |
-| `graph_triggers` | graph_id, machine_ref, enabled, enabled_by, confirmed, cursor_seq, disabled_reason (`access_lost`, `machine_missing`), updated_at | F5 · E3. Activación de los triggers de una machine en un grafo. PK (graph_id, machine_ref) |
-| `machine_schedules` | id, graph_id, machine_ref, cron, tz, input_entity_ids[], enabled, confirmed, webhook_id, next_run_at, last_run_id (sin FK, para no hacer un ciclo con `machine_runs.schedule_id`), retry_until, stopped_reason, created_by, created_at, updated_at | F5 · E3. Índice parcial por `next_run_at` con `enabled` |
+| `graph_triggers` | graph_id, machine_ref, enabled, enabled_by, confirmed, definition_sha256 (huella al activar; F5 · 0014), cursor_seq, disabled_reason (`access_lost`, `machine_missing`), updated_at | F5 · E3. Activación de los triggers de una machine en un grafo. PK (graph_id, machine_ref) |
+| `machine_schedules` | id, graph_id, machine_ref, cron, tz, input_entity_ids[], enabled, confirmed, definition_sha256 (huella al confirmar; F5 · 0014), webhook_id, next_run_at, last_run_id (sin FK, para no hacer un ciclo con `machine_runs.schedule_id`), retry_until, stopped_reason, created_by, created_at, updated_at | F5 · E3. Índice parcial por `next_run_at` con `enabled` |
 | `machine_settings` | id (= 1), triggers_enabled, triggers_per_graph_hour (null: la variable), schedules_enabled, updated_by (nombre de usuario, sin FK), updated_at | F5 · E3. Interruptores del `admin`; la migración crea la fila y, si falta, todo está encendido. Las variables de entorno mandan sobre ellos |
 | `notifications` | id, user_id, kind, payload (JSONB: ids, recuentos y enlaces), created_at, read_at | F5 · E3. Avisos en la aplicación. En cascada con el usuario; la purga por antigüedad llega en F8 |
 | `notification_webhooks` | id, name, url, secret_enc, enabled, last_status, last_error, last_at, created_by, created_at | F5 · E3. Secreto AES-256-GCM (id como dato asociado), recifrado al rotar la clave maestra; nunca sale en respuestas |

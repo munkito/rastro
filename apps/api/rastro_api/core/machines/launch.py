@@ -94,8 +94,12 @@ async def launch(
     origin: str = "manual",
     schedule_id: uuid.UUID | None = None,
     cache_not_before: datetime | None = None,
+    definition_sha256: str | None = None,
 ) -> MachineRun:
-    """Crea la ejecución (en `queued`) o lanza `LaunchRejected` con el código del contrato."""
+    """Crea la ejecución (en `queued`) o lanza `LaunchRejected` con el código del contrato.
+
+    `definition_sha256`: la huella de la versión que se revisó (`fingerprint.of`). Si se da y ya
+    no es la actual, `409 machine_changed`: `confirm` y `disclaimers_accepted` valían para otra."""
     assert origin in MACHINE_RUN_ORIGINS
     if (problem := await author_problem(db, user, case)) is not None:
         raise LaunchRejected(403, problem)
@@ -105,6 +109,9 @@ async def launch(
     defn = entry.defn
     if defn is None:
         raise LaunchRejected(409, "machine_unavailable", unavailable=[])
+    definition, sha = freeze(defn, machine_ref)
+    if definition_sha256 is not None and definition_sha256 != sha:
+        raise LaunchRejected(409, "machine_changed", definition_sha256=sha)
     current = await current_transforms(db, transforms)
     chk = check(defn, catalog, current)
     if not chk.available:
@@ -121,7 +128,6 @@ async def launch(
         )  # fmt: skip
     for d in pending:
         await disclaimer_ok(db, user, current.specs[d["transform"]], accept=True)
-    definition, sha = freeze(defn, machine_ref)
     now = scope.now()
     run = MachineRun(
         id=uuid.uuid4(), graph_id=graph.id, case_id=case.id, machine_ref=machine_ref,

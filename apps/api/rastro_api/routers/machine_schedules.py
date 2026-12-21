@@ -18,6 +18,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from rastro_api.core.audit.log import record
 from rastro_api.core.auth.deps import DB, CurrentUser
 from rastro_api.core.cases.access import ensure_can_write, load_case, load_graph, parse_id
+from rastro_api.core.machines import fingerprint
 from rastro_api.core.machines.launch import LaunchRejected
 from rastro_api.core.machines.schedule import (
     MAX_PER_GRAPH,
@@ -177,11 +178,12 @@ async def create_schedule(
     )
     if int(count or 0) >= MAX_PER_GRAPH:
         return JSONResponse({"detail": "quota_exceeded", "info": str(MAX_PER_GRAPH)}, 409)
-    now = _now()
+    now, s_ref = _now(), body.machine_ref
     s = MachineSchedule(
         id=uuid.uuid4(), graph_id=graph.id, machine_ref=body.machine_ref, cron=body.cron,
         tz=body.tz, input_entity_ids=ids, enabled=body.enabled,
         confirmed=body.confirm and body.enabled, webhook_id=wid, next_run_at=nxt,
+        definition_sha256=fingerprint.of(await request.app.state.machines.get(db, s_ref)),
         created_by=user.id, created_at=now, updated_at=now,
     )  # fmt: skip
     db.add(s)
@@ -224,8 +226,11 @@ async def update_schedule(
     sent = body.model_fields_set
     ref = body.machine_ref or s.machine_ref
     enabled = s.enabled if body.enabled is None else body.enabled
-    # se vuelve a confirmar al activar o al cambiar la machine (F5-PLAN §1.5)
-    reconfirm = enabled and (not s.enabled or ref != s.machine_ref or not s.confirmed)
+    # se vuelve a confirmar al activar, al cambiar la machine (F5-PLAN §1.5) o si su definición
+    # cambió desde la confirmada (huella; una fila sin huella adopta la actual)
+    fp = fingerprint.of(await request.app.state.machines.get(db, ref)) if enabled else None
+    stale = fp is not None and s.definition_sha256 not in (None, fp)
+    reconfirm = enabled and (not s.enabled or ref != s.machine_ref or not s.confirmed or stale)
     author = await db.get(User, s.created_by)
     assert author is not None
     try:
@@ -248,6 +253,8 @@ async def update_schedule(
     s.input_entity_ids, s.webhook_id = ids, wid
     if reconfirm:
         s.confirmed = body.confirm
+    if fp is not None and (reconfirm or s.definition_sha256 is None):
+        s.definition_sha256 = fp
     if not enabled:
         s.next_run_at = s.retry_until = None
     elif timing or s.next_run_at is None:

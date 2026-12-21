@@ -13,7 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from rastro_api.core.auth.deps import DB, CurrentUser
 from rastro_api.core.machines import definitions as defs
-from rastro_api.core.machines import notify, schedule_fire, scope
+from rastro_api.core.machines import fingerprint, notify, schedule_fire, scope
 from rastro_api.core.machines.registry import MachineEntry, MachineRegistry, custom_entry
 from rastro_api.core.machines.validation import (
     Check,
@@ -144,6 +144,7 @@ async def detail(
     out["yaml"] = entry.yaml
     out["definition"] = dict(entry.defn.raw) if entry.defn is not None else None
     out["problems"] = [p.to_dict() for p in chk.problems]
+    out["definition_sha256"] = fingerprint.of(entry)
     out.update(await _extras(db, user, entry.defn, ctx))
     return out
 

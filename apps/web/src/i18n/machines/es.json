@@ -126,7 +126,8 @@
       "not_applicable": "Las entidades elegidas no son del tipo de entrada de la machine.",
       "invalid_entity_count": "Elige entre 1 y 1.000 entidades.",
       "entity_not_found": "Alguna entidad ya no está en el grafo. Recarga y vuelve a elegir.",
-      "not_found": "La machine ya no existe."
+      "not_found": "La machine ya no existe.",
+      "machine_changed": "La machine ha cambiado mientras la revisabas. Ya se ve la versión nueva: revísala y vuelve a lanzarla."
     }
   },
   "status": {

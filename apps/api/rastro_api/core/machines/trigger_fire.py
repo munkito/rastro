@@ -17,6 +17,10 @@ En una transacción, con la fila bloqueada (`FOR UPDATE SKIP LOCKED`):
 6. avanza el cursor. Si no puede disparar (base jurídica, machine no disponible, confirmación
    que falta), el cursor avanza igual y no se lanza nada.
 
+Si la definición cambió desde la activación (`fingerprint`), la fila pierde `confirmed` (si sus
+triggers piden confirmación, ya no disparan) y se audita `trigger.machine_changed` y se avisa a
+quien la activó, una vez (`trigger_machine_changed`). Se reconfirma volviendo a activarla.
+
 Devuelve los ids de los jobs creados, para encolarlos tras confirmar.
 """
 
@@ -31,7 +35,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from rastro_api.core.audit.log import record
 from rastro_api.core.catalog.service import CatalogService
-from rastro_api.core.machines import scope, trigger_scan, trigger_settings, triggers
+from rastro_api.core.machines import fingerprint, scope, trigger_scan, trigger_settings, triggers
 from rastro_api.core.machines.perms import can_write
 from rastro_api.core.machines.registry import MachineRegistry
 from rastro_api.core.machines.validation import check, current_transforms
@@ -106,6 +110,25 @@ async def _skip_old(db: AsyncSession, t: Loaded, head: int, cutoff: datetime | N
                 reason=reason, skipped_ops=skipped)  # fmt: skip
     triggers.notify(db, row, "trigger_skipped", t.case.id, reason=reason, skipped_ops=skipped)
     row.cursor_seq = new
+
+
+def _check_definition(db: AsyncSession, t: Loaded, fp: str | None) -> None:
+    """Si la definición cambió desde la activación, deja de estar confirmada y avisa. Una fila
+    anterior a la huella (`NULL`) adopta la actual sin aviso."""
+    row = t.row
+    if fp is None or row.definition_sha256 == fp:
+        return
+    if row.definition_sha256 is not None:
+        was, row.confirmed = row.confirmed, False
+        assert t.user is not None
+        record(
+            db, actor=t.user.username, actor_kind="machine", action="trigger.machine_changed",
+            case_id=t.case.id, target=row.machine_ref,
+            details={"graph_id": str(row.graph_id), "machine_ref": row.machine_ref,
+                     "was_confirmed": was, "definition_sha256": fp},
+        )  # fmt: skip
+        triggers.notify(db, row, "trigger_machine_changed", t.case.id, reason="machine_changed")
+    row.definition_sha256, row.updated_at = fp, scope.now()
 
 
 async def _blocked(
@@ -231,6 +254,7 @@ async def fire(db: AsyncSession, deps: FireDeps, graph_id: uuid.UUID, ref: str) 
     if entry is None:
         triggers.disable(db, t.row, "machine_missing", user=t.user, case_id=t.case.id)
         return []
+    _check_definition(db, t, fingerprint.of(entry))
     head = await trigger_scan.head_seq(db, graph_id)
     if head <= t.row.cursor_seq:
         return []

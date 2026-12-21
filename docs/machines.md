@@ -668,6 +668,13 @@ La interfaz de «Programación» y la campana explican cada motivo con lo que ha
 - Crear o activar una programación pide `confirm: true` («Confirmo que esta programación se ejecutará sola, con mi
   cuenta, y gastará cuota o tratará datos personales en cada ejecución»). Cambiar la machine o activarla de nuevo la
   pide otra vez; cambiar solo la hora o el webhook, no.
+- La confirmación vale para la **versión** de la machine que confirmaste. Si después alguien la edita (o se actualiza
+  su paquete), en el siguiente disparo la programación deja de estar confirmada y te llega un aviso
+  (`schedule_machine_changed`): la ejecución te preguntará antes de cada paso que gasta cuota o trata datos
+  personales. Revisa la machine y vuelve a confirmar la programación. Con los triggers pasa lo mismo
+  (`trigger_machine_changed`): lo que pida confirmación no dispara hasta que los vuelvas a activar y confirmar.
+- Al lanzar a mano pasa algo parecido: si la machine cambia mientras tienes abierto el diálogo, «Lanzar» avisa de que
+  ha cambiado y enseña la versión nueva para que la revises antes de volver a lanzarla.
 - Los avisos de las fuentes solo los acepta su autor.
 - Pausar y reanudar son botones de cada fila.
 
@@ -696,6 +703,8 @@ recuentos y enlaces.
 | `trigger_disabled` | «Se ha desactivado el trigger de <machine>: <motivo>» | Ver la tabla de §5 y reactivarlo |
 | `trigger_skipped` | «los triggers se han saltado operaciones (<motivo>)» | Informativo: se reanudaron tras una pausa o iban retrasados |
 | `machine_failed` | «<machine> ha terminado con un error» | Abrir la ejecución y leer el motivo (§9) |
+| `schedule_machine_changed` | «<machine> ha cambiado desde que confirmaste su programación…» | Revisar la machine y volver a confirmar la programación (§6) |
+| `trigger_machine_changed` | «<machine> ha cambiado desde que activaste su trigger…» | Revisar la machine y volver a activar el trigger con confirmación |
 
 Los avisos son para el **autor** de la machine o programación (o quien activó el trigger).
 
@@ -721,7 +730,7 @@ Las cabeceras de cada envío:
 | Cabecera | Valor |
 |---|---|
 | `Content-Type` | `application/json` |
-| `X-Rastro-Event` | `schedule.diff`, `schedule.skipped`, `schedule.stopped` o `test` |
+| `X-Rastro-Event` | `schedule.diff`, `schedule.skipped`, `schedule.stopped`, `schedule.machine_changed` o `test` |
 | `X-Rastro-Timestamp` | Segundos Unix en que se firmó |
 | `X-Rastro-Signature` | `sha256=<hex>` |
 
@@ -729,13 +738,13 @@ Las cabeceras de cada envío:
 
 | Campo | Cuándo | Contenido |
 |---|---|---|
-| `event` | siempre | `schedule.diff`, `schedule.skipped`, `schedule.stopped` o `test` |
+| `event` | siempre | `schedule.diff`, `schedule.skipped`, `schedule.stopped`, `schedule.machine_changed` o `test` |
 | `schedule_id` | programaciones | UUID |
 | `graph_id` | programaciones | UUID |
 | `machine_ref` | programaciones | `core.exposed_surface`… |
 | `machine_run_id` | solo `schedule.diff` | UUID de la ejecución |
 | `counts` | solo `schedule.diff` | `{"new": 2, "gone": 1, "produced": 40}` |
-| `reason` | `schedule.stopped` y `schedule.skipped` | Motivo (§6; en `skipped`, `run_active`) |
+| `reason` | `schedule.stopped`, `schedule.skipped` y `schedule.machine_changed` | Motivo (§6; en `skipped`, `run_active`; en `machine_changed`, `machine_changed`) |
 | `links` | `schedule.diff` (`run` y `graph`); los otros, `graph` (por confirmar) | URLs absolutas |
 | `at` | siempre | Fecha ISO 8601 |
 

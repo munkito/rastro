@@ -1,6 +1,6 @@
 import './texts'
 import { useEffect, useId, useRef, useState } from 'react'
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { ApiError } from '@/lib/api'
 import { errorText } from '@/lib/errors'
@@ -15,7 +15,7 @@ import { StepNumber } from './StepNumber'
 import { defSteps, stepKind, stepText, stepTransforms } from './steps'
 import { useMachineRuns } from './useMachineRuns'
 
-const KNOWN = new Set(['machine_unavailable', 'legal_basis_required', 'forbidden', 'not_applicable', 'invalid_entity_count', 'entity_not_found', 'not_found'])
+const KNOWN = new Set(['machine_unavailable', 'legal_basis_required', 'forbidden', 'not_applicable', 'invalid_entity_count', 'entity_not_found', 'not_found', 'machine_changed'])
 
 /** Diálogo «Lanzar machine» (F5-07, DESIGN_SYSTEM §17.2). Lo abre la sección «Machines» del menú contextual. */
 export function LaunchMachineDialog() {
@@ -46,6 +46,7 @@ function Form({ detail, ids, onClose }: { detail: MachineDetail; ids: string[]; 
   const { t, i18n } = useTranslation()
   const { byId, nameOf } = useTransformIndex()
   const base = useId()
+  const qc = useQueryClient()
   const root = useRef<HTMLDivElement>(null)
   const [confirm, setConfirm] = useState(false)
   const [accept, setAccept] = useState(false)
@@ -67,13 +68,27 @@ function Form({ detail, ids, onClose }: { detail: MachineDetail; ids: string[]; 
     setBusy(true)
     setError(null)
     try {
-      await useMachineRuns.getState().launch({ machine_ref: detail.ref, entity_ids: ids, confirm, disclaimers_accepted: pending.length > 0 && accept })
+      await useMachineRuns.getState().launch({
+        machine_ref: detail.ref,
+        entity_ids: ids,
+        confirm,
+        disclaimers_accepted: pending.length > 0 && accept,
+        // la confirmación vale para la versión revisada: si cambió, la API responde 409 machine_changed
+        ...(detail.definition_sha256 ? { definition_sha256: detail.definition_sha256 } : {}),
+      })
     } catch (e) {
       if (e instanceof ApiError && e.status === 428 && e.code === 'disclaimer_required') {
         const list = (e.data as { disclaimers?: { transform: string; text: string }[] } | undefined)?.disclaimers
         setExtra(Array.isArray(list) ? list.map((d) => ({ ...d, accepted: false })) : [])
         setAccept(false)
-      } else setError(e instanceof ApiError ? e : new ApiError(0, 'unknown'))
+      } else {
+        if (e instanceof ApiError && e.status === 409 && e.code === 'machine_changed') {
+          setConfirm(false)
+          setAccept(false)
+          void qc.invalidateQueries({ queryKey: ['machine', detail.ref] })
+        }
+        setError(e instanceof ApiError ? e : new ApiError(0, 'unknown'))
+      }
     } finally {
       setBusy(false)
     }

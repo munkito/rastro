@@ -1,6 +1,14 @@
 [extend]
 useDefault = true
 
+# Tokens personales del MCP (F7): prefijo fijo y 43 caracteres base64url (256 bits).
+[[rules]]
+id = "rastro-personal-access-token"
+description = "Token personal de acceso de Rastro (MCP)"
+regex = '''\brst_pat_[A-Za-z0-9_-]{43}(?:[^A-Za-z0-9_-]|$)'''
+keywords = ["rst_pat_"]
+tags = ["rastro", "token"]
+
 [allowlist]
 description = "Credenciales de prueba ficticias de los tests y de la CI"
 paths = [
@@ -9,5 +17,6 @@ paths = [
   '''apps/web/src/.*\.test\.tsx?''',
   '''apps/web/src/.*[tT]estkit\.ts''',  # datos de prueba compartidos por los tests de la web
   '''plugins/[^/]+/tests/''',            # tests de los paquetes: claves ficticias (fake-test-…)
+  '''mcp/tests/''',                       # tests del MCP (F7): tokens rst_pat_ ficticios
   '''\.github/workflows/ci\.yml''',
 ]

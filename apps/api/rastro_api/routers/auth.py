@@ -3,6 +3,7 @@
 from fastapi import APIRouter, HTTPException, Request, Response
 from sqlalchemy import select
 
+from rastro_api.core.agents import tokens as agent_tokens
 from rastro_api.core.audit.log import record
 from rastro_api.core.auth import ratelimit, sessions, totp
 from rastro_api.core.auth.deps import DB, CurrentUser, RedisDep, client_ip
@@ -162,6 +163,8 @@ async def mfa_enable(
     )
     user.mfa_secret, user.mfa_pending_secret = user.mfa_pending_secret, None
     record(db, actor=user.username, action="auth.mfa_enabled")
+    # se cierran todas las sesiones: también los tokens del MCP (F7-02)
+    await agent_tokens.revoke_all(db, user.id, actor=user.username, reason="sessions_closed")
     await db.commit()
     # Elevación de privilegios: se rota la sesión y se cierran las demás.
     old = request.cookies.get(sessions.COOKIE_NAME)
@@ -177,5 +180,6 @@ async def change_password(
     await _reauth(request, user, db, redis, body.current_password, status=400)
     user.password_hash = await hash_password_async(body.new_password)
     record(db, actor=user.username, action="auth.password_changed")
+    await agent_tokens.revoke_all(db, user.id, actor=user.username, reason="password_change")
     await db.commit()
     await sessions.destroy_all(redis, user.id, keep=request.cookies.get(sessions.COOKIE_NAME))

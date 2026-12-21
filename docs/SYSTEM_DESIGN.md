@@ -449,6 +449,14 @@ Decidido por Claude; revisable.
 7. **Esperar.** El agente llama a `get_agent_request` cada `retry_after_seconds` hasta que la ejecución termina, y lee
    el resultado con `get_entity` o `get_graph_summary`. `agent_tick` (en el barrido de `machine_tick`) caduca las
    pendientes vencidas.
+8. **Revocar.** El dueño o un `admin` revocan un token (`revoked_at`, motivo, `agent_token.revoked` y sus solicitudes
+   pendientes pasan a `cancelled`). Todo cierre de todas las sesiones de un usuario revoca también sus tokens en la
+   misma transacción: cambiar la contraseña (`password_change`), desactivarlo (`user_disabled`) y activar el MFA,
+   cambiarle el rol o `cli reset-mfa` (`sessions_closed`). Además, un token creado antes de la marca
+   `valid_after:<uid>` no vale (`created_at` se fija en Python para compararlo con ella).
+9. **Auditoría como agente.** `core/audit/context.py` guarda el actor del agente en un `ContextVar`; `record()` convierte
+   en `actor_kind = agent` las entradas de usuario escritas dentro de `agent_actor(...)` y añade `details.agent`
+   (`token_id`, `token_name`, `tool`, `request_id`). `GET /api/audit` filtra por `actor_kind` y `token_id`.
 
 ## 3. Datos (PostgreSQL)
 

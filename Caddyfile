@@ -45,6 +45,11 @@
 	handle /api/* {
 		reverse_proxy api:8000
 	}
+	# Servidor MCP (F7, ADR 0014): la API solo lo monta con RASTRO_MCP_ENABLED=true; si no, 404.
+	# Cuerpo de 2 MB como el resto (@small_body). Sin CORS: la API comprueba Host y Origin.
+	handle /mcp* {
+		reverse_proxy api:8000
+	}
 	handle {
 		reverse_proxy web:8080
 	}

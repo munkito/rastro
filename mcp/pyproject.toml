@@ -1,0 +1,18 @@
+[project]
+name = "rastro-mcp"
+version = "0.1.0"
+description = "Servidor MCP de Rastro: plugin de interfaz que la API monta en /mcp (F7, ADR 0014)"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "rastro-api",
+]
+
+[tool.uv.sources]
+rastro-api = { workspace = true }
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["rastro_mcp"]

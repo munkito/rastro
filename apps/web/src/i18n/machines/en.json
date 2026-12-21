@@ -190,6 +190,8 @@
     "legal_basis_required": "The machine stopped because the case is closed or its review expired. Update the legal basis to continue.",
     "transform_unavailable": "A transform of the machine is no longer available.",
     "internal": "Internal machine error. Try again.",
+    "quota_exceeded": "An API key used by the machine ran out of quota.",
+    "api_key_missing": "A transform in the machine needs an API key that is not configured.",
     "unknown": "The machine ended with an error."
   },
   "prompt": {

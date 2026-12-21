@@ -15,7 +15,7 @@ import { clearStepHighlight, RunStepRow } from './RunStepRow'
 import { defSteps } from './steps'
 import { useMachineRuns } from './useMachineRuns'
 
-const ERRORS = new Set(['max_entities', 'max_jobs', 'deadline', 'prompt_timeout', 'expr_cost', 'forbidden', 'legal_basis_required', 'transform_unavailable', 'internal'])
+const ERRORS = new Set(['max_entities', 'max_jobs', 'deadline', 'prompt_timeout', 'expr_cost', 'forbidden', 'legal_basis_required', 'transform_unavailable', 'internal', 'quota_exceeded', 'api_key_missing'])
 
 /** Tiempo transcurrido, al segundo mientras la ejecución sigue. */
 function useElapsed(from: string, to: string | null): string {

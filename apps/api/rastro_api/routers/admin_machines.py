@@ -19,7 +19,9 @@ FIELDS = ("triggers_enabled", "triggers_per_graph_hour", "schedules_enabled")
 
 
 class SettingsIn(BaseModel):
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(
+        extra="forbid", strict=True
+    )  # "off" o "5" no valen como bool o número
     triggers_enabled: bool = True
     triggers_per_graph_hour: int | None = Field(default=None, ge=1, le=10_000)
     schedules_enabled: bool = True

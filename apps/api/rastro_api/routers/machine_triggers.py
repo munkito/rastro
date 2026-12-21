@@ -18,7 +18,9 @@ router = APIRouter(tags=["machines"])
 
 
 class TriggerIn(BaseModel):
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(
+        extra="forbid", strict=True
+    )  # "off" o "5" no valen como bool o número
     enabled: bool
     confirm: bool = False
     disclaimers_accepted: bool = False

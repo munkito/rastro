@@ -181,3 +181,12 @@ async def test_desactivar_trigger_con_interruptor_apagado_se_guarda(
     r = await admin.put(f"/api/graphs/{gid}/triggers/{ref}", json={"enabled": False})
     assert r.status_code == 200 and r.json()["enabled"] is False
     assert (await trigger_row(gid, ref)).enabled is False
+
+
+@pytest.mark.parametrize(
+    "body",
+    [{"triggers_enabled": "off"}, {"triggers_enabled": 0}, {"triggers_per_graph_hour": "5"}],
+)
+async def test_ajustes_con_tipos_flojos_dan_422(admin: Client, body: dict[str, object]) -> None:
+    r = await admin.put("/api/admin/machines/settings", json=body)
+    assert r.status_code == 422, r.text

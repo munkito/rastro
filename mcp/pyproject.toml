@@ -4,6 +4,7 @@ version = "0.1.0"
 description = "Servidor MCP de Rastro: plugin de interfaz que la API monta en /mcp (F7, ADR 0014)"
 requires-python = ">=3.12,<3.13"
 dependencies = [
+    "mcp>=2.4.0",
     "rastro-api",
 ]
 

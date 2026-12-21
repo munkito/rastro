@@ -13,6 +13,7 @@ from typing import Any
 from sqlalchemy import Text, and_, cast, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from rastro_api.core.audit.context import current_agent
 from rastro_api.core.audit.log import record
 from rastro_api.db.graph_models import Entity
 from rastro_api.db.models import Case, CaseMember, Graph, User
@@ -84,6 +85,8 @@ async def search_entities(
         for e, graph_name, cid, case_name, sc in rows[:limit]
     ]
     cases = sorted({str(h.case_id) for h in hits})
-    details: dict[str, Any] = {"q": q, "results": len(hits), "cases": cases}
+    details: dict[str, Any] = {"results": len(hits), "cases": cases}
+    if current_agent() is None:  # lo que busca un agente no se guarda (docs/api/F7-mcp.md §4.3)
+        details["q"] = q
     record(db, actor=user.username, action="search.global", details=details)
     return SearchResult(hits=hits, truncated=len(rows) > limit)

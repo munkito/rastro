@@ -33,7 +33,7 @@ ci env POSTGRES_PASSWORD=x RASTRO_MASTER_KEY=x REDIS_PASSWORD=x docker compose c
 step "2. Python"
 ci uv sync --all-packages --frozen
 ci uv run ruff check . && ci uv run ruff format --check .
-ci uv run mypy apps/api/rastro_api apps/worker/rastro_worker packages/sdk-python/rastro_sdk scripts
+ci uv run mypy apps/api/rastro_api apps/worker/rastro_worker packages/sdk-python/rastro_sdk scripts mcp/rastro_mcp
 ci uv run lint-imports
 ci uv run rastro-sdk verify plugins/core
 ci uv run python packages/schema/gen_ts.py --check

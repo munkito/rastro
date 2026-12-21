@@ -1,0 +1,15 @@
+{
+  "_nota": "crt.sh: una fila por nombre. `{d}` es el dominio consultado (q=%.dominio). Con exclude=expired se omiten los marcados expired. Los comodines salen como `*.dominio`.",
+  "rows": [
+    {"name_value": "www.{d}\n{d}", "expired": false},
+    {"name_value": "www.{d}", "expired": false},
+    {"name_value": "mail.{d}", "expired": false},
+    {"name_value": "vpn.{d}", "expired": false},
+    {"name_value": "dev.{d}\ntest.{d}", "expired": false},
+    {"name_value": "staging.{d}", "expired": false},
+    {"name_value": "*.{d}", "expired": false},
+    {"name_value": "api.{d}", "expired": false},
+    {"name_value": "old.{d}", "expired": true},
+    {"name_value": "admin-legacy.{d}", "expired": true}
+  ]
+}

@@ -1,0 +1,27 @@
+{
+  "_nota": "API CVE 2.0 del NVD. CVE ficticios: 0001 grave (CVSS 9.8) y 0002 media (5.3). Un CVE que no está devuelve una lista vacía.",
+  "cves": {
+    "CVE-2099-0001": {
+      "id": "CVE-2099-0001",
+      "published": "2099-01-10T10:00:00.000",
+      "lastModified": "2099-01-20T10:00:00.000",
+      "vulnStatus": "Analyzed",
+      "descriptions": [
+        {"lang": "es", "value": "Ejecución remota de código en el servicio de ejemplo."},
+        {"lang": "en", "value": "Remote code execution in the example service."}
+      ],
+      "metrics": {"cvssMetricV31": [{"type": "Primary", "cvssData": {"version": "3.1", "baseScore": 9.8, "baseSeverity": "CRITICAL", "vectorString": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H"}}]},
+      "weaknesses": [{"description": [{"lang": "en", "value": "CWE-94"}]}],
+      "configurations": [{"nodes": [{"cpeMatch": [{"vulnerable": true, "criteria": "cpe:2.3:a:ejemplo:servicio:1.0:*:*:*:*:*:*:*"}]}]}]
+    },
+    "CVE-2099-0002": {
+      "id": "CVE-2099-0002",
+      "published": "2099-02-01T10:00:00.000",
+      "lastModified": "2099-02-02T10:00:00.000",
+      "vulnStatus": "Analyzed",
+      "descriptions": [{"lang": "en", "value": "Information disclosure in the example service."}],
+      "metrics": {"cvssMetricV31": [{"type": "Primary", "cvssData": {"version": "3.1", "baseScore": 5.3, "baseSeverity": "MEDIUM", "vectorString": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:L/I:N/A:N"}}]},
+      "weaknesses": [{"description": [{"lang": "en", "value": "CWE-200"}]}]
+    }
+  }
+}

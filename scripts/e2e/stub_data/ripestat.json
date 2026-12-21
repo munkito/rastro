@@ -1,0 +1,6 @@
+{
+  "_nota": "Data API de RIPEstat. El AS 64500 y el prefijo son de documentación (RFC 5398, RFC 5737).",
+  "network-info": {"asns": ["64500"], "prefix": "203.0.113.0/24"},
+  "as-overview": {"holder": "EJEMPLO-E2E - Red de documentación", "resource": "64500"},
+  "announced-prefixes": {"prefixes": [{"prefix": "203.0.113.0/24"}, {"prefix": "198.51.100.0/24"}]}
+}

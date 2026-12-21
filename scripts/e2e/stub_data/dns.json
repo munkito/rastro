@@ -1,0 +1,9 @@
+{
+  "_nota": "Respuestas del DoH de Cloudflare. Valores de documentación (RFC 5737, RFC 3849).",
+  "A": [1, "203.0.113.10"],
+  "AAAA": [28, "2001:db8::10"],
+  "MX": [15, "10 mx1.example.net."],
+  "NS": [2, "ns1.example.net."],
+  "TXT": [16, "\"v=spf1 -all\""],
+  "PTR": [12, "host.example."]
+}

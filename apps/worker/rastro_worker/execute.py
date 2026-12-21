@@ -34,7 +34,7 @@ from rastro_api.db.models import Case, User
 from rastro_api.db.transform_models import ApiKey, TransformJob, TransformRun, TransformSettings
 from rastro_api.logging_setup import log
 from rastro_sdk import InEntity, OutEntity, TransformSpec
-from rastro_worker import fair_share
+from rastro_worker import fair_share, machine_hooks
 from rastro_worker.context import WorkerContext, event_json, redact
 from rastro_worker.sanitize import clean_result, clean_text
 
@@ -276,6 +276,7 @@ async def run_transform(ctx: dict[str, Any], job_id: str) -> str:
                 raws=raws,
             )
             job.cached, job.results = cached, n_results
+            await machine_hooks.record_applied(db, run, applied)  # F5: alcance de la machine
             await db.commit()
             if applied is not None:
                 await _publish(
@@ -288,6 +289,7 @@ async def run_transform(ctx: dict[str, Any], job_id: str) -> str:
                         "ops": applied.committed,
                     },
                 )
+                await machine_hooks.ops_hint(redis, run, applied)
             return await finish(db, redis, run_id, jid, "done")
         except JobFailed as exc:
             await db.rollback()
@@ -361,4 +363,5 @@ async def finish(
             run_id,
             {"type": "done", "status": final, "finished": row.finished, "failed": row.failed},
         )
+        await machine_hooks.on_run_finished(db, redis, run_id)  # F5: avanza la machine
     return status

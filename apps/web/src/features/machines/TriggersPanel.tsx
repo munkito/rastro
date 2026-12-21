@@ -10,7 +10,7 @@ import { Alert } from '@/ui/Alert'
 import { Button } from '@/ui/Button'
 import { listTriggers, setTrigger, triggersKey } from './automationApi'
 import type { ConfirmReason, GraphTrigger, TriggerDecl } from './automationApi'
-import { listMachines } from './api'
+import { getMachine, listMachines } from './api'
 import { requirementsOf, useTransformIndex } from './MachineChips'
 import { machineName, MACHINES_KEY } from './MachinesPage'
 import { WarnNote } from './WarnNote'
@@ -41,6 +41,9 @@ export function TriggersPanel({ graphId, readOnly }: { graphId: string; readOnly
   const [notices, setNotices] = useState<{ ref: string; items: { transform: string; text: string }[] } | null>(null)
   const [accept, setAccept] = useState(false)
   const [paused, setPaused] = useState(false)
+  const [changed, setChanged] = useState<string | null>(null)
+  // la huella de la versión que se enseñó al activar: la confirmación vale para esa y no para otra
+  const reviewed = useRef<Record<string, string>>({})
   const confirmRef = useRef<HTMLDivElement>(null)
   const noticesRef = useRef<HTMLDivElement>(null)
   const opener = useRef<HTMLElement | null>(null)
@@ -65,8 +68,11 @@ export function TriggersPanel({ graphId, readOnly }: { graphId: string; readOnly
   const put = async (row: GraphTrigger, enabled: boolean, confirm: boolean, accepted = false) => {
     setBusy(row.machine_ref)
     setError(null)
+    setChanged(null)
+    const sha = enabled ? reviewed.current[row.machine_ref] : undefined
     try {
-      const out = await setTrigger(graphId, row.machine_ref, { enabled, confirm, ...(accepted ? { disclaimers_accepted: true } : {}) })
+      const out = await setTrigger(graphId, row.machine_ref, { enabled, confirm, ...(accepted ? { disclaimers_accepted: true } : {}), ...(sha ? { definition_sha256: sha } : {}) })
+      delete reviewed.current[row.machine_ref]
       setConfirming(null)
       setNotices(null)
       if (out.globally_disabled) setPaused(true)
@@ -82,15 +88,30 @@ export function TriggersPanel({ graphId, readOnly }: { graphId: string; readOnly
         const l = (e.data as { disclaimers?: { transform: string; text: string }[] } | undefined)?.disclaimers
         setNotices({ ref: row.machine_ref, items: Array.isArray(l) ? l : [] })
         setAccept(false)
+      } else if (e instanceof ApiError && e.status === 409 && e.code === 'machine_changed') {
+        // la confirmación valía para otra versión: se descarta, se recarga la lista y hay que revisarla y confirmar de nuevo
+        delete reviewed.current[row.machine_ref]
+        setConfirming(null)
+        setNotices(null)
+        setAccept(false)
+        setChanged(row.machine_ref)
+        await qc.invalidateQueries({ queryKey: triggersKey(graphId) }).catch(() => undefined)
       } else setError(e instanceof ApiError ? e.code : 'unknown')
     } finally {
       setBusy(null)
     }
   }
 
-  const toggle = (row: GraphTrigger, on: boolean) => {
+  const toggle = async (row: GraphTrigger, on: boolean) => {
     if (document.activeElement instanceof HTMLElement && document.activeElement !== document.body) opener.current = document.activeElement
     if (!on) return void put(row, false, false)
+    setChanged(null)
+    if (row.definition_sha256) reviewed.current[row.machine_ref] = row.definition_sha256
+    else {
+      // todavía sin fila en el servidor: la huella sale del detalle de la machine, que es lo que se revisa
+      const sha = await getMachine(row.machine_ref).then((m) => m.definition_sha256, () => null)
+      if (sha) reviewed.current[row.machine_ref] = sha
+    }
     const reasons = reasonsOf(row.triggers, byId)
     if (reasons.length) setConfirming({ ref: row.machine_ref, reasons })
     else void put(row, true, false)
@@ -132,7 +153,7 @@ export function TriggersPanel({ graphId, readOnly }: { graphId: string; readOnly
                   checked={r.enabled}
                   busy={busy === r.machine_ref}
                   disabled={readOnly}
-                  onChange={(on) => toggle(r, on)}
+                  onChange={(on) => void toggle(r, on)}
                 />
               </div>
               {r.triggers.map((d, i) => {
@@ -149,6 +170,11 @@ export function TriggersPanel({ graphId, readOnly }: { graphId: string; readOnly
               {!r.enabled && r.disabled_reason && (
                 <div className="mt-s2">
                   <WarnNote>{t(`automation.triggers.stopped.${r.disabled_reason}`, { defaultValue: t('automation.triggers.stopped.other') })}</WarnNote>
+                </div>
+              )}
+              {changed === r.machine_ref && (
+                <div className="mt-s2">
+                  <WarnNote>{t('automation.triggers.changed')}</WarnNote>
                 </div>
               )}
               {notices?.ref === r.machine_ref && (

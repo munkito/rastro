@@ -2,6 +2,18 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 
+## [Seguridad] — 21/12/2026: escaneo dirigido de F5 (pistas y worker)
+
+- F3: desactivar un trigger con otra grafía del UUID de una machine propia insertaba una fila nueva por grafía y el
+  listado no tenía tope. Ahora la referencia se canonicaliza (`custom.<uuid>` en minúsculas y con guiones) en la
+  frontera de la API, hay como mucho 200 filas por grafo (429 `trigger_limit`, `scope: rows`) y el listado las limita.
+- F13: tomar la fila que había activado otra persona se saltaba el tope de 50 triggers por usuario; ahora cuenta.
+- F16: activar un trigger acepta la `definition_sha256` revisada; si ya no es la actual, `409 machine_changed`, igual
+  que al lanzar. La web la manda (la de la lista, o la del detalle si la machine no tenía fila), avisa, recarga y
+  descarta la confirmación.
+- F8: el barrido de triggers dejaba su presupuesto de expresiones en `sys.maxsize` tras la primera operación; ahora
+  el tope vuelve para las siguientes y lo que no cabe se aplaza al barrido siguiente.
+
 ## [Seguridad] — 21/12/2026: la confirmación de una machine vale para la versión confirmada
 
 - F2 (con F16, medio): al editar una machine compartida, las programaciones y los triggers de otras personas seguían

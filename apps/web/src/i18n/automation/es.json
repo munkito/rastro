@@ -40,6 +40,7 @@
     "machine_readonly": "Las machines de paquete son de solo lectura. Duplícala para tener una copia que puedas editar."
   },
   "triggers": {
+    "changed": "La machine ha cambiado mientras la revisabas. Ya se ve la versión nueva: revísala y vuelve a activar el trigger.",
     "intro": "Un trigger ejecuta un transform solo, cuando aparecen entidades nuevas. Actúa con la cuenta de quien lo activa y con los mismos permisos.",
     "global_off": "Un administrador ha pausado los triggers: se guardan los cambios, pero no se dispara ninguno.",
     "load_error": "No se han podido cargar los triggers.",

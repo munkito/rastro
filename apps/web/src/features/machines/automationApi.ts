@@ -19,6 +19,8 @@ export interface GraphTrigger {
   cursor_seq?: number
   updated_at?: string | null
   triggers: TriggerDecl[]
+  /** Huella de la definición que el servidor tiene ahora; se manda al activar (409 `machine_changed` si cambió). */
+  definition_sha256?: string | null
   /** El administrador (o el despliegue) tiene los triggers apagados: se guarda, pero no dispara. */
   globally_disabled?: boolean
 }
@@ -27,7 +29,7 @@ const enc = encodeURIComponent
 
 export const triggersKey = (graphId: string) => ['graph-triggers', graphId] as const
 export const listTriggers = (graphId: string) => api<GraphTrigger[]>(`/graphs/${enc(graphId)}/triggers`)
-export const setTrigger = (graphId: string, ref: string, body: { enabled: boolean; confirm: boolean; disclaimers_accepted?: boolean }) =>
+export const setTrigger = (graphId: string, ref: string, body: { enabled: boolean; confirm: boolean; disclaimers_accepted?: boolean; definition_sha256?: string }) =>
   api<GraphTrigger>(`/graphs/${enc(graphId)}/triggers/${enc(ref)}`, { method: 'PUT', body })
 
 export type StoppedReason = 'legal_basis' | 'access_lost' | 'input_missing' | 'machine_missing' | 'machine_unavailable'

@@ -197,6 +197,48 @@ describe('triggers del grafo', () => {
     expect(screen.getByRole('button', { name: 'Cancelar' })).toHaveFocus()
   })
 
+  it('manda la huella revisada y, si la machine cambió (409), lo dice, recarga y descarta la confirmación', async () => {
+    let lists = 0
+    const srv = fakeServer({
+      ...base,
+      'GET /api/graphs/g1/triggers': () => {
+        lists += 1
+        return { body: [{ ...withTrigger(PERSONAL.id), definition_sha256: (lists === 1 ? 'a' : 'b').repeat(64) }] }
+      },
+      'PUT /api/graphs/g1/triggers/core.watch_domains': { status: 409, body: { detail: 'machine_changed', definition_sha256: 'b'.repeat(64) } },
+    })
+    const u = userEvent.setup()
+    renderApp(<TriggersPanel graphId="g1" readOnly={false} />)
+    await u.click(await screen.findByRole('switch'))
+    const box = await screen.findByRole('group', { name: 'Confirma antes de activar' })
+    await u.click(within(box).getByRole('button', { name: 'Activar con confirmación' }))
+    expect(await screen.findByText(/La machine ha cambiado mientras la revisabas/)).toBeInTheDocument()
+    expect(srv.sent('PUT')[0]!.body).toMatchObject({ enabled: true, confirm: true, definition_sha256: 'a'.repeat(64) })
+    expect(screen.queryByRole('group', { name: 'Confirma antes de activar' })).toBeNull()
+    expect(screen.getByRole('switch')).not.toBeChecked()
+    await waitFor(() => expect(lists).toBe(2))
+    // la segunda vez manda la huella nueva, ya recargada
+    await u.click(screen.getByRole('switch'))
+    await u.click(within(await screen.findByRole('group', { name: 'Confirma antes de activar' })).getByRole('button', { name: 'Activar con confirmación' }))
+    await waitFor(() => expect(srv.sent('PUT')).toHaveLength(2))
+    expect(srv.sent('PUT')[1]!.body).toMatchObject({ definition_sha256: 'b'.repeat(64) })
+  })
+
+  it('sin fila en el servidor, la huella sale del detalle de la machine', async () => {
+    const srv = fakeServer({
+      ...base,
+      'GET /api/graphs/g1/triggers': { body: [] },
+      'GET /api/machines': { body: [summary({ ref: 'core.watch_domains', triggers: 1 })] },
+      'GET /api/machines/core.watch_domains': { body: { ...summary({ ref: 'core.watch_domains', triggers: 1 }), yaml: '', problems: [], confirm_steps: [], disclaimers: [], definition_sha256: 'c'.repeat(64) } },
+      'PUT /api/graphs/g1/triggers/core.watch_domains': { body: { ...withTrigger('core.dns.a'), enabled: true } },
+    })
+    const u = userEvent.setup()
+    renderApp(<TriggersPanel graphId="g1" readOnly={false} />)
+    await u.click(await screen.findByRole('switch'))
+    await waitFor(() => expect(srv.sent('PUT')).toHaveLength(1))
+    expect(srv.sent('PUT')[0]!.body).toMatchObject({ definition_sha256: 'c'.repeat(64) })
+  })
+
   it('axe no encuentra fallos, ni con la confirmación abierta', async () => {
     fakeServer({ ...base, 'GET /api/graphs/g1/triggers': { body: [withTrigger(PERSONAL.id), trigger({ machine_ref: 'c.2', display_name: 'Otra', disabled_reason: 'machine_missing' })] } })
     const u = userEvent.setup()

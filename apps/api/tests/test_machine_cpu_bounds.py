@@ -223,3 +223,15 @@ async def test_webhook_tiene_plazo_total(monkeypatch: pytest.MonkeyPatch) -> Non
 
 def test_plazo_total_mayor_que_el_de_lectura_y_menor_que_el_del_job() -> None:
     assert webhooks.TIMEOUT < webhooks.DEADLINE <= 30
+
+
+async def test_el_tope_del_barrido_se_mantiene_tras_la_primera_operacion(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # F8: la primera operación se evalúa entera aunque pase del tope, pero las siguientes no
+    # heredan un presupuesto ilimitado: se aplazan al barrido siguiente
+    found = [trigger_scan.NewEntity(uuid.uuid4(), None, 1) for _ in range(200)]
+    found += [trigger_scan.NewEntity(uuid.uuid4(), None, 2) for _ in range(200)]
+    groups, resume = await _choose(monkeypatch, found, 'value == "h"', budget=50)
+    assert resume == 2
+    assert sum(len(v) for v in groups.values()) == 200

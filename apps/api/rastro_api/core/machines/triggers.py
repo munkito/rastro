@@ -24,7 +24,12 @@ from rastro_api.core.catalog.service import CatalogService
 from rastro_api.core.machines import caps, fingerprint, scope, trigger_scan
 from rastro_api.core.machines.launch import MAX_REF, LaunchRejected
 from rastro_api.core.machines.perms import author_problem
-from rastro_api.core.machines.registry import MachineEntry, MachineRegistry
+from rastro_api.core.machines.registry import (
+    CUSTOM_PREFIX,
+    MachineEntry,
+    MachineRegistry,
+    parse_custom_ref,
+)
 from rastro_api.core.machines.validation import (
     Transforms,
     check,
@@ -103,10 +108,19 @@ async def _check_enable(
     return bool(reasons) and confirm
 
 
+def canonical_ref(machine_ref: str) -> str:
+    """La única forma en que se guarda y se busca una referencia (F3): las propias llevan el UUID
+    en minúsculas y con guiones, así que `custom.ABC…` y `custom.{abc…}` no son filas distintas."""
+    machine_id = parse_custom_ref(machine_ref)
+    return machine_ref if machine_id is None else f"{CUSTOM_PREFIX}{machine_id}"
+
+
 async def _check_cap(db: AsyncSession, user: User, graph: Graph, row: GraphTrigger | None) -> None:
     """Activaciones simultáneas: 50 por usuario y 20 por grafo (429 `trigger_limit`). Reactivar
-    una ya activa no cuenta de más. El cerrojo del usuario dura hasta el `commit`."""
-    if row is not None and row.enabled:
+    una propia ya activa no cuenta de más; tomar una que activó otra persona sí cuenta para el
+    tope del usuario (F13), no para el del grafo. El cerrojo del usuario dura hasta el `commit`."""
+    taking_over = row is not None and row.enabled and row.enabled_by != user.id
+    if row is not None and row.enabled and not taking_over:
         return
     await db.execute(
         text("SELECT pg_advisory_xact_lock(hashtextextended(:k, 0))"),
@@ -124,8 +138,19 @@ async def _check_cap(db: AsyncSession, user: User, graph: Graph, row: GraphTrigg
     )
     if (mine or 0) >= caps.MAX_TRIGGERS_PER_USER:
         raise LaunchRejected(429, "trigger_limit", limit=caps.MAX_TRIGGERS_PER_USER, scope="user")
-    if (here or 0) >= caps.MAX_TRIGGERS_PER_GRAPH:
+    if not taking_over and (here or 0) >= caps.MAX_TRIGGERS_PER_GRAPH:
         raise LaunchRejected(429, "trigger_limit", limit=caps.MAX_TRIGGERS_PER_GRAPH, scope="graph")
+
+
+async def _check_rows(db: AsyncSession, graph: Graph) -> None:
+    """Filas de un grafo (activas o no): como mucho `MAX_TRIGGER_ROWS_PER_GRAPH` (F3)."""
+    rows = await db.scalar(
+        select(func.count()).select_from(GraphTrigger).where(GraphTrigger.graph_id == graph.id)
+    )
+    if (rows or 0) >= caps.MAX_TRIGGER_ROWS_PER_GRAPH:
+        raise LaunchRejected(
+            429, "trigger_limit", limit=caps.MAX_TRIGGER_ROWS_PER_GRAPH, scope="rows"
+        )
 
 
 async def set_trigger(
@@ -141,10 +166,15 @@ async def set_trigger(
     enabled: bool,
     confirm: bool = False,
     disclaimers_accepted: bool = False,
+    definition_sha256: str | None = None,
 ) -> tuple[GraphTrigger, MachineEntry | None]:
-    """Activa o desactiva; quien llama ya comprobó la escritura en el caso (403)."""
+    """Activa o desactiva; quien llama ya comprobó la escritura en el caso (403).
+
+    `definition_sha256`: la huella de la versión que se revisó (`fingerprint.of`). Al activar, si
+    ya no es la actual, `409 machine_changed` (F16): `confirm` valía para otra versión."""
     if len(machine_ref) > MAX_REF or "\x00" in machine_ref:  # Postgres no admite NUL en texto
         raise LaunchRejected(404, "not_found")
+    machine_ref = canonical_ref(machine_ref)
     # dos PUT a la vez sobre una fila que aún no existe: se serializan por grafo y referencia
     # (si no, los dos la insertan y uno choca con la clave primaria)
     await db.execute(
@@ -160,6 +190,7 @@ async def set_trigger(
     if not enabled:
         assert row is not None or entry is not None
         if row is None:
+            await _check_rows(db, graph)
             row = GraphTrigger(graph_id=graph.id, machine_ref=machine_ref, enabled=False)
             db.add(row)
         was = row.enabled
@@ -175,18 +206,22 @@ async def set_trigger(
     if (problem := await author_problem(db, user, case)) is not None:
         raise LaunchRejected(403, problem)
     assert entry is not None
+    current_sha = fingerprint.of(entry)
+    if definition_sha256 is not None and definition_sha256 != current_sha:
+        raise LaunchRejected(409, "machine_changed", definition_sha256=current_sha)
     await _check_cap(db, user, graph, row)
     confirmed = await _check_enable(
         db, transforms=transforms, catalog=catalog, user=user, entry=entry,
         confirm=confirm, disclaimers_accepted=disclaimers_accepted,
     )  # fmt: skip
     if row is None:
+        await _check_rows(db, graph)
         row = GraphTrigger(graph_id=graph.id, machine_ref=machine_ref, enabled=False)
         db.add(row)
     if not row.enabled:  # nuevo o reactivado: empieza en lo más reciente
         row.cursor_seq = await trigger_scan.head_seq(db, graph.id)
     row.enabled, row.enabled_by, row.confirmed = True, user.id, confirmed
-    row.definition_sha256 = fingerprint.of(entry)
+    row.definition_sha256 = current_sha
     row.disabled_reason, row.updated_at = None, now
     record(
         db, actor=user.username, action="trigger.enabled", case_id=case.id, target=machine_ref,
@@ -247,6 +282,7 @@ def row_out(
             {"when": t.when, "run": t.run, "limit": t.limit}
             for t in (defn.triggers if defn is not None else ())
         ],
+        "definition_sha256": fingerprint.of(entry),
         "globally_disabled": not globally_on,
     }
 
@@ -256,5 +292,6 @@ async def list_rows(db: AsyncSession, graph_id: uuid.UUID) -> list[GraphTrigger]
         select(GraphTrigger)
         .where(GraphTrigger.graph_id == graph_id)
         .order_by(GraphTrigger.machine_ref)
+        .limit(caps.MAX_TRIGGER_ROWS_PER_GRAPH)
     )
     return list(rows.all())

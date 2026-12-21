@@ -32,6 +32,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from rastro_api.core.audit.log import record
 from rastro_api.core.catalog.service import CatalogService
 from rastro_api.core.machines import scope, trigger_scan, trigger_settings, triggers
+from rastro_api.core.machines.expr_budget import SWEEP_BUDGET, BudgetExhausted, Meter
 from rastro_api.core.machines.perms import can_write
 from rastro_api.core.machines.registry import MachineRegistry
 from rastro_api.core.machines.validation import check, current_transforms
@@ -46,7 +47,7 @@ from rastro_api.core.transforms.runs import (
 from rastro_api.db.machine_models import GraphTrigger
 from rastro_api.db.models import Case, Graph, User
 from rastro_api.logging_setup import log
-from rastro_sdk.machines import ExprError, evaluate, parse
+from rastro_sdk.machines import ExprError, parse
 from rastro_sdk.machines.model import MachineDef
 
 MAX_DEPTH = 3  # solo dispara con profundidad < 3
@@ -134,7 +135,12 @@ async def _choose(
     t: Loaded,
     defn: MachineDef,
     found: list[trigger_scan.NewEntity],
+    *,
+    budget: int = SWEEP_BUDGET,
 ) -> Groups:
+    """Si el coste total de evaluar los `when` pasa de `budget` nodos, deja de evaluar y conserva
+    lo elegido hasta ahí (con aviso en el log); el cursor avanza igual."""
+    meter = Meter(budget)
     ref = t.row.machine_ref
     runs = await trigger_scan.origins(db, {n.run_id for n in found if n.run_id is not None})
     views = await trigger_scan.entity_views(db, t.graph.id, [n.entity_id for n in found])
@@ -158,10 +164,15 @@ async def _choose(
                 continue  # sin auto-disparo
             if not deps.registry.applies(spec, view.type_id):
                 continue
+            await meter.tick()
             try:
-                if not evaluate(expr, view):
+                if not meter.evaluate(expr, view):
                     continue
-            except ExprError:  # también ExprCostExceeded
+            except BudgetExhausted:
+                log.warning("trigger.expr_budget", graph_id=str(t.graph.id), machine_ref=ref,
+                            budget=budget)  # fmt: skip
+                return groups
+            except ExprError:  # también ExprCostExceeded de una sola evaluación
                 continue
             seen.add(n.entity_id)
             groups[(i, depth)].append(n.entity_id)

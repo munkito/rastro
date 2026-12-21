@@ -44,3 +44,10 @@ def test_there_are_modules_to_check() -> None:
 @pytest.mark.parametrize("path", MODULES, ids=lambda p: p.name)
 def test_no_code_execution_in_the_evaluator(path: Path) -> None:
     assert banned_names(path.read_text(encoding="utf-8")) == []
+
+
+def test_evaluate_counted_devuelve_los_nodos_visitados() -> None:
+    from rastro_sdk.machines import EntityView, evaluate_counted, parse
+
+    ok, cost = evaluate_counted(parse('value == "a"'), EntityView("t", "a", {}, None))
+    assert ok is True and cost == 3

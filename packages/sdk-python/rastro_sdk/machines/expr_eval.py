@@ -69,6 +69,12 @@ def evaluate(expr: Expr, view: EntityView, *, budget: int = MAX_COST) -> bool:
     return _Run(view, budget).visit(expr, 0) is True
 
 
+def evaluate_counted(expr: Expr, view: EntityView, *, budget: int = MAX_COST) -> tuple[bool, int]:
+    """Como `evaluate`, y devuelve también los nodos visitados (para un tope compartido)."""
+    run = _Run(view, budget)
+    return run.visit(expr, 0) is True, run.cost
+
+
 class _Run:
     def __init__(self, view: EntityView, budget: int) -> None:
         self.view = view

@@ -22,8 +22,10 @@ from rastro_api.db.graph_models import Entity, GraphOp
 from rastro_api.db.transform_models import TransformRun
 from rastro_sdk.machines import EntityView
 
-PAGE = 1000  # operaciones por página
-MAX_PAGES = 20  # por trigger y barrido; lo que quede, en el siguiente
+PAGE = 20  # operaciones por página (una `add_entities` puede traer 5.000 elementos)
+MAX_PAGES = 100  # por trigger y barrido (2.000 operaciones); lo que quede, en el siguiente
+MAX_ITEMS_PER_PAGE = PAGE * 5000  # memoria máxima de una página, en elementos
+MAX_FOUND = 20_000  # entidades nuevas por barrido; al llegar, para y el cursor queda ahí
 CHUNK = 1000
 
 
@@ -96,7 +98,8 @@ async def last_before(
 async def read_new(
     db: AsyncSession, graph_id: uuid.UUID, after: int, until: int
 ) -> tuple[list[NewEntity], int]:
-    """Entidades nuevas de `(after, until]`, en páginas de `PAGE` operaciones `add_entities`.
+    """Entidades nuevas de `(after, until]`, en páginas de `PAGE` operaciones `add_entities`
+    (memoria acotada: solo una página a la vez). Para al pasar de `MAX_FOUND` entidades.
     Devuelve también hasta dónde leyó (el cursor nuevo)."""
     found: list[NewEntity] = []
     cursor = after
@@ -119,6 +122,8 @@ async def read_new(
         if len(rows) < PAGE:
             return found, until
         cursor = int(rows[-1][0])
+        if len(found) >= MAX_FOUND:
+            break
     return found, cursor
 
 

@@ -461,6 +461,10 @@ Semántica **total**: nunca da error al evaluar por culpa de los datos.
 | Caracteres de un patrón `matches` | 512 | `regex_too_long` |
 | Coste de patrones por expresión | 2.000 | `regex_too_complex` |
 | Nodos visitados por evaluación | 2.000 | `expr_cost` (error del **paso**, al ejecutar) |
+| Nodos visitados por paso `filter`/`select`, sumando todas las entidades | 1.000.000 | `expr_cost` (mismo código) |
+| Nodos visitados por barrido de un trigger, sumando todos sus `when` | 1.000.000 | el barrido se corta y se salta el resto de esa tanda (aviso en el log `trigger.expr_budget`) |
+
+Valores decididos por Claude; revisables.
 
 Otros códigos: `expr_empty`, `expr_bad_char` (por ejemplo `=` suelto: usa `==`), `expr_unterminated`, `expr_number`,
 `expr_syntax`, `expr_unknown_path`, `expr_list_item` (una lista con algo que no es literal) y `expr_matches_literal`.
@@ -534,6 +538,8 @@ Un trigger lanza un transform **solo**, cuando aparecen entidades **nuevas** en 
   registrada, y los avisos de las fuentes deben estar aceptados: lanza la machine a mano una vez y acéptalos.
 - Disparan solo con **entidades nuevas**: las creadas después de activar. Lo que ya estaba en el grafo **nunca**
   dispara, ni al activar ni al reactivar. «Nueva» significa creada de verdad, no fundida con una existente.
+- Cada barrido lee como mucho 2.000 operaciones por trigger, de 20 en 20, y se para al reunir 20.000 entidades
+  nuevas: el cursor solo avanza hasta lo leído y el resto se procesa en el barrido siguiente.
 - La latencia es de hasta unos 15 s: un barrido del worker lee el registro de operaciones del grafo.
 - Se agrupan en una ejecución por trigger y profundidad, con hasta 1.000 entradas; `limit` del trigger (12 si no lo
   trae).
@@ -701,7 +707,7 @@ Los avisos son para el **autor** de la machine o programación (o quien activó 
 
 ### Webhooks (solo `admin`)
 
-Un webhook recibe un `POST` firmado cuando una programación cambia o se detiene. Cada programación elige **uno o
+Cada intento de entrega tiene un plazo total de 15 s (conexión, envío y cuerpo de la respuesta); si se pasa, `last_error` es «tiempo agotado». Un webhook recibe un `POST` firmado cuando una programación cambia o se detiene. Cada programación elige **uno o
 ninguno**. El correo no está implementado (F5-22, pendiente como plugin posterior).
 
 **Crear.** Administración › Automatización › Webhooks › «Añadir webhook»: nombre (1-64 caracteres, único) y dirección
@@ -859,7 +865,7 @@ La tabla de webhooks (nombre, activo, última entrega) con «Probar», «Rotar s
 | `max_jobs` | Más de 5.000 jobs, o un paso con más de 2.000 entradas aplicables | Filtrar antes, o dividir la entrada |
 | `deadline` | Pasaron 24 h (esperas y preguntas incluidas) | Responder antes a las preguntas; acortar `wait` |
 | `prompt_timeout` | Nadie respondió a una pregunta a tiempo (estado `cancelada`) | Subir `timeout` en el YAML o responder antes |
-| `expr_cost` | Una expresión superó los 2.000 nodos al evaluarla | Simplificar la expresión o acortar las listas |
+| `expr_cost` | Una expresión superó los 2.000 nodos al evaluarla, o un paso `filter`/`select` pasó de 1.000.000 en total | Simplificar la expresión o acortar las listas |
 | `forbidden` | El autor perdió la escritura o fue desactivado | Que otra cuenta con escritura la relance |
 | `legal_basis_required` | El caso se cerró o venció su revisión a mitad | Actualizar la base jurídica y relanzar |
 | `transform_unavailable` | Un transform se deshabilitó a mitad | Habilitarlo y relanzar |

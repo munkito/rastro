@@ -6,19 +6,21 @@ import { useTranslation } from 'react-i18next'
 import { Link, useNavigate } from 'react-router-dom'
 import { canCreateCase, useMe } from '@/features/auth/useAuth'
 import { typeName, useCatalog } from '@/features/graph/catalog'
-import { errorText } from '@/lib/errors'
+import { machineErrorText } from './errors'
 import { Alert } from '@/ui/Alert'
 import { Button } from '@/ui/Button'
 import { Dialog } from '@/ui/Dialog'
+import { SelectInput, TextInput } from '@/ui/Field'
 import { Page, TableWrap, td, th } from '@/ui/Page'
 import { deleteMachine, duplicateMachine, listMachines } from './api'
 import type { MachineSummary } from './api'
 import { MachineChips, requirementsOf, useTransformIndex } from './MachineChips'
 
 export const MACHINES_KEY = ['machines']
-const field = 'min-h-[44px] rounded-sm border border-line-strong bg-panel px-s2 text-14 pointer-fine:h-8 pointer-fine:min-h-0'
 const linkBtn =
-  'inline-flex min-h-[44px] items-center rounded-md px-s2 text-14 font-medium text-accent hover:bg-panel-2 pointer-fine:h-8 pointer-fine:min-h-0'
+  'inline-flex min-h-[44px] items-center rounded-md px-s2 text-14 font-medium text-ink underline hover:bg-panel-2 pointer-fine:h-8 pointer-fine:min-h-0'
+const newLink =
+  'inline-flex min-h-[44px] items-center gap-s2 rounded-md bg-accent px-s3 text-14 font-medium text-accent-ink hover:brightness-110 pointer-fine:h-8 pointer-fine:min-h-0'
 
 type Origin = 'all' | 'package' | 'custom'
 
@@ -67,14 +69,14 @@ export function MachinesPage() {
   )
   const types = new Map((cat.data?.types ?? []).map((ty) => [ty.id as string, ty]))
   const inputName = (id: string) => (types.get(id) ? typeName(types.get(id)!, lang) : id)
-  const error = list.error ?? dup.error
+  const error = dup.error
 
   return (
     <Page
       title={t('machines.title')}
       actions={
         canWrite && (
-          <Link to="/machines/new" className="inline-flex min-h-[44px] items-center gap-s2 rounded-md bg-accent px-s3 text-14 font-medium text-accent-ink hover:brightness-110 pointer-fine:h-8 pointer-fine:min-h-0">
+          <Link to="/machines/new" className={newLink}>
             <Plus size={16} strokeWidth={1.75} aria-hidden />
             {t('machines.new')}
           </Link>
@@ -85,27 +87,45 @@ export function MachinesPage() {
       <div ref={status} tabIndex={-1} className="outline-none">
         {done && <Alert kind="ok" className="mb-s4">{done}</Alert>}
       </div>
-      {error ? <Alert className="mb-s4">{errorText(t, error)}</Alert> : null}
+      {error ? <Alert className="mb-s4">{machineErrorText(t, error)}</Alert> : null}
       <div role="search" aria-label={t('machines.filter.label')} className="mb-s3 flex flex-wrap items-end gap-s3">
-        <label className="flex min-w-0 flex-1 flex-col gap-s1 text-13 text-ink-2 sm:max-w-xs">
-          {t('machines.filter.search')}
-          <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} className={`${field} w-full text-ink`} />
-        </label>
-        <label className="flex flex-col gap-s1 text-13 text-ink-2">
-          {t('machines.filter.origin')}
-          <select value={origin} onChange={(e) => setOrigin(e.target.value as Origin)} className={`${field} text-ink`}>
-            <option value="all">{t('machines.filter.all')}</option>
-            <option value="package">{t('machines.filter.package')}</option>
-            <option value="custom">{t('machines.filter.custom')}</option>
-          </select>
-        </label>
+        <div className="min-w-0 flex-1 sm:max-w-xs">
+          <TextInput label={t('machines.filter.search')} type="search" value={query} onChange={(e) => setQuery(e.target.value)} />
+        </div>
+        <SelectInput label={t('machines.filter.origin')} value={origin} onChange={(e) => setOrigin(e.target.value as Origin)}>
+          <option value="all">{t('machines.filter.all')}</option>
+          <option value="package">{t('machines.filter.package')}</option>
+          <option value="custom">{t('machines.filter.custom')}</option>
+        </SelectInput>
       </div>
+      {list.isError && (
+        <Alert className="mb-s4">
+          <span className="mr-s2">{machineErrorText(t, list.error)}</span>
+          <Button variant="secondary" loading={list.isFetching} onClick={() => void list.refetch()}>
+            {t('machines.retry')}
+          </Button>
+        </Alert>
+      )}
       {list.isLoading && (
         <p role="status" className="text-14 text-ink-2">
           {t('machines.loading')}
         </p>
       )}
-      {list.data && rows.length === 0 && <p className="text-14 text-ink-2">{t(list.data.length ? 'machines.no_match' : 'machines.empty')}</p>}
+      {list.data && rows.length === 0 && list.data.length > 0 && <p className="text-14 text-ink-2">{t('machines.no_match')}</p>}
+      {list.data && list.data.length === 0 && (
+        <div className="flex max-w-prose flex-col items-start gap-s3 rounded-md border border-line p-s4">
+          <p className="text-14">{t('machines.empty')}</p>
+          {canWrite && (
+            <>
+              <p className="text-13 text-ink-2">{t('machines.empty_cta')}</p>
+              <Link to="/machines/new" className={newLink}>
+                <Plus size={16} strokeWidth={1.75} aria-hidden />
+                {t('machines.new')}
+              </Link>
+            </>
+          )}
+        </div>
+      )}
       {rows.length > 0 && (
         <TableWrap label={t('machines.title')} cards>
           <thead>
@@ -195,7 +215,7 @@ export function MachinesPage() {
         {doomed && (
           <>
             <p className="mb-s4 text-14">{t('machines.delete_body', { name: machineName(doomed, lang) })}</p>
-            {del.error ? <Alert className="mb-s4">{errorText(t, del.error)}</Alert> : null}
+            {del.error ? <Alert className="mb-s4">{machineErrorText(t, del.error)}</Alert> : null}
             <div className="flex flex-wrap justify-end gap-s2">
               <Button onClick={() => (del.reset(), setDoomed(null))}>{t('common.cancel')}</Button>
               <Button variant="danger" loading={del.isPending} onClick={() => del.mutate(doomed)}>

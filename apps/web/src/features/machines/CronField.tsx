@@ -1,5 +1,5 @@
 import './automationTexts'
-import { useId, useMemo } from 'react'
+import { useEffect, useId, useMemo, useState } from 'react'
 import type { TFunction } from 'i18next'
 import { useTranslation } from 'react-i18next'
 import { Field } from '@/ui/Field'
@@ -12,6 +12,9 @@ const PRESETS = [
   { id: 'weekly', cron: '0 7 * * 1' },
   { id: 'hourly', cron: '0 * * * *' },
 ] as const
+
+/** Silencio (ms) tras la última pulsación antes de anunciar la vista previa. */
+const ANNOUNCE_MS = 800
 
 const control = 'w-full rounded-sm border bg-panel px-s2 text-14 text-ink placeholder:text-ink-2 min-h-[44px] pointer-fine:h-8 pointer-fine:min-h-0'
 
@@ -44,6 +47,14 @@ export function CronField({ cron, tz, onCron, onTz, serverError }: { cron: strin
     const fmt = new Intl.DateTimeFormat(i18n.language, { timeZone: tz, weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })
     return { when, runs: nextFires(cron, tz, new Date(), 3).map((d) => ({ iso: d.toISOString(), text: fmt.format(d) })) }
   }, [cron, tz, problem, tzOk, t, i18n.language])
+  // la región viva solo anuncia cuando se deja de teclear (≈ 800 ms) o al salir del campo, no en cada pulsación
+  const spoken = view ? `${view.when}. ${t('automation.cron.next')} ${view.runs.map((r) => r.text).join('; ')}` : ''
+  const [announced, setAnnounced] = useState(spoken)
+  useEffect(() => {
+    if (spoken === announced) return
+    const id = setTimeout(() => setAnnounced(spoken), ANNOUNCE_MS)
+    return () => clearTimeout(id)
+  }, [spoken, announced])
   const cronErr = cron.trim() === '' ? t('automation.cron.err.empty') : problem ? cronErrorText(t, problem) : serverError
   return (
     <div className="flex flex-col gap-s3">
@@ -53,6 +64,7 @@ export function CronField({ cron, tz, onCron, onTz, serverError }: { cron: strin
             id={id}
             value={cron}
             onChange={(e) => onCron(e.target.value)}
+            onBlur={() => setAnnounced(spoken)}
             spellCheck={false}
             autoComplete="off"
             aria-describedby={[describedBy, `${base}-help`].filter(Boolean).join(' ')}
@@ -95,7 +107,10 @@ export function CronField({ cron, tz, onCron, onTz, serverError }: { cron: strin
           </>
         )}
       </Field>
-      <div id={`${base}-help`} aria-live="polite" className="text-13">
+      <p aria-live="polite" className="sr-only">
+        {announced}
+      </p>
+      <div id={`${base}-help`} className="text-13">
         {view && (
           <>
             <p className="font-medium">{view.when}</p>

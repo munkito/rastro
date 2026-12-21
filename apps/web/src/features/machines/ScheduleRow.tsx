@@ -1,5 +1,5 @@
 import './automationTexts'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Pause, Play, Trash2 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
@@ -12,15 +12,19 @@ import { deleteSchedule, patchSchedule, schedulesKey } from './automationApi'
 import type { Schedule } from './automationApi'
 import { WarnNote } from './WarnNote'
 
-const small = 'inline-flex min-h-[44px] items-center gap-s1 rounded-md px-s2 text-13 hover:bg-panel-2 pointer-fine:min-h-8'
-
 /** Una programación de la lista: su ritmo en llano, la próxima y la última ejecución, y pausar, reanudar o borrar. */
 export function ScheduleRow({ s, canEdit }: { s: Schedule; canEdit: boolean }) {
   const { t, i18n } = useTranslation()
   const qc = useQueryClient()
   const [asking, setAsking] = useState(false)
   const refresh = () => void qc.invalidateQueries({ queryKey: schedulesKey(s.graph_id) })
-  const toggle = useMutation({ mutationFn: () => patchSchedule(s.id, { enabled: !s.enabled }), onSuccess: refresh })
+  const toggleBtn = useRef<HTMLButtonElement>(null)
+  // el botón se bloquea mientras se envía (un doble clic no lanza dos veces): al acabar, el foco vuelve a él
+  const toggle = useMutation({
+    mutationFn: () => patchSchedule(s.id, { enabled: !s.enabled }),
+    onSuccess: refresh,
+    onSettled: () => requestAnimationFrame(() => toggleBtn.current?.focus()),
+  })
   const remove = useMutation({ mutationFn: () => deleteSchedule(s.id), onSuccess: refresh })
   // el diff de la última ejecución vive en la ejecución, no en la programación
   const last = useQuery({ queryKey: ['machine-run', s.last_run_id], queryFn: () => getMachineRun(s.last_run_id!), enabled: Boolean(s.last_run_id), staleTime: 30_000 })
@@ -51,21 +55,21 @@ export function ScheduleRow({ s, canEdit }: { s: Schedule; canEdit: boolean }) {
       </dl>
       {!s.enabled && s.stopped_reason && (
         <div className="mt-s2">
-          <WarnNote>{t(`automation.schedules.stopped.${s.stopped_reason}`)}</WarnNote>
+          <WarnNote>{t(`automation.schedules.stopped.${s.stopped_reason}`, { defaultValue: t('automation.schedules.stopped.other') })}</WarnNote>
         </div>
       )}
       {s.retry_until && s.enabled && <p className="mt-s2 text-13 text-ink-2">{t('automation.schedules.retrying', { time: when(s.retry_until) })}</p>}
       {err && <Alert className="mt-s2">{t(`automation.errors.${err.code}`, { defaultValue: t('automation.errors.unknown') })}</Alert>}
       {canEdit && !asking && (
         <div className="mt-s2 flex flex-wrap gap-s1">
-          <button type="button" className={small} aria-label={t(s.enabled ? 'automation.schedules.pause_named' : 'automation.schedules.resume_named', { name: s.display_name })} onClick={() => toggle.mutate()} aria-busy={toggle.isPending || undefined}>
+          <Button ref={toggleBtn} variant="ghost" loading={toggle.isPending} aria-label={t(s.enabled ? 'automation.schedules.pause_named' : 'automation.schedules.resume_named', { name: s.display_name })} onClick={() => toggle.mutate()}>
             {s.enabled ? <Pause size={16} strokeWidth={1.75} aria-hidden /> : <Play size={16} strokeWidth={1.75} aria-hidden />}
             {t(s.enabled ? 'automation.schedules.pause' : 'automation.schedules.resume')}
-          </button>
-          <button type="button" className={`${small} text-err`} aria-label={t('automation.schedules.delete_named', { name: s.display_name })} onClick={() => setAsking(true)}>
+          </Button>
+          <Button variant="ghost" className="text-err" aria-label={t('automation.schedules.delete_named', { name: s.display_name })} onClick={() => setAsking(true)}>
             <Trash2 size={16} strokeWidth={1.75} aria-hidden />
             {t('automation.schedules.delete')}
-          </button>
+          </Button>
         </div>
       )}
       {asking && (

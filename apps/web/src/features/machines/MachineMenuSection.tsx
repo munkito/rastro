@@ -50,7 +50,7 @@ export function MachineMenuSection({ ids, query }: { ids: string[]; query: strin
   return (
     <div role="group" aria-label={t('machines.menu.title')} className="border-b border-line py-s1">
       <div className="flex items-center gap-s1 px-s3 py-s1 text-12 text-ink-2">
-        <Workflow size={12} strokeWidth={1.75} aria-hidden />
+        <Workflow size={16} strokeWidth={1.75} aria-hidden />
         <span>{t('machines.menu.title')}</span>
       </div>
       {rows.map(({ m, targets, name }) => (
@@ -61,17 +61,19 @@ export function MachineMenuSection({ ids, query }: { ids: string[]; query: strin
           tabIndex={-1}
           aria-disabled={!m.available || undefined}
           onClick={() => open(m, targets)}
-          className="flex min-h-[44px] w-full items-center gap-s2 px-s3 py-s1 text-left hover:bg-panel-2 focus-visible:bg-panel-2 focus-visible:outline-offset-[-2px] aria-disabled:opacity-50 pointer-fine:min-h-8"
+          className="group flex min-h-[44px] w-full items-center gap-s2 px-s3 py-s1 text-left hover:bg-panel-2 focus-visible:bg-panel-2 focus-visible:outline-offset-[-2px] pointer-fine:min-h-8"
         >
           <span className="min-w-0 flex-1">
-            <span className="block truncate">{name}</span>
+            <span className="block truncate group-aria-disabled:opacity-50">{name}</span>
             <span className="block truncate text-12 text-ink-2">
               {t('machines.steps_count', { count: m.steps })}
               {targets.length < ids.length && ` · ${t('machines.menu.applies', { count: targets.length, total: ids.length })}`}
               {!m.available && ` · ${t('machines.menu.unavailable')}`}
             </span>
           </span>
-          <MachineChips req={{ ...requirementsOf(m.transforms ?? [], byId), trigger: m.triggers > 0 }} />
+          <span className="inline-flex group-aria-disabled:opacity-50">
+            <MachineChips req={{ ...requirementsOf(m.transforms ?? [], byId), trigger: m.triggers > 0 }} />
+          </span>
         </button>
       ))}
     </div>

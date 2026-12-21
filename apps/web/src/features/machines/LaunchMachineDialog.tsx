@@ -1,5 +1,5 @@
 import './texts'
-import { useId, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { ApiError } from '@/lib/api'
@@ -46,6 +46,7 @@ function Form({ detail, ids, onClose }: { detail: MachineDetail; ids: string[]; 
   const { t, i18n } = useTranslation()
   const { byId, nameOf } = useTransformIndex()
   const base = useId()
+  const root = useRef<HTMLDivElement>(null)
   const [confirm, setConfirm] = useState(false)
   const [accept, setAccept] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -55,6 +56,12 @@ function Form({ detail, ids, onClose }: { detail: MachineDetail; ids: string[]; 
   const pending = [...detail.disclaimers.filter((d) => !d.accepted), ...extra.filter((e) => !detail.disclaimers.some((d) => d.transform === e.transform && !d.accepted))]
   const steps = defSteps(detail.definition)
   const needAccept = pending.length > 0 && !accept
+  // el formulario llega tras el «cargando», cuando el foco estaba en el diálogo: pasa al primer control (o «Cancelar»)
+  useEffect(() => {
+    const active = document.activeElement
+    if (active && active.getAttribute('role') !== 'dialog' && active !== document.body) return
+    root.current?.querySelector<HTMLElement>('input:not([disabled]), button:not([disabled])')?.focus()
+  }, [])
 
   const go = async () => {
     setBusy(true)
@@ -85,7 +92,7 @@ function Form({ detail, ids, onClose }: { detail: MachineDetail; ids: string[]; 
   }
 
   return (
-    <div className="flex flex-col gap-s4 text-14">
+    <div ref={root} className="flex flex-col gap-s4 text-14">
       <div>
         <p className="text-16 font-semibold">{machineName(detail, i18n.language)}</p>
         {detail.description && <p className="text-ink-2">{detail.description}</p>}

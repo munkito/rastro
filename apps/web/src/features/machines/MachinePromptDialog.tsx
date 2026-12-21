@@ -1,5 +1,5 @@
 import './texts'
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { RefObject } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
@@ -39,12 +39,23 @@ function Body({ run, go }: { run: MachineRun; go: RefObject<HTMLButtonElement | 
   const detail = useQuery({ queryKey: ['machine', run.machine_ref], queryFn: () => getMachine(run.machine_ref), staleTime: 60_000 })
   const { byId, nameOf } = useTransformIndex()
   const [busy, setBusy] = useState<'continue' | 'stop' | null>(null)
+  const stop = useRef<HTMLButtonElement>(null)
+  const last = useRef<'continue' | 'stop' | null>(null)
   const [error, setError] = useState<unknown>(null)
   // implícita: el paso que pide confirmación es el actual; con `prompt_user`, el que viene después
   const nextIndex = prompt.implicit ? run.step_index : run.step_index + 1
   const next = defSteps(detail.data?.definition)[nextIndex]
   const deadline = new Date(prompt.expires_at)
   const time = Number.isNaN(deadline.getTime()) ? null : deadline.toLocaleTimeString(i18n.language, { hour: '2-digit', minute: '2-digit' })
+
+  // al deshabilitar los botones mientras se envía, el foco se pierde: al terminar (con error) vuelve al que se pulsó
+  useEffect(() => {
+    if (busy) last.current = busy
+    else if (last.current) {
+      ;(last.current === 'stop' ? stop.current : go.current)?.focus()
+      last.current = null
+    }
+  }, [busy, go])
 
   const answer = async (a: 'continue' | 'stop') => {
     setBusy(a)
@@ -83,7 +94,7 @@ function Body({ run, go }: { run: MachineRun; go: RefObject<HTMLButtonElement | 
       {time && <p className="text-13 text-ink-2">{t('machines.prompt.deadline', { time })}</p>}
       {error ? <Alert>{late ? t('machines.prompt.late') : errorText(t, error)}</Alert> : null}
       <div className="flex flex-wrap justify-end gap-s2">
-        <Button className="text-err" loading={busy === 'stop'} disabled={busy !== null} onClick={() => void answer('stop')}>
+        <Button ref={stop} className="text-err" loading={busy === 'stop'} disabled={busy !== null} onClick={() => void answer('stop')}>
           {t('machines.prompt.stop')}
         </Button>
         <Button ref={go} variant="primary" size="lg" loading={busy === 'continue'} disabled={busy !== null} onClick={() => void answer('continue')}>

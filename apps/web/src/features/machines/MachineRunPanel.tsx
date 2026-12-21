@@ -1,5 +1,5 @@
 import './texts'
-import { useEffect, useId, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Pause, Play, Square, WifiOff, X } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
@@ -49,10 +49,19 @@ function Body({ onClose }: { onClose: () => void }) {
   const [confirming, setConfirming] = useState(false)
   const [busy, setBusy] = useState<string | null>(null)
   const [error, setError] = useState<unknown>(null)
+  const cancelBtn = useRef<HTMLButtonElement>(null)
+  const confirmBox = useRef<HTMLDivElement>(null)
+  const wasConfirming = useRef(false)
   const time = useElapsed(run.created_at, run.finished_at)
   const final = isFinalRun(run.status)
   const canAct = !readOnly && !final
   useEffect(() => () => clearStepHighlight(), [])
+  // el bloque de confirmación recibe el foco al abrirse; al cerrarse sin cancelar, vuelve a «Cancelar machine»
+  useEffect(() => {
+    if (confirming) confirmBox.current?.focus()
+    else if (wasConfirming.current) cancelBtn.current?.focus()
+    wasConfirming.current = confirming
+  }, [confirming])
 
   const defs = defSteps(detail.data?.definition)
   const runSteps = run.steps ?? []
@@ -105,7 +114,7 @@ function Body({ onClose }: { onClose: () => void }) {
             </Button>
           )}
           {canAct && !confirming && (
-            <Button variant="ghost" className="text-err" onClick={() => setConfirming(true)}>
+            <Button ref={cancelBtn} variant="ghost" className="text-err" onClick={() => setConfirming(true)}>
               <Square size={16} strokeWidth={1.75} aria-hidden />
               {t('machines.panel.cancel')}
             </Button>
@@ -125,7 +134,7 @@ function Body({ onClose }: { onClose: () => void }) {
       </p>
       <div className="min-h-0 flex-1 overflow-y-auto">
         {confirming && canAct && (
-          <div role="alert" className="m-s2 flex flex-wrap items-center gap-s2 rounded-md border border-err px-s3 py-s2 text-14">
+          <div ref={confirmBox} tabIndex={-1} role="alert" className="m-s2 flex flex-wrap items-center gap-s2 rounded-md border border-err px-s3 py-s2 text-14 outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent">
             <span className="flex-1">{t('machines.panel.cancel_confirm')}</span>
             <Button variant="danger" loading={busy === 'cancel'} onClick={() => void act('cancel')}>
               {t('machines.panel.cancel_yes')}

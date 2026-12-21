@@ -2,13 +2,21 @@ import type { TFunction } from 'i18next'
 import type { AppNotification } from './api'
 
 const KINDS = new Set(['schedule_diff', 'schedule_skipped', 'schedule_stopped', 'prompt_pending', 'trigger_throttled', 'trigger_disabled', 'trigger_skipped', 'machine_failed'])
-const REASONS = new Set(['legal_basis', 'access_lost', 'input_missing', 'machine_missing', 'machine_unavailable', 'resumed', 'lagging'])
+const REASONS = new Set(['legal_basis', 'access_lost', 'input_missing', 'machine_missing', 'machine_unavailable', 'disclaimer_required', 'cron_invalid'])
+const SKIPPED_REASONS = new Set(['resumed', 'lagging'])
 
 /** Texto en llano de un aviso. Nunca lleva valores de entidades: solo el nombre de la machine y recuentos. */
 export function notificationText(t: TFunction, n: AppNotification, nameOf: (ref: string | undefined) => string): string {
   if (!KINDS.has(n.kind)) return t('notifications.kind.unknown')
   const p = n.payload ?? {}
-  const reason = p.reason && REASONS.has(p.reason) ? t(`notifications.reason.${p.reason}`) : t('notifications.reason.other')
+  const reason =
+    n.kind === 'machine_failed'
+      ? t(`machines.error.${p.code ?? 'unknown'}`, { defaultValue: t('machines.error.unknown') })
+      : n.kind === 'trigger_skipped'
+        ? t(`notifications.skipped_reason.${p.reason && SKIPPED_REASONS.has(p.reason) ? p.reason : 'other'}`)
+        : p.reason && REASONS.has(p.reason)
+          ? t(`notifications.reason.${p.reason}`)
+          : t('notifications.reason.other')
   return t(`notifications.kind.${n.kind}`, {
     name: nameOf(p.machine_ref),
     reason,
@@ -25,6 +33,12 @@ export function notificationLink(n: AppNotification): string | null {
   if (!p?.case_id || !p.graph_id) return null
   const base = `/cases/${encodeURIComponent(p.case_id)}/graphs/${encodeURIComponent(p.graph_id)}`
   return p.machine_run_id ? `${base}?machine_run=${encodeURIComponent(p.machine_run_id)}` : base
+}
+
+/** Qué hace el enlace de un aviso: responder, ver la ejecución o abrir el grafo (clave de `notifications.*`). */
+export function notificationAction(n: AppNotification): 'answer' | 'view_run' | 'open' {
+  if (!n.payload?.machine_run_id) return 'open'
+  return n.kind === 'prompt_pending' ? 'answer' : n.kind === 'machine_failed' ? 'view_run' : 'open'
 }
 
 /** «hace 5 min», «ayer»… */

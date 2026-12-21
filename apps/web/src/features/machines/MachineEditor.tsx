@@ -7,7 +7,7 @@ import { useNavigate, useParams } from 'react-router-dom'
 import { canCreateCase, useMe } from '@/features/auth/useAuth'
 import { ApiError } from '@/lib/api'
 import type { MachineProblem } from '@/lib/catalog.generated'
-import { errorText } from '@/lib/errors'
+import { machineErrorText } from './errors'
 import { Alert } from '@/ui/Alert'
 import { Button } from '@/ui/Button'
 import { Page } from '@/ui/Page'
@@ -40,7 +40,7 @@ export function MachineEditor() {
   if ((!isNew && !q.data) || me.isPending) {
     return (
       <Page title={t('machines.title')}>
-        {q.error ? <Alert>{errorText(t, q.error)}</Alert> : <p role="status" className="text-14 text-ink-2">{t('common.loading')}</p>}
+        {q.error ? <Alert>{machineErrorText(t, q.error)}</Alert> : <p role="status" className="text-14 text-ink-2">{t('common.loading')}</p>}
       </Page>
     )
   }
@@ -96,6 +96,13 @@ function EditorBody({ detail, onReload }: { detail: MachineDetail | null; onRelo
   useEffect(() => {
     if (dirty) setOkMsg(false)
   }, [dirty])
+  // con cambios sin guardar, cerrar o recargar la pestaña pide confirmación (el router no admite bloquear la navegación interna: ahí avisa «Volver»)
+  useEffect(() => {
+    if (!dirty) return
+    const warn = (e: BeforeUnloadEvent) => e.preventDefault()
+    window.addEventListener('beforeunload', warn)
+    return () => window.removeEventListener('beforeunload', warn)
+  }, [dirty])
 
   const back = () => (dirty ? setLeaving(true) : nav('/machines'))
   const saveError = save.error instanceof ApiError ? save.error : null
@@ -105,10 +112,17 @@ function EditorBody({ detail, onReload }: { detail: MachineDetail | null; onRelo
     <Page
       title={title}
       actions={
-        <Button variant="ghost" onClick={back}>
-          <ArrowLeft size={16} strokeWidth={1.75} aria-hidden />
-          {t('machines.editor.back')}
-        </Button>
+        <div className="flex flex-wrap items-center gap-s2">
+          <Button variant="ghost" onClick={back}>
+            <ArrowLeft size={16} strokeWidth={1.75} aria-hidden />
+            {t('machines.editor.back')}
+          </Button>
+          {!readOnly && (
+            <Button variant="primary" loading={save.isPending} disabled={!canSave} onClick={() => save.mutate()}>
+              {t('machines.editor.save')}
+            </Button>
+          )}
+        </div>
       }
     >
       {leaving && (
@@ -132,7 +146,7 @@ function EditorBody({ detail, onReload }: { detail: MachineDetail | null; onRelo
           )}
         </div>
       )}
-      {dup.error ? <Alert className="mb-s4">{errorText(t, dup.error)}</Alert> : null}
+      {dup.error ? <Alert className="mb-s4">{machineErrorText(t, dup.error)}</Alert> : null}
       {saveError?.code === 'version_conflict' && (
         <Alert className="mb-s4">
           <span className="mr-s2">{t('machines.editor.conflict')}</span>
@@ -143,7 +157,7 @@ function EditorBody({ detail, onReload }: { detail: MachineDetail | null; onRelo
       )}
       {saveError && saveError.code !== 'version_conflict' && (
         <Alert className="mb-s4">
-          {saveError.code === 'machine_invalid' ? t('machines.editor.invalid') : saveError.code === 'quota_exceeded' ? t('machines.editor.quota') : errorText(t, saveError)}
+          {saveError.code === 'machine_invalid' ? t('machines.editor.invalid') : saveError.code === 'quota_exceeded' ? t('machines.editor.quota') : machineErrorText(t, saveError)}
         </Alert>
       )}
       {okMsg && <Alert kind="ok" className="mb-s4">{t('machines.editor.saved')}</Alert>}
@@ -175,13 +189,6 @@ function EditorBody({ detail, onReload }: { detail: MachineDetail | null; onRelo
             </ul>
           )}
           {!readOnly && result?.valid && !result.available && <p className="mt-s2 text-13 text-warn">{t('machines.editor.unavailable_note')}</p>}
-          {!readOnly && (
-            <div className="mt-s4">
-              <Button variant="primary" loading={save.isPending} disabled={!canSave} onClick={() => save.mutate()}>
-                {t('machines.editor.save')}
-              </Button>
-            </div>
-          )}
         </section>
       </div>
     </Page>

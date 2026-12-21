@@ -35,7 +35,9 @@
     "webhook_not_found": "Ese webhook ya no existe.",
     "name_taken": "Ya hay un webhook con ese nombre.",
     "invalid_url": "Escribe una dirección http o https, sin usuario ni contraseña.",
-    "validation": "Revisa los datos: alguno no es válido."
+    "validation": "Revisa los datos: alguno no es válido.",
+    "cron_invalid": "El horario no es válido. Corrige cuándo debe ejecutarse.",
+    "machine_readonly": "Las machines de paquete son de solo lectura. Duplícala para tener una copia que puedas editar."
   },
   "triggers": {
     "intro": "Un trigger ejecuta un transform solo, cuando aparecen entidades nuevas. Actúa con la cuenta de quien lo activa y con los mismos permisos.",
@@ -49,7 +51,10 @@
     "enabled_by": "Activado por {{name}}",
     "stopped": {
       "access_lost": "Se desactivó porque quien lo activó ya no puede escribir en el caso. Vuelve a activarlo.",
-      "machine_missing": "Se desactivó porque la machine ya no existe."
+      "machine_missing": "Se desactivó porque la machine ya no existe.",
+      "disclaimer_required": "Se desactivó porque faltan por aceptar los avisos de las fuentes. Vuelve a activarlo y acéptalos.",
+      "cron_invalid": "Se desactivó por un error en su configuración. Vuelve a activarlo.",
+      "other": "Se desactivó por un motivo que no conozco. Vuelve a activarlo."
     },
     "on": "Activo",
     "off": "Inactivo"
@@ -94,7 +99,10 @@
       "access_lost": "Se detuvo porque su autor ya no tiene acceso al caso.",
       "input_missing": "Se detuvo porque falta una de las entidades de entrada.",
       "machine_missing": "Se detuvo porque la machine ya no existe.",
-      "machine_unavailable": "Se detuvo porque la machine ya no está disponible."
+      "machine_unavailable": "Se detuvo porque la machine ya no está disponible.",
+      "disclaimer_required": "Se detuvo porque falta aceptar los avisos de las fuentes. Lanza la machine a mano una vez, acéptalos y reanuda la programación.",
+      "cron_invalid": "Se detuvo porque su horario ya no es válido. Bórrala y crea otra con un horario correcto.",
+      "other": "Se detuvo por un motivo que no conozco. Revísala y reanúdala."
     },
     "retrying": "La anterior sigue en marcha: se reintenta hasta las {{time}}.",
     "pause": "Pausar",
@@ -104,7 +112,8 @@
     "delete": "Borrar",
     "delete_named": "Borrar la programación de {{name}}",
     "delete_title": "Borrar la programación",
-    "delete_text": "Se borrará la programación de «{{name}}». Las ejecuciones ya hechas se conservan."
+    "delete_text": "Se borrará la programación de «{{name}}». Las ejecuciones ya hechas se conservan.",
+    "created": "Programación creada."
   },
   "cron": {
     "label": "Cuándo",
@@ -147,7 +156,7 @@
   },
   "limits": {
     "title": "Límites de la automatización",
-    "intro": "Interruptores para todo el despliegue. Si la configuración del servidor los tiene apagados, manda ella.",
+    "intro": "Interruptores para toda la aplicación. Si la configuración del servidor los tiene apagados, manda ella.",
     "triggers": "Triggers activados",
     "triggers_hint": "Apagado, ningún trigger se dispara en ningún grafo.",
     "schedules": "Programaciones activadas",
@@ -156,7 +165,7 @@
     "per_hour": "Tope de entradas por grafo y hora",
     "per_hour_hint": "Cuántas entradas puede disparar un grafo cada hora. Vacío = el del servidor ({{env}}). De 1 a {{max}}.",
     "per_hour_range": "Escribe un entero de 1 a {{max}}, o déjalo vacío.",
-    "effective": "Ahora mismo: triggers {{triggers}}, programaciones {{schedules}}, tope de {{count}} por grafo y hora (el del servidor: {{env}}; si manda la configuración, vale sobre el interruptor).",
+    "effective": "Ahora mismo los triggers están {{triggers}}, las programaciones están {{schedules}} y el tope es de {{count}} por grafo y hora.",
     "updated": "Cambiado por {{who}} el {{when}}.",
     "saved": "Límites guardados.",
     "save": "Guardar límites",
@@ -204,7 +213,12 @@
     "copy": "Copiar",
     "copied": "Secreto copiado.",
     "copy_failed": "No se ha podido copiar. Selecciónalo y cópialo a mano.",
-    "signature_help": "Cada aviso va firmado con este secreto en la cabecera X-Rastro-Signature, para que quien lo reciba compruebe que viene de aquí.",
-    "done": "Ya lo he guardado"
+    "signature_help": "Cada aviso lleva una firma calculada con este secreto en la cabecera X-Rastro-Signature. Quien lo recibe la recalcula con el mismo secreto para comprobar que el aviso viene de aquí.",
+    "done": "Ya lo he guardado",
+    "details": "Detalles técnicos",
+    "exit_question": "¿Ya lo has copiado?",
+    "exit_text": "No se volverá a mostrar. Si lo pierdes, tendrás que rotar el secreto y ponerle el nuevo a quien reciba los avisos.",
+    "exit_keep": "Volver al secreto",
+    "exit_close": "Cerrar sin copiarlo"
   }
 }

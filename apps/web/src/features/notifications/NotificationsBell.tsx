@@ -1,4 +1,5 @@
 import './texts'
+import '@/features/machines/texts'
 import { useEffect, useId, useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Bell, Check, CalendarClock, CircleAlert, MessageCircleQuestion, TriangleAlert, Zap } from 'lucide-react'
@@ -9,7 +10,7 @@ import { listMachines } from '@/features/machines/api'
 import { cn } from '@/ui/cn'
 import { listNotifications, markAllRead, markRead, NOTIFICATIONS_KEY, POLL_MS } from './api'
 import type { AppNotification, NotificationList } from './api'
-import { notificationLink, notificationText, relativeTime } from './describe'
+import { notificationAction, notificationLink, notificationText, relativeTime } from './describe'
 
 const ICONS: Record<string, LucideIcon> = {
   schedule_diff: CalendarClock,
@@ -43,6 +44,14 @@ export default function NotificationsBell() {
   const nameOf = (ref: string | undefined) => (ref ? (names.get(ref) ?? ref) : t('notifications.a_machine'))
   const items = Array.isArray(q.data?.items) ? q.data!.items : []
   const unread = typeof q.data?.unread === 'number' ? q.data.unread : 0
+  // anuncia los avisos que llegan después de la primera carga (no el recuento inicial)
+  const seen = useRef<number | null>(null)
+  const [announce, setAnnounce] = useState('')
+  useEffect(() => {
+    if (!q.isSuccess) return
+    if (seen.current !== null && unread > seen.current) setAnnounce(t('notifications.new_notifications', { count: unread - seen.current }))
+    seen.current = unread
+  }, [q.isSuccess, unread, t])
 
   const mark = (apply: (l: NotificationList) => NotificationList) => qc.setQueryData<NotificationList>(NOTIFICATIONS_KEY, (old) => (old ? apply(old) : old))
   const one = useMutation({
@@ -82,7 +91,17 @@ export default function NotificationsBell() {
 
   const label = unread > 0 ? t('notifications.bell_unread', { count: unread }) : t('notifications.bell')
   return (
-    <div ref={root} className="relative inline-flex">
+    <div
+      ref={root}
+      className="relative inline-flex"
+      onBlur={(e) => {
+        // al sacar el foco de la campana y de su lista (Tab hacia fuera), la lista se cierra
+        if (open && e.relatedTarget instanceof Node && !root.current?.contains(e.relatedTarget)) setOpen(false)
+      }}
+    >
+      <span role="status" className="sr-only">
+        {announce}
+      </span>
       <button ref={button} type="button" className={iconBtn} aria-label={label} aria-haspopup="dialog" aria-expanded={open} aria-controls={open ? id : undefined} onClick={() => setOpen(!open)}>
         <Bell size={20} strokeWidth={1.75} aria-hidden />
         {unread > 0 && (
@@ -106,7 +125,7 @@ export default function NotificationsBell() {
               type="button"
               disabled={unread === 0 || all.isPending}
               onClick={() => all.mutate()}
-              className="inline-flex min-h-[44px] items-center rounded-md px-s2 text-13 text-accent hover:bg-panel-2 disabled:cursor-not-allowed disabled:opacity-50 pointer-fine:min-h-8"
+              className="inline-flex min-h-[44px] items-center rounded-md px-s2 text-13 text-ink underline hover:bg-panel-2 disabled:cursor-not-allowed disabled:opacity-50 pointer-fine:min-h-8"
             >
               {t('notifications.read_all')}
             </button>
@@ -133,6 +152,7 @@ function Row({ n, text, when, onRead, onOpen }: { n: AppNotification; text: stri
   const unread = !n.read_at
   return (
     <li className={cn('flex items-start gap-s2 px-s3 py-s2', unread && 'bg-panel-2')}>
+      <span aria-hidden className={cn('mt-[7px] h-2 w-2 shrink-0 rounded-full', unread && 'bg-accent')} />
       <Icon size={16} strokeWidth={1.75} aria-hidden className="mt-0.5 shrink-0 text-ink-2" />
       <div className="min-w-0 flex-1">
         <p className={cn('break-words', unread && 'font-medium')}>
@@ -142,8 +162,8 @@ function Row({ n, text, when, onRead, onOpen }: { n: AppNotification; text: stri
         <p className="mt-s1 flex flex-wrap items-center gap-x-s3 text-13 text-ink-2">
           <time dateTime={n.created_at}>{when}</time>
           {link && (
-            <Link to={link} onClick={onOpen} className="inline-flex min-h-[44px] items-center text-accent underline pointer-fine:min-h-6">
-              {t('notifications.open')}
+            <Link to={link} onClick={onOpen} className="inline-flex min-h-[44px] items-center text-ink underline pointer-fine:min-h-6">
+              {t(`notifications.${notificationAction(n)}`)}
             </Link>
           )}
         </p>

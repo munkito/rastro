@@ -42,9 +42,17 @@ export function TriggersPanel({ graphId, readOnly }: { graphId: string; readOnly
   const [accept, setAccept] = useState(false)
   const [paused, setPaused] = useState(false)
   const confirmRef = useRef<HTMLDivElement>(null)
+  const noticesRef = useRef<HTMLDivElement>(null)
+  const opener = useRef<HTMLElement | null>(null)
+  const wasOpen = useRef(false)
+  // los avisos y la confirmación reciben el foco al aparecer; al cerrarse, vuelve al interruptor que los abrió
   useEffect(() => {
-    if (confirming) confirmRef.current?.focus()
-  }, [confirming])
+    const open = confirming !== null || notices !== null
+    if (notices) noticesRef.current?.focus()
+    else if (confirming) confirmRef.current?.focus()
+    else if (wasOpen.current && opener.current?.isConnected) opener.current.focus()
+    wasOpen.current = open
+  }, [confirming, notices])
 
   // las que el servidor no devuelve (nadie las ha activado nunca) salen como inactivas
   const known = Array.isArray(q.data) ? q.data : []
@@ -81,6 +89,7 @@ export function TriggersPanel({ graphId, readOnly }: { graphId: string; readOnly
   }
 
   const toggle = (row: GraphTrigger, on: boolean) => {
+    if (document.activeElement instanceof HTMLElement && document.activeElement !== document.body) opener.current = document.activeElement
     if (!on) return void put(row, false, false)
     const reasons = reasonsOf(row.triggers, byId)
     if (reasons.length) setConfirming({ ref: row.machine_ref, reasons })
@@ -139,11 +148,11 @@ export function TriggersPanel({ graphId, readOnly }: { graphId: string; readOnly
               {r.enabled && r.enabled_by && <p className="mt-s2 text-13 text-ink-2">{t('automation.triggers.enabled_by', { name: r.enabled_by.username ?? '—' })}</p>}
               {!r.enabled && r.disabled_reason && (
                 <div className="mt-s2">
-                  <WarnNote>{t(`automation.triggers.stopped.${r.disabled_reason}`)}</WarnNote>
+                  <WarnNote>{t(`automation.triggers.stopped.${r.disabled_reason}`, { defaultValue: t('automation.triggers.stopped.other') })}</WarnNote>
                 </div>
               )}
               {notices?.ref === r.machine_ref && (
-                <div role="group" aria-label={t('automation.confirm.notices')} className="mt-s3 rounded-md border border-warn p-s3 text-13">
+                <div ref={noticesRef} tabIndex={-1} role="group" aria-label={t('automation.confirm.notices')} className="mt-s3 rounded-md border border-warn p-s3 text-13 outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent">
                   <p className="font-medium">{t('automation.confirm.notices')}</p>
                   {notices.items.map((d) => (
                     <p key={d.transform} className="mt-s1">
@@ -164,7 +173,7 @@ export function TriggersPanel({ graphId, readOnly }: { graphId: string; readOnly
                 </div>
               )}
               {confirming?.ref === r.machine_ref && (
-                <div ref={confirmRef} tabIndex={-1} role="group" aria-label={t('automation.confirm.title')} className="mt-s3 rounded-md border border-warn p-s3 text-13 outline-none">
+                <div ref={confirmRef} tabIndex={-1} role="group" aria-label={t('automation.confirm.title')} className="mt-s3 rounded-md border border-warn p-s3 text-13 outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent">
                   <p className="font-medium">{t('automation.confirm.title')}</p>
                   <p className="mt-s1">{t('automation.confirm.trigger')}</p>
                   {confirming.reasons.length > 0 && (

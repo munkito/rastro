@@ -209,7 +209,7 @@ function MenuBody() {
                     tabIndex={current === `set:${set}` ? 0 : -1}
                     aria-disabled={busy || undefined}
                     onClick={() => void launch(list)}
-                    className="inline-flex min-h-[44px] shrink-0 items-center gap-s1 rounded-sm px-s2 text-12 text-accent hover:bg-panel-2 focus-visible:outline-offset-[-2px] aria-disabled:opacity-50 pointer-fine:min-h-0 pointer-fine:py-px"
+                    className="inline-flex min-h-[44px] shrink-0 items-center gap-s1 rounded-sm px-s2 text-12 text-ink underline hover:bg-panel-2 focus-visible:outline-offset-[-2px] aria-disabled:opacity-50 pointer-fine:min-h-0 pointer-fine:py-px"
                   >
                     <Play size={12} strokeWidth={1.75} aria-hidden />
                     {t('transforms.run_all', { count: list.length })}
@@ -271,11 +271,11 @@ function Item({ tr, source, busy, tabbable, count, total, onRun }: ItemProps) {
       aria-describedby={tr.description ? descId : undefined}
       onClick={onRun}
       className={cn(
-        'group flex min-h-[44px] w-full items-center gap-s2 px-s3 py-s1 text-left hover:bg-panel-2 focus-visible:bg-panel-2 focus-visible:outline-offset-[-2px] aria-disabled:opacity-50 pointer-fine:min-h-8',
+        'group flex min-h-[44px] w-full items-center gap-s2 px-s3 py-s1 text-left hover:bg-panel-2 focus-visible:bg-panel-2 focus-visible:outline-offset-[-2px] pointer-fine:min-h-8',
       )}
     >
       <span className="min-w-0 flex-1">
-        <span className="block truncate">{tr.display_name}</span>
+        <span className="block truncate group-aria-disabled:opacity-50">{tr.display_name}</span>
         <span className="block truncate text-12 text-ink-2">
           {[
             source,
@@ -292,8 +292,10 @@ function Item({ tr, source, busy, tabbable, count, total, onRun }: ItemProps) {
           </span>
         )}
       </span>
-      {tr.remote && <RemoteChip server={tr.server} />}
-      <TransformMarks tr={tr} />
+      <span className="inline-flex shrink-0 items-center gap-s1 group-aria-disabled:opacity-50">
+        {tr.remote && <RemoteChip server={tr.server} />}
+        <TransformMarks tr={tr} />
+      </span>
     </button>
   )
 }

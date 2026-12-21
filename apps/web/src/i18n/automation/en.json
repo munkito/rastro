@@ -35,7 +35,9 @@
     "webhook_not_found": "That webhook no longer exists.",
     "name_taken": "A webhook with that name already exists.",
     "invalid_url": "Enter an http or https address, without a user name or password.",
-    "validation": "Check the data: some of it is not valid."
+    "validation": "Check the data: some of it is not valid.",
+    "cron_invalid": "The schedule time is not valid. Fix when it should run.",
+    "machine_readonly": "Package machines are read-only. Duplicate it to get a copy you can edit."
   },
   "triggers": {
     "intro": "A trigger runs a transform on its own when new entities appear. It acts with the account of whoever enabled it and with the same permissions.",
@@ -49,7 +51,10 @@
     "enabled_by": "Enabled by {{name}}",
     "stopped": {
       "access_lost": "It was disabled because whoever enabled it can no longer write to the case. Enable it again.",
-      "machine_missing": "It was disabled because the machine no longer exists."
+      "machine_missing": "It was disabled because the machine no longer exists.",
+      "disclaimer_required": "It was disabled because the sources' notices are still to be accepted. Enable it again and accept them.",
+      "cron_invalid": "It was disabled because of an error in its setup. Enable it again.",
+      "other": "It was disabled for a reason I do not know. Enable it again."
     },
     "on": "On",
     "off": "Off"
@@ -94,7 +99,10 @@
       "access_lost": "It stopped because its author no longer has access to the case.",
       "input_missing": "It stopped because one of the input entities is missing.",
       "machine_missing": "It stopped because the machine no longer exists.",
-      "machine_unavailable": "It stopped because the machine is no longer available."
+      "machine_unavailable": "It stopped because the machine is no longer available.",
+      "disclaimer_required": "It stopped because the sources' notices have not been accepted. Launch the machine by hand once, accept them and resume the schedule.",
+      "cron_invalid": "It stopped because its time is no longer valid. Delete it and create a new one with a valid time.",
+      "other": "It stopped for a reason I do not know. Check it and resume it."
     },
     "retrying": "The previous run is still going: it will retry until {{time}}.",
     "pause": "Pause",
@@ -104,7 +112,8 @@
     "delete": "Delete",
     "delete_named": "Delete the schedule of {{name}}",
     "delete_title": "Delete the schedule",
-    "delete_text": "The schedule of \"{{name}}\" will be deleted. Runs already made are kept."
+    "delete_text": "The schedule of \"{{name}}\" will be deleted. Runs already made are kept.",
+    "created": "Schedule created."
   },
   "cron": {
     "label": "When",
@@ -147,7 +156,7 @@
   },
   "limits": {
     "title": "Automation limits",
-    "intro": "Switches for the whole deployment. If the server configuration has them off, it takes priority.",
+    "intro": "Switches for the whole application. If the server configuration has them off, it wins.",
     "triggers": "Triggers enabled",
     "triggers_hint": "When off, no trigger fires in any graph.",
     "schedules": "Schedules enabled",
@@ -156,7 +165,7 @@
     "per_hour": "Input cap per graph and hour",
     "per_hour_hint": "How many inputs a graph can fire each hour. Empty = the server's ({{env}}). From 1 to {{max}}.",
     "per_hour_range": "Enter a whole number from 1 to {{max}}, or leave it empty.",
-    "effective": "Right now: triggers {{triggers}}, schedules {{schedules}}, cap of {{count}} per graph and hour (the server's: {{env}}; if the configuration decides, it overrides the switch).",
+    "effective": "Right now triggers are {{triggers}}, schedules are {{schedules}} and the cap is {{count}} per graph and hour.",
     "updated": "Changed by {{who}} on {{when}}.",
     "saved": "Limits saved.",
     "save": "Save limits",
@@ -204,7 +213,12 @@
     "copy": "Copy",
     "copied": "Secret copied.",
     "copy_failed": "It could not be copied. Select it and copy it by hand.",
-    "signature_help": "Every notice is signed with this secret in the X-Rastro-Signature header, so whoever receives it can check it comes from here.",
-    "done": "I have saved it"
+    "signature_help": "Every notice carries a signature worked out with this secret in the X-Rastro-Signature header. Whoever receives it recomputes it with the same secret to check the notice comes from here.",
+    "done": "I have saved it",
+    "details": "Technical details",
+    "exit_question": "Have you copied it?",
+    "exit_text": "It will not be shown again. If you lose it, you will have to rotate the secret and give the new one to whoever receives the notices.",
+    "exit_keep": "Back to the secret",
+    "exit_close": "Close without copying"
   }
 }

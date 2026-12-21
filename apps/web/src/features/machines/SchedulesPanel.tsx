@@ -1,5 +1,5 @@
 import './automationTexts'
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Plus } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
@@ -19,6 +19,15 @@ export function SchedulesPanel({ graphId, readOnly }: { graphId: string; readOnl
   const me = useMe().data
   const q = useQuery({ queryKey: schedulesKey(graphId), queryFn: () => listSchedules(graphId) })
   const [adding, setAdding] = useState(false)
+  const [created, setCreated] = useState(false)
+  const newBtn = useRef<HTMLButtonElement>(null)
+  const notice = useRef<HTMLDivElement>(null)
+  const wasAdding = useRef(false)
+  // al cerrar el formulario el foco no se pierde: va al aviso de «creada» o, si se canceló, a «Nueva programación»
+  useEffect(() => {
+    if (wasAdding.current && !adding) (created ? notice.current : newBtn.current)?.focus()
+    wasAdding.current = adding
+  }, [adding, created])
   const rows = Array.isArray(q.data) ? q.data : []
   return (
     <div className="flex flex-col gap-s3 text-14">
@@ -26,13 +35,16 @@ export function SchedulesPanel({ graphId, readOnly }: { graphId: string; readOnl
       {readOnly && <p className="text-13 text-ink-2">{t('automation.read_only')}</p>}
       {!readOnly && !adding && (
         <div>
-          <Button variant="primary" onClick={() => setAdding(true)}>
+          <Button ref={newBtn} variant="primary" onClick={() => (setCreated(false), setAdding(true))}>
             <Plus size={16} strokeWidth={1.75} aria-hidden />
             {t('automation.schedules.new')}
           </Button>
         </div>
       )}
-      {adding && <ScheduleForm graphId={graphId} onDone={() => setAdding(false)} onCancel={() => setAdding(false)} />}
+      <div ref={notice} tabIndex={-1} className="outline-none">
+        {created && !adding && <Alert kind="ok">{t('automation.schedules.created')}</Alert>}
+      </div>
+      {adding && <ScheduleForm graphId={graphId} onDone={() => (setCreated(true), setAdding(false))} onCancel={() => setAdding(false)} />}
       {q.isLoading && <p role="status" className="text-ink-2">{t('common.loading')}</p>}
       {q.isError && (
         <Alert>

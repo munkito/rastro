@@ -112,6 +112,18 @@ describe('alta de una programación', () => {
     })
     // al crear vuelve a la lista
     await waitFor(() => expect(screen.queryByRole('form', { name: 'Nueva programación' })).toBeNull())
+    // y lo anuncia: el aviso dice «creada» y recibe el foco, que no se pierde con el formulario
+    const done = await screen.findByText('Programación creada.')
+    expect(done.closest('[tabindex="-1"]')).toHaveFocus()
+  })
+
+  it('Cancelar devuelve el foco a «Nueva programación»', async () => {
+    fakeServer({ ...routes })
+    const u = userEvent.setup()
+    renderApp(<SchedulesPanel graphId="g1" readOnly={false} />)
+    await u.click(await screen.findByRole('button', { name: 'Nueva programación' }))
+    await u.click(screen.getByRole('button', { name: 'Cancelar' }))
+    expect(screen.getByRole('button', { name: 'Nueva programación' })).toHaveFocus()
   })
 
   it('sin entidades válidas seleccionadas no deja crear y lo explica', async () => {

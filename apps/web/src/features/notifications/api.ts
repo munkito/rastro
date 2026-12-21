@@ -22,6 +22,8 @@ export interface NotificationPayload {
   limit?: number
   skipped_ops?: number
   reason?: string
+  /** Código del error de una machine fallida (`machines.error.<code>`). */
+  code?: string
 }
 
 export interface AppNotification {

@@ -89,13 +89,14 @@ describe('campana de avisos', () => {
     expect(within(dialog).getByText('«Huella de dominio» espera tu respuesta para seguir.')).toBeInTheDocument()
     expect(within(dialog).getByText('La programación de «core.x» se ha detenido: el caso perdió su base jurídica.')).toBeInTheDocument()
     expect(within(dialog).getByText('Tienes un aviso nuevo.')).toBeInTheDocument()
-    expect(within(dialog).getByText('«core.x»: los triggers se han saltado operaciones (iban retrasados).')).toBeInTheDocument()
+    expect(within(dialog).getByText('«core.x»: se han saltado 9 cambios del grafo porque los triggers iban retrasados. Si los necesitas, lanza la machine a mano sobre esas entidades.')).toBeInTheDocument()
     expect(within(dialog).getAllByText('hace 5 minutos')).toHaveLength(5)
-    const links = within(dialog).getAllByRole('link', { name: 'Abrir el grafo' })
-    expect(links.map((l) => l.getAttribute('href'))).toEqual([
-      '/cases/c1/graphs/g1?machine_run=mr1',
-      '/cases/c1/graphs/g1?machine_run=mr1',
-      '/cases/c1/graphs/g1',
+    // el enlace dice qué hace según el aviso: ver el resultado, responder o abrir el grafo
+    const links = within(dialog).getAllByRole('link')
+    expect(links.map((l) => [l.textContent, l.getAttribute('href')])).toEqual([
+      ['Abrir el grafo', '/cases/c1/graphs/g1?machine_run=mr1'],
+      ['Responder', '/cases/c1/graphs/g1?machine_run=mr1'],
+      ['Abrir el grafo', '/cases/c1/graphs/g1'],
     ])
   })
 

@@ -36,6 +36,8 @@ Versión 0.1 · 17/12/2026 · Estado: **aprobada el 17/12/2026**; se ajustará c
 | `--err` | `#cf222e` | `#f85149` | Error, bloqueo SSRF, permiso denegado |
 | `--info` | `#0969da` | `#58a6ff` | Mensajes de transforms |
 
+Contraste sobre `--panel-2` (cabeceras, filas sin leer, hover) en el tema claro: `--accent` 4,06:1, `--warn` 4,27:1 y `--ok` 4,45:1, los tres por debajo de 4.5:1. Allí el texto va en `--ink` (subrayado si es un enlace o una acción) y el color se deja para iconos y bordes; `--accent`, `--warn` y `--ok` como color de texto solo sobre `--panel` y `--bg`. `--err` (4,69:1) sí llega.
+
 El estado nunca se transmite solo con color: siempre lleva icono y texto.
 
 ### 2.3 Categorías de entidad (nodos del grafo)
@@ -103,7 +105,7 @@ Todos los componentes interactivos tienen los estados: normal, hover, foco visib
 | Tabla virtualizada | Filas de 28 px; cabecera fija; valores técnicos en mono; ordenar y filtrar por columna |
 | Chip de bookmark y de estado | Punto de color + texto |
 | Toast | Abajo a la derecha, como mucho 3 visibles; los errores no se cierran solos |
-| Diálogo | Para confirmaciones destructivas, que siempre nombran lo que se va a borrar |
+| Diálogo | Para confirmaciones destructivas, que siempre nombran lo que se va a borrar. El destructivo (`danger`) empieza con el foco en «Cancelar». Si el cuerpo es solo «cargando», el foco va al propio diálogo (`tabIndex={-1}`, Tab no se escapa) y, cuando llega el formulario, pasa a su primer control o a «Cancelar» |
 | Tarjeta de procedencia | Transform y versión, fuente con enlace, fecha, usuario, SHA-256 abreviado con botón de copiar |
 
 ## 8. Lienzo del grafo (LOD)
@@ -423,3 +425,35 @@ La prueba `stepColors.test.ts` comprueba el contraste, la paridad con `tokens.cs
 `MachinesPage`, `MachineEditor`, `MachineMenuSection`, `LaunchMachineDialog`, `MachineRunPanel` (con `RunStepRow`,
 `StepNumber` y `BottomPanel`), `MachinePromptDialog`, `TriggersPanel`, `SchedulesPanel`, `CronField`, `NotificationsBell`, `AutomationPage` y
 `WebhooksPanel`. Tokens nuevos: `--step-1` a `--step-6`.
+
+### 17.5 Patrones de la revisión de frontend de F5
+
+- **Secreto de un webhook** (`SecretView`): Escape no lo destruye. Pide en línea «¿Ya lo has copiado?» con «Volver al
+  secreto» (foco inicial) y «Cerrar sin copiarlo»; otro Escape vuelve al secreto, y «Ya lo he guardado» sigue siendo
+  la salida clara. El secreto nunca pasa por la caché de consultas. El detalle técnico (cabecera
+  `X-Rastro-Signature`) va en un `<details>` «Detalles técnicos». Rotar usa el patrón destructivo (`danger`, foco en
+  «Cancelar»).
+- **Campana de avisos:** una lista sin leer lleva un punto de `--accent` (además del fondo y del texto «Sin leer» para
+  lectores de pantalla); la lista se cierra al sacar el foco con Tab; una región `role="status"` anuncia «Tienes N
+  avisos nuevos» solo cuando el recuento sube tras la primera carga. El enlace de cada aviso dice qué hace:
+  «Responder» (`prompt_pending`), «Ver la ejecución» (`machine_failed`) o «Abrir el grafo», con `?machine_run=<id>`
+  cuando hay ejecución. Un aviso de machine fallida dice el motivo con `machines.error.<code>`.
+- **Elementos deshabilitados de un menú** (machines y transforms): se atenúan solo el nombre y los iconos o chips
+  (`group-aria-disabled:opacity-50`); el motivo («No disponible», cuota agotada) se queda en `--ink-2` al 100 %.
+- **Foco tras acciones en línea:** el bloque de confirmación (cancelar machine, activar un trigger, avisos de las
+  fuentes) recibe el foco al abrirse y lo devuelve a quien lo abrió al cerrarse; tras un error en la pregunta de la
+  machine, el foco vuelve al botón pulsado; al crear una programación, un aviso «Programación creada.» recibe el foco, y
+  al cancelar vuelve a «Nueva programación». Pausar y reanudar usan `Button` con `loading` (bloqueado mientras se envía).
+- **Paso de ejecución enfocable** (`RunStepRow`): lleva `aria-label` («Paso N: nombre, estado. Al enfocarlo se
+  resaltan…»), «Responder» es primario mientras espera, y al enfocar solo cambia el contorno (no el fondo, para que
+  `--warn` conserve su contraste).
+- **Editor de machines:** «Guardar» (único primario) vive en las acciones de la cabecera de la página. Con cambios sin
+  guardar, `beforeunload` pide confirmación al cerrar o recargar la pestaña. *Excepción:* la navegación interna no se
+  bloquea (la aplicación usa `BrowserRouter`, sin `useBlocker`); ahí avisa el botón «Volver».
+- **Campo de cron:** la vista previa visible se actualiza al instante, pero la región `aria-live` solo anuncia tras
+  ≈ 800 ms sin teclear o al salir del campo.
+- **Páginas de lista:** el vacío ofrece la llamada a la acción principal («Nueva machine») a quien puede crear; el
+  error de carga ofrece «Reintentar»; los filtros usan `ui/Field`.
+- **Textos de parada:** toda razón de parada dice qué hacer y tiene un texto de reserva (`stopped.other`) para que
+  nunca se vea una clave cruda. Los topes se explican sin «despliegue» ni «operaciones».
+- **Botón cargando:** el giro del icono es `motion-safe:animate-spin`.

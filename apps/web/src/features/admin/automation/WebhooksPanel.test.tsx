@@ -69,7 +69,7 @@ describe('webhooks de aviso', () => {
     expect(srv.sent('GET /api/admin/webhooks').length).toBeGreaterThanOrEqual(2)
   })
 
-  it('Escape cierra la ventana del secreto y el secreto desaparece', async () => {
+  it('Escape no destruye el secreto: pregunta en línea, otra pulsación vuelve y «Cerrar sin copiarlo» lo borra', async () => {
     const qc = client()
     fakeServer({ 'GET /api/admin/webhooks': { body: [] }, 'POST /api/admin/webhooks': { status: 201, body: { ...hook(), secret: SECRET } } })
     const u = userEvent.setup()
@@ -78,11 +78,50 @@ describe('webhooks de aviso', () => {
     await u.type(screen.getByRole('textbox', { name: /Nombre/ }), 'A')
     await u.type(screen.getByRole('textbox', { name: /Dirección/ }), 'https://a.example/h')
     await u.click(screen.getByRole('button', { name: 'Crear webhook' }))
-    await screen.findByRole('dialog', { name: 'Webhook creado' })
+    const dialog = await screen.findByRole('dialog', { name: 'Webhook creado' })
+    expect(screen.getByRole('textbox', { name: 'Secreto' })).toHaveFocus()
     await u.keyboard('{Escape}')
+    // sigue ahí, con la pregunta y el foco en «Volver al secreto»
+    expect(screen.getByRole('dialog')).toBe(dialog)
+    expect(screen.getByRole('textbox', { name: 'Secreto' })).toHaveValue(SECRET)
+    expect(screen.getByText('¿Ya lo has copiado?')).toBeInTheDocument()
+    expect(screen.getByText(/No se volverá a mostrar/, { selector: 'p:not(.sr-only)' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Volver al secreto' })).toHaveFocus()
+    await u.keyboard('{Escape}')
+    expect(screen.queryByText('¿Ya lo has copiado?')).toBeNull()
+    expect(screen.getByRole('textbox', { name: 'Secreto' })).toHaveFocus()
+    await u.keyboard('{Escape}')
+    await u.click(screen.getByRole('button', { name: 'Cerrar sin copiarlo' }))
     expect(screen.queryByRole('dialog')).toBeNull()
     expect(document.body.textContent).not.toContain(SECRET)
     expect(caches(qc)).not.toContain(SECRET)
+  })
+
+  it('«Ya lo he guardado» sigue siendo la salida clara, y el detalle técnico va plegado', async () => {
+    const qc = client()
+    fakeServer({ 'GET /api/admin/webhooks': { body: [] }, 'POST /api/admin/webhooks': { status: 201, body: { ...hook(), secret: SECRET } } })
+    const u = userEvent.setup()
+    renderApp(<WebhooksPanel />, '/', qc)
+    await u.click(await screen.findByRole('button', { name: 'Añadir webhook' }))
+    await u.type(screen.getByRole('textbox', { name: /Nombre/ }), 'A')
+    await u.type(screen.getByRole('textbox', { name: /Dirección/ }), 'https://a.example/h')
+    await u.click(screen.getByRole('button', { name: 'Crear webhook' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Webhook creado' })
+    const details = dialog.querySelector('details')!
+    expect(details).not.toHaveAttribute('open')
+    expect(details.querySelector('summary')).toHaveTextContent('Detalles técnicos')
+    expect(details).toHaveTextContent('X-Rastro-Signature')
+    await u.click(screen.getByRole('button', { name: 'Ya lo he guardado' }))
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(caches(qc)).not.toContain(SECRET)
+  })
+
+  it('el nombre admite como mucho 64 caracteres, el mismo tope que la API', async () => {
+    fakeServer({ 'GET /api/admin/webhooks': { body: [] } })
+    const u = userEvent.setup()
+    renderApp(<WebhooksPanel />)
+    await u.click(await screen.findByRole('button', { name: 'Añadir webhook' }))
+    expect(screen.getByRole('textbox', { name: /Nombre/ })).toHaveAttribute('maxlength', '64')
   })
 
   it('valida nombre y dirección antes de enviar y explica los errores del servidor', async () => {
@@ -142,10 +181,17 @@ describe('webhooks de aviso', () => {
     const ask = screen.getByRole('dialog', { name: 'Rotar el secreto de Equipo SOC' })
     expect(srv.sent('POST')).toHaveLength(0)
     expect(ask).toHaveTextContent('dejará de valer')
+    // diálogo destructivo (DESIGN_SYSTEM §7): «Cancelar» recibe el foco y rotar es el botón de peligro
+    expect(within(ask).getByRole('button', { name: 'Cancelar' })).toHaveFocus()
+    expect(within(ask).getByRole('button', { name: 'Rotar secreto' }).className).toContain('bg-err')
     await u.click(within(ask).getByRole('button', { name: 'Rotar secreto' }))
     const shown = await screen.findByRole('dialog', { name: 'Secreto nuevo' })
     expect(within(shown).getByRole('textbox', { name: 'Secreto' })).toHaveValue(SECRET)
     expect(caches(qc)).not.toContain(SECRET)
+    await u.keyboard('{Escape}')
+    expect(screen.getByRole('dialog', { name: 'Secreto nuevo' })).toBeInTheDocument()
+    expect(screen.getByText('¿Ya lo has copiado?')).toBeInTheDocument()
+    await u.keyboard('{Escape}')
     await u.click(within(shown).getByRole('button', { name: 'Ya lo he guardado' }))
     expect(document.body.textContent).not.toContain(SECRET)
     expect(caches(qc)).not.toContain(SECRET)

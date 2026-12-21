@@ -20,11 +20,11 @@
     "schedule_skipped": "Se ha saltado una ejecución programada de «{{name}}» porque la anterior seguía en marcha.",
     "schedule_stopped": "La programación de «{{name}}» se ha detenido: {{reason}}.",
     "prompt_pending": "«{{name}}» espera tu respuesta para seguir.",
-    "trigger_throttled": "«{{name}}»: los triggers han llegado al tope por hora ({{limit}}) y se han saltado {{skipped}} entradas.",
+    "trigger_throttled": "«{{name}}»: se han saltado {{skipped}} entradas porque el grafo llegó al tope de {{limit}} por hora. Espera a la próxima hora o pide a un administrador que suba el tope.",
     "trigger_disabled": "Se ha desactivado el trigger de «{{name}}»: {{reason}}.",
-    "machine_failed": "«{{name}}» ha terminado con un error.",
+    "machine_failed": "«{{name}}» ha terminado con un error: {{reason}}",
     "unknown": "Tienes un aviso nuevo.",
-    "trigger_skipped": "«{{name}}»: los triggers se han saltado operaciones ({{reason}})."
+    "trigger_skipped": "«{{name}}»: se han saltado {{skipped}} cambios del grafo {{reason}}. Si los necesitas, lanza la machine a mano sobre esas entidades."
   },
   "reason": {
     "legal_basis": "el caso perdió su base jurídica",
@@ -33,7 +33,17 @@
     "machine_missing": "la machine ya no existe",
     "machine_unavailable": "la machine ya no está disponible",
     "other": "motivo desconocido",
-    "resumed": "se reanudaron tras una pausa",
-    "lagging": "iban retrasados"
+    "disclaimer_required": "faltan por aceptar los avisos de las fuentes: lanza la machine a mano una vez y acéptalos",
+    "cron_invalid": "su horario ya no es válido: bórrala y crea otra con un horario correcto"
+  },
+  "answer": "Responder",
+  "view_run": "Ver la ejecución",
+  "new_notifications_one": "Tienes 1 aviso nuevo.",
+  "new_notifications_other": "Tienes {{count}} avisos nuevos.",
+  "unread_dot": "Sin leer",
+  "skipped_reason": {
+    "resumed": "mientras los triggers estaban apagados",
+    "lagging": "porque los triggers iban retrasados",
+    "other": "por un motivo que no conozco"
   }
 }

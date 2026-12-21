@@ -53,11 +53,12 @@ export function RunStepRow({ run, index, step, def, produced, nameOf, undo, canA
   return (
     <li
       tabIndex={lit ? 0 : undefined}
+      aria-label={lit ? t('machines.panel.step_label', { n: index + 1, name: txt.name, status: t(`machines.step_status.${view}`) }) : undefined}
       onMouseEnter={lit ? () => highlightStep(produced) : undefined}
       onMouseLeave={lit ? clearStepHighlight : undefined}
       onFocus={lit ? () => highlightStep(produced) : undefined}
       onBlur={lit ? (e) => !e.currentTarget.contains(e.relatedTarget as Node | null) && clearStepHighlight() : undefined}
-      className="flex flex-wrap items-start gap-x-s2 gap-y-s1 px-s3 py-s2 text-14 outline-none focus-visible:bg-panel-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-accent"
+      className="flex flex-wrap items-start gap-x-s2 gap-y-s1 px-s3 py-s2 text-14 outline-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-accent"
     >
       <StepNumber index={index} />
       <span className="min-w-0 flex-1">
@@ -79,7 +80,7 @@ export function RunStepRow({ run, index, step, def, produced, nameOf, undo, canA
         <span className="text-ink-2">{t(`machines.step_status.${view}`)}</span>
       </span>
       {view === 'waiting' && canAct && (
-        <Button variant="secondary" onClick={onAnswer}>
+        <Button variant="primary" onClick={onAnswer}>
           {t('machines.panel.answer')}
         </Button>
       )}

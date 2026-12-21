@@ -33,4 +33,17 @@ describe('Dialog', () => {
     expect(screen.getByText('abrir')).toHaveFocus()
     root.remove()
   })
+
+  it('si el cuerpo no tiene nada enfocable (cargando), el foco va al propio diálogo y Tab no se escapa', async () => {
+    render(
+      <Dialog open title="Cargando" onClose={() => undefined}>
+        <p role="status">Cargando…</p>
+      </Dialog>,
+    )
+    const u = userEvent.setup()
+    const dialog = screen.getByRole('dialog')
+    expect(dialog).toHaveFocus()
+    await u.tab()
+    expect(dialog).toHaveFocus()
+  })
 })

@@ -21,6 +21,7 @@ from rastro_api.core.machines.validation import (
     disclaimers,
     key_sources,
     optional_sources,
+    run_steps,
 )
 from rastro_api.core.transforms.runs import accepted_disclaimers
 from rastro_api.db.machine_models import Machine
@@ -67,6 +68,13 @@ def _count_steps(defn: MachineDef | None) -> int:
     return sum(len(s.branches) if isinstance(s, ParallelStep) else 1 for s in defn.steps)
 
 
+def _transforms_of(defn: MachineDef | None) -> list[str]:
+    if defn is None:
+        return []
+    ids = [step.transform for _, step in run_steps(defn)] + [t.run for t in defn.triggers]
+    return list(dict.fromkeys(ids))
+
+
 def _iso(value: Any) -> str | None:
     return value.isoformat() if value is not None else None
 
@@ -97,6 +105,8 @@ def summary(
         "description": d.description if d else "",
         "inputs": list(d.inputs) if d else [],
         "steps": _count_steps(d),
+        # transforms que usa (pasos y triggers), para la web (E7)
+        "transforms": _transforms_of(d),
         "triggers": len(d.triggers) if d else 0,
         "schedule": d.schedule if d else None,
         "available": chk.available,
@@ -130,6 +140,7 @@ async def detail(
     chk = entry_check(entry, ctx)
     out = summary(entry, chk, user, await _authors(db, [entry]))
     out["yaml"] = entry.yaml
+    out["definition"] = dict(entry.defn.raw) if entry.defn is not None else None
     out["problems"] = [p.to_dict() for p in chk.problems]
     out.update(await _extras(db, user, entry.defn, ctx))
     return out

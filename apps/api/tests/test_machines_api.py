@@ -49,6 +49,9 @@ async def test_get_package_machine_detail(analyst_client: Client) -> None:
     assert r.status_code == 200
     body = r.json()
     assert body["yaml"] == PACKAGE_YAML and body["problems"] == []
+    # E7: la definición ya interpretada y los transforms que usa
+    assert isinstance(body["definition"], dict) and body["definition"]["steps"]
+    assert isinstance(body["transforms"], list) and body["transforms"]
     assert (await analyst_client.get("/api/machines/demo.nope")).status_code == 404
     assert (await analyst_client.get("/api/machines/custom.nope")).status_code == 404
     assert (await analyst_client.get("/api/machines/" + "x" * 300)).status_code == 404

@@ -15,7 +15,7 @@ Auditoría de seguridad:
 import asyncio
 import json
 import uuid
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Collection
 from typing import Any
 from urllib.parse import urlsplit
 
@@ -100,13 +100,16 @@ async def relay(
     already_final: bool,
     check: Check | None = None,
     check_every: float = RECHECK_SECONDS,
+    channel_name: str | None = None,
+    final: Collection[str] = FINAL,
 ) -> None:
-    """Reenvía los eventos hasta `done` o `cancelled`. Con `check`, la llama cada `check_every`
-    segundos (también sin eventos) y siempre antes de enviar si ya toca; si lanza, se para."""
+    """Reenvía los eventos hasta uno de `final` (`done` o `cancelled`). Con `check`, la llama
+    cada `check_every` segundos (también sin eventos) y siempre antes de enviar si ya toca; si
+    lanza, se para. `channel_name` y `final` los cambia el WebSocket de machines (F5)."""
     if already_final:
         return
     sub = redis.pubsub()
-    await sub.subscribe(channel(run_id))
+    await sub.subscribe(channel_name or channel(run_id))
     try:
         loop = asyncio.get_running_loop()
         last = checked = loop.time()
@@ -129,7 +132,7 @@ async def relay(
             last = loop.time()
             data = msg["data"].decode() if isinstance(msg["data"], bytes) else str(msg["data"])
             await send(data)
-            if json.loads(data).get("type") in FINAL:
+            if json.loads(data).get("type") in final:
                 return
     finally:
         await sub.aclose()  # type: ignore[no-untyped-call]

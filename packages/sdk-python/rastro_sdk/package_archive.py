@@ -16,10 +16,10 @@ import zipfile
 from dataclasses import dataclass
 from typing import Any
 
-import yaml
-
 from rastro_sdk.loader import SUPPORTED_CONTRACT
 from rastro_sdk.safe_io import FormatError, Limits, open_zip
+from rastro_sdk.safe_yaml import MAX_YAML_DEPTH, SafeYamlError, safe_load
+from rastro_sdk.safe_yaml import YAML_LOADER as YAML_LOADER  # se reexporta (pruebas)
 from rastro_sdk.schemas import schema_problems
 from rastro_sdk.svg import svg_bytes_problems
 
@@ -34,9 +34,6 @@ MAX_YAML_BYTES = 256 * 1024
 # Tipos de entidad por paquete (F21): el catálogo reparte antepasados y propiedades por tipo, así
 # que un paquete con decenas de miles de tipos encadenados agotaría memoria y CPU al construirlo.
 MAX_TYPES = 500
-# Anidamiento máximo de un YAML. Se mide sobre los eventos, sin recursión (el cargador en C
-# no comprueba la pila de Python).
-MAX_YAML_DEPTH = 64
 LIMITS = Limits(zip_max_files=MAX_FILES, zip_max_total=MAX_TOTAL_BYTES, zip_max_ratio=MAX_RATIO)
 CODE_KEYS = ("transforms", "formats", "reports")
 ALLOWED = re.compile(
@@ -68,27 +65,6 @@ class PackageArchive:
         return str(self.manifest["version"])
 
 
-# Con libyaml (C) es mucho más rápido; sin él, el cargador en Python puro.
-YAML_LOADER: type = getattr(yaml, "CSafeLoader", yaml.SafeLoader)
-_STARTS = (yaml.MappingStartEvent, yaml.SequenceStartEvent)
-_ENDS = (yaml.MappingEndEvent, yaml.SequenceEndEvent)
-
-
-def _check_shape(text: str) -> None:
-    """Rechaza alias (`*ancla` repetido multiplica la memoria: bomba de alias) y exceso de
-    anidamiento, mirando solo los eventos del analizador: no construye nada y no recurre."""
-    depth = 0
-    for event in yaml.parse(text, Loader=YAML_LOADER):
-        if isinstance(event, yaml.AliasEvent):
-            raise yaml.YAMLError("el YAML usa alias (*ancla), no permitidos en un paquete")
-        if isinstance(event, _STARTS):
-            depth += 1
-            if depth > MAX_YAML_DEPTH:
-                raise RecursionError
-        elif isinstance(event, _ENDS):
-            depth -= 1
-
-
 def load_yaml(name: str, raw: bytes) -> Any:
     """YAML de un paquete: UTF-8, sin NUL ni alias, con tope de tamaño y de anidamiento."""
     if len(raw) > MAX_YAML_BYTES:
@@ -100,13 +76,9 @@ def load_yaml(name: str, raw: bytes) -> Any:
     if "\x00" in text:
         raise PackageError("package_yaml", f"{name}: contiene el carácter nulo")
     try:
-        _check_shape(text)
-        return yaml.load(text, Loader=YAML_LOADER)  # noqa: S506 - SafeLoader, ya sin alias
-    except RecursionError:
-        raise PackageError("package_yaml", f"{name}: demasiado anidado") from None
-    except (yaml.YAMLError, ValueError) as exc:
-        msg = str(exc).splitlines()[0][:200] if str(exc) else type(exc).__name__
-        raise PackageError("package_yaml", f"{name}: YAML ilegible ({msg})") from None
+        return safe_load(text, max_depth=MAX_YAML_DEPTH)
+    except SafeYamlError as exc:
+        raise PackageError("package_yaml", f"{name}: {exc.message}") from None
 
 
 def _prefix(names: list[str]) -> str:

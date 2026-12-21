@@ -8,11 +8,15 @@ analizador estima el tamaño desplegado de cada patrón y limita la suma por exp
 import random
 
 import pytest
-from machines_timing import best_of, limit
+from machines_timing import FACTOR, best_of, reference
 
 from rastro_sdk.machines.expr_eval import EntityView, evaluate
 from rastro_sdk.machines.expr_lex import MAX_PATTERN_COST, ExprError, pattern_cost
 from rastro_sdk.machines.expr_parse import parse
+
+# buscar con RE2 en 8.192 caracteres cuesta hasta unas 600 veces una expresión corriente (lineal,
+# pero con un programa grande); 2.000 deja margen y una explosión real son segundos
+SEARCH_FACTOR = 2_000
 
 
 @pytest.mark.parametrize(
@@ -100,12 +104,13 @@ ACCEPTED_WORST_CASES = [
 
 @pytest.mark.parametrize("pattern", ACCEPTED_WORST_CASES)
 def test_accepted_patterns_parse_and_search_8192_chars_fast(pattern: str) -> None:
-    """Relativo a una referencia de la misma ejecución y con la mejor de varias medidas (ver
-    `machines_timing`): un umbral absoluto fallaba con la máquina cargada."""
+    """Sin umbrales absolutos (fallaban con la máquina cargada): relativo a una referencia de la
+    misma ejecución y con la mejor de varias medidas (ver `machines_timing`)."""
     rng = random.Random(5)  # noqa: S311 - datos de prueba
-    texts = ["a" * 8_191 + "!", "".join(rng.choice("ab") for _ in range(8_192))]
-    cap = limit()
+    ref = reference()
+    assert best_of(lambda: parse(f"value matches '{pattern}'")) < FACTOR * ref
     expr = parse(f"value matches '{pattern}'")
-    assert best_of(lambda: parse(f"value matches '{pattern}'")) < cap
-    for text in texts:
-        assert best_of(lambda text=text: evaluate(expr, EntityView("t", text))) < cap
+    texts = ["a" * 8_191 + "!", "".join(rng.choice("ab") for _ in range(8_192))]
+    for view in (EntityView("t", t) for t in texts):
+        took = best_of(lambda v=view: evaluate(expr, v))
+        assert took < SEARCH_FACTOR * ref, (pattern, took, ref)

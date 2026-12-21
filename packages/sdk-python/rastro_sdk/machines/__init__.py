@@ -1,0 +1,17 @@
+"""Machines (F5): evaluador de expresiones restringido (`parse`, `evaluate`)."""
+
+from rastro_sdk.machines.expr_eval import MAX_COST, EntityView, evaluate, ip_scope
+from rastro_sdk.machines.expr_lex import ExprCostExceeded, ExprError
+from rastro_sdk.machines.expr_parse import Expr, parse, render
+
+__all__ = [
+    "MAX_COST",
+    "EntityView",
+    "Expr",
+    "ExprCostExceeded",
+    "ExprError",
+    "evaluate",
+    "ip_scope",
+    "parse",
+    "render",
+]

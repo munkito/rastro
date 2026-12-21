@@ -6,10 +6,11 @@
 - La firma es `sha256=<hex>`: HMAC-SHA256 con el secreto (sus bytes UTF-8) de
   `"<timestamp>.<cuerpo>"`, en `X-Rastro-Signature`, con `X-Rastro-Timestamp` en segundos Unix.
 - El envío va por `SafeClient` (reglas SSRF; las redes internas solo con `RASTRO_EGRESS_ALLOW`),
-  sin seguir redirecciones, 10 s por intento y sin reintentos propios: los reintentos los hace el
-  job `deliver_webhook` del worker, con espera creciente.
+  sin seguir redirecciones, 10 s por lectura y 15 s en total por intento, y sin reintentos
+  propios: los reintentos los hace el job `deliver_webhook` del worker, con espera creciente.
 """
 
+import asyncio
 import hashlib
 import hmac
 import re
@@ -29,6 +30,7 @@ from rastro_api.db.notification_models import NotificationWebhook
 
 SECRET_BYTES = 32
 TIMEOUT = 10.0
+DEADLINE = 15.0  # plazo total de un intento, cuerpo incluido (frena el goteo lento)
 MAX_URL = 2048
 MAX_ERROR = 300
 MAX_RESPONSE_BYTES = 64 * 1024
@@ -108,7 +110,7 @@ def _error_text(exc: Exception) -> str:
         return "respuesta demasiado grande"
     if isinstance(exc, httpx.TooManyRedirects):
         return "redirección no admitida"
-    if isinstance(exc, httpx.TimeoutException):
+    if isinstance(exc, httpx.TimeoutException | TimeoutError):
         return "tiempo agotado"
     if isinstance(exc, ValueError):
         return "URL no válida"
@@ -136,9 +138,10 @@ async def post(
         user_agent=USER_AGENT,
     )
     try:
-        response = await http.post(
-            url, content=body, headers=headers(secret, event, body, timestamp)
-        )
+        async with asyncio.timeout(DEADLINE):
+            response = await http.post(
+                url, content=body, headers=headers(secret, event, body, timestamp)
+            )
     except Exception as exc:  # cualquier fallo queda en la fila, no rompe el job
         return Result(False, None, _error_text(exc))
     finally:

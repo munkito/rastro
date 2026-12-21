@@ -360,7 +360,11 @@ Concreción de E5 (decidido por Claude; revisable):
   trigger descarta lo anterior a la última hora y avisa (`trigger_skipped`, `resumed`).
 - Tope por hora: contador `trigger_rate:<grafo>:<hora UTC>`; lo que no cabe se salta. `trigger.throttled` y el aviso
   `trigger_throttled`, una vez por hora y grafo (`trigger_throttled:<grafo>`, `SET NX EX 3600`).
-- Como mucho 20 páginas por trigger y barrido; lo que quede, en el siguiente.
+- Como mucho 100 páginas de 20 operaciones (2.000 operaciones) por trigger y barrido, y se para al reunir 20.000
+  entidades nuevas (memoria acotada: una página a la vez; el cursor llega solo hasta lo leído).
+- Presupuesto de evaluación compartido (`core/machines/expr_budget.py`): 1.000.000 de nodos por paso `filter`/`select`
+  (`expr_cost` si se pasa) y 1.000.000 por barrido de trigger (al agotarse, se corta entre operaciones: el cursor queda antes de la primera sin evaluar y el resto va en el barrido siguiente, sin perder entidades; la primera operación se evalúa entera para garantizar avance; aviso en el log); el bucle cede cada 256
+  evaluaciones. Decidido por Claude; revisable.
 
 **Programación** (`schedule_tick`, E6; lógica en `core/machines/{schedule,schedule_fire,diff}.py`). Reloj
 inyectable (`ctx["clock"]`); todo en UTC.
@@ -391,7 +395,7 @@ inyectable (`ctx["clock"]`); todo en UTC.
 **Avisos** (`core/machines/notify.py`). Interfaz de canales: `in_app` (fila en `notifications`, para el autor de
 la programación) y `webhook` (job de arq `deliver_webhook`, `rastro_worker/webhook_job.py`, encolado tras confirmar):
 - envía con `SafeClient` y `allow = RASTRO_EGRESS_ALLOW`, sin seguir redirecciones y sin reintentos propios;
-- 10 s por intento, 3 reintentos (30 s, 2 min y 10 min), cada uno un job aplazado con id `wh:<entrega>:<intento>`;
+- 10 s por lectura y 15 s en total por intento (`asyncio.timeout`; «tiempo agotado»), 3 reintentos (30 s, 2 min y 10 min), cada uno un job aplazado con id `wh:<entrega>:<intento>`;
 - cuerpo `{event, schedule_id, machine_run_id, graph_id, machine_ref, counts: {new, gone, produced}, reason,
   links: {run, graph}, at}` (JSON compacto, claves ordenadas), firmado con HMAC-SHA256 (clave: el secreto en
   UTF-8) sobre `"<timestamp>.<cuerpo>"`;

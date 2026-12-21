@@ -24,10 +24,13 @@ quien la activó, una vez (`trigger_machine_changed`). Se reconfirma volviendo a
 Devuelve los ids de los jobs creados, para encolarlos tras confirmar.
 """
 
+import itertools
+import sys
 import uuid
 from collections import defaultdict
 from dataclasses import dataclass
 from datetime import datetime
+from typing import Any
 
 from redis.asyncio import Redis
 from sqlalchemy import select
@@ -36,6 +39,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from rastro_api.core.audit.log import record
 from rastro_api.core.catalog.service import CatalogService
 from rastro_api.core.machines import fingerprint, scope, trigger_scan, trigger_settings, triggers
+from rastro_api.core.machines.expr_budget import SWEEP_BUDGET, BudgetExhausted, Meter
 from rastro_api.core.machines.perms import can_write
 from rastro_api.core.machines.registry import MachineRegistry
 from rastro_api.core.machines.validation import check, current_transforms
@@ -50,7 +54,7 @@ from rastro_api.core.transforms.runs import (
 from rastro_api.db.machine_models import GraphTrigger
 from rastro_api.db.models import Case, Graph, User
 from rastro_api.logging_setup import log
-from rastro_sdk.machines import ExprError, evaluate, parse
+from rastro_sdk.machines import ExprError, parse
 from rastro_sdk.machines.model import MachineDef
 
 MAX_DEPTH = 3  # solo dispara con profundidad < 3
@@ -157,38 +161,70 @@ async def _choose(
     t: Loaded,
     defn: MachineDef,
     found: list[trigger_scan.NewEntity],
-) -> Groups:
+    *,
+    budget: int = SWEEP_BUDGET,
+) -> tuple[Groups, int | None]:
+    """Evalúa los `when` por operación, entidad a entidad y con todos los triggers. Si el coste
+    total pasa de `budget` nodos, deja sin evaluar la operación en curso y las siguientes y
+    devuelve en `resume` el `seq` de esa operación: el cursor se queda justo antes y el resto se
+    procesa en el barrido siguiente, sin perder nada. La primera operación se evalúa entera
+    aunque pase del tope (así siempre hay avance)."""
+    meter = Meter(budget)
     ref = t.row.machine_ref
     runs = await trigger_scan.origins(db, {n.run_id for n in found if n.run_id is not None})
     views = await trigger_scan.entity_views(db, t.graph.id, [n.entity_id for n in found])
-    groups: Groups = defaultdict(list)
+    ready: list[tuple[int, Any, set[uuid.UUID]]] = []
     for i, trig in enumerate(defn.triggers):
         spec = deps.registry.get(trig.run)
         if spec is None:
             continue
         try:
-            expr = parse(trig.when)
+            ready.append((i, (spec, parse(trig.when)), set()))
         except ExprError:
             continue
-        seen: set[uuid.UUID] = set()
-        for n in found:
-            origin = runs.get(n.run_id) if n.run_id else None
-            depth = origin.depth if origin else 0
-            view = views.get(n.entity_id)
-            if view is None or n.entity_id in seen or depth >= MAX_DEPTH:
-                continue
-            if origin is not None and origin.trigger_ref == ref:
-                continue  # sin auto-disparo
-            if not deps.registry.applies(spec, view.type_id):
-                continue
-            try:
-                if not evaluate(expr, view):
+    groups: Groups = defaultdict(list)
+    done_ops = 0
+    for seq, op in itertools.groupby(found, key=lambda n: n.seq):
+        staged: list[tuple[int, int, uuid.UUID]] = []
+        try:
+            for n in op:
+                origin = runs.get(n.run_id) if n.run_id else None
+                depth = origin.depth if origin else 0
+                view = views.get(n.entity_id)
+                if view is None or depth >= MAX_DEPTH:
                     continue
-            except ExprError:  # también ExprCostExceeded
-                continue
-            seen.add(n.entity_id)
-            groups[(i, depth)].append(n.entity_id)
-    return groups
+                if origin is not None and origin.trigger_ref == ref:
+                    continue  # sin auto-disparo
+                await meter.tick()
+                for i, (spec, expr), seen in ready:
+                    if n.entity_id in seen or not deps.registry.applies(spec, view.type_id):
+                        continue
+                    if _matches(meter, expr, view, unlimited=done_ops == 0):
+                        staged.append((i, depth, n.entity_id))
+        except BudgetExhausted:
+            log.warning("trigger.expr_budget", graph_id=str(t.graph.id), machine_ref=ref,
+                        budget=budget, resume_seq=seq)  # fmt: skip
+            return groups, seq
+        done_ops += 1
+        for i, depth, eid in staged:
+            groups[(i, depth)].append(eid)
+            next(s for j, _, s in ready if j == i).add(eid)
+    return groups, None
+
+
+def _matches(meter: Meter, expr: Any, view: Any, *, unlimited: bool) -> bool:
+    try:
+        try:
+            return meter.evaluate(expr, view)
+        except BudgetExhausted:
+            if not unlimited:
+                raise
+            meter.budget = sys.maxsize  # primera operación: se evalúa entera
+            return meter.evaluate(expr, view)
+    except BudgetExhausted:
+        raise
+    except ExprError:  # también ExprCostExceeded de una sola evaluación
+        return False
 
 
 async def _budget(
@@ -268,7 +304,9 @@ async def fire(db: AsyncSession, deps: FireDeps, graph_id: uuid.UUID, ref: str) 
         log.info("trigger.blocked", graph_id=str(graph_id), machine_ref=ref, reason=why)
         return []
     assert entry.defn is not None
-    groups = await _choose(db, deps, t, entry.defn, found)
+    groups, resume = await _choose(db, deps, t, entry.defn, found)
+    if resume is not None:  # presupuesto agotado: lo demás, en el barrido siguiente
+        t.row.cursor_seq = resume - 1
     if not groups:
         return []
     groups = await _budget(deps.redis, db, deps, t, groups)

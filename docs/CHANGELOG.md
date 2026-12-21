@@ -2,6 +2,29 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 
+## [F5] — terminada (21/12/2026): machines, triggers y programación
+
+- **Plan y decisiones:** el plan interno de F5 y ADR 0013; decisiones de Claude,
+  revisables. Las machines son contenido de plugin (YAML) o propias del usuario; se ejecutan en el servidor (worker)
+  con un evaluador de expresiones restringido (nunca `eval`).
+- **Etapas:** evaluador de expresiones (E1, `f795727`), contrato de machine (E2, `7d59c3d`), persistencia y API
+  (E3, `8f65ef6`), motor de ejecución con pausa, reanudar, cancelar y pregunta (E4, `fa9b9e1`), triggers (E5,
+  `9a48676`), programación con diff, avisos y webhooks (E6, `4d2aff1`), interfaz de lista, editor YAML, lanzar y panel
+  de ejecución (E7, `31f5c45`), interfaz de triggers, programación, campana y administración (E8, `0692830`) y las 5
+  machines de ejemplo (E9, `71bf893`, `4658eba`).
+- **Pruebas adversariales a ciegas** (ejecuciones, triggers, programación y webhooks) y **revisión de frontend**,
+  con sus correcciones (`aedb1d5`, `6221715`, `acb168d`, `d80882c`).
+- **Seguridad:** escaneo de código de las carpetas de F5 (`CLAUDE-SECURITY-20261221-064133/`, 15 hallazgos) y escaneo
+  dirigido a sus 14 pistas sin seguimiento y a la tanda del worker que se perdió (`CLAUDE-SECURITY-20261221-181541/`,
+  17 hallazgos, 12 medios y 5 bajos). Todos corregidos con TDD (ver las entradas «[Seguridad] — 21/12/2026»).
+- **E2E:** dos pruebas de `e2e/machines.spec.ts` comprobaban mal: «Huella de dominio» esperaba 9 pasos y la machine
+  tiene 8 de primer nivel (el `parallel` es uno); las de móvil a 375 px no iniciaban sesión y medían el formulario de
+  entrada. Corregidas para que comprueben lo que dicen (`91ea968`).
+- **Validación local** (sin CI de GitHub desde el 21/12): `check_push.sh` en verde en `a8f2f16` (2.910 + 6.157
+  pruebas Python, 1.526 web y 13 de rendimiento, gitleaks); `check_full.sh` en `be2bc83` con unitarias, web y 2.439
+  adversariales en verde, y el E2E completo repetido tras las correcciones en la pila reconstruida: 36 de 36 en verde
+  (1 `@live` aparte). Capturas en `docs/capturas/F5/` (`e2e/capturas-f5.mjs`).
+
 ## [Seguridad] — 21/12/2026: escaneo dirigido de F5 (pistas y worker)
 
 - F1 (medio): un `.rastro` podía reutilizar un registro de procedencia grande hasta 100.000 veces y hundir el worker al

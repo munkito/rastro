@@ -109,7 +109,7 @@ si pide mapeo (CSV/XLSX, `.mtgx`), devuelve la vista previa (el `.mtgx` en strea
 plugin del formato, valida y aplica todo con `submit_ops` en una transacción, y lo audita (`graph.import`). El
 navegador consulta el estado, coloca las entidades nuevas (layout orgánico solo de ellas, a la derecha de lo que
 había y con las etiquetas separadas; sus movimientos no entran en deshacer, modo `quiet` del motor), encuadra todo y
-apila en deshacer la inversa de las operaciones que ocupó. Un `.rastro` limita `manifest.json` (8 MiB) y `graph.json` (64 MiB) antes de leerlos y deduplica las referencias de procedencia (100 por objeto, 100.000 por importación); las evidencias comparten el presupuesto único del ZIP (200 MiB; pendiente en F8 bajarlo a lo que cabe en el worker). Exige base jurídica
+apila en deshacer la inversa de las operaciones que ocupó. Un `.rastro` limita `manifest.json` (8 MiB) y `graph.json` (64 MiB) antes de leerlos y deduplica las referencias de procedencia (100 por objeto, 100.000 por importación y 16 MiB de JSON en total, contando cada referencia aparte), limita `entities-schema.yaml` a 1 MiB y `graph.json` a 2 millones de `[` y `{`; las evidencias comparten el presupuesto único del ZIP (200 MiB; pendiente en F8 bajarlo a lo que cabe en el worker). Exige base jurídica
 válida en el caso, como un transform. Contrato en `docs/api/F4a.md`; decisiones en ADR 0010 y 0011.
 
 

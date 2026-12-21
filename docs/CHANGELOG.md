@@ -2,6 +2,18 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 
+## [Seguridad] — 21/12/2026: escaneo dirigido de F5 (pistas y worker)
+
+- F1 (medio): un `.rastro` podía reutilizar un registro de procedencia grande hasta 100.000 veces y hundir el worker al
+  guardarlo. Ahora las referencias tienen además un presupuesto de 16 MiB de JSON en total (se cuenta el tamaño de cada
+  referencia); lo que pasa se descarta con aviso.
+- F5 (medio): `entities-schema.yaml` iba a PyYAML sin tope. Ahora se rechaza con `member_too_large` por encima de 1 MiB,
+  antes de parsearlo.
+- F6 (medio): `graph.json` (hasta 64 MiB) podía multiplicar su memoria con millones de `[]`. Antes de parsear se cuentan
+  los `[` y `{`; más de 2 millones da `member_too_large`.
+- F17 (bajo): sumar enlaces repetidos de un `.rastro` pasaba del tope por enlace y podía llegar al límite del entero de
+  la base de datos. La suma queda en 1.000.000.000.
+
 ## [Seguridad] — 21/12/2026: la confirmación de una machine vale para la versión confirmada
 
 - F2 (con F16, medio): al editar una machine compartida, las programaciones y los triggers de otras personas seguían

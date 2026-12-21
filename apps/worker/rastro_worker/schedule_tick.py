@@ -2,6 +2,9 @@
 el cerrojo consultivo ya tomado.
 
 1. Cierra las ejecuciones programadas que terminaron (`done` sin `diff`): diff, marcas y aviso.
+   Cada cierre hace como mucho `diff.MAX_SUBMITS_PER_CLOSE` envíos de operaciones y el barrido
+   deja de cerrar al gastar `TICK_SUBMITS` (las demás esperan al siguiente): un diff caro no
+   retiene el barrido de todos (hallazgo F12 del 21/12/2026).
 2. Si las programaciones están encendidas (variable y admin), dispara las vencidas
    (`next_run_at <= ahora`, `FOR UPDATE SKIP LOCKED`), cada una en su transacción.
 
@@ -18,7 +21,7 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from rastro_api.core.catalog.generation import CatalogChanged
-from rastro_api.core.machines import notify
+from rastro_api.core.machines import diff, notify
 from rastro_api.core.machines.events import enqueue_advance
 from rastro_api.core.machines.registry import MachineRegistry
 from rastro_api.core.machines.schedule import schedules_enabled
@@ -34,6 +37,8 @@ BATCH = 100
 # reintentan (`retry_until`) van detrás de las nuevas del mismo dueño; los dueños se alternan
 # por turno. Decidido por Claude; revisable.
 PER_OWNER = 10
+# Envíos de operaciones de los cierres de un barrido: al menos 4 cierres con su tope entero.
+TICK_SUBMITS = 4 * diff.MAX_SUBMITS_PER_CLOSE
 
 
 def clock(ctx: dict[str, Any]) -> datetime:
@@ -50,9 +55,10 @@ def engines(ctx: dict[str, Any]) -> Engines:
     return Engines(machines, ctx["registry"], ctx["catalog"])
 
 
-async def close_finished(ctx: dict[str, Any], now: datetime) -> int:
+async def pending_ids(now: datetime) -> list[uuid.UUID]:
+    """Las ejecuciones programadas terminadas que aún no tienen diff, las más antiguas antes."""
     async with AsyncSession(get_engine()) as db:
-        ids = list(
+        return list(
             (
                 await db.scalars(
                     select(MachineRun.id)
@@ -67,12 +73,22 @@ async def close_finished(ctx: dict[str, Any], now: datetime) -> int:
                 )
             ).all()
         )
-    for rid in ids:
-        await _close_one(ctx, rid, now)
-    return len(ids)
 
 
-async def _close_one(ctx: dict[str, Any], rid: uuid.UUID, now: datetime) -> None:
+async def close_finished(ctx: dict[str, Any], now: datetime) -> int:
+    """Cierra las pendientes mientras quede presupuesto del barrido; devuelve cuántas miró."""
+    spent = n = 0
+    for rid in await pending_ids(now):
+        if spent + diff.MAX_SUBMITS_PER_CLOSE > TICK_SUBMITS:
+            break
+        spent += await _close_one(ctx, rid, now)
+        n += 1
+    return n
+
+
+async def _close_one(ctx: dict[str, Any], rid: uuid.UUID, now: datetime) -> int:
+    """Cierra una; devuelve los envíos de operaciones que gastó."""
+    budget = diff.Budget()
     async with AsyncSession(get_engine(), expire_on_commit=False) as db:
         try:
             run = await db.scalar(
@@ -84,16 +100,17 @@ async def _close_one(ctx: dict[str, Any], rid: uuid.UUID, now: datetime) -> None
                 await db.get(MachineSchedule, run.schedule_id) if run and run.schedule_id else None
             )
             if run is None or sched is None:
-                return
-            out = await close_run(db, run, sched, catalog=ctx["catalog"], now=now)
+                return budget.used
+            out = await close_run(db, run, sched, catalog=ctx["catalog"], now=now, budget=budget)
             await db.commit()
         except Exception as exc:  # una ejecución rota no para el barrido
             await db.rollback()
             if isinstance(exc, CatalogChanged):
                 await refresh_ctx(ctx, force=True)
             log.error("schedule.diff_failed", run_id=str(rid), error=type(exc).__name__)
-            return
+            return budget.used
     await notify.enqueue(ctx["redis"], out)
+    return budget.used
 
 
 async def due_ids(db: AsyncSession, now: datetime) -> list[uuid.UUID]:

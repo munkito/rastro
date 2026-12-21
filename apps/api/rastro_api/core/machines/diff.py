@@ -8,9 +8,14 @@
   la machine o las entradas (`inputs_sha`).
 - Se marcan con `watch_status` (`new` o `gone`) y `watch_seen_at` en un `update_entity` con
   autor `machine:<ref>`. Nunca se borra nada.
+- Trabajo acotado (hallazgo F12 del 21/12/2026): una marca que no cabe en la entidad (pasaría de
+  100 propiedades o de 64 KiB) se salta sin enviarla; un lote que falla quita la operación que
+  señala el error (o se parte si no señala ninguna), y cada cierre hace como mucho
+  `MAX_SUBMITS_PER_CLOSE` envíos. Lo que queda sin marcar se cuenta en `diff.unmarked`.
 """
 
 import hashlib
+import json
 import uuid
 from collections.abc import Iterable
 from dataclasses import dataclass
@@ -20,6 +25,7 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from rastro_api.core.graph.model import MAX_PROPERTIES, MAX_PROPERTIES_BYTES
 from rastro_api.core.graph.ops import InvalidOps, OpIn, QuotaExceeded, submit_ops
 from rastro_api.core.graph.typeinfo import CatalogLike
 from rastro_api.db.graph_models import Entity
@@ -29,6 +35,24 @@ from rastro_api.logging_setup import log
 
 OP_NS = uuid.UUID("0b6f5a4e-9d3c-4e1a-8c7b-2f1e6d5c4b3a")
 OPS_PER_SUBMIT = 500
+# Envíos de operaciones por cierre: 20.000 marcas (el alcance máximo, nuevas y desaparecidas)
+# caben en 40 lotes; el resto es margen para reintentos. Decidido por Claude (F12, 21/12/2026).
+MAX_SUBMITS_PER_CLOSE = 64
+
+
+@dataclass
+class Budget:
+    """Envíos que le quedan a un cierre (o a un barrido, si se comparte)."""
+
+    left: int = MAX_SUBMITS_PER_CLOSE
+    used: int = 0
+
+    def take(self) -> bool:
+        if self.left <= 0:
+            return False
+        self.left -= 1
+        self.used += 1
+        return True
 
 
 @dataclass(frozen=True)
@@ -94,11 +118,14 @@ async def mark(
     *,
     catalog: CatalogLike,
     at: datetime,
+    budget: Budget | None = None,
 ) -> int:
     """Pone `watch_status` y `watch_seen_at` (sobre las propiedades actuales, con el grafo
-    bloqueado). Una entidad que no se puede actualizar se salta sin parar el resto."""
+    bloqueado) y devuelve cuántas marcó. Una entidad que no se puede actualizar se salta sin
+    parar el resto."""
     if not marks:
         return 0
+    budget = budget if budget is not None else Budget()
     await db.scalar(select(Graph.version).where(Graph.id == run.graph_id).with_for_update())
     rows = (
         await db.execute(
@@ -108,34 +135,53 @@ async def mark(
         )
     ).all()
     seen = at.isoformat().replace("+00:00", "Z")
-    ops = [
-        OpIn(
-            uuid.uuid5(OP_NS, f"{run.id}:{eid}"),
-            "update_entity",
-            {
-                "id": str(eid),
-                "set": {
-                    "properties": {
-                        **dict(props or {}),
-                        "watch_status": marks[eid],
-                        "watch_seen_at": seen,
-                    }
-                },
-            },
+    ops: list[OpIn] = []
+    for eid, props in rows:
+        new = {**dict(props or {}), "watch_status": marks[eid], "watch_seen_at": seen}
+        if not _fits(new):  # se rechazaría: no se envía
+            continue
+        ops.append(
+            OpIn(
+                uuid.uuid5(OP_NS, f"{run.id}:{eid}"),
+                "update_entity",
+                {"id": str(eid), "set": {"properties": new}},
+            )
         )
-        for eid, props in rows
-    ]
     done = 0
     for start in range(0, len(ops), OPS_PER_SUBMIT):
-        done += await _submit(db, run, ops[start : start + OPS_PER_SUBMIT], catalog)
+        done += await _submit(db, run, ops[start : start + OPS_PER_SUBMIT], catalog, budget)
     return done
 
 
-async def _submit(db: AsyncSession, run: MachineRun, ops: list[OpIn], catalog: CatalogLike) -> int:
+def _fits(props: dict[str, Any]) -> bool:
+    """Lo que comprueba `validate.check_properties` del tamaño, antes de enviar."""
+    if len(props) > MAX_PROPERTIES:
+        return False
+    try:
+        return len(json.dumps(props, ensure_ascii=False)) <= MAX_PROPERTIES_BYTES
+    except (TypeError, ValueError):
+        return False
+
+
+def _culprit(exc: Exception, size: int) -> int | None:
+    """La operación que señala el error (`loc = ["ops", i, ...]`), si la señala."""
+    for err in getattr(exc, "errors", None) or []:
+        loc = err.get("loc") or []
+        if len(loc) > 1 and loc[0] == "ops" and isinstance(loc[1], int) and 0 <= loc[1] < size:
+            return int(loc[1])
+    return None
+
+
+async def _submit(
+    db: AsyncSession, run: MachineRun, ops: list[OpIn], catalog: CatalogLike, budget: Budget
+) -> int:
     batches = [ops]
     applied = 0
     while batches:
         batch = batches.pop()
+        if not budget.take():
+            log.warning("schedule.mark_budget", run_id=str(run.id))
+            return applied
         version = await db.scalar(select(Graph.version).where(Graph.id == run.graph_id))
         try:
             async with db.begin_nested():
@@ -145,8 +191,12 @@ async def _submit(db: AsyncSession, run: MachineRun, ops: list[OpIn], catalog: C
                 )  # fmt: skip
             applied += len(batch)
         except (InvalidOps, QuotaExceeded) as exc:
-            if len(batch) == 1:  # esa entidad no admite la marca (tope de propiedades…)
-                log.warning("schedule.mark_skipped", run_id=str(run.id), error=type(exc).__name__)
+            log.warning("schedule.mark_skipped", run_id=str(run.id), error=type(exc).__name__)
+            if len(batch) == 1:  # esa entidad no admite la marca
+                continue
+            bad = _culprit(exc, len(batch))
+            if bad is not None:  # se quita la que falla y se reintenta el resto
+                batches.append(batch[:bad] + batch[bad + 1 :])
                 continue
             half = len(batch) // 2
             batches += [batch[:half], batch[half:]]
@@ -154,14 +204,16 @@ async def _submit(db: AsyncSession, run: MachineRun, ops: list[OpIn], catalog: C
 
 
 async def apply(
-    db: AsyncSession, run: MachineRun, sched: MachineSchedule, *, catalog: CatalogLike, at: datetime
-) -> Diff:
+    db: AsyncSession, run: MachineRun, sched: MachineSchedule, *, catalog: CatalogLike,
+    at: datetime, budget: Budget | None = None,
+) -> Diff:  # fmt: skip
     """Calcula el diff, marca y lo guarda en la ejecución (`diff`)."""
     d = await compute(db, run, sched)
     marks = {e: "new" for e in d.new} | {e: "gone" for e in d.gone}
-    await mark(db, run, marks, catalog=catalog, at=at)
+    done = await mark(db, run, marks, catalog=catalog, at=at, budget=budget)
     data: dict[str, Any] = {
         **d.counts(), "baseline": d.baseline, "inputs_sha": inputs_sha(sched.input_entity_ids),
+        "unmarked": len(marks) - done,
     }  # fmt: skip
     run.diff = data
     return d

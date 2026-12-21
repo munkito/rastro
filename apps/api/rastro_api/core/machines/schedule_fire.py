@@ -203,10 +203,10 @@ async def fire(db: AsyncSession, sched: MachineSchedule, eng: Engines, now: date
 
 async def close_run(
     db: AsyncSession, run: MachineRun, sched: MachineSchedule, *, catalog: CatalogService,
-    now: datetime,
+    now: datetime, budget: diff.Budget | None = None,
 ) -> list[notify.Delivery]:  # fmt: skip
     """Diff de una ejecución programada terminada (`done`) y su aviso si cambió algo."""
-    d = await diff.apply(db, run, sched, catalog=catalog, at=now)
+    d = await diff.apply(db, run, sched, catalog=catalog, at=now, budget=budget)
     if d.baseline or not (d.new or d.gone):
         return []
     return await notify.send(

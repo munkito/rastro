@@ -14,6 +14,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from rastro_api.core.auth.deps import DB, CurrentUser
 from rastro_api.core.machines import definitions as defs
 from rastro_api.core.machines import fingerprint, notify, schedule_fire, scope
+from rastro_api.core.machines.check_cache import cached_check, transforms_key
 from rastro_api.core.machines.registry import MachineEntry, MachineRegistry, custom_entry
 from rastro_api.core.machines.validation import (
     Check,
@@ -58,10 +59,9 @@ def rejected(exc: defs.MachineRejected) -> JSONResponse:
     return JSONResponse(exc.body(), status_code=exc.status)
 
 
-def entry_check(entry: MachineEntry, ctx: defs.Context) -> Check:
-    if entry.defn is None:
-        return Check(entry.load_problems)
-    return check(entry.defn, ctx.catalog, ctx.transforms)
+def entry_check(entry: MachineEntry, ctx: defs.Context, tkey: str | None = None) -> Check:
+    """Validación con caché por huella de definición, catálogo y transforms (F11, 21/12/2026)."""
+    return cached_check(entry, ctx.catalog, ctx.transforms, tkey)
 
 
 def _count_steps(defn: MachineDef | None) -> int:
@@ -164,9 +164,12 @@ async def list_machines(
     entries = await registry(request).page(db, limit=limit, offset=offset)
     ctx = await context(request, db)
     authors = await _authors(db, entries)
-    return await asyncio.to_thread(
-        lambda: [summary(e, entry_check(e, ctx), user, authors) for e in entries]
-    )
+
+    def build() -> list[dict[str, Any]]:
+        tkey = transforms_key(ctx.transforms)
+        return [summary(e, entry_check(e, ctx, tkey), user, authors) for e in entries]
+
+    return await asyncio.to_thread(build)
 
 
 @router.post("/api/machines/validate")

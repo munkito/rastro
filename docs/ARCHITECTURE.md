@@ -107,7 +107,8 @@ schedule: null                     # o un cron propuesto, p. ej. '0 7 * * 1' (mi
 - **Pasos:** `run`, `parallel`, `filter`, `select`, `bookmark`, `delete_unselected`, `prompt_user` y `wait`, con la
   semántica de conjunto de trabajo de `F5-PLAN.md` §1.4.
 - **Expresiones:** gramática cerrada de `F5-PLAN.md` §1.3, evaluada por `rastro_sdk.machines` (tokenizador y
-  analizador propios, RE2 en `matches`, topes de longitud, tokens, profundidad y coste). Nunca `eval`.
+  analizador propios, RE2 en `matches`, topes de longitud, tokens, profundidad y coste; las operaciones de texto
+  cuestan según la longitud de sus operandos, `CHARS_PER_UNIT`). Nunca `eval`.
 - **Validación:** `load_machine` (YAML seguro: sin alias, ≤ 64 KiB) → JSON Schema → `validate_machine` contra el
   catálogo y el registro de transforms. La usan `rastro-sdk verify`, la instalación de paquetes y
   `POST /api/machines/validate`.
@@ -122,6 +123,8 @@ schedule: null                     # o un cron propuesto, p. ej. '0 7 * * 1' (mi
     lanza `PackageMachineError` (`package_machine_invalid`, con los problemas por fichero). La validación
     contra el catálogo y los transforms instalados queda para la instalación.
   - `cron.next_fire` devuelve la hora en UTC.
+  - Al listar y ver machines, el resultado se guarda en caché (`core/machines/check_cache.py`) por huella de la
+    definición, versión del catálogo y huella de los transforms en uso (hallazgo F11 del 21/12/2026).
 - **Versión del contrato:** la del paquete (`contract: 1`); una machine propia guarda la versión del contrato con la que
   se validó.
 
@@ -173,7 +176,7 @@ apps/api/rastro_api/
                         #     propiedades por tandas acotadas en bytes (view_batches.py),
                         #     disparar una fila (trigger_fire.py) e interruptores y tope por hora en Redis
                         #     (trigger_settings.py), cron y programación (schedule.py; disparo y cierre en
-                        #     schedule_fire.py), diff (diff.py), canales de
+                        #     schedule_fire.py), diff (diff.py), caché de validación (check_cache.py), canales de
                         #     aviso (notify.py) y webhooks firmados por SafeClient (webhooks.py)
   routers/              # una capa fina por recurso, sin lógica de negocio (catalog.py: /api/catalog/*,
                         #     runs.py: /api/transforms y /api/runs, ws.py: WebSocket de una ejecución,

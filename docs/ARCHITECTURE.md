@@ -168,8 +168,10 @@ apps/api/rastro_api/
                         #     controlar), alcance S, creadas C y conjunto W (scope.py), ejecutores de pasos
                         #     (steps_run.py, steps_select.py, steps_misc.py; deps.py), lanzar (launch.py),
                         #     permisos del autor antes de cada paso (perms.py), topes (caps.py), canal y
-                        #     encolado de advance_machine (events.py), salida de la API (views.py), triggers por
-                        #     cursor (triggers.py), cron y programación (schedule.py), diff (diff.py), canales de
+                        #     encolado de advance_machine (events.py), salida de la API (views.py), triggers:
+                        #     activar por grafo (triggers.py), leer graph_ops por cursor (trigger_scan.py),
+                        #     disparar una fila (trigger_fire.py) e interruptores y tope por hora en Redis
+                        #     (trigger_settings.py), cron y programación (schedule.py), diff (diff.py), canales de
                         #     aviso (notify.py) y webhooks firmados por SafeClient (webhooks.py)
   routers/              # una capa fina por recurso, sin lógica de negocio (catalog.py: /api/catalog/*,
                         #     runs.py: /api/transforms y /api/runs, ws.py: WebSocket de una ejecución,

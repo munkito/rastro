@@ -167,3 +167,15 @@ async def test_f6sec_lead_job_sin_permiso_de_escritura_no_se_ejecuta(
     finally:
         await _set_root(role="admin")
     assert called == []
+
+
+async def test_f6sec_f23_con_fuentes_simuladas_el_stub_es_alcanzable(
+    reg: TransformRegistry,
+) -> None:
+    """Con RASTRO_SOURCE_STUB (solo E2E) toda petición de un transform local va al stub, así que
+    la lista de redes internas solo le deja llegar a él; sin ella el E2E no alcanza el stub."""
+    local = reg.get("demo.x.dns_to_ip")
+    assert local is not None
+    stub = {"allow": ("10.213.0.0/29",), "source_stub": "http://10.213.0.2:8080"}
+    assert execute.egress_allow_for(local, stub) == ("10.213.0.0/29",)
+    assert execute.egress_allow_for(local, {"allow": ("10.213.0.0/29",)}) == ()

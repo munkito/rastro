@@ -68,6 +68,9 @@ def egress_allow_for(spec: TransformSpec, state: dict[str, Any]) -> tuple[str, .
     """
     if is_remote(spec) or getattr(spec, "needs_egress", False):
         return tuple(state.get("allow", ()))
+    if state.get("source_stub"):
+        # fuentes simuladas (solo E2E): toda petición se reescribe al stub, que es lo único alcanzable
+        return tuple(state.get("allow", ()))
     return ()
 
 

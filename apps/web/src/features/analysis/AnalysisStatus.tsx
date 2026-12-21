@@ -74,7 +74,8 @@ export function AnalysisStatus() {
   const running = job ? t('analysis.layout.running', { kind: t(`analysis.layout.${job.kind}`) }) : ''
   const done = !job && last ? t('analysis.layout.done', { count: last.moved }) : ''
   // con la búsqueda abierta, su contador ya dice lo resaltado
-  const showMark = marked && !(searching && marked.reason === 'search')
+  // el resaltado de un paso de machine es pasajero (pasar el ratón por su fila): no sale aquí
+  const showMark = marked && marked.reason !== 'step' && !(searching && marked.reason === 'search')
   // el aviso del camino o del filtro ya lo dice el de lo resaltado: no se repite en otro
   const noteChip =
     (note?.code === 'path' && marked?.reason === 'path') || (note?.code === 'filtered' && marked?.reason === 'filter') ? '' : noteText

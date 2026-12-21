@@ -12,6 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from rastro_api.core.auth.deps import DB, CurrentUser
 from rastro_api.core.machines import definitions as defs
+from rastro_api.core.machines import notify, schedule_fire, scope
 from rastro_api.core.machines.registry import MachineEntry, MachineRegistry, custom_entry
 from rastro_api.core.machines.validation import (
     Check,
@@ -222,7 +223,9 @@ async def delete_machine(ref: str, request: Request, user: CurrentUser, db: DB) 
         await defs.remove(db, registry(request), user, ref)
     except defs.MachineRejected as exc:
         return rejected(exc)
+    deliveries = await schedule_fire.stop_for_machine(db, ref, user=user, now=scope.now())
     await db.commit()
+    await notify.enqueue(request.app.state.arq, deliveries)
     return Response(status_code=204)
 
 

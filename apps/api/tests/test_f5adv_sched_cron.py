@@ -130,11 +130,6 @@ async def test_tz_por_defecto_utc_y_nulos(watch: Watch, make_user: MakeClient) -
             assert r.json()["cron"] == "0 * * * *" or bad.get("cron") is None
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="HALLAZGO: un cron de 65-100 caracteres (válido según F5.md §5) revienta al insertar: "
-    "machine_schedules.cron es VARCHAR(64) y la API acepta hasta 100",
-)
 async def test_largo_maximo_de_cron_y_zona(watch: Watch, make_user: MakeClient) -> None:
     ana = await make_user("ana")
     ref, gid, ids = await _setup(ana)

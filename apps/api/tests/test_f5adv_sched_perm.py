@@ -7,7 +7,6 @@ import uuid
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
-import pytest
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -222,11 +221,6 @@ async def test_usuario_desactivado_detiene_sus_programaciones(
     assert await runs_of(s["id"]) == [] and not row.enabled and row.stopped_reason == "access_lost"
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="HALLAZGO: borrar la machine hace desaparecer sus programaciones sin aviso; F5.md §5 "
-    "define stopped_reason `machine_missing` (enabled false, con aviso) y nada lo dispara",
-)
 async def test_machine_borrada_detiene_y_avisa(watch: Watch, make_user: MakeClient) -> None:
     ana = await make_user("ana")
     ref, gid, ids = await _setup(ana)

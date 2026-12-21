@@ -5,6 +5,7 @@ import { useQuery } from '@tanstack/react-query'
 import { Footprints, Lock, Play, RotateCw, Search, ShieldAlert } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { useGraphStore } from '@/features/graph/store'
+import { MachineMenuSection } from '@/features/machines/MachineMenuSection'
 import { Alert } from '@/ui/Alert'
 import { Button } from '@/ui/Button'
 import { cn } from '@/ui/cn'
@@ -172,6 +173,7 @@ function MenuBody() {
         />
       </div>
       <div role="menu" aria-label={t('transforms.menu_title', { count: menu.ids.length })} aria-busy={loading || busy} className="min-h-0 flex-1 overflow-y-auto py-s1">
+        <MachineMenuSection ids={menu.ids} query={query} />
         {loading && <p className="px-s3 py-s2 text-ink-2">{t('transforms.loading')}</p>}
         {q.isError && (
           <div role="alert" className="m-s2 flex flex-col items-start gap-s2">

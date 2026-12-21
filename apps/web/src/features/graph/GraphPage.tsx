@@ -39,10 +39,12 @@ import { usePanels } from '@/features/analysis/panels'
 import { useViewStore } from '@/features/analysis/viewStore'
 import { useGraphShortcuts } from './useGraphShortcuts'
 import { DisclaimerDialog } from '@/features/transforms/DisclaimerDialog'
-import { OutputPanel } from '@/features/transforms/OutputPanel'
 import { TransformMenu } from '@/features/transforms/TransformMenu'
 import { useRuns } from '@/features/transforms/runs'
 import { ImportExportHost } from '@/features/importexport/ImportExportHost'
+import { BottomPanel, closeBottom, useBottomOpen } from '@/features/machines/BottomPanel'
+import { MachineHost } from '@/features/machines/MachineHost'
+import { useMachineRuns } from '@/features/machines/useMachineRuns'
 
 const toggle =
   'inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-md hover:bg-panel-2 pointer-fine:h-8 pointer-fine:min-h-0 pointer-fine:min-w-8 min-[1200px]:hidden'
@@ -107,7 +109,9 @@ export function GraphPage() {
   const [help, setHelp] = useState(false)
   const [paste, setPaste] = useState(false)
   const output = useRuns((s) => s.panelOpen)
-  const setOutput = (v: boolean) => useRuns.getState().setPanel(v)
+  const bottom = useBottomOpen()
+  // «Salida» abre el panel inferior en su pestaña; cerrarla cierra el panel entero (también la de machine)
+  const setOutput = (v: boolean) => (v ? (useRuns.getState().setPanel(true), useMachineRuns.getState().setTab('output')) : closeBottom())
   // las ejecuciones son de este grafo: al cambiar de grafo se cierran sus WebSocket
   useEffect(() => {
     useRuns.getState().bind(graphId)
@@ -268,12 +272,13 @@ export function GraphPage() {
               <EntityList focusOn={(ids) => api.current?.focus(ids)} onClose={() => setList(false)} />
             </div>
           )}
-          {output && (
+          {bottom && (
             <div className="h-64 shrink-0 border-t border-line bg-panel">
-              <OutputPanel onClose={() => setOutput(false)} />
+              <BottomPanel />
             </div>
           )}
           <TransformMenu />
+          <MachineHost graphId={graphId} me={me.data?.id ?? null} />
           <ImportExportHost graphId={graphId} />
           <FilterDialog />
           <HopsDialog />

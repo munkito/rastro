@@ -20,6 +20,9 @@ import { TopBar } from './TopBar'
 
 // sigma pesa y necesita WebGL: se carga solo al abrir un grafo.
 const GraphPage = lazy(() => import('@/features/graph/GraphPage').then((m) => ({ default: m.GraphPage })))
+// machines (F5): su página y su editor van en su propio trozo; CodeMirror, en otro que solo pide el editor
+const MachinesPage = lazy(() => import('@/features/machines/MachinesPage').then((m) => ({ default: m.MachinesPage })))
+const MachineEditor = lazy(() => import('@/features/machines/MachineEditor').then((m) => ({ default: m.MachineEditor })))
 
 /**
  * Un 401 en cualquier llamada deja la sesión en null y RequireAuth lleva al login.
@@ -94,6 +97,8 @@ export function App() {
             </Suspense>
           }
         />
+        <Route path="/machines" element={<Suspense fallback={<Loading />}><MachinesPage /></Suspense>} />
+        <Route path="/machines/:ref" element={<Suspense fallback={<Loading />}><MachineEditor /></Suspense>} />
         <Route path="/users" element={<Guard allow={canSeeUsers}><UsersPage /></Guard>} />
         <Route path="/admin/transforms" element={<Guard allow={canSeeUsers}><TransformsAdminPage /></Guard>} />
         <Route path="/admin/extensions" element={<Guard allow={canSeeUsers}><ExtensionsPage /></Guard>} />

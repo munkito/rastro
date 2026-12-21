@@ -68,7 +68,7 @@ describe('menú contextual de transforms', () => {
     const u = userEvent.setup()
     renderApp(<TransformMenu />)
     expect(await screen.findByRole('menuitem', { name: /A Direcciones IPv4/ })).toBeInTheDocument()
-    expect(String(fetch.mock.calls[0]![0])).toContain('type=rastro.Domain')
+    expect(fetch.mock.calls.map(([u]) => String(u)).find((u) => u.startsWith('/api/transforms?type='))).toContain('type=rastro.Domain')
     expect(screen.getByRole('menuitem', { name: /RDAP del dominio/ })).toHaveAccessibleName(/clave de API.*datos personales/i)
     expect(screen.getByRole('menuitem', { name: /MX Servidores de correo/ })).toHaveAccessibleName(/deja rastro en el objetivo/i)
     expect(screen.getByRole('menuitem', { name: /A Direcciones IPv4/ })).not.toHaveAccessibleName(/deja rastro/i)

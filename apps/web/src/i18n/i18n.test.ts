@@ -1,8 +1,14 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import en from './en.json'
-import es from './es.json'
+import enBase from './en.json'
+import esBase from './es.json'
+import enMachines from './machines/en.json'
+import esMachines from './machines/es.json'
+
+// los textos de machines van en su propio fichero (se cargan con su trozo, F5-23): cuentan como `machines.*`
+const es = { ...esBase, machines: { ...esBase.machines, ...esMachines } }
+const en = { ...enBase, machines: { ...enBase.machines, ...enMachines } }
 
 function flatten(o: unknown, prefix = ''): string[] {
   if (typeof o !== 'object' || o === null) return [prefix]

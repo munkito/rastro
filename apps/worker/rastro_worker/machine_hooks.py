@@ -9,6 +9,7 @@ Va aparte para que `execute.py` no crezca:
 """
 
 import uuid
+from datetime import datetime
 
 from redis.asyncio import Redis
 from sqlalchemy import select
@@ -17,6 +18,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from rastro_api.core.machines import scope
 from rastro_api.core.machines.events import enqueue_advance, publish
 from rastro_api.core.transforms.apply import Applied
+from rastro_api.db.machine_models import MachineRun
 from rastro_api.db.transform_models import TransformRun
 
 
@@ -53,3 +55,13 @@ async def on_run_finished(db: AsyncSession, redis: Redis, run_id: uuid.UUID) -> 
     if row is None or row.machine_run_id is None:
         return
     await enqueue_advance(redis, row.machine_run_id, row.machine_step or 0, f":{run_id.hex}")
+
+
+async def cache_not_before(db: AsyncSession, machine_run_id: uuid.UUID | None) -> datetime | None:
+    """Desde cuándo vale la caché para un job de esta machine (programadas, F5-19)."""
+    if machine_run_id is None:
+        return None
+    found: datetime | None = await db.scalar(
+        select(MachineRun.cache_not_before).where(MachineRun.id == machine_run_id)
+    )
+    return found

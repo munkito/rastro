@@ -121,7 +121,8 @@ async def _run_spec(
     key = cache.cache_key(spec.id, spec.version, entity.value, run.settings, str(run.case_id))
     admin = await db.get(TransformSettings, spec.id)
     ttl = admin.cache_ttl if admin and admin.cache_ttl is not None else spec.cache_ttl
-    if ttl > 0 and (hit := await cache.get_entry(db, key)) is not None:
+    not_before = await machine_hooks.cache_not_before(db, run.machine_run_id)  # F5-19
+    if ttl > 0 and (hit := await cache.get_entry(db, key, not_before=not_before)) is not None:
         results, raws = hit
         return results[: run.limit], [RawResponse(r["sha256"], r["url"], None) for r in raws], True
     secret = None

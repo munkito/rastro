@@ -23,6 +23,7 @@ from rastro_worker.machine_tick import cron_job
 from rastro_worker.machines import advance_machine
 from rastro_worker.recovery import fail_running_jobs, fail_running_transform_jobs
 from rastro_worker.reports import run_report
+from rastro_worker.webhook_job import deliver_webhook
 
 
 async def ping(ctx: dict[str, Any]) -> str:
@@ -69,6 +70,7 @@ class WorkerSettings:
         run_import,
         run_report,
         advance_machine,  # F5
+        deliver_webhook,  # F5 · E6
     ]
     cron_jobs: ClassVar[list[Any]] = [cron_job(get_settings().machine_tick_seconds)]  # F5
     on_startup = startup

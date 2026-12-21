@@ -15,6 +15,15 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
   lanzar. El detalle de la machine trae `definition_sha256`, la web la manda al lanzar y una huella que ya no es la
   actual da `409 machine_changed` (el diálogo lo explica, quita la confirmación y recarga la versión nueva).
 
+## [Seguridad] — 21/12/2026: importación, hallazgos F10, F12 y F15 (S5e)
+
+- F10: como mucho 3 importaciones en cola o en marcha y 200 MiB de ficheros guardados por usuario (429 `import_busy`);
+  al acabar o cancelar, el fichero se borra de Postgres.
+- F12: el worker comprueba otra vez, antes de aplicar, que el autor sigue activo y con escritura en el caso; si no,
+  la importación acaba en `error` sin escribir.
+- F15: un usuario ocupa como mucho 1 de los 2 huecos del worker (`MAX_PER_USER`).
+- Topes decididos por Claude; revisables.
+
 ## [Proceso] — 21/12/2026: sin CI de GitHub
 
 - los workflows de GitHub Actions `ci.yml` y `full.yml` quedan

@@ -24,6 +24,12 @@ MAX_UPLOADS_PER_USER = 2
 UPLOAD_BUDGET_FACTOR = 2
 # Importaciones esperando mapeo (con su fichero en Postgres hasta 24 h) por usuario.
 MAX_PENDING_PER_USER = 3
+# Importaciones en cola o en marcha (no acabadas) por usuario: cada una guarda su fichero (hasta
+# 50 MiB) en Postgres hasta que el worker la acaba (auditoría S5e, F10).
+MAX_QUEUED_PER_USER = 3
+# Bytes de ficheros que un usuario puede tener guardados a la vez en importaciones sin acabar,
+# esperando mapeo, en cola o en marcha: 4 ficheros del tope de 50 MiB.
+MAX_STORED_BYTES_PER_USER = 200 * 1024 * 1024
 
 
 def busy(detail: str) -> ImportRejected:

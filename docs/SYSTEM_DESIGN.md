@@ -105,7 +105,7 @@ minuto y usuario en Redis, como el del login. Contrato en `docs/api/F3b.md`.
 
 Exportar (`GET /api/graphs/{id}/export`) estima antes con SQL el tamaño del estado (más de 48 MiB, 413 `export_too_large`), admite dos exportaciones a la vez por proceso y una por usuario (429 `export_busy`; así uno solo no ocupa los huecos de todos, F47), genera el fichero en un hilo de la API con el estado del grafo (pendiente en F8: en un proceso hijo que se pueda matar) y lo audita
 (`graph.export`, con SHA-256). Importar: el navegador sube el fichero en crudo, la API lo guarda en `import_jobs` y,
-si pide mapeo (CSV/XLSX, `.mtgx`), devuelve la vista previa (el `.mtgx` en streaming y con tope; 2 a la vez como mucho, 429 `preview_busy`); con el mapeo, el worker (`run_import`) lo analiza con el
+si pide mapeo (CSV/XLSX, `.mtgx`), devuelve la vista previa (el `.mtgx` en streaming y con tope; 2 a la vez como mucho, 429 `preview_busy`); con el mapeo, el worker (`run_import`; cuota de 1 hueco por usuario de los 2 del worker, cerrojo en Redis `imports:slots:user:<id>`; antes de aplicar vuelve a comprobar que el autor sigue activo con escritura en el caso, y la API limita por usuario a 3 importaciones en cola o en marcha y 200 MiB guardados, S5e; topes decididos por Claude; revisables) lo analiza con el
 plugin del formato, valida y aplica todo con `submit_ops` en una transacción, y lo audita (`graph.import`). El
 navegador consulta el estado, coloca las entidades nuevas (layout orgánico solo de ellas, a la derecha de lo que
 había y con las etiquetas separadas; sus movimientos no entran en deshacer, modo `quiet` del motor), encuadra todo y

@@ -1,7 +1,7 @@
 """CRUD de programaciones (F5-18; docs/api/F5.md §5): cron, zona, confirmación y permisos."""
 
 import uuid
-from datetime import date, timedelta
+from datetime import UTC, datetime, timedelta
 
 from sqlalchemy import update
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -140,7 +140,7 @@ async def test_base_juridica_vencida_no_deja_activar(watch: Watch, make_user: Ma
     ana = await make_user("ana")
     ref, gid, ids = await _setup(ana)
     async with AsyncSession(get_engine()) as db:
-        yesterday = date.today() - timedelta(days=1)
+        yesterday = datetime.now(UTC).date() - timedelta(days=1)
         await db.execute(
             update(Case)
             .where(Case.id == uuid.UUID(await case_of(gid)))

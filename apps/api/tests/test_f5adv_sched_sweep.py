@@ -32,6 +32,12 @@ from tests.graph_api_helpers import add, post_ok
 from tests.machine_run_fixtures import case_of, create_machine, drain, launch
 from tests.schedule_fixtures import WATCH_MACHINE, Clock, Watch, watch
 
+
+def utc_today() -> date:
+    """Fecha UTC, la misma que usa el servidor para la base jurídica."""
+    return datetime.now(UTC).date()
+
+
 __all__ = ["watch"]
 CASE_S, GRAPH_S, USER_S = "CASO-CENTINELA-77", "GRAFO-CENTINELA-77", "usuario_centinela_77"
 DNS_S, NAME_S = "entrada-centinela-77.ejemplo.com", "VIGILANCIA-CENTINELA-77"
@@ -90,7 +96,7 @@ async def test_cuerpos_y_avisos_sin_datos_personales(
         await drain(ctx)
         async with AsyncSession(get_engine()) as db:  # el caso vence: schedule.stopped
             await db.execute(update(Case).where(Case.id == uuid.UUID(await case_of(gid)))
-                             .values(review_date=date.today() - timedelta(days=2)))  # fmt: skip
+                             .values(review_date=utc_today() - timedelta(days=2)))  # fmt: skip
             await db.commit()
         clock.advance(hours=2)
         await cycle(ctx)
@@ -118,7 +124,7 @@ async def test_un_caso_vencido_no_se_reactiva_solo(
     ana, ref, gid, ids, s = await _world(make_user, admin)
     async with AsyncSession(get_engine()) as db:
         await db.execute(update(Case).where(Case.id == uuid.UUID(await case_of(gid)))
-                         .values(review_date=date.today() - timedelta(days=1)))  # fmt: skip
+                         .values(review_date=utc_today() - timedelta(days=1)))  # fmt: skip
         await db.commit()
     clock = Clock(datetime.fromisoformat(s["next_run_at"]))
     ctx = ctx_for(watch, clock)
@@ -126,7 +132,7 @@ async def test_un_caso_vencido_no_se_reactiva_solo(
     assert (await sched_row(s["id"])).stopped_reason == "legal_basis"
     async with AsyncSession(get_engine()) as db:
         await db.execute(update(Case).where(Case.id == uuid.UUID(await case_of(gid)))
-                         .values(review_date=date.today() + timedelta(days=30)))  # fmt: skip
+                         .values(review_date=utc_today() + timedelta(days=30)))  # fmt: skip
         await db.commit()
     for _ in range(3):
         clock.advance(hours=1)

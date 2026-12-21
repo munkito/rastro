@@ -4,7 +4,7 @@
 import asyncio
 import time
 import uuid
-from datetime import date, timedelta
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import pytest
@@ -235,7 +235,7 @@ async def test_reanudar_sin_base_juridica_no_cambia_el_estado(
         await db.execute(
             update(Case)
             .where(Case.id == uuid.UUID(await case_of(gid)))
-            .values(review_date=date.today() - timedelta(days=1))
+            .values(review_date=datetime.now(UTC).date() - timedelta(days=1))
         )
         await db.commit()
     r = await act(admin, run["id"], "resume")

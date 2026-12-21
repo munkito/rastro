@@ -2,7 +2,7 @@
 
 import asyncio
 import uuid
-from datetime import date, timedelta
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import pytest
@@ -176,7 +176,7 @@ async def test_revision_vencida_permite_desactivar_pero_no_activar(
         await db.execute(
             update(Case)
             .where(Case.id == uuid.UUID(await case_of(gid)))
-            .values(review_date=date.today() - timedelta(1))
+            .values(review_date=datetime.now(UTC).date() - timedelta(1))
         )
         await db.commit()
     r = await admin.put(f"/api/graphs/{gid}/triggers/{ref}", json={"enabled": False})

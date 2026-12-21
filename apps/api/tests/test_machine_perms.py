@@ -3,7 +3,7 @@ escritura en el caso y base jurídica; si no, error y `machine.failed`. Reanudar
 comprueba (F5-10)."""
 
 import uuid
-from datetime import date, timedelta
+from datetime import UTC, datetime, timedelta
 
 from sqlalchemy import update
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -75,7 +75,7 @@ async def test_el_caso_vence_a_mitad(
         await db.execute(
             update(Case)
             .where(Case.id == uuid.UUID(await case_of(gid)))
-            .values(review_date=date.today() - timedelta(days=1))
+            .values(review_date=datetime.now(UTC).date() - timedelta(days=1))
         )
         await db.commit()
     assert await _answer(ana, run["id"]) == 202

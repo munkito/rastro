@@ -3,7 +3,7 @@ errores, consultar, controlar y una machine de prueba de punta a punta con pausa
 pregunta y cancelación."""
 
 import uuid
-from datetime import date, timedelta
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from sqlalchemy import update
@@ -165,7 +165,7 @@ async def test_permisos_y_base_juridica_al_lanzar(
         await db.execute(
             update(Case)
             .where(Case.id == uuid.UUID(cid))
-            .values(review_date=date.today() - timedelta(days=1))
+            .values(review_date=datetime.now(UTC).date() - timedelta(days=1))
         )
         await db.commit()
     r = await launch(admin, gid, ref, ids)

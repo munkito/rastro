@@ -2,7 +2,7 @@
 auto-disparo, tope por hora, interruptor global en caliente y pérdida del acceso."""
 
 import uuid
-from datetime import date, timedelta
+from datetime import UTC, date, datetime, timedelta
 from typing import Any
 
 import pytest
@@ -28,6 +28,12 @@ from tests.trigger_fixtures import (
     trigger_runs,
     trigger_yaml,
 )
+
+
+def utc_today() -> date:
+    """Fecha UTC, la misma que usa el servidor para la base jurídica."""
+    return datetime.now(UTC).date()
+
 
 pytest_plugins = ["tests.trigger_fixtures"]
 
@@ -219,7 +225,7 @@ async def test_sin_base_juridica_no_dispara_y_el_cursor_avanza(
     async with AsyncSession(get_engine()) as db:
         case_id = uuid.UUID(await case_of(gid))
         await db.execute(
-            update(Case).where(Case.id == case_id).values(review_date=date.today() - timedelta(1))
+            update(Case).where(Case.id == case_id).values(review_date=utc_today() - timedelta(1))
         )
         await db.commit()
     await _add_dns(admin, gid, "a.ejemplo.com")

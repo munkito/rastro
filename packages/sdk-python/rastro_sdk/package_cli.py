@@ -66,7 +66,10 @@ def _build(args: argparse.Namespace) -> int:
     out.write_bytes(data)
     for name in skipped:
         print(f"AVISO fuera del paquete: {name}", file=sys.stderr)
-    print(f"OK {out}: {pkg.id} {pkg.version}, {len(files)} ficheros, {len(pkg.types)} tipos")
+    print(
+        f"OK {out}: {pkg.id} {pkg.version}, {len(files)} ficheros, {len(pkg.types)} tipos, "
+        f"{len(pkg.machines)} machines"
+    )
     return 0
 
 

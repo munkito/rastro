@@ -1,22 +1,27 @@
 """Paquete instalable desde la web: un zip solo declarativo (F6 · E5, docs/api/F6.md).
 
-Lleva `package.yaml`, tipos de entidad (`entities/*.yaml`), iconos (`icons/*.svg`) y, como mucho,
-`README.md` y licencias. **Nunca código**: cualquier otro fichero se rechaza, igual que un
-manifiesto que declare `transforms`, `formats` o `reports`. El zip pasa por `safe_io.open_zip`
-(rutas, enlaces, nombres repetidos, cifrado, número de ficheros y bombas, medidas al
-descomprimir), los YAML se leen sin alias (bombas de alias) y los SVG con `svg_bytes_problems`.
+Lleva `package.yaml`, tipos de entidad (`entities/*.yaml`), iconos (`icons/*.svg`), machines
+(`machines/*.yaml`, desde F5: YAML sin código) y, como mucho, `README.md` y licencias. **Nunca
+código**: cualquier otro fichero se rechaza, igual que un manifiesto que declare `transforms`,
+`formats` o `reports`. El zip pasa por `safe_io.open_zip` (rutas, enlaces, nombres repetidos,
+cifrado, número de ficheros y bombas, medidas al descomprimir), los YAML se leen sin alias
+(bombas de alias) y los SVG con `svg_bytes_problems`.
 
 Los tipos de entidad no se validan aquí contra el catálogo: eso lo hace quien instala, con el
-catálogo en uso (espacio de nombres, herencia, prioridades de detección).
+catálogo en uso (espacio de nombres, herencia, prioridades de detección). Las machines sí se
+cargan aquí (YAML seguro y schema, `PackageMachineError`); su validación semántica, contra el
+catálogo y los transforms instalados, también es de quien instala.
 """
 
 import io
 import re
 import zipfile
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any
 
 from rastro_sdk.loader import SUPPORTED_CONTRACT
+from rastro_sdk.machines.load import load_machine
+from rastro_sdk.machines.model import MachineDef, MachineError, Problem
 from rastro_sdk.safe_io import FormatError, Limits, open_zip
 from rastro_sdk.safe_yaml import MAX_YAML_DEPTH, SafeYamlError, safe_load
 from rastro_sdk.safe_yaml import YAML_LOADER as YAML_LOADER  # se reexporta (pruebas)
@@ -38,10 +43,11 @@ LIMITS = Limits(zip_max_files=MAX_FILES, zip_max_total=MAX_TOTAL_BYTES, zip_max_
 CODE_KEYS = ("transforms", "formats", "reports")
 ALLOWED = re.compile(
     r"^(?:package\.yaml|README\.md|LICENSE(?:\.txt|\.md)?"
-    r"|entities/[a-z0-9][a-z0-9_-]*\.yaml|icons/[a-z0-9][a-z0-9_-]*\.svg"
+    r"|entities/[a-z0-9][a-z0-9_-]*\.yaml|machines/[a-z0-9][a-z0-9_-]*\.yaml"
+    r"|icons/[a-z0-9][a-z0-9_-]*\.svg"
     r"|icons/LICENSE[A-Za-z0-9_.-]*\.txt)$"
 )
-ALLOWED_TEXT = "package.yaml, entities/*.yaml, icons/*.svg, README.md y LICENSE"
+ALLOWED_TEXT = "package.yaml, entities/*.yaml, machines/*.yaml, icons/*.svg, README.md y LICENSE"
 _ARCHIVE_MAGIC = (b"PK\x03\x04", b"PK\x05\x06", b"\x1f\x8b", b"7z\xbc\xaf", b"Rar!", b"BZh")
 _DATE = (2020, 1, 1, 0, 0, 0)
 
@@ -50,11 +56,26 @@ class PackageError(FormatError):
     """El paquete no vale. `code` es estable (API y pruebas)."""
 
 
+class PackageMachineError(PackageError):
+    """Alguna machine del paquete no carga (`package_machine_invalid`). `problems`: por fichero."""
+
+    def __init__(self, problems: dict[str, list[Problem]]) -> None:
+        lines = [
+            f"{name}:{p.line}:{p.col}: {p.code}: {p.message}"
+            for name, ps in problems.items()
+            for p in ps
+        ]
+        super().__init__("package_machine_invalid", "; ".join(lines[:10]))
+        self.problems = problems
+
+
 @dataclass(frozen=True)
 class PackageArchive:
     manifest: dict[str, Any]
     files: dict[str, bytes]  # ruta relativa → contenido, solo las permitidas
     types: list[dict[str, Any]]  # todos los tipos de `entities/*.yaml`, sin validar
+    # `machines/*.yaml` cargadas (forma y espacio de nombres), sin validar contra el catálogo
+    machines: dict[str, MachineDef] = field(default_factory=dict)
 
     @property
     def id(self) -> str:
@@ -182,12 +203,36 @@ def read_package(data: bytes, *, max_bytes: int = MAX_PACKAGE_BYTES) -> PackageA
                     f"el paquete define más de {MAX_TYPES} tipos de entidad",
                 )
             types.extend(items)
+        elif name.startswith("machines/"):
+            continue  # en `_read_machines`
         elif name != "package.yaml":
             try:
                 body.decode("utf-8")
             except UnicodeDecodeError:
                 raise PackageError("package_text", f"{name}: no está en UTF-8") from None
-    return PackageArchive(manifest, files, types)
+    return PackageArchive(manifest, files, types, _read_machines(files, str(manifest["id"])))
+
+
+def _read_machines(files: dict[str, bytes], pkg_id: str) -> dict[str, MachineDef]:
+    out: dict[str, MachineDef] = {}
+    problems: dict[str, list[Problem]] = {}
+    seen: dict[str, str] = {}
+    for name in sorted(n for n in files if n.startswith("machines/")):
+        try:
+            defn = load_machine(files[name], source=pkg_id)
+        except MachineError as exc:
+            problems[name] = exc.problems
+            continue
+        if defn.id in seen:
+            line, col = defn.where("id")
+            msg = f"el id {defn.id} ya está en {seen[defn.id]}"
+            problems[name] = [Problem("id", line, col, "duplicate_id", msg)]
+            continue
+        seen[defn.id] = name
+        out[name] = defn
+    if problems:
+        raise PackageMachineError(problems)
+    return out
 
 
 def pack(files: dict[str, bytes]) -> bytes:

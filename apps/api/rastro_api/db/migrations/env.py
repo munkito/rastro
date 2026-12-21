@@ -9,7 +9,9 @@ from sqlalchemy.ext.asyncio import create_async_engine
 from rastro_api.db import (  # noqa: F401  (registran las tablas)
     graph_models,
     import_models,
+    machine_models,
     models,
+    notification_models,
     package_models,
     remote_models,
     report_models,

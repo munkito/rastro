@@ -99,7 +99,7 @@ def _found(n: int) -> list[trigger_scan.NewEntity]:
 
 async def _choose(
     monkeypatch: pytest.MonkeyPatch, found: list[trigger_scan.NewEntity], when: str, **kw: Any
-) -> dict[tuple[int, int], list[uuid.UUID]]:
+) -> tuple[dict[tuple[int, int], list[uuid.UUID]], int | None]:
     async def origins(db: object, ids: object) -> dict[Any, Any]:
         return {}
 
@@ -118,18 +118,36 @@ async def _choose(
 
 async def test_barrido_normal_elige_todo(monkeypatch: pytest.MonkeyPatch) -> None:
     found = _found(30)
-    groups = await _choose(monkeypatch, found, 'value == "h"')
-    assert [len(v) for v in groups.values()] == [30]
+    groups, resume = await _choose(monkeypatch, found, 'value == "h"')
+    assert resume is None and [len(v) for v in groups.values()] == [30]
 
 
-async def test_barrido_se_corta_al_agotar_el_presupuesto(monkeypatch: pytest.MonkeyPatch) -> None:
-    found = _found(400)
-    groups = await _choose(monkeypatch, found, HEAVY.replace("p0", "value"), budget=3_000)
-    chosen = sum(len(v) for v in groups.values())
-    assert chosen < 400  # no se evaluó todo
-    # y lo evaluado hasta el corte sí se conserva
-    again = await _choose(monkeypatch, found, 'value == "h"', budget=3_000)
-    assert sum(len(v) for v in again.values()) == 400
+async def test_barrido_agotado_no_pierde_entidades(monkeypatch: pytest.MonkeyPatch) -> None:
+    # 40 operaciones de 10 entidades; el presupuesto no da para todas en un barrido
+    found = [trigger_scan.NewEntity(uuid.uuid4(), None, 1 + i // 10) for i in range(400)]
+    chosen: list[uuid.UUID] = []
+    pending = found
+    sweeps = 0
+    while pending:
+        groups, resume = await _choose(monkeypatch, pending, 'value == "h"', budget=300)
+        sweeps += 1
+        got = [e for ids in groups.values() for e in ids]
+        chosen += got
+        if resume is None:
+            break
+        pending = [n for n in pending if n.seq >= resume]  # el cursor queda en resume - 1
+        assert (len(got) < 400 and len(pending) < len(found)) or sweeps > 1
+        assert sweeps < 100
+    assert sweeps > 1  # de verdad se partió
+    assert sorted(chosen) == sorted(n.entity_id for n in found)  # ni una pérdida ni duplicados
+
+
+async def test_una_operacion_sola_mayor_que_el_presupuesto_se_evalua_entera(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    found = [trigger_scan.NewEntity(uuid.uuid4(), None, 7) for _ in range(200)]
+    groups, resume = await _choose(monkeypatch, found, 'value == "h"', budget=50)
+    assert resume is None and sum(len(v) for v in groups.values()) == 200
 
 
 # ---------------------------------------------------------------------- F7

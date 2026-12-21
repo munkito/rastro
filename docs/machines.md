@@ -462,7 +462,7 @@ Semántica **total**: nunca da error al evaluar por culpa de los datos.
 | Coste de patrones por expresión | 2.000 | `regex_too_complex` |
 | Nodos visitados por evaluación | 2.000 | `expr_cost` (error del **paso**, al ejecutar) |
 | Nodos visitados por paso `filter`/`select`, sumando todas las entidades | 1.000.000 | `expr_cost` (mismo código) |
-| Nodos visitados por barrido de un trigger, sumando todos sus `when` | 1.000.000 | el barrido se corta y se salta el resto de esa tanda (aviso en el log `trigger.expr_budget`) |
+| Nodos visitados por barrido de un trigger, sumando todos sus `when` | 1.000.000 | el barrido se corta entre dos operaciones y el cursor queda justo antes de la siguiente: el resto se procesa en el barrido siguiente, sin perder nada (aviso en el log `trigger.expr_budget`). La primera operación se evalúa entera aunque pase del tope |
 
 Valores decididos por Claude; revisables.
 

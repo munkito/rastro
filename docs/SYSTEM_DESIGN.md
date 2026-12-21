@@ -361,7 +361,7 @@ Concreción de E5 (decidido por Claude; revisable):
 - Como mucho 100 páginas de 20 operaciones (2.000 operaciones) por trigger y barrido, y se para al reunir 20.000
   entidades nuevas (memoria acotada: una página a la vez; el cursor llega solo hasta lo leído).
 - Presupuesto de evaluación compartido (`core/machines/expr_budget.py`): 1.000.000 de nodos por paso `filter`/`select`
-  (`expr_cost` si se pasa) y 1.000.000 por barrido de trigger (se corta y se avisa en el log); el bucle cede cada 256
+  (`expr_cost` si se pasa) y 1.000.000 por barrido de trigger (al agotarse, se corta entre operaciones: el cursor queda antes de la primera sin evaluar y el resto va en el barrido siguiente, sin perder entidades; la primera operación se evalúa entera para garantizar avance; aviso en el log); el bucle cede cada 256
   evaluaciones. Decidido por Claude; revisable.
 
 **Programación** (`schedule_tick`, E6; lógica en `core/machines/{schedule,schedule_fire,diff}.py`). Reloj

@@ -1,0 +1,19 @@
+# Inventario de nombres en certificados vigentes. Ningún transform da hoy rastro.Certificate:
+# se inventarían los nombres. Un transform de crt.sh que devuelva el certificado sería propuesta de F6b-1.
+id: core.cert_inventory
+display_name: Inventario de nombres en certificados
+display_name_en: Certificate name inventory
+description: >-
+  Lista los nombres de los certificados vigentes del dominio, se queda con los que suelen ser
+  internos o sensibles (desarrollo, pruebas, VPN, administración, correo) y los resuelve.
+input: rastro.Domain
+steps:
+  - run: core.crtsh.domain_to_subdomains
+    limit: 1000
+    settings: {include_expired: false}
+  - select:
+      type: rastro.DNSName
+      where: "value matches '^(dev|test|stag|vpn|admin|mail)'"
+  - bookmark: orange
+  - delete_unselected: true  # solo lo creado por esta ejecución; se puede deshacer
+  - run: core.dns.domain_to_ipv4

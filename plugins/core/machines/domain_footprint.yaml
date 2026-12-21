@@ -1,0 +1,25 @@
+# Huella de dominio: subdominios por certificados, IP públicas, puertos y, si se confirma, RDAP.
+# No usa VirusTotal (exige clave): así corre sin claves, también en el E2E. El ejemplo con
+# VirusTotal tras InternetDB está en docs/machines.md.
+id: core.domain_footprint
+display_name: Huella de dominio
+display_name_en: Domain footprint
+description: >-
+  Busca los subdominios que aparecen en certificados, resuelve sus direcciones, mira qué puertos
+  y vulnerabilidades tienen las IP públicas y, si lo confirmas, consulta el RDAP del dominio.
+input: rastro.Domain
+steps:
+  - run: core.crtsh.domain_to_subdomains
+    limit: 256
+  - select: {type: rastro.DNSName}  # los subdominios y el propio dominio
+  - parallel:
+      - run: core.dns.domain_to_ipv4
+      - run: core.dns.domain_to_mx
+      - run: core.dns.domain_to_ns
+  - filter: {type: rastro.IPv4Address, where: "entity.ip_scope == 'public'"}
+  - run: core.internetdb.ip
+  - prompt_user:
+      text: "¿Consultar el RDAP del dominio? Trae contactos del registro, que pueden ser datos personales."
+      timeout: 3600
+  - select: {type: rastro.Domain}
+  - run: core.rdap.domain

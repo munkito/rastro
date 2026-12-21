@@ -1,0 +1,25 @@
+# Superficie expuesta: puertos y CVE de las IP públicas del dominio. Programación semanal propuesta.
+id: core.exposed_surface
+display_name: Superficie expuesta (puertos + CVE)
+display_name_en: Exposed surface (ports + CVE)
+description: >-
+  Resuelve las IP públicas del dominio, mira sus puertos y vulnerabilidades en InternetDB,
+  completa cada CVE con el NVD y marca en rojo las graves (CVSS 7 o más) y en naranja los
+  puertos de riesgo (FTP, Telnet, SMB, RDP, VNC).
+input: rastro.Domain
+steps:
+  - run: core.dns.domain_to_ipv4
+  - filter: {where: "entity.ip_scope == 'public'"}
+  - run: core.internetdb.ip
+  - select: {type: rastro.CVE}
+  - run: core.nvd.cve
+  - filter: {where: "properties.cvss_score >= 7"}
+  - bookmark: red
+  - select:
+      type: rastro.Port
+      where: "properties.number in [21, 23, 445, 3389, 5900]"
+  - bookmark: orange
+triggers:
+  - when: "entity.type == 'rastro.CVE'"
+    run: core.nvd.cve
+schedule: '0 7 * * 1'  # propuesta: lunes a las 07:00; la programación real se crea por grafo

@@ -160,7 +160,9 @@ apps/api/rastro_api/
                         #     refresh_state para la API, refresh_ctx para el worker). La generación y
                         #     `CatalogChanged` viven en catalog/generation.py (las usa graph/ops.py)
     machines/           # F5 (ADR 0013): registro de machines de disco, paquetes instalados y BD (registry.py),
-                        #     CRUD y validación (definitions.py), transición pura de la máquina de estados
+                        #     CRUD de las propias (definitions.py), validación contra el catálogo y los
+                        #     transforms en uso, confirmaciones, disclaimers y definición congelada
+                        #     (validation.py; la usa también packages/install.py), transición pura de la máquina de estados
                         #     (engine.py) y su estado en la BD (state.py), ejecutores de pasos (steps_run.py,
                         #     steps_select.py, steps_misc.py), lanzar (launch.py), permisos del autor antes de
                         #     cada paso (perms.py), topes (caps.py), eventos del canal (events.py), triggers por
@@ -176,7 +178,7 @@ apps/api/rastro_api/
                         #     machine, con el mismo `relay` que ws.py), machine_triggers.py, machine_schedules.py,
                         #     notifications.py, admin_machines.py y admin_webhooks.py)
   db/                   # modelos SQLAlchemy (models.py, graph_models.py, transform_models.py, remote_models.py,
-                        #     package_models.py) y migraciones
+                        #     package_models.py; F5: machine_models.py y notification_models.py) y migraciones
   credentials_cli.py    # claves de las fuentes desde la terminal (scripts/credenciales.py lo llama en el contenedor)
 apps/worker/rastro_worker/
   main.py               # WorkerSettings de arq: carga catálogo, registro y clave maestra al arrancar

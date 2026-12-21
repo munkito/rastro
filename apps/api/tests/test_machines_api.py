@@ -172,7 +172,7 @@ async def test_concurrent_updates_with_same_version_only_one_wins(analyst_client
     assert (await analyst_client.get(url)).json()["version"] == 2
 
 
-async def test_delete_removes_its_triggers_and_schedules(
+async def test_delete_removes_its_triggers_and_stops_its_schedules(
     analyst_client: Client, audit_log: AuditReader
 ) -> None:
     mine = await create(analyst_client)
@@ -196,13 +196,19 @@ async def test_delete_removes_its_triggers_and_schedules(
     assert (await analyst_client.get(f"/api/machines/{ref}")).status_code == 404
     async with get_engine().connect() as conn:
         left = await conn.scalar(
-            text(
-                "SELECT (SELECT count(*) FROM graph_triggers WHERE machine_ref = :r)"
-                " + (SELECT count(*) FROM machine_schedules WHERE machine_ref = :r)"
-            ),
-            {"r": ref},
+            text("SELECT count(*) FROM graph_triggers WHERE machine_ref = :r"), {"r": ref}
         )
+        sched = (
+            await conn.execute(
+                text(
+                    "SELECT enabled, stopped_reason FROM machine_schedules WHERE machine_ref = :r"
+                ),
+                {"r": ref},
+            )
+        ).one()
     assert left == 0
+    # la programación no desaparece: queda detenida con aviso (F5-18, docs/api/F5.md §5)
+    assert sched.enabled is False and sched.stopped_reason == "machine_missing"
     [entry] = await audit_log(action="machine.deleted")
     assert entry["details"]["triggers"] == 1 and entry["details"]["schedules"] == 1
 

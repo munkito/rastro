@@ -177,11 +177,14 @@ async def update(
 
 
 async def remove(db: AsyncSession, reg: MachineRegistry, user: User, ref: str) -> None:
-    """Borra la machine y sus activaciones de triggers y programaciones (ya no podrían correr).
-    Las ejecuciones en marcha siguen con su definición congelada."""
+    """Borra la machine y sus activaciones de triggers (ya no podrían correr). Sus programaciones
+    no se borran: quien llama las detiene con `machine_missing` y aviso (F5-18,
+    `schedule_fire.stop_for_machine`). Lo que está en marcha sigue con su definición congelada."""
     row = await _own(db, reg, user, ref)
     triggers = await db.execute(delete(GraphTrigger).where(GraphTrigger.machine_ref == ref))
-    schedules = await db.execute(delete(MachineSchedule).where(MachineSchedule.machine_ref == ref))
+    schedules = await db.scalar(
+        select(func.count()).select_from(MachineSchedule).where(MachineSchedule.machine_ref == ref)
+    )
     await db.delete(row)
     record(
         db,
@@ -191,7 +194,7 @@ async def remove(db: AsyncSession, reg: MachineRegistry, user: User, ref: str) -
         details={
             "name": row.name,
             "triggers": getattr(triggers, "rowcount", 0),
-            "schedules": getattr(schedules, "rowcount", 0),
+            "schedules": schedules or 0,
         },
     )
 

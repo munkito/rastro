@@ -78,6 +78,25 @@ async def stop(
     return await notify.send(db, sched, "schedule_stopped", case_id=case_id, at=now, reason=reason)
 
 
+async def stop_for_machine(
+    db: AsyncSession, machine_ref: str, *, user: User | None, now: datetime
+) -> list[notify.Delivery]:
+    """La machine se borró: detiene sus programaciones encendidas con `machine_missing` y aviso.
+    Las entregas de webhook se encolan tras confirmar (`notify.enqueue`)."""
+    rows = (
+        await db.execute(
+            select(MachineSchedule, Graph.case_id)
+            .join(Graph, Graph.id == MachineSchedule.graph_id)
+            .where(MachineSchedule.machine_ref == machine_ref, MachineSchedule.enabled)
+            .with_for_update(of=MachineSchedule)
+        )
+    ).all()
+    out: list[notify.Delivery] = []
+    for sched, case_id in rows:
+        out += await stop(db, sched, "machine_missing", case_id=case_id, user=user, now=now)
+    return out
+
+
 async def _skip(
     db: AsyncSession, sched: MachineSchedule, case_id: uuid.UUID, user: User | None, now: datetime
 ) -> list[notify.Delivery]:

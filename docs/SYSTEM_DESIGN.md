@@ -255,8 +255,9 @@ Concreción de E3 (decidido por Claude; revisable):
   registra. La disponibilidad no se guarda: se calcula en cada consulta (`core/machines/validation.py`);
 - el `id` del YAML de una machine propia es opcional y se ignora (su ref es siempre `custom.<uuid>`); «Duplicar»
   quita la línea del `id` y conserva el resto del texto. `custom` es un id de paquete reservado;
-- borrar una machine propia borra también sus activaciones de triggers y sus programaciones, que ya no podrían
-  correr; las ejecuciones en marcha siguen con su definición congelada;
+- borrar una machine propia borra también sus activaciones de triggers; sus programaciones quedan detenidas con
+  `machine_missing` y aviso (`schedule_fire.stop_for_machine`); las ejecuciones en marcha siguen con su definición
+  congelada;
 - instalar un paquete valida sus machines con el catálogo resultante y los transforms en uso (422
   `package_machine_invalid` con los problemas por fichero). Desinstalarlo las quita; sus programaciones quedan
   detenidas por E6 (`machine_missing`).

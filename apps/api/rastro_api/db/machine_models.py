@@ -228,7 +228,7 @@ class MachineSchedule(Base):
         ForeignKey("graphs.id", ondelete="CASCADE"), nullable=False
     )
     machine_ref: Mapped[str] = mapped_column(String(100), nullable=False)
-    cron: Mapped[str] = mapped_column(String(64), nullable=False)
+    cron: Mapped[str] = mapped_column(String(100), nullable=False)
     tz: Mapped[str] = mapped_column(String(64), nullable=False)
     input_entity_ids: Mapped[list[uuid.UUID]] = mapped_column(
         ARRAY(UUID(as_uuid=True)), nullable=False

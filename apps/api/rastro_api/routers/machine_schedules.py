@@ -12,7 +12,7 @@ from typing import Annotated, Any
 from fastapi import APIRouter, HTTPException, Request, Response
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field
-from sqlalchemy import func, select
+from sqlalchemy import func, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from rastro_api.core.audit.log import record
@@ -165,6 +165,11 @@ async def create_schedule(
         )  # fmt: skip
     except LaunchRejected as exc:
         return _rejected(exc)
+    # altas simultáneas en un grafo: se serializan para que el recuento del tope sea exacto
+    await db.execute(
+        text("SELECT pg_advisory_xact_lock(hashtextextended(:k, 0))"),
+        {"k": f"machine_schedules:{graph.id}"},
+    )
     count = await db.scalar(
         select(func.count())
         .select_from(MachineSchedule)

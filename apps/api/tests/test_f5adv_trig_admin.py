@@ -72,12 +72,6 @@ async def test_cuerpo_vacio_y_campos_ajenos(admin: Client, audit_log: AuditReade
     assert await audit_log(action="machine.settings_changed") == []  # nada válido: nada auditado
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="HALLAZGO: un PUT sin cambios (cuerpo {} o el mismo valor) audita "
-    "machine.settings_changed con changes={} y fija updated_by/updated_at (F5.md §4.1: "
-    "`changes` son los campos cambiados; `updated_by` es null si nunca se cambió)",
-)
 @pytest.mark.parametrize("body", [{}, {"triggers_enabled": True}])
 async def test_put_sin_cambios_no_audita_ni_marca_autor(
     admin: Client, audit_log: AuditReader, body: dict[str, Any]

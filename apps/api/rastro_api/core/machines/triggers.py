@@ -16,7 +16,7 @@ El barrido (`trigger_fire.py`) desactiva la fila si quien la activó pierde la e
 import uuid
 from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from rastro_api.core.audit.log import record
@@ -118,9 +118,17 @@ async def set_trigger(
     disclaimers_accepted: bool = False,
 ) -> tuple[GraphTrigger, MachineEntry | None]:
     """Activa o desactiva; quien llama ya comprobó la escritura en el caso (403)."""
+    if len(machine_ref) > MAX_REF or "\x00" in machine_ref:  # Postgres no admite NUL en texto
+        raise LaunchRejected(404, "not_found")
+    # dos PUT a la vez sobre una fila que aún no existe: se serializan por grafo y referencia
+    # (si no, los dos la insertan y uno choca con la clave primaria)
+    await db.execute(
+        text("SELECT pg_advisory_xact_lock(hashtextextended(:k, 0))"),
+        {"k": f"graph_trigger:{graph.id}:{machine_ref}"},
+    )
     key = (graph.id, machine_ref)
-    row = await db.get(GraphTrigger, key, with_for_update=True)
-    entry = await machines.get(db, machine_ref) if len(machine_ref) <= MAX_REF else None
+    row = await db.get(GraphTrigger, key, with_for_update=True, populate_existing=True)
+    entry = await machines.get(db, machine_ref)
     if entry is None and (enabled or row is None):
         raise LaunchRejected(404, "not_found")
     now = scope.now()

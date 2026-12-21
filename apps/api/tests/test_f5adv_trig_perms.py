@@ -74,11 +74,6 @@ async def test_ref_hostil_no_da_500(admin: Client, treg: TransformRegistry, ref:
     assert r.status_code in (404, 405, 422)
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="HALLAZGO: activaciones simultáneas de una fila nueva dan IntegrityError "
-    "(graph_triggers_pkey) = 500 en vez de 200 (F5.md §4: PUT -> 200 la fila)",
-)
 async def test_activaciones_simultaneas_dejan_una_sola_fila(
     admin: Client, treg: TransformRegistry
 ) -> None:
@@ -89,11 +84,6 @@ async def test_activaciones_simultaneas_dejan_una_sola_fila(
     assert len((await admin.get(f"/api/graphs/{gid}/triggers")).json()) == 1
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="HALLAZGO: un machine_ref con byte NUL (%00) llega a Postgres y da 500 "
-    "(CharacterNotInRepertoireError) en vez de 404 not_found (F5.md §4)",
-)
 async def test_ref_con_nul_da_404(admin: Client, treg: TransformRegistry) -> None:
     gid, _ = await graph_dns(admin, "www.ejemplo.com")
     r = await admin.put(f"/api/graphs/{gid}/triggers/custom.%00", json={"enabled": True})

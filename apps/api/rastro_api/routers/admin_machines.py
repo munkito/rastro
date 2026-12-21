@@ -48,6 +48,9 @@ async def put_machine_settings(
         if old != new:
             changes[name] = [old, new]
             setattr(row, name, new)
+    if not changes:  # nada que cambiar: ni autor nuevo ni auditoría
+        await db.rollback()
+        return trigger_settings.settings_out(await trigger_settings.load(db), get_settings())
     row.updated_by, row.updated_at = user.username, scope.now()
     record(
         db, actor=user.username, action="machine.settings_changed",

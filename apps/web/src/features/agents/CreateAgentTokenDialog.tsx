@@ -1,5 +1,5 @@
 import './texts'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
@@ -14,6 +14,7 @@ import { Dialog } from '@/ui/Dialog'
 import { TextInput } from '@/ui/Field'
 import { RadioGroup } from '@/ui/RadioGroup'
 import { SecretView, useSecretExit } from '@/ui/SecretView'
+import { useMe } from '@/features/auth/useAuth'
 import { createToken, TOKENS_KEY } from './api'
 import type { TokenScope } from './api'
 import { ConnectHelp } from './ConnectHelp'
@@ -53,35 +54,51 @@ export function CreateAgentTokenDialog({ role, onClose, onCreated }: { role: Glo
   const [scope, setScope] = useState<TokenScope>('read')
   const [days, setDays] = useState<7 | 30 | 90>(30)
   const [password, setPassword] = useState('')
+  const [totp, setTotp] = useState('')
+  const [asked, setAsked] = useState(false)
   const [shown, setShown] = useState(false)
   const [secret, setSecret] = useState<string | null>(null)
   const create = useAction(createToken)
   const { ref, request } = useFocusFirstInvalid()
   const code = create.error instanceof ApiError ? create.error.code : null
+  useEffect(() => {
+    if (code === 'mfa_required') setAsked(true)
+  }, [code])
+  const mfaOn = useMe().data?.mfa_enabled === true
+  const needTotp = asked || mfaOn
 
   const nameErr = shown && (name.trim() === '' ? t('agents.tokens.name_required') : name.trim().length > NAME_MAX || hasControlChars(name) ? t('agents.tokens.name_long') : undefined)
   const pwErr = shown && password === '' ? t('agents.tokens.password_required') : code === 'invalid_credentials' ? t('agents.tokens.password_wrong') : undefined
-  const alertCode = code && code !== 'invalid_credentials' ? code : create.error ? 'unknown' : null
+  const totpErr = code === 'invalid_totp' ? t('agents.tokens.totp_invalid') : needTotp && shown && totp.trim() === '' && code !== 'mfa_required' ? t('agents.tokens.totp_required') : undefined
+  // mfa_required no es un error: pide el código; los 403 de MFA no son pérdida de sesión.
+  const own = code === 'invalid_credentials' || code === 'invalid_totp' || code === 'mfa_required'
+  const alertCode = code && !own ? code : create.error && !code ? 'unknown' : null
+  const alertText = code === 'rate_limited' && needTotp ? t('agents.tokens.totp_rate_limited') : agentErrorText(t, create.error)
 
   const finish = () => {
     setSecret(null)
     setPassword('')
+    setTotp('')
     onClose()
   }
   const exit = useSecretExit(finish)
   const submit = async (e: FormEvent) => {
     e.preventDefault()
     setShown(true)
-    if (name.trim() === '' || name.trim().length > NAME_MAX || hasControlChars(name) || password === '') {
+    if (name.trim() === '' || name.trim().length > NAME_MAX || hasControlChars(name) || password === '' || (needTotp && totp.trim() === '')) {
       request()
       return
     }
-    const r = await create.run({ name: name.trim(), scope: limited ? 'read' : scope, expires_in_days: days, current_password: password })
+    const body = { name: name.trim(), scope: limited ? ('read' as const) : scope, expires_in_days: days, current_password: password }
+    const r = await create.run(needTotp ? { ...body, totp: totp.trim() } : body)
     if (!r.ok) {
+      // El código vale una sola vez: se borra siempre; la contraseña se conserva para reintentar.
+      setTotp('')
       request()
       return
     }
     setPassword('')
+    setTotp('')
     setSecret(r.value.token)
     onCreated(r.value.name)
     void qc.invalidateQueries({ queryKey: TOKENS_KEY })
@@ -129,10 +146,25 @@ export function CreateAgentTokenDialog({ role, onClose, onCreated }: { role: Glo
             autoComplete="current-password"
             required
           />
+          {needTotp && (
+            <TextInput
+              label={t('agents.tokens.totp')}
+              hint={t(asked && !totpErr ? 'agents.tokens.totp_asked' : 'agents.tokens.totp_hint')}
+              value={totp}
+              onChange={(e) => setTotp(e.target.value)}
+              error={totpErr}
+              inputMode="numeric"
+              autoComplete="one-time-code"
+              maxLength={16}
+              autoFocus={asked}
+              required
+              className="font-mono"
+            />
+          )}
           <Alert kind="info">
             {t('agents.tokens.leak_warning')} {t('agents.tokens.case_scope')}
           </Alert>
-          {alertCode && <Alert>{agentErrorText(t, create.error)}</Alert>}
+          {alertCode && <Alert>{alertText}</Alert>}
           <div className="flex justify-end gap-s2">
             <Button onClick={finish}>{t('common.cancel')}</Button>
             <Button type="submit" variant="primary" loading={create.pending}>

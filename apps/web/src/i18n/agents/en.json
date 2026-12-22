@@ -65,7 +65,13 @@
     "connect_ca": "With Caddy's internal certificate, Node must trust its CA: point NODE_EXTRA_CA_CERTS at the root Caddy exports (docker compose cp caddy:/data/caddy/pki/authorities/local/root.crt .).",
     "connect_placeholder": "rst_pat_… (the token you created)",
     "mcp_off": "Agent access (MCP) is turned off on this server, so tokens cannot be created. Ask whoever administers Rastro to turn it on.",
-    "case_scope": "Claude will only see the cases where you turn on \"Agent access\"."
+    "case_scope": "Claude will only see the cases where you turn on \"Agent access\".",
+    "totp": "Verification code",
+    "totp_hint": "The 6-digit code from your authenticator app.",
+    "totp_asked": "Your account has MFA: enter the 6-digit code from your app. Your password is kept.",
+    "totp_required": "Enter the code from your app.",
+    "totp_invalid": "The code is not valid or was already used. Wait for the next code in your app and try again.",
+    "totp_rate_limited": "Too many failed attempts. Wait about 15 minutes before trying again."
   },
   "requests": {
     "title": "Agent requests",

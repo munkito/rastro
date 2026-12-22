@@ -25,6 +25,8 @@ export interface CreateTokenBody {
   scope: TokenScope
   expires_in_days: 7 | 30 | 90
   current_password: string
+  /** Código de 6 cifras; obligatorio si el usuario tiene el MFA activo (F13). */
+  totp?: string
 }
 
 export const TOKENS_KEY = ['agent-tokens'] as const

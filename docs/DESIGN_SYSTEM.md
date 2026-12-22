@@ -479,6 +479,11 @@ E8 se hace contra esta sección. Sin tokens de color nuevos: se reutilizan `--wa
 - **Crear** (`CreateAgentTokenDialog`, estrecho): nombre, `RadioGroup` de alcance (lectura por defecto; a `viewer` y
   `auditor` solo se les ofrece lectura), `RadioGroup` de caducidad (7, 30 —por defecto— o 90 días) y contraseña actual
   (`type="password"`, `autoComplete="current-password"`). Los errores van bajo su campo con `aria-invalid`.
+  Si el usuario tiene el MFA activo (`mfa_enabled` de `/auth/me`) sale desde el principio un campo «Código de
+  verificación» (`TextInput` mono, `inputMode="numeric"`, `autoComplete="one-time-code"`, máx. 16). Si no lo tiene y la
+  API responde `403 mfa_required`, el campo aparece con el foco, la contraseña se conserva y se reenvía con `totp`; no
+  es un error ni cierra la sesión. El código se borra tras cada intento y al cerrar; `invalid_totp` va bajo el campo y
+  `rate_limited` con MFA dice 15 minutos (el de la contraseña, 5).
 - **Token mostrado una vez:** el patrón `SecretView` de §17.5 (Escape no lo destruye, «¿Ya lo has copiado?»), con el
   token en mono y «Copiar». Debajo, «Cómo conectar» en un `<details>`: el comando de Claude Code y la configuración
   de Claude Desktop con el token ya puesto, y la nota de la CA de Caddy. El token nunca pasa por la caché de consultas

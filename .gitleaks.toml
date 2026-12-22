@@ -9,7 +9,7 @@ regex = '''\brst_pat_[A-Za-z0-9_-]{43}(?:[^A-Za-z0-9_-]|$)'''
 keywords = ["rst_pat_"]
 tags = ["rastro", "token"]
 
-[allowlist]
+[[allowlists]]
 description = "Credenciales de prueba ficticias de los tests y de la CI"
 paths = [
   '''apps/api/tests/''',

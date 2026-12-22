@@ -5,7 +5,7 @@ from sqlalchemy import select, text
 
 from rastro_api.core.agents import tokens as agent_tokens
 from rastro_api.core.audit.log import record
-from rastro_api.core.auth import ratelimit, sessions, totp
+from rastro_api.core.auth import credentials, ratelimit, sessions, totp
 from rastro_api.core.auth.deps import DB, CurrentUser, RedisDep, client_ip
 from rastro_api.core.auth.passwords import hash_password_async, verify_password_async
 from rastro_api.core.secrets.crypto import decrypt, encrypt
@@ -32,16 +32,27 @@ def _set_cookie(response: Response, token: str) -> None:
 
 async def _new_session(redis: RedisDep, user: User) -> str:
     s = get_settings()
-    return await sessions.create(redis, user.id, s.session_ttl_seconds, s.session_max_age_seconds)
+    # `credential_version` es la leída con el hash y el MFA que se verificaron (F3)
+    ttl, max_age = s.session_ttl_seconds, s.session_max_age_seconds
+    return await sessions.create(redis, user.id, ttl, max_age, cv=user.credential_version)
 
 
 async def _check_totp(
-    db: DB, redis: RedisDep, user: User, code: str, ip: str, *, pending: str | None = None
+    db: DB,
+    redis: RedisDep,
+    user: User,
+    code: str,
+    ip: str,
+    *,
+    pending: str | None = None,
+    reauth_status: int | None = None,
 ) -> None:
     """Paso TOTP con su propio límite: 5 fallos bloquean este paso 15 min.
 
-    Lo usan el login (MFA activo) y la activación de MFA (`pending`: secreto pendiente, cifrado);
-    comparten contador y auditoría de bloqueo.
+    Lo usan el login (MFA activo), la activación de MFA (`pending`: secreto pendiente, cifrado)
+    y la re-autenticación con MFA del alta de un token del MCP (`reauth_status`: el código de
+    error y la auditoría `auth.reauth_failed`); comparten contador, anti-reutilización y
+    auditoría de bloqueo.
     """
     uid = str(user.id)
     attempt = await ratelimit.totp_attempt(redis, uid)
@@ -53,6 +64,10 @@ async def _check_totp(
         return
     if pending:
         record(db, actor=user.username, action="auth.mfa_enable_failed", details={"ip": ip})
+    elif reauth_status is not None:
+        record(
+            db, actor=user.username, action="auth.reauth_failed", details={"ip": ip, "mfa": True}
+        )
     else:
         record(db, actor=user.username, action="auth.login_failed", details={"ip": ip, "mfa": True})
     if attempt == ratelimit.TOTP_MAX_FAILURES:
@@ -64,7 +79,7 @@ async def _check_totp(
             details={"ip": ip, "failures": attempt, "locked_seconds": ratelimit.TOTP_LOCK_SECONDS},
         )
     await db.commit()
-    raise HTTPException(400 if pending else 401, "invalid_totp")
+    raise HTTPException(reauth_status or (400 if pending else 401), "invalid_totp")
 
 
 @router.post("/login", response_model=UserOut)
@@ -129,6 +144,21 @@ async def _reauth(
     raise HTTPException(status, "invalid_credentials")
 
 
+async def reauth_with_mfa(
+    request: Request, user: User, db: DB, redis: RedisDep, password: str, code: str | None
+) -> None:
+    """Re-autenticación fuerte (alta de un token del MCP; F13 del escaneo
+    CLAUDE-SECURITY-20261222-003033): la contraseña y, si el usuario tiene MFA, también un código
+    TOTP, con el límite y la anti-reutilización del login. Errores 403: `invalid_credentials`,
+    `mfa_required` (falta el código) o `invalid_totp`; 429 `rate_limited`."""
+    await _reauth(request, user, db, redis, password, status=403)
+    if not user.mfa_secret:
+        return
+    if not code:
+        raise HTTPException(403, "mfa_required")
+    await _check_totp(db, redis, user, code, client_ip(request), reauth_status=403)
+
+
 @router.post("/logout", status_code=204)
 async def logout(
     request: Request, response: Response, user: CurrentUser, db: DB, redis: RedisDep
@@ -169,6 +199,9 @@ async def mfa_enable(
         db, redis, user, body.totp, client_ip(request), pending=user.mfa_pending_secret
     )
     user.mfa_secret, user.mfa_pending_secret = user.mfa_pending_secret, None
+    await credentials.bump(
+        db, user
+    )  # sesiones y tokens en vuelo con el estado viejo, fuera (F3, F4)
     record(db, actor=user.username, action="auth.mfa_enabled")
     # se cierran todas las sesiones: también los tokens del MCP (F7-02)
     await agent_tokens.revoke_all(db, user.id, actor=user.username, reason="sessions_closed")
@@ -186,7 +219,11 @@ async def change_password(
 ) -> None:
     await _reauth(request, user, db, redis, body.current_password, status=400)
     user.password_hash = await hash_password_async(body.new_password)
+    cv = await credentials.bump(
+        db, user
+    )  # logins y altas en vuelo con el hash viejo, fuera (F3, F4)
     record(db, actor=user.username, action="auth.password_changed")
     await agent_tokens.revoke_all(db, user.id, actor=user.username, reason="password_change")
     await db.commit()
-    await sessions.destroy_all(redis, user.id, keep=request.cookies.get(sessions.COOKIE_NAME))
+    keep = request.cookies.get(sessions.COOKIE_NAME)
+    await sessions.destroy_all(redis, user.id, keep=keep, cv=cv)

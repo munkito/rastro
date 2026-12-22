@@ -25,6 +25,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from rastro_api.core.auth import sessions
+from rastro_api.core.auth.deps import session_user
 from rastro_api.core.cases.access import load_graph, parse_id
 from rastro_api.core.transforms import socket_limits
 from rastro_api.core.transforms.queue import channel
@@ -50,12 +51,8 @@ def origin_ok(origin: str | None, public_url: str) -> bool:
 
 
 async def _user(db: AsyncSession, redis: Redis, token: str | None, *, slide: bool) -> User:
-    s = get_settings()
-    uid = await sessions.lookup(
-        redis, token, s.session_ttl_seconds, s.session_max_age_seconds, slide=slide
-    )
-    user = await db.get(User, uid) if uid else None
-    if user is None or user.disabled:
+    user = await session_user(db, redis, token, slide=slide)
+    if user is None:
         raise HTTPException(401, "not_authenticated")
     return user
 

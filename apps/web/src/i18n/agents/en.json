@@ -121,6 +121,7 @@
     "agent_reason_none": "The agent gave no reason.",
     "reject": "Reject",
     "approve": "Approve and run",
+    "approve_note": "By approving, the agent will be able to read the result, which goes to the provider of the model you use.",
     "close": "Close",
     "approved_ok": "Request approved: it has started.",
     "rejected_ok": "Request rejected: nothing was run.",

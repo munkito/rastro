@@ -121,6 +121,7 @@
     "agent_reason_none": "El agente no ha dado ningún motivo.",
     "reject": "Rechazar",
     "approve": "Aprobar y ejecutar",
+    "approve_note": "Al aprobar, el agente podrá leer el resultado y este saldrá hacia el proveedor del modelo que uses.",
     "close": "Cerrar",
     "approved_ok": "Solicitud aprobada: se ha puesto en marcha.",
     "rejected_ok": "Solicitud rechazada: no se ha ejecutado nada.",

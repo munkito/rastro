@@ -19,11 +19,11 @@ export function ConnectHelp({ token }: { token?: string }) {
       <div className="mt-s1 flex flex-col gap-s2">
         <p>{t('agents.tokens.case_scope')}</p>
         <p className="font-medium text-ink">{t('agents.tokens.connect_code')}</p>
-        <pre tabIndex={0} className={pre}>
+        <pre tabIndex={0} aria-label={t('agents.tokens.connect_code')} className={pre}>
           {code}
         </pre>
         <p className="font-medium text-ink">{t('agents.tokens.connect_desktop')}</p>
-        <pre tabIndex={0} className={pre}>
+        <pre tabIndex={0} aria-label={t('agents.tokens.connect_desktop')} className={pre}>
           {desktop}
         </pre>
         <p>{t('agents.tokens.connect_ca')}</p>

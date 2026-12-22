@@ -523,3 +523,8 @@ E8 se hace contra esta sección. Sin tokens de color nuevos: se reutilizan `--wa
   se ve sin «Rechazar» ni «Aprobar», solo «Cerrar». Un 409 `request_not_pending` cierra el diálogo con el motivo.
 - Auditoría: filtro «Tipo de actor» (persona, agente, sistema) y, en las entradas de agente, el chip «Agente» junto al
   nombre del token (`details.agent.token_name`).
+- **Revisión de frontend de F7:** `Countdown` con `announce` (solo el diálogo) añade una región `role="status"` que avisa
+  una vez al entrar en el último minuto y al caducar, no cada segundo; el diálogo de aprobación dice, bajo el detalle,
+  que el resultado lo leerá el agente y saldrá hacia el proveedor del modelo (`agents.requests.approve_note`); los
+  bloques de órdenes de «Cómo conectar» llevan nombre accesible; el prefijo del token y el nombre del grafo parten
+  línea en 375 px.

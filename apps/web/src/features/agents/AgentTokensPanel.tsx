@@ -95,7 +95,7 @@ export function AgentTokensPanel() {
                   <td className={`${td} break-words font-medium`} data-label={t(`${k}col_name`)}>
                     {tk.name}
                   </td>
-                  <td className={`${td} font-mono text-13`} data-label={t(`${k}col_prefix`)}>
+                  <td className={`${td} break-all font-mono text-13`} data-label={t(`${k}col_prefix`)}>
                     {tk.prefix}…
                   </td>
                   <td className={td} data-label={t(`${k}col_scope`)}>

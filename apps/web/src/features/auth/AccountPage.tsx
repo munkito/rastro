@@ -14,10 +14,10 @@ import { ApiKeysPanel } from '@/features/admin/ApiKeysPanel'
 import { changePassword, mfaEnable, mfaSetup } from './api'
 import { ME_KEY, useMe } from './useAuth'
 
-/** En esta pantalla no hay campo de usuario: el error habla solo de la contraseña actual. */
 // el panel de tokens de agente (F7 · E6) va en su propio trozo: no pesa en el bundle inicial
 const AgentTokensPanel = lazy(() => import('@/features/agents/AgentTokensPanel').then((m) => ({ default: m.AgentTokensPanel })))
 
+/** En esta pantalla no hay campo de usuario: el error habla solo de la contraseña actual. */
 function reauthError(t: TFunction, e: unknown): string {
   if (e instanceof ApiError && e.code === 'invalid_credentials') return t('account.password_wrong')
   return errorText(t, e)

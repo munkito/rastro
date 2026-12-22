@@ -52,7 +52,7 @@ function Body({ r }: { r: AgentRequest }) {
         </span>
       </Row>
       <Row label={t(`${k}graph`)}>
-        <Link to={graph} className="inline-flex min-h-[44px] items-center text-ink underline pointer-fine:min-h-6">
+        <Link to={graph} className="inline-flex min-h-[44px] max-w-full items-center break-all text-ink underline pointer-fine:min-h-6">
           {r.graph_name}
         </Link>
       </Row>
@@ -162,10 +162,11 @@ export function AgentRequestDialog({ id, onClose }: { id: string; onClose: (d?: 
         <div className="flex flex-col gap-s3">
           <div className="flex flex-wrap items-center justify-between gap-s2">
             <AgentReasons reasons={r.reasons} />
-            {pending ? <Countdown expiresAt={r.expires_at} now={now} /> : <span className="text-14 font-medium">{t(`${k}status_${r.status}`)}</span>}
+            {pending ? <Countdown expiresAt={r.expires_at} now={now} announce /> : <span className="text-14 font-medium">{t(`${k}status_${r.status}`)}</span>}
           </div>
           {r.status === 'failed' && <Alert>{agentCodeText(t, r.error_code)}</Alert>}
           <Body r={r} />
+          {pending && <p className="text-13 text-ink-2">{t(`${k}approve_note`)}</p>}
           {failure && !(failure instanceof ApiError && failure.code === 'request_not_pending') ? <Alert>{agentErrorText(t, failure)}</Alert> : null}
         </div>
       )}

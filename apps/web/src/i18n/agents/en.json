@@ -81,7 +81,6 @@
     "view_name": "View the request: {{what}}",
     "summary_transform_other": "{{name}} on {{count}} entities",
     "summary_transform_one": "{{name}} on {{count}} entity",
-    "summary_machine": "Machine {{name}}",
     "by_token": "Token \"{{name}}\"",
     "entities_count_one": "{{count}} entity",
     "entities_count_other": "{{count}} entities",
@@ -127,7 +126,13 @@
     "rejected_ok": "Request rejected: nothing was run.",
     "failed_at_approval": "The request was approved, but it could not run: {{reason}}",
     "expired_while_open": "The request expired while you were reviewing it. The agent can propose it again.",
-    "token_prefix": "Token {{prefix}}"
+    "token_prefix": "Token {{prefix}}",
+    "hidden_chars": "contains hidden characters",
+    "hidden_chars_hint": "The text contained control or invisible characters; they are shown written as <U+XXXX>.",
+    "entities_unavailable": "It cannot be approved without seeing the entities it would run on. Close the dialog and open the request again.",
+    "entities_none": "No entities",
+    "summary_machine_one": "Machine {{name}} on {{count}} entity",
+    "summary_machine_other": "Machine {{name}} on {{count}} entities"
   },
   "error": {
     "scope_not_allowed": "Your role only allows read-only tokens. Choose that scope.",

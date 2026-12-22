@@ -5,6 +5,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
 import { ApiError } from '@/lib/api'
+import { safeText } from '@/lib/safeText'
 import { Alert } from '@/ui/Alert'
 import { Button } from '@/ui/Button'
 import { Dialog } from '@/ui/Dialog'
@@ -12,7 +13,8 @@ import { approveRequest, getRequest, REQUESTS_KEY, rejectRequest } from './api'
 import type { AgentRequest } from './api'
 import { AgentReasons } from './AgentReasonChip'
 import { Countdown } from './Countdown'
-import { agentCodeText, agentErrorText, requestName, secondsLeft } from './format'
+import { agentCodeText, agentErrorText, requestName, requestNameHidden, secondsLeft } from './format'
+import { HiddenCharsChip, SafeValue } from './SafeValue'
 import { useNow } from './useNow'
 
 /** Cuántas entidades enseña el diálogo como mucho (docs/DESIGN_SYSTEM.md §18). */
@@ -35,10 +37,10 @@ function Row({ label, children }: { label: string; children: ReactNode }) {
   )
 }
 
-function Body({ r }: { r: AgentRequest }) {
+function Body({ r, ready }: { r: AgentRequest; ready: boolean }) {
   const { t } = useTranslation()
   const k = 'agents.requests.'
-  const entities = r.entities ?? []
+  const entities = ready ? (r.entities ?? []) : []
   const shown = entities.slice(0, ENTITY_CAP)
   const settings = Object.entries(r.settings ?? {})
   const graph = `/cases/${encodeURIComponent(r.case_id)}/graphs/${encodeURIComponent(r.graph_id)}`
@@ -47,34 +49,45 @@ function Body({ r }: { r: AgentRequest }) {
     <dl className="flex flex-col gap-s3">
       <Row label={t(`${k}run_label`)}>
         <span className="font-medium">{r.kind === 'machine' ? t(`${k}machine_line`, { name: requestName(r) }) : t(`${k}transform_line`, { name: requestName(r), version: r.transform?.version ?? '' })}</span>
+        {requestNameHidden(r) && <HiddenCharsChip />}
         <span className="block text-13 text-ink-2">
-          {t(`${k}by_token`, { name: r.token.name })} · <span className="font-mono">{r.token.prefix}…</span>
+          {t(`${k}by_token`, { name: safeText(r.token.name).text })}
+          {safeText(r.token.name).hidden && <HiddenCharsChip />} · <span className="font-mono">{safeText(r.token.prefix).text}…</span>
         </span>
       </Row>
       <Row label={t(`${k}graph`)}>
         <Link to={graph} className="inline-flex min-h-[44px] max-w-full items-center break-all text-ink underline pointer-fine:min-h-6">
-          {r.graph_name}
+          <SafeValue value={r.graph_name} />
         </Link>
       </Row>
-      {r.kind === 'transform' && (
-        <Row label={t(`${k}entities`)}>
-          <ul tabIndex={0} aria-label={t(`${k}entities`)} className={`${box} max-h-48 list-none overflow-y-auto`}>
-            {shown.map((e) => (
-              <li key={e.id} className="flex flex-wrap gap-x-s2 py-px">
-                <span className="font-mono text-12 text-ink-2">{e.type_id}</span>
-                <span className="min-w-0 break-all font-mono">{e.value}</span>
-              </li>
-            ))}
-          </ul>
-          {entities.length > ENTITY_CAP && <p className="mt-s1 text-13 text-ink-2">{t(`${k}entities_more`, { count: entities.length })}</p>}
-        </Row>
-      )}
+      <Row label={t(`${k}entities`)}>
+        {!ready ? (
+          <p className="text-ink-2">{t(`${k}entities_unavailable`)}</p>
+        ) : entities.length === 0 ? (
+          <span className="text-ink-2">{t(`${k}entities_none`)}</span>
+        ) : (
+          <>
+            <ul tabIndex={0} aria-label={t(`${k}entities`)} className={`${box} max-h-48 list-none overflow-y-auto`}>
+              {shown.map((e) => (
+                <li key={e.id} className="flex flex-wrap gap-x-s2 py-px">
+                  <SafeValue value={e.type_id} className="font-mono text-12 text-ink-2" />
+                  <span className="min-w-0 break-all font-mono">
+                    <SafeValue value={e.value} />
+                  </span>
+                </li>
+              ))}
+            </ul>
+            <p className="mt-s1 text-13 text-ink-2">{t(`${k}entities_count`, { count: entities.length })}</p>
+            {entities.length > ENTITY_CAP && <p className="mt-s1 text-13 text-ink-2">{t(`${k}entities_more`, { count: entities.length })}</p>}
+          </>
+        )}
+      </Row>
       {r.kind === 'machine' && (r.confirm_steps ?? []).length > 0 && (
         <Row label={t(`${k}confirm_steps`)}>
           <ul className="list-inside list-disc">
             {(r.confirm_steps ?? []).map((s) => (
               <li key={s.id} className="break-words">
-                {s.name}
+                <SafeValue value={s.name} />
               </li>
             ))}
           </ul>
@@ -87,7 +100,7 @@ function Body({ r }: { r: AgentRequest }) {
           <ul className="font-mono text-13">
             {settings.map(([key, v]) => (
               <li key={key} className="break-all">
-                {key}: {typeof v === 'string' ? v : JSON.stringify(v)}
+                <SafeValue value={`${key}: ${typeof v === 'string' ? v : JSON.stringify(v)}`} />
               </li>
             ))}
           </ul>
@@ -98,14 +111,14 @@ function Body({ r }: { r: AgentRequest }) {
         <Row label={t(`${k}${r.kind === 'machine' ? 'disclaimers' : 'disclaimer'}`)}>
           {disclaimers.map((d) => (
             <p key={d.id} className={`${box} mb-s1 whitespace-pre-wrap break-words`}>
-              {d.text}
+              <SafeValue value={d.text} multiline />
             </p>
           ))}
         </Row>
       )}
       <Row label={t(`${k}agent_reason`)}>
         {/* texto plano: nunca HTML ni enlaces activos */}
-        <p className={`${box} whitespace-pre-wrap break-words text-ink-2`}>{r.reason_text?.trim() ? r.reason_text : t(`${k}agent_reason_none`)}</p>
+        <p className={`${box} whitespace-pre-wrap break-words text-ink-2`}>{r.reason_text?.trim() ? <SafeValue value={r.reason_text} multiline /> : t(`${k}agent_reason_none`)}</p>
       </Row>
     </dl>
   )
@@ -124,6 +137,7 @@ export function AgentRequestDialog({ id, onClose }: { id: string; onClose: (d?: 
   const r = detail.data
   const pending = r?.status === 'pending'
   const now = useNow(1000, pending)
+  const ready = !!r && Array.isArray(r.entities)
   const expired = pending && secondsLeft(r.expires_at, now) === 0
 
   // el foco inicial va a «Rechazar» en cuanto la solicitud está en pantalla (la carga puede ser posterior a la apertura)
@@ -157,7 +171,11 @@ export function AgentRequestDialog({ id, onClose }: { id: string; onClose: (d?: 
           {t(`${k}dialog_loading`)}
         </p>
       )}
-      {detail.isError && <Alert>{t(`${k}dialog_error`)}</Alert>}
+      {detail.isError && (
+        <Alert>
+          {t(`${k}dialog_error`)} {t(`${k}entities_unavailable`)}
+        </Alert>
+      )}
       {r && (
         <div className="flex flex-col gap-s3">
           <div className="flex flex-wrap items-center justify-between gap-s2">
@@ -165,7 +183,7 @@ export function AgentRequestDialog({ id, onClose }: { id: string; onClose: (d?: 
             {pending ? <Countdown expiresAt={r.expires_at} now={now} announce /> : <span className="text-14 font-medium">{t(`${k}status_${r.status}`)}</span>}
           </div>
           {r.status === 'failed' && <Alert>{agentCodeText(t, r.error_code)}</Alert>}
-          <Body r={r} />
+          <Body r={r} ready={ready} />
           {pending && <p className="text-13 text-ink-2">{t(`${k}approve_note`)}</p>}
           {failure && !(failure instanceof ApiError && failure.code === 'request_not_pending') ? <Alert>{agentErrorText(t, failure)}</Alert> : null}
         </div>
@@ -176,7 +194,7 @@ export function AgentRequestDialog({ id, onClose }: { id: string; onClose: (d?: 
             <Button ref={rejectBtn} disabled={!pending || busy} loading={reject.isPending} onClick={() => reject.mutate()}>
               {t(`${k}reject`)}
             </Button>
-            <Button variant="primary" disabled={!pending || expired || reject.isPending} loading={approve.isPending} onClick={() => approve.mutate()}>
+            <Button variant="primary" disabled={!pending || !ready || expired || reject.isPending} loading={approve.isPending} onClick={() => approve.mutate()}>
               {t(`${k}approve`)}
             </Button>
           </>

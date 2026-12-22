@@ -488,14 +488,25 @@ E8 se hace contra esta sección. Sin tokens de color nuevos: se reutilizan `--wa
   verificar)» en un recuadro `--line` con texto plano en `--ink-2`, nunca como HTML ni enlaces activos. Botones
   «Rechazar» (secundario, **foco inicial**) y «Aprobar y ejecutar» (primario, con `loading`). Tras decidir, un `Alert`
   dice el resultado y el foco vuelve a la fila. Una solicitud que caduca con el diálogo abierto lo cierra con un aviso.
+- **Texto del agente a prueba de disfraces (F1, F11 y F14 del escaneo F7).** El diálogo enseña exactamente lo que se
+  ejecutará y sobre qué: la lista de entidades (tipo y valor, con su recuento) sale **también en las machines**, y el
+  resumen de la lista dice «Machine X sobre N entidades». «Aprobar y ejecutar» queda deshabilitado mientras el detalle
+  no ha cargado con su lista de entidades; si falla la carga o no trae la lista, sigue deshabilitado y un texto dice
+  que no se puede aprobar sin verlas. Todo texto que el agente puede influir (valores y tipos de entidad, claves y
+  valores de los ajustes, motivo, nombres de transform, machine, grafo y token, pasos y disclaimers) pasa por
+  `safeText` (`lib/safeText.ts`): los caracteres de control (C0, DEL, C1), de formato (bidi U+202A–U+202E y
+  U+2066–U+2069, U+200E/F, U+061C, ancho cero, U+00AD, U+FEFF…) y los separadores de línea y párrafo se escriben
+  visibles como `<U+202E>` (el motivo y los disclaimers conservan saltos de línea y tabuladores). `SafeValue` lo
+  pinta en un `<span dir="ltr">` con `unicode-bidi: isolate` y, si había alguno, añade el chip `--warn` con icono
+  «contiene caracteres ocultos». La campana aplica el mismo escape a los nombres del aviso `agent_request`.
 - **Campana:** aviso `agent_request` «El agente propone ejecutar «X» sobre N entidades» con la acción «Revisar», que
   abre el diálogo.
 - **Auditoría:** chip «agente» con el nombre del token para `actor_kind = agent`, y filtro por tipo de actor.
 - **Textos** (`agents.*` en `es.json` y `en.json`): «token» se explica la primera vez; «MCP» solo aparece entre
   paréntesis en el título del panel; los errores dicen qué pasó y qué hacer (`request_stale`: «El agente debe
   proponerla otra vez»).
-- **Componentes nuevos:** `AgentTokensPanel`, `CreateAgentTokenDialog`, `AgentRequestsPage`, `AgentRequestDialog` y
-  `AgentReasonChip`. Reutiliza `SecretView`, `Dialog`, `Alert`, `TableWrap` y `RadioGroup`.
+- **Componentes nuevos:** `AgentTokensPanel`, `CreateAgentTokenDialog`, `AgentRequestsPage`, `AgentRequestDialog`,
+  `AgentReasonChip` y `SafeValue`. Reutiliza `SecretView`, `Dialog`, `Alert`, `TableWrap` y `RadioGroup`.
 
 **Como quedó en E6** (lo que difiere o precisa lo de arriba):
 

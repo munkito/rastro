@@ -50,7 +50,7 @@ describe('página «Solicitudes del agente»', () => {
     expect(within(list).getByText('Gasta cuota')).toBeInTheDocument()
     const hist = screen.getByRole('heading', { name: 'Historial' }).closest('div')!.parentElement!
     for (const s of ['Rechazada', 'Caducada', 'Cancelada', 'Falló', 'Aprobada']) expect(within(hist).getAllByText(s).length).toBeGreaterThan(0)
-    expect(within(hist).getByText('Machine DNS completo')).toBeInTheDocument()
+    expect(within(hist).getByText('Machine DNS completo sobre 1 entidad')).toBeInTheDocument()
     expect(await axeViolations()).toEqual([])
   })
 

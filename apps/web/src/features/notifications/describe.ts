@@ -1,4 +1,5 @@
 import type { TFunction } from 'i18next'
+import { safeText } from '@/lib/safeText'
 import type { AppNotification } from './api'
 
 const KINDS = new Set(['schedule_diff', 'schedule_skipped', 'schedule_stopped', 'prompt_pending', 'trigger_throttled', 'trigger_disabled', 'trigger_skipped', 'machine_failed', 'schedule_machine_changed', 'trigger_machine_changed', 'agent_request'])
@@ -10,8 +11,9 @@ export function notificationText(t: TFunction, n: AppNotification, nameOf: (ref:
   if (!KINDS.has(n.kind)) return t('notifications.kind.unknown')
   const p = n.payload ?? {}
   if (n.kind === 'agent_request') {
-    if (p.kind === 'machine') return t('notifications.kind.agent_request_machine', { name: p.transform_name ?? nameOf(p.machine_ref) })
-    return t('notifications.kind.agent_request', { name: p.transform_name ?? p.transform_id ?? t('notifications.a_transform'), count: p.entity_count ?? 0 })
+    const safe = (v: string) => safeText(v).text // el nombre lo puede influir un agente (§18)
+    if (p.kind === 'machine') return t('notifications.kind.agent_request_machine', { name: safe(p.transform_name ?? nameOf(p.machine_ref)) })
+    return t('notifications.kind.agent_request', { name: safe(p.transform_name ?? p.transform_id ?? t('notifications.a_transform')), count: p.entity_count ?? 0 })
   }
   const reason =
     n.kind === 'machine_failed'

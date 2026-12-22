@@ -81,7 +81,6 @@
     "view_name": "Ver la solicitud: {{what}}",
     "summary_transform_other": "{{name}} sobre {{count}} entidades",
     "summary_transform_one": "{{name}} sobre {{count}} entidad",
-    "summary_machine": "Machine {{name}}",
     "by_token": "Token «{{name}}»",
     "entities_count_one": "{{count}} entidad",
     "entities_count_other": "{{count}} entidades",
@@ -127,7 +126,13 @@
     "rejected_ok": "Solicitud rechazada: no se ha ejecutado nada.",
     "failed_at_approval": "La solicitud se aprobó, pero no se pudo ejecutar: {{reason}}",
     "expired_while_open": "La solicitud ha caducado mientras la revisabas. El agente puede proponerla otra vez.",
-    "token_prefix": "Token {{prefix}}"
+    "token_prefix": "Token {{prefix}}",
+    "hidden_chars": "contiene caracteres ocultos",
+    "hidden_chars_hint": "El texto contenía caracteres de control o invisibles; se muestran escritos como <U+XXXX>.",
+    "entities_unavailable": "No se puede aprobar sin ver las entidades sobre las que se ejecutaría. Cierra el diálogo y vuelve a abrir la solicitud.",
+    "entities_none": "Ninguna entidad",
+    "summary_machine_one": "Machine {{name}} sobre {{count}} entidad",
+    "summary_machine_other": "Machine {{name}} sobre {{count}} entidades"
   },
   "error": {
     "scope_not_allowed": "Tu rol solo permite tokens de solo lectura. Elige ese alcance.",

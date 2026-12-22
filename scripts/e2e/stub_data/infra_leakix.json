@@ -1,0 +1,20 @@
+{
+  "_nota": "LeakIX /host/<ip> y /domain/<d>. Respuesta simulada sin credenciales ni muestras reales.",
+  "hosts": {
+    "203.0.113.10": {
+      "Services": [
+        {"event_type": "service", "port": "443", "protocol": "https", "transport": ["tcp"], "ip": "203.0.113.10"},
+        {"event_type": "service", "port": "22", "protocol": "ssh", "transport": ["tcp"], "ip": "203.0.113.10"}
+      ],
+      "Leaks": [
+        {"event_type": "leak", "event_source": "GitConfigHttpPlugin", "time": "2026-11-02T10:00:00Z"}
+      ]
+    }
+  },
+  "domains": {
+    "demo.example": {
+      "Services": [{"event_type": "service", "port": "443", "protocol": "https", "transport": ["tcp"]}],
+      "Leaks": null
+    }
+  }
+}

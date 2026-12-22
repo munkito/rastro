@@ -1,5 +1,4 @@
-# Paquete de F6b-1 (plan en docs/F6b-1-PLAN.md, D1). Esqueleto de E1a: E2 añade sus
-# fuentes, transforms, conjuntos de datos y pruebas.
+# Paquete de F6b-1 (plan en docs/F6b-1-PLAN.md, D1 y E2): infraestructura y reputación sin clave.
 id: infra
 version: 0.1.0
 contract: 1
@@ -7,7 +6,80 @@ name: Infraestructura sin clave (mnemonic, Team Cymru, PeeringDB, Tor, typosquat
 author: Rastro
 license: MIT
 depends: [{id: core, version: ">=1.0.0"}]
-sources: []
-transforms: []
-datasets: []
+sources:
+  - id: mnemonic
+    auth: none
+    docs_url: https://docs.mnemonic.no/
+    license: Términos de la API de mnemonic (uso comercial sin verificar); sin clave solo datos TLP white
+    quota: 10 peticiones por minuto y 1.000 al día sin clave (402 con millisUntilResourcesAvailable)
+    rate_limits: ["10/m"]
+    daily_quota: 1000
+    test_call: infra.mnemonic.dns_history
+  - id: cymru
+    auth: none
+    docs_url: https://www.team-cymru.com/ip-asn-mapping
+    license: Servicio comunitario de Team Cymru; uso comercial sin verificar
+    quota: Sin cifras publicadas; se consulta por DNS sobre HTTPS
+    rate_limits: ["20/s"]
+    concurrency: 10
+    test_call: infra.cymru.ip_to_as
+  - id: peeringdb
+    auth: none
+    docs_url: https://docs.peeringdb.com/
+    license: Datos con copyright bajo la AUP de PeeringDB; sin marketing ni publicidad ni paso en bloque a terceros
+    quota: Anónimo 20 peticiones por minuto por IP; 2 por minuto si la petición es idéntica
+    rate_limits: ["20/m"]
+    concurrency: 1
+    test_call: infra.peeringdb.as_network
+  - id: tor
+    auth: none
+    docs_url: https://support.torproject.org/
+    license: Datos de Tor Metrics CC0; la licencia de la lista no se indica
+    quota: Sin límites; la lista se actualiza continuamente
+    test_call: infra.tor.ip_exit
+  - id: typosquat
+    auth: none
+    docs_url: https://github.com/elceef/dnstwist
+    license: Cálculo local propio; la resolución usa DNS sobre HTTPS (1.1.1.1 por defecto)
+    quota: 20 consultas por segundo y 10 a la vez
+    rate_limits: ["20/s"]
+    concurrency: 10
+    test_call: infra.typosquat.domain
+  - id: leakix
+    auth: none
+    docs_url: https://leakix.net/
+    license: Uso comercial solo en el plan Enterprise de LeakIX
+    quota: Anónimo con 30 días de retraso y pocos resultados; 1 petición por segundo
+    rate_limits: ["1/s"]
+    test_call: infra.leakix.host
+  - id: greynoise
+    auth: none
+    docs_url: https://docs.greynoise.io/
+    license: Uso comercial sin verificar
+    quota: Sin clave, unas pocas consultas al día (se cuentan 10)
+    rate_limits: ["1/s"]
+    daily_quota: 10
+    test_call: infra.greynoise.ip
+transforms:
+  - transforms/mnemonic.py
+  - transforms/cymru.py
+  - transforms/peeringdb.py
+  - transforms/tor.py
+  - transforms/typosquat.py
+  - transforms/leakix.py
+  - transforms/greynoise.py
+datasets:
+  - id: tor_exits
+    display_name: Nodos de salida de Tor
+    display_name_en: Tor exit nodes
+    description: Lista de IPv4 de los nodos de salida de Tor (solo IPv4), cada hora.
+    source: tor
+    mode: snapshot
+    urls: [https://check.torproject.org/torbulkexitlist]
+    hosts: [check.torproject.org]
+    refresh: 1h
+    max_bytes: 1048576
+    max_records: 50000
+    parser: datasets/tor.py:parse
+    enabled_by_default: true
 enabled_by_default: true

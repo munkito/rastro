@@ -11,7 +11,7 @@ from rastro_api.core.agents import requests
 from rastro_api.db.agent_models import AgentRequest, AgentToken
 from rastro_api.db.graph_models import Entity
 from rastro_api.db.machine_models import MachineRun
-from rastro_api.db.models import Graph
+from rastro_api.db.models import CaseMember, Graph, User
 from rastro_api.db.transform_models import TransformJob, TransformRun
 
 RETRY_AFTER_SECONDS = 5
@@ -35,6 +35,17 @@ async def _graph_names(db: AsyncSession, ids: set[uuid.UUID]) -> dict[uuid.UUID,
     return {i: n for i, n in rows.all()}
 
 
+async def _readable_cases(db: AsyncSession, user: User, ids: set[uuid.UUID]) -> set[uuid.UUID]:
+    """Los casos que `user` puede ver ahora (miembro, o `admin` como en `load_case`); F8: la
+    solicitud sobrevive a la baja del caso, lo vivo del grafo no."""
+    if user.role == "admin" or not ids:
+        return set(ids)
+    rows = await db.scalars(
+        select(CaseMember.case_id).where(CaseMember.user_id == user.id, CaseMember.case_id.in_(ids))
+    )
+    return set(rows.all())
+
+
 def _steps(p: dict[str, Any]) -> list[dict[str, Any]]:
     names = p.get("transform_names", {})
     return [
@@ -44,11 +55,14 @@ def _steps(p: dict[str, Any]) -> list[dict[str, Any]]:
     ]  # fmt: skip
 
 
-def _base(req: AgentRequest, token: AgentToken | None, graph_name: str | None) -> dict[str, Any]:
+def _base(
+    req: AgentRequest, token: AgentToken | None, graph_name: str | None, *, access: bool
+) -> dict[str, Any]:
     p = req.params
     out: dict[str, Any] = {
         "id": str(req.id), "kind": req.kind, "status": req.status, "auto": req.auto,
-        "transform_name": p.get("display_name"), "graph_name": graph_name,
+        "transform_name": p.get("display_name"),
+        "graph_name": graph_name if access else None, "access_lost": not access,
         "token": {"id": str(token.id), "name": token.name, "prefix": token.prefix}
         if token else None,
         "case_id": str(req.case_id), "graph_id": str(req.graph_id),
@@ -77,18 +91,28 @@ def _base(req: AgentRequest, token: AgentToken | None, graph_name: str | None) -
     return out
 
 
-async def summaries(db: AsyncSession, reqs: list[AgentRequest]) -> list[dict[str, Any]]:
-    """Para la lista: sin entidades, solo `entity_count`."""
+async def summaries(db: AsyncSession, user: User, reqs: list[AgentRequest]) -> list[dict[str, Any]]:
+    """Para la lista: sin entidades, solo `entity_count`. Sin acceso actual al caso (F8), sin
+    nombre del grafo y con `access_lost`."""
     toks = await _tokens(db, {r.token_id for r in reqs})
     names = await _graph_names(db, {r.graph_id for r in reqs})
-    return [_base(r, toks.get(r.token_id), names.get(r.graph_id)) for r in reqs]
+    ok = await _readable_cases(db, user, {r.case_id for r in reqs})
+    return [
+        _base(r, toks.get(r.token_id), names.get(r.graph_id), access=r.case_id in ok) for r in reqs
+    ]
 
 
-async def detail(db: AsyncSession, req: AgentRequest) -> dict[str, Any]:
-    """Completa, con las entidades y su valor actual (lo que se ejecutará de verdad)."""
+async def detail(db: AsyncSession, user: User, req: AgentRequest) -> dict[str, Any]:
+    """Completa, con las entidades y su valor actual (lo que se ejecutará de verdad). Si el
+    usuario ya no ve el caso (F8) se devuelve la solicitud sin nombre del grafo ni entidades
+    (`entities: []`, `access_lost: true`): nunca lo vivo de un grafo ajeno."""
     toks = await _tokens(db, {req.token_id})
     names = await _graph_names(db, {req.graph_id})
-    out = _base(req, toks.get(req.token_id), names.get(req.graph_id))
+    access = req.case_id in await _readable_cases(db, user, {req.case_id})
+    out = _base(req, toks.get(req.token_id), names.get(req.graph_id), access=access)
+    if not access:
+        out["entities"] = []
+        return out
     ids = [uuid.UUID(i) for i in req.params.get("entity_ids", [])]
     rows = await db.execute(
         select(Entity.id, Entity.type_id, Entity.value).where(

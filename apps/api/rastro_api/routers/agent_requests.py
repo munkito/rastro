@@ -35,7 +35,7 @@ async def list_requests(
         )
     except RequestError as exc:
         return _error(exc)
-    out = await requests_view.summaries(db, items)
+    out = await requests_view.summaries(db, user, items)
     await db.commit()  # la caducidad perezosa escribe
     return {"items": out, "pending": pending}
 
@@ -46,7 +46,7 @@ async def get_request(request_id: str, user: CurrentUser, db: DB) -> Any:
         req = await requests.get_for_user(db, user.id, request_id)
     except RequestError as exc:
         return _error(exc)
-    out = await requests_view.detail(db, req)
+    out = await requests_view.detail(db, user, req)
     await db.commit()
     return out
 
@@ -61,7 +61,7 @@ async def approve(
     except RequestError as exc:
         await db.commit()  # una caducada se queda `expired`
         return _error(exc)
-    out = await requests_view.detail(db, outcome.request)
+    out = await requests_view.detail(db, user, outcome.request)
     await db.commit()
     await dispatch(request.app.state.arq, outcome)
     return out
@@ -74,6 +74,6 @@ async def reject(request_id: str, user: CurrentUser, db: DB) -> Any:
     except RequestError as exc:
         await db.commit()
         return _error(exc)
-    out = await requests_view.detail(db, req)
+    out = await requests_view.detail(db, user, req)
     await db.commit()
     return out

@@ -12,7 +12,8 @@ from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
 NO_NUL = r"^[^\x00]*$"
 TypeId = Annotated[str, StringConstraints(min_length=1, max_length=100, pattern=NO_NUL)]
-CursorText = Annotated[str, StringConstraints(min_length=1, max_length=2048, pattern=NO_NUL)]
+# sin longitud mínima: un cursor vacío no es uno emitido, y da `invalid_cursor` (no `invalid_input`)
+CursorText = Annotated[str, StringConstraints(max_length=2048, pattern=NO_NUL)]
 
 
 class In(BaseModel):

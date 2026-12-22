@@ -137,8 +137,16 @@ async def test_get_entity_neighbors_paginate_by_limit(
         moved = await c.call_tool(
             "get_entity", {"graph_id": gid, "entity_id": leaves[0], "cursor": cur or "x"}
         )
+        empty = await c.call_tool(
+            "get_entity", {"graph_id": gid, "entity_id": center, "cursor": ""}
+        )
+        text_limit = await c.call_tool(
+            "get_entity", {"graph_id": gid, "entity_id": center, "links_limit": "5"}
+        )
     assert sorted(seen) == sorted(leaves)
     assert moved.structured_content["code"] == "invalid_cursor"
+    assert empty.structured_content["code"] == "invalid_cursor"
+    assert text_limit.structured_content["code"] == "invalid_input"
     back = await _call(mcp_app, raw, "get_entity", {"graph_id": gid, "entity_id": leaves[0]})
     (n,) = back.structured_content["neighbors"]
     assert (n["direction"], n["entity_id"]) == ("in", center)

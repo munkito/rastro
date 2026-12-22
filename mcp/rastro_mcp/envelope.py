@@ -6,7 +6,8 @@ registrada con `@tool(...)`. El envoltorio hace todo lo común, en este orden:
 1. vuelve a cargar al usuario y al token (permisos leídos en **cada** llamada);
 2. pone `agent_actor` (todo lo que audite el núcleo sale como agente);
 3. cuenta la llamada en los topes del token (`rate_limited`) y, si escribe, exige `read_write`;
-4. valida la entrada con el modelo (`invalid_input` con `[{loc, msg}]`, nunca lo enviado);
+4. valida la entrada con el modelo, en modo estricto (`invalid_input` con `[{loc, msg}]`,
+   nunca lo enviado);
 5. refresca el catálogo (el middleware de la API solo lo hace en `/api/`);
 6. traduce los errores del núcleo (`HTTPException`, `RunRejected`, …) a `{code, info}` sin
    trazas, con `isError: true`;
@@ -318,7 +319,8 @@ async def _invoke(
     if spec.write:
         call.principal.require_write()
     try:
-        args = spec.input_model.model_validate(arguments)
+        # modo estricto de JSON: lo que dice el esquema publicado, sin convertir "5" ni true en 5
+        args = spec.input_model.model_validate_json(json.dumps(arguments), strict=True)
     except ValidationError as exc:
         raise ToolFail("invalid_input", errors=_input_errors(exc)) from None
     await refresh_state(call.state)

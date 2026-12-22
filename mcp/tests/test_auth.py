@@ -65,6 +65,7 @@ async def test_every_auth_failure_is_the_same_401(mcp_app: FastAPI) -> None:
         {},
         {"Authorization": "Basic cm9vdDpyb290"},
         {"Authorization": "Bearer"},
+        {"Authorization": "Bearer "},  # vacío: por la red h11 ni lo deja salir (adversarial)
         {"Authorization": "Bearer rst_pat_corto"},
         {"Authorization": "Bearer " + tokens.generate()},  # bien formado, no existe
         {"Authorization": f"Bearer {revoked}"},

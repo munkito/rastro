@@ -32,7 +32,8 @@ Este documento, junto con REQUIREMENTS, es lo único que ven los agentes de las 
   caso o grafo que el usuario no ve da `not_found`, nunca `forbidden`. Un `admin` ve todos los casos, como en la API.
 - **Alcance:** con un token `read`, las herramientas marcadas «escribe» dan `scope_insufficient` sin hacer nada.
 - **Entradas:** objetos JSON validados con `additionalProperties: false`; los textos no admiten NUL y tienen longitud
-  acotada; los ids son UUID. Una entrada no válida da `invalid_input` con `info.errors` (`[{loc, msg}]`, sin lo
+  acotada; los ids son UUID. Los tipos se validan en modo estricto: un entero no admite `"5"`, `true` ni `1.5`.
+  Una entrada no válida da `invalid_input` con `info.errors` (`[{loc, msg}]`, sin lo
   enviado).
 - **Salida:** `structuredContent` según el esquema de cada herramienta (publicado como `outputSchema`) y un bloque de
   texto con el mismo JSON, que empieza con la línea fija:
@@ -43,7 +44,7 @@ Este documento, junto con REQUIREMENTS, es lo único que ven los agentes de las 
 - **Tamaño:** ninguna respuesta pasa de `RASTRO_MCP_MAX_RESULT_BYTES` (262.144) bytes de JSON. Si una lista no cabe,
   se corta y la respuesta lleva `"truncated": true` y `"next_cursor"`.
 - **Cursor:** opaco (offset y filtros firmados con HMAC de la clave maestra y ligados al token y a la herramienta). Uno
-  manipulado, de otra herramienta o de otro token da `invalid_cursor`. Con `cursor`, los filtros opcionales y el
+  vacío, manipulado, de otra herramienta o de otro token da `invalid_cursor`. Con `cursor`, los filtros opcionales y el
   tamaño de página salen del cursor (lo demás que se mande se ignora); los ids obligatorios (`graph_id`,
   `entity_id` en `get_entity`) deben coincidir con los del cursor, o `invalid_cursor`.
 - **Errores:** resultado con `isError: true` y `structuredContent` `{"code": "<código>", "info": {…}}`. Nunca una traza

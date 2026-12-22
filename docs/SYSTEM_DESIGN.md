@@ -40,7 +40,7 @@ Navegador (React + sigma v4)
 
 ### 2.1.2 Re-autenticación
 - Cambiar la contraseña y empezar a activar el MFA (`mfa/setup`) piden la contraseña actual. Así, quien robe una sesión no puede atar su propio TOTP.
-- Los fallos se auditan (`auth.reauth_failed`) y comparten un límite por usuario: 5 en 5 min. El 5.º cierra la sesión que lo intenta y, hasta que pase la ventana, la respuesta es 429.
+- Los fallos se auditan (`auth.reauth_failed`) y comparten un límite por usuario: 5 en 5 min. El 5.º cierra la sesión que lo intenta y, hasta que pase la ventana, la respuesta es 429. Cada intento se cuenta antes de verificar; para que varias re-autenticaciones correctas a la vez no llenen el contador, las de un mismo usuario se atienden de una en una (cerrojo `pg_advisory_xact_lock`).
 - Si alguien pierde su TOTP o un tercero lo ató a su cuenta, un operador lo borra con `python -m rastro_api.cli reset-mfa <usuario>`, que además cierra sus sesiones.
 
 ### 2.2 Crear caso y grafo

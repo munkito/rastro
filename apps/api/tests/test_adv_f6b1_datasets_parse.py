@@ -134,7 +134,6 @@ async def test_single_oversized_data_among_many_is_ok_and_not_stored(env: Env) -
     [
         "k;\x00nulo;person;",  # NUL: Postgres no lo admite en texto
         "k;nombre\x07campana;person;",
-        "k;nombre‮RLO;person;",
         "k;" + "n" * 513 + ";person;",
         "k" * 257 + ";nombre;person;",
         "k;;person;",

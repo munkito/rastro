@@ -1,0 +1,23 @@
+<?xml version="1.0" standalone="yes"?>
+<sdnList xmlns="https://sanctionslistservice.ofac.treas.gov/api/PublicationPreview/exports/XML" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+  <publshInformation>
+    <Publish_Date>12/19/2026</Publish_Date>
+    <Record_Count>2</Record_Count>
+  </publshInformation>
+  <sdnEntry>
+    <uid>80001</uid>
+    <lastName>NORTHWIND HOLDINGS</lastName>
+    <sdnType>Entity</sdnType>
+    <programList><program>NS-TEST</program></programList>
+    <akaList>
+      <aka><uid>81001</uid><type>a.k.a.</type><category>strong</category><lastName>NORTH WIND HOLDING CO</lastName></aka>
+    </akaList>
+  </sdnEntry>
+  <sdnEntry>
+    <uid>80002</uid>
+    <firstName>Marta</firstName>
+    <lastName>Windermere</lastName>
+    <sdnType>Individual</sdnType>
+    <programList><program>NS-TEST</program></programList>
+  </sdnEntry>
+</sdnList>

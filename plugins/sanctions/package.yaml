@@ -1,5 +1,4 @@
-# Paquete de F6b-1 (plan en docs/F6b-1-PLAN.md, D1). Esqueleto de E1a: E5 añade sus
-# fuentes, transforms, conjuntos de datos y pruebas.
+# Paquete de F6b-1 (plan en docs/F6b-1-PLAN.md, D1 y E5): listas de sanciones oficiales.
 id: sanctions
 version: 0.1.0
 contract: 1
@@ -7,7 +6,88 @@ name: Listas de sanciones oficiales (UE, OFAC, ONU)
 author: Rastro
 license: MIT
 depends: [{id: core, version: ">=1.0.0"}]
-sources: []
-transforms: []
-datasets: []
+sources:
+  - id: lists
+    auth: none
+    docs_url: https://ofac.treasury.gov/sanctions-list-service
+    license: Consulta de la copia local de las listas de la UE, OFAC y ONU; cada una conserva su licencia (ver las fuentes de los conjuntos)
+    quota: Sin red; lee los conjuntos de datos del paquete
+    test_call: sanctions.lists.organization
+  - id: eu_fsf
+    auth: none
+    docs_url: https://webgate.ec.europa.eu/fsd/fsf
+    license: Sin licencia expresa; solo el Diario Oficial de la UE es auténtico
+    quota: Sin límite publicado; la descarga (~33 MB) lleva un token público no documentado que la UE puede cambiar
+    attribution: "Lista consolidada de sanciones financieras de la UE (Comisión Europea). No es el texto oficial: solo lo es el Diario Oficial de la UE"
+    test_call: sanctions.lists.organization
+  - id: ofac
+    auth: none
+    docs_url: https://ofac.treasury.gov/sanctions-list-service
+    license: Sin términos publicados (dominio público de EE. UU.)
+    quota: Sin límite publicado; la descarga redirige a una URL firmada de una hora
+    attribution: "Listas SDN y consolidada de OFAC (Departamento del Tesoro de EE. UU.)"
+    test_call: sanctions.lists.organization
+  - id: un_sc
+    auth: none
+    docs_url: https://main.un.org/securitycouncil/en/content/un-sc-consolidated-list
+    license: Términos sin encontrar
+    quota: Sin límite publicado; la descarga redirige a una URL firmada
+    attribution: "Lista consolidada del Consejo de Seguridad de las Naciones Unidas"
+    test_call: sanctions.lists.organization
+transforms:
+  - transforms/lists.py
+datasets:
+  - id: eu_fsf
+    display_name: Sanciones de la UE (lista consolidada)
+    display_name_en: EU consolidated sanctions list
+    description: Lista consolidada de sanciones financieras de la UE (XML FSF, unos 33 MB), una entrada por persona o empresa con sus alias. La URL lleva el token público de la web de la Comisión; si deja de valer (403) la descarga falla y siguen los datos anteriores.
+    source: eu_fsf
+    mode: snapshot
+    urls: ["https://webgate.ec.europa.eu/fsd/fsf/public/files/xmlFullSanctionsList_1_1/content?token=dG9rZW4tMjAxNw"]
+    hosts: [webgate.ec.europa.eu]
+    refresh: 1d
+    max_bytes: 67108864
+    max_records: 30000
+    parser: datasets/eu_fsf.py:parse
+    enabled_by_default: true
+  - id: ofac_sdn
+    display_name: OFAC, lista SDN
+    display_name_en: OFAC SDN list
+    description: Lista de nacionales especialmente designados (SDN) del Tesoro de EE. UU. (SDN.XML), una entrada por persona o entidad con sus alias.
+    source: ofac
+    mode: snapshot
+    urls: [https://sanctionslistservice.ofac.treasury.gov/api/PublicationPreview/exports/SDN.XML]
+    hosts: [sanctionslistservice.ofac.treasury.gov]
+    refresh: 1d
+    max_bytes: 67108864
+    max_records: 50000
+    parser: datasets/ofac.py:parse
+    enabled_by_default: true
+  - id: ofac_cons
+    display_name: OFAC, lista consolidada (no SDN)
+    display_name_en: OFAC consolidated (non-SDN) list
+    description: Las demás listas de sanciones de OFAC (CONSOLIDATED.XML), una entrada por persona o entidad con sus alias.
+    source: ofac
+    mode: snapshot
+    urls: [https://sanctionslistservice.ofac.treasury.gov/api/PublicationPreview/exports/CONSOLIDATED.XML]
+    hosts: [sanctionslistservice.ofac.treasury.gov]
+    refresh: 1d
+    max_bytes: 16777216
+    max_records: 20000
+    parser: datasets/ofac.py:parse
+    enabled_by_default: true
+  - id: un_sc
+    display_name: ONU, lista consolidada del Consejo de Seguridad
+    display_name_en: UN Security Council consolidated list
+    description: Lista consolidada de sanciones del Consejo de Seguridad de la ONU (consolidated.xml), una entrada por individuo o entidad con sus alias.
+    source: un_sc
+    mode: snapshot
+    urls: [https://scsanctions.un.org/resources/xml/en/consolidated.xml]
+    hosts: [scsanctions.un.org]
+    refresh: 1d
+    max_bytes: 16777216
+    max_records: 20000
+    parser: datasets/un_sc.py:parse
+    enabled_by_default: true
+disclaimer: null
 enabled_by_default: true

@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<export xmlns="http://eu.europa.ec/fpi/fsd/export" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" generationDate="2026-12-20T06:00:00.000+01:00" globalFileId="999001">
+  <sanctionEntity designationDetails="" unitedNationId="" euReferenceNumber="EU.9001.11" logicalId="9001">
+    <remark>Entrada inventada para pruebas.</remark>
+    <regulation regulationType="regulation" organisationType="commission" publicationDate="2022-03-02" entryIntoForceDate="2022-03-02" numberTitle="2022/999 (OJ L 100)" programme="TST" logicalId="7001">
+      <publicationUrl>https://eur-lex.europa.eu/eli/reg/2022/999/oj</publicationUrl>
+    </regulation>
+    <regulation regulationType="amendment" organisationType="commission" publicationDate="2023-02-25" entryIntoForceDate="2023-02-25" numberTitle="2023/888 (OJ L 90)" programme="TST" logicalId="7002">
+      <publicationUrl>https://eur-lex.europa.eu/eli/reg/2023/888/oj</publicationUrl>
+    </regulation>
+    <subjectType code="person" classificationCode="P"/>
+    <nameAlias firstName="Ana" middleName="" lastName="PEREZ GARCIA" wholeName="ANA PEREZ GARCIA" function="" gender="F" title="" nameLanguage="ES" strong="true" regulationLanguage="en" logicalId="8001"/>
+    <nameAlias firstName="" middleName="" lastName="" wholeName="Анна Перес Гарсия" function="" gender="F" title="" nameLanguage="RU" strong="false" regulationLanguage="en" logicalId="8002"/>
+    <nameAlias firstName="Anita" middleName="" lastName="Perez" wholeName="" function="" gender="F" title="" nameLanguage="" strong="false" regulationLanguage="en" logicalId="8003"/>
+    <birthdate circa="false" calendarType="GREGORIAN" city="Ejemplo" zipCode="" birthdate="1970-01-01" dayOfMonth="1" monthOfYear="1" year="1970" regionIso2Code="XX" countryIso2Code="XX" logicalId="8101"/>
+  </sanctionEntity>
+  <sanctionEntity designationDetails="" unitedNationId="" euReferenceNumber="EU.9002.22" logicalId="9002">
+    <regulation regulationType="regulation" organisationType="commission" publicationDate="2021-05-10" entryIntoForceDate="2021-05-11" numberTitle="2021/111 (OJ L 50)" programme="ABC" logicalId="7003"/>
+    <subjectType code="enterprise" classificationCode="E"/>
+    <nameAlias firstName="" middleName="" lastName="" wholeName="Zorvak Trading LLC" function="" gender="" title="" nameLanguage="EN" strong="true" regulationLanguage="en" logicalId="8004"/>
+    <nameAlias firstName="" middleName="" lastName="" wholeName="ZORVAK TRADING" function="" gender="" title="" nameLanguage="" strong="false" regulationLanguage="en" logicalId="8005"/>
+  </sanctionEntity>
+  <sanctionEntity designationDetails="" unitedNationId="" euReferenceNumber="EU.9003.33" logicalId="9003">
+    <regulation regulationType="regulation" organisationType="commission" publicationDate="2020-01-01" entryIntoForceDate="2020-01-02" numberTitle="2020/1 (OJ L 1)" programme="TST" logicalId="7004"/>
+    <subjectType code="person" classificationCode="P"/>
+    <nameAlias firstName="Boris" middleName="" lastName="Quillfeather" wholeName="" function="" gender="M" title="" nameLanguage="EN" strong="true" regulationLanguage="en" logicalId="8006"/>
+  </sanctionEntity>
+  <sanctionEntity designationDetails="" unitedNationId="" euReferenceNumber="EU.9004.44" logicalId="9004">
+    <regulation regulationType="regulation" organisationType="commission" publicationDate="2020-01-01" entryIntoForceDate="2020-01-02" numberTitle="2020/1 (OJ L 1)" programme="TST" logicalId="7005"/>
+    <subjectType code="vessel" classificationCode="V"/>
+    <nameAlias firstName="" middleName="" lastName="" wholeName="MV Imaginary Gull" function="" gender="" title="" nameLanguage="" strong="true" regulationLanguage="en" logicalId="8007"/>
+  </sanctionEntity>
+</export>

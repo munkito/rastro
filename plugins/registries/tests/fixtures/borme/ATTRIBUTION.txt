@@ -1,0 +1,17 @@
+Fuente de los datos: Agencia Estatal Boletín Oficial del Estado.
+
+Los ficheros XML de esta carpeta son extractos de la sección A del BORME obtenidos de
+https://www.boe.es/diario_borme/xml.php?id=<identificador> (con el mismo sobre de metadatos) y del
+sumario de https://www.boe.es/datosabiertos/api/borme/sumario/20240102. Se reutilizan con
+atribución, según el aviso legal del BOE (https://www.boe.es/informacion/aviso_legal).
+
+Cada fichero conserva unos pocos anuncios reales de una provincia y fecha:
+  alava_2024 (BORME-A-2024-1-01), sevilla_2024 (BORME-A-2024-1-41), madrid_2018 (BORME-A-2018-127-28),
+  barcelona_2018 (BORME-A-2018-127-08), barcelona_2021 (BORME-A-2021-178-08),
+  valencia_2022 (BORME-A-2022-88-46).
+
+Los nombres de las personas físicas (administradores, apoderados, auditores, representantes) están
+sustituidos por nombres inventados: la estructura del texto es la real, las personas no. El resto
+(denominaciones sociales, domicilios, actos y datos registrales) es el original. Los anuncios con
+texto libre que nombra a personas (jueces, socios únicos, fe de erratas) se han excluido.
+No son documentos oficiales: solo lo es el PDF del BOE.

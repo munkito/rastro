@@ -62,6 +62,8 @@ export interface GraphStore {
   focusRequest: { ids: string[]; n: number } | null
   /** Petición al lienzo de encuadrar todo (tras colocar lo importado); cuenta cada petición. */
   fitRequest: number
+  /** El usuario movió o acercó la vista a mano desde el último encuadre (las machines no la reencuadran entonces). */
+  viewMoved: boolean
   /** Entidades recién llegadas de un transform: el lienzo las resalta 600 ms (DESIGN_SYSTEM §6). */
   pulse: { ids: string[]; n: number } | null
   /** Trae del servidor lo que aplicó un transform (ADR 0004) y resalta lo nuevo. */
@@ -150,6 +152,7 @@ export const useGraphStore = create<GraphStore>((set, get) => {
     anchor: null,
     focusRequest: null,
     fitRequest: 0,
+    viewMoved: false,
     pulse: null,
     selectMode: false,
     rev: 0,

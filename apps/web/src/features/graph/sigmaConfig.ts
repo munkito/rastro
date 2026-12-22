@@ -37,7 +37,8 @@ export function stylesFor(theme: ThemeName) {
       labelColor: c.label,
       labelSize: 12,
       labelBackgroundColor: c.halo,
-      labelBackgroundPadding: 1,
+      // halo: la placa del color del lienzo sobresale 4 px del texto, para que ningún enlace lo roce (DESIGN_SYSTEM §6)
+      labelBackgroundPadding: 4,
       // oculto (ocultar, aislar, filtros de F3a): estado `isHidden`; dentro de una colección (F3b): `isCollapsed`
       visibility: { whenState: 'isHidden', then: 'hidden', else: { whenState: 'isCollapsed', then: 'hidden', else: 'visible' } },
       // lo resaltado (F3a) no fuerza la etiqueta: pasa primero por la rejilla, que no deja que tape otro nodo

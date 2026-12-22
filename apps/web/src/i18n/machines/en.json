@@ -98,7 +98,9 @@
     "wait_one": "Wait {{count}} second",
     "wait_other": "Wait {{count}} seconds",
     "wait": "Wait",
-    "unknown": "Step"
+    "unknown": "Step",
+    "filter_type": "Filter {{type}}",
+    "select_type": "Select {{type}}"
   },
   "launch": {
     "title": "Launch machine",
@@ -157,7 +159,7 @@
     "title": "Machine execution",
     "close": "Close the execution panel",
     "step_of": "Step {{n}} of {{total}}",
-    "elapsed": "Time: {{time}}",
+    "elapsed": "Elapsed: {{time}}",
     "pause": "Pause",
     "pausing": "It will pause when the current step ends.",
     "resume": "Resume",
@@ -180,7 +182,9 @@
     "answered": "Someone else has already answered.",
     "stale": "Connection lost. Reload the page to see the current state.",
     "announce": "Machine {{name}}: {{status}}",
-    "steps": "Machine steps"
+    "steps": "Machine steps",
+    "fit": "Fit to view",
+    "fit_hint": "New results may be outside the view."
   },
   "error": {
     "max_entities": "The machine went over its maximum number of entities.",
@@ -203,10 +207,14 @@
     "implicit_api_key": "The next step spends quota of an API key.",
     "implicit_personal_data": "The next step handles personal data.",
     "next": "Next step:",
-    "deadline": "It will be cancelled at {{time}} if nobody answers.",
+    "deadline": "It will be cancelled at {{time}} ({{left}}) if nobody answers.",
     "stop": "Stop the machine",
     "continue": "Continue",
-    "late": "Someone else already answered or the deadline passed."
+    "late": "Someone else already answered or the deadline passed.",
+    "left_now": "now",
+    "left_s": "in {{n}} s",
+    "left_min": "in {{n}} min",
+    "left_h": "in {{h}} h {{m}} min"
   },
   "retry": "Try again",
   "empty_cta": "Create your first machine to chain transforms and run them for you."

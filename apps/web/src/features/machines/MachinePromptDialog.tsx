@@ -11,6 +11,9 @@ import type { MachineRun } from './api'
 import { MachineChips, requirementsOf, useTransformIndex } from './MachineChips'
 import { StepNumber } from './StepNumber'
 import { stepKind, stepText, stepTransforms } from './steps'
+import { remaining } from './timing'
+import { useTypeName } from './typeNames'
+import { useNow } from './useNow'
 import { useMachineRuns } from './useMachineRuns'
 
 /**
@@ -35,6 +38,8 @@ function Body({ run, go }: { run: MachineRun; go: RefObject<HTMLButtonElement | 
   const { t, i18n } = useTranslation()
   const prompt = run.prompt!
   const { byId, nameOf } = useTransformIndex()
+  const typeOf = useTypeName()
+  const now = useNow()
   const [busy, setBusy] = useState<'continue' | 'stop' | null>(null)
   const stop = useRef<HTMLButtonElement>(null)
   const last = useRef<'continue' | 'stop' | null>(null)
@@ -44,7 +49,11 @@ function Body({ run, go }: { run: MachineRun; go: RefObject<HTMLButtonElement | 
   const nextIndex = prompt.next_step?.index ?? 0
   const next = prompt.next_step?.step
   const deadline = new Date(prompt.expires_at)
-  const time = Number.isNaN(deadline.getTime()) ? null : deadline.toLocaleTimeString(i18n.language, { hour: '2-digit', minute: '2-digit' })
+  const valid = !Number.isNaN(deadline.getTime())
+  const time = valid ? deadline.toLocaleTimeString(i18n.language, { hour: '2-digit', minute: '2-digit' }) : null
+  // hora del plazo y, entre paréntesis, lo que falta, para no confundirla con el tiempo transcurrido
+  const left = remaining(deadline.getTime() - now)
+  const leftText = t(`machines.prompt.left_${left.key}`, { n: left.n, h: left.h, m: left.m })
 
   // al deshabilitar los botones mientras se envía, el foco se pierde: al terminar (con error) vuelve al que se pulsó
   useEffect(() => {
@@ -84,12 +93,12 @@ function Body({ run, go }: { run: MachineRun; go: RefObject<HTMLButtonElement | 
           <p className="mb-s1 text-13 text-ink-2">{t('machines.prompt.next')}</p>
           <div className="flex items-start gap-s2">
             <StepNumber index={nextIndex} />
-            <span className="min-w-0 flex-1">{stepText(t, next, stepKind(next), nameOf).name}</span>
+            <span className="min-w-0 flex-1">{stepText(t, next, stepKind(next), nameOf, typeOf).name}</span>
             <MachineChips req={requirementsOf(stepTransforms(next), byId)} />
           </div>
         </div>
       )}
-      {time && <p className="text-13 text-ink-2">{t('machines.prompt.deadline', { time })}</p>}
+      {time && <p className="text-13 text-ink-2">{t('machines.prompt.deadline', { time, left: leftText })}</p>}
       {error ? <Alert>{late ? t('machines.prompt.late') : errorText(t, error)}</Alert> : null}
       <div className="flex flex-wrap justify-end gap-s2">
         <Button ref={stop} className="text-err" loading={busy === 'stop'} disabled={busy !== null} onClick={() => void answer('stop')}>

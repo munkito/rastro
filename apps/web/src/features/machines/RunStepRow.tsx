@@ -9,6 +9,7 @@ import type { MachineRun, RunStep } from './api'
 import { STEP_ICON, stepView } from './runIcons'
 import { StepNumber } from './StepNumber'
 import { stepKind, stepText } from './steps'
+import { useTypeName } from './typeNames'
 import type { UndoEntry } from './useMachineRuns'
 
 /** Lo marcado antes de resaltar un paso, para devolverlo al salir (no se pisa un camino o una búsqueda). */
@@ -45,10 +46,11 @@ interface Props {
 /** Una fila del panel de ejecución: número con su color, nombre, estado, recuentos y acciones del paso. */
 export function RunStepRow({ run, index, step, def, produced, nameOf, undo, canAct, onAnswer, onUndo }: Props) {
   const { t } = useTranslation()
+  const typeOf = useTypeName()
   const view = stepView(run, index, step)
   const { Icon, cls } = STEP_ICON[view]
   const kind = def ? stepKind(def) : (step?.kind ?? 'unknown')
-  const txt = stepText(t, def, kind, nameOf)
+  const txt = stepText(t, def, kind, nameOf, typeOf)
   const lit = produced && produced.length > 0
   return (
     <li

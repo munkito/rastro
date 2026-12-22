@@ -98,7 +98,9 @@
     "wait_one": "Esperar {{count}} segundo",
     "wait_other": "Esperar {{count}} segundos",
     "wait": "Esperar",
-    "unknown": "Paso"
+    "unknown": "Paso",
+    "filter_type": "Filtrar {{type}}",
+    "select_type": "Seleccionar {{type}}"
   },
   "launch": {
     "title": "Lanzar machine",
@@ -157,7 +159,7 @@
     "title": "Ejecución de machine",
     "close": "Cerrar el panel de ejecución",
     "step_of": "Paso {{n}} de {{total}}",
-    "elapsed": "Tiempo: {{time}}",
+    "elapsed": "Transcurrido: {{time}}",
     "pause": "Pausar",
     "pausing": "Se pausará al terminar el paso en curso.",
     "resume": "Reanudar",
@@ -180,7 +182,9 @@
     "answered": "Ya respondió otra persona.",
     "stale": "Conexión perdida. Recarga la página para ver el estado actual.",
     "announce": "Machine {{name}}: {{status}}",
-    "steps": "Pasos de la machine"
+    "steps": "Pasos de la machine",
+    "fit": "Ajustar a la vista",
+    "fit_hint": "Los resultados nuevos pueden quedar fuera de la vista."
   },
   "error": {
     "max_entities": "Se superó el máximo de entidades de la machine.",
@@ -203,10 +207,14 @@
     "implicit_api_key": "El siguiente paso gasta cuota de una clave de API.",
     "implicit_personal_data": "El siguiente paso trata datos personales.",
     "next": "Paso siguiente:",
-    "deadline": "Se cancelará a las {{time}} si nadie responde.",
+    "deadline": "Se cancelará a las {{time}} ({{left}}) si nadie responde.",
     "stop": "Detener la machine",
     "continue": "Continuar",
-    "late": "Ya respondió otra persona o el plazo terminó."
+    "late": "Ya respondió otra persona o el plazo terminó.",
+    "left_now": "ahora",
+    "left_s": "en {{n}} s",
+    "left_min": "en {{n}} min",
+    "left_h": "en {{h}} h {{m}} min"
   },
   "retry": "Reintentar",
   "empty_cta": "Crea tu primera machine para encadenar transforms y ejecutarlos por ti."

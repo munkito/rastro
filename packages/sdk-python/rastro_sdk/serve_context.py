@@ -6,6 +6,7 @@ from typing import Any
 import httpx
 
 from rastro_sdk.context import LogLevel
+from rastro_sdk.datasets import NoDatasets
 from rastro_sdk.results import OutEntity
 
 USER_AGENT = "rastro-remote/1 (rastro-sdk serve)"
@@ -31,6 +32,7 @@ class ServeContext:
         self.settings = settings
         self.api_key: str | None = None
         self.http = http
+        self.datasets = NoDatasets()  # los conjuntos solo existen en el worker
         self.messages: list[dict[str, str]] = []
 
     def log(self, level: LogLevel, message: str) -> None:

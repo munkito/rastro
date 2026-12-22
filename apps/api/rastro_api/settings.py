@@ -1,6 +1,7 @@
 """Configuración leída de variables de entorno (ver .env.example)."""
 
 import ipaddress
+import re
 from functools import lru_cache
 
 from pydantic import Field, SecretStr, field_validator
@@ -12,6 +13,9 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 DEFAULT_TRUSTED_PROXIES = "172.16.0.0/12,10.0.0.0/8,192.168.0.0/16"
 
 IPNetwork = ipaddress.IPv4Network | ipaddress.IPv6Network
+# correo del User-Agent de las fuentes que lo piden (F6b-1 D4): una forma sencilla y sin espacios,
+# `;`, `(` ni `)`, que romperían la cabecera
+CONTACT_EMAIL_RE = re.compile(r"^[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+$")
 
 
 def parse_networks(raw: str) -> tuple[IPNetwork, ...]:
@@ -80,6 +84,21 @@ class Settings(BaseSettings):
     agent_request_ttl_minutes: int = Field(
         default=15, ge=1, le=60, alias="RASTRO_AGENT_REQUEST_TTL_MINUTES"
     )
+    # F6b-1 (F6b-1-PLAN D2 y D4; ADR 0015). Correo del User-Agent de SEC, Wikidata y Nominatim:
+    # uno inválido se ignora con un aviso al arrancar (`contact_email` da None)
+    contact_email_raw: str = Field(default="", alias="RASTRO_CONTACT_EMAIL")
+    # techo de `max_bytes` de los conjuntos de datos, memoria del hijo que los analiza e
+    # interruptor del barrido y de «Actualizar ahora» (`off` no borra datos)
+    dataset_max_bytes: int = Field(
+        default=64 * 1024 * 1024,
+        ge=1024 * 1024,
+        le=256 * 1024 * 1024,
+        alias="RASTRO_DATASET_MAX_BYTES",
+    )
+    dataset_parse_mem_mb: int = Field(
+        default=512, ge=128, le=4096, alias="RASTRO_DATASET_PARSE_MEM_MB"
+    )
+    datasets_enabled: bool = Field(default=True, alias="RASTRO_DATASETS")
 
     @field_validator("trusted_proxies_raw")
     @classmethod
@@ -99,6 +118,16 @@ class Settings(BaseSettings):
     @property
     def mcp_allowed_origins(self) -> list[str]:
         return [p.strip() for p in self.mcp_allowed_origins_raw.split(",") if p.strip()]
+
+    @property
+    def contact_email(self) -> str | None:
+        raw = self.contact_email_raw.strip()
+        return raw if len(raw) <= 254 and CONTACT_EMAIL_RE.fullmatch(raw) else None
+
+    @property
+    def contact_email_invalid(self) -> bool:
+        """Hay valor pero no vale: el arranque lo avisa (y se trata como si faltara)."""
+        return bool(self.contact_email_raw.strip()) and self.contact_email is None
 
     @property
     def egress_allow(self) -> list[str]:

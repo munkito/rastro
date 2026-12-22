@@ -77,9 +77,8 @@ async def test_nombre_ya_usado(admin: Client) -> None:
     await create_server(admin, "acme_remoto")
     r = await upload(admin, zip_of(remote_servers=[rastro()]))
     assert r.status_code == 409 and r.json()["detail"] == "server_name_taken"
-    assert [p["id"] for p in (await admin.get("/api/admin/packages")).json()["packages"]] == [
-        "core"
-    ]
+    listed = (await admin.get("/api/admin/packages")).json()["packages"]
+    assert [p["id"] for p in listed if p["source"] != "builtin"] == []  # solo los de plugins/
 
 
 async def test_servidor_repetido_en_el_paquete(admin: Client) -> None:

@@ -100,7 +100,7 @@ async def test_zip_hostil_se_rechaza(admin: Client, name: str) -> None:
     assert r.status_code == 422, r.text
     assert r.json()["detail"] in codes, r.text
     listed = (await admin.get("/api/admin/packages")).json()["packages"]
-    assert [p["id"] for p in listed] == ["core"]
+    assert [p["id"] for p in listed if p["source"] != "builtin"] == []  # solo los de plugins/
 
 
 async def test_demasiado_grande_413(admin: Client, monkeypatch: pytest.MonkeyPatch) -> None:

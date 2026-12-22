@@ -111,6 +111,47 @@
           "test_call": {
             "type": "string",
             "minLength": 1
+          },
+          "attribution": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500,
+            "description": "Texto de atribución que se guarda en cada procedencia y sale en los informes (F6b-1 D5)"
+          },
+          "attribution_required": {
+            "type": "boolean",
+            "default": false,
+            "description": "La licencia exige atribución: el verificador pide `attribution`"
+          },
+          "user_agent": {
+            "enum": [
+              "default",
+              "contact"
+            ],
+            "default": "default",
+            "description": "contact: User-Agent con RASTRO_CONTACT_EMAIL; sin la variable, falla antes de la petición (D4)"
+          },
+          "rate_limits": {
+            "type": "array",
+            "maxItems": 5,
+            "uniqueItems": true,
+            "description": "Límites compartidos por los transforms y conjuntos de la fuente (D6)",
+            "items": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]{0,5}/[smh]$"
+            }
+          },
+          "daily_quota": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1000000,
+            "description": "Peticiones al día (UTC) para toda la instalación (D6)"
+          },
+          "concurrency": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50,
+            "description": "Peticiones a la vez por proceso (D6)"
           }
         }
       }
@@ -143,6 +184,115 @@
       "items": {
         "type": "string",
         "pattern": "^reports/[a-z][a-z0-9_]*\\.py$"
+      }
+    },
+    "datasets": {
+      "type": "array",
+      "default": [],
+      "maxItems": 20,
+      "description": "Conjuntos de datos que el worker descarga y los transforms leen en local (F6b-1, ADR 0015). Solo en paquetes de plugins/: un paquete instalable no puede declararlos",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "display_name",
+          "source",
+          "mode",
+          "hosts",
+          "refresh",
+          "max_bytes",
+          "max_records",
+          "parser"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]{0,31}$",
+            "description": "Sin el paquete: el id completo es <paquete>.<id>"
+          },
+          "display_name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "display_name_en": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "description": {
+            "type": "string",
+            "maxLength": 1000
+          },
+          "source": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]{0,63}$",
+            "description": "id de una entrada de `sources` del paquete"
+          },
+          "mode": {
+            "enum": [
+              "snapshot",
+              "daily"
+            ]
+          },
+          "urls": {
+            "type": "array",
+            "default": [],
+            "maxItems": 20,
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "minLength": 9,
+              "maxLength": 2048
+            }
+          },
+          "day_urls": {
+            "type": "string",
+            "pattern": "^datasets/[a-z][a-z0-9_]*\\.py:[a-z_][a-z0-9_]*$",
+            "description": "Solo en daily: función async urls_for_day(day, fetch)"
+          },
+          "hosts": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 10,
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "pattern": "^(?=.{1,253}$)[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$"
+            }
+          },
+          "refresh": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]{0,4}[mhd]$",
+            "description": "Entre 15m y 7d"
+          },
+          "max_bytes": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 268435456
+          },
+          "max_records": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2000000
+          },
+          "parser": {
+            "type": "string",
+            "pattern": "^datasets/[a-z][a-z0-9_]*\\.py:[a-z_][a-z0-9_]*$",
+            "description": "Función pura parse(files, settings, partition)"
+          },
+          "settings": {
+            "type": "object",
+            "default": {},
+            "maxProperties": 20,
+            "description": "Como los de @transform; siempre admin_only"
+          },
+          "enabled_by_default": {
+            "type": "boolean",
+            "default": true
+          }
+        }
       }
     },
     "disclaimer": {

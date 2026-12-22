@@ -2,6 +2,7 @@
 
 from typing import Any, Literal, Protocol
 
+from rastro_sdk.datasets import DatasetReader
 from rastro_sdk.results import OutEntity
 
 LogLevel = Literal["debug", "info", "warning", "error"]
@@ -14,6 +15,9 @@ class TransformContext(Protocol):
     settings: dict[str, Any]
     api_key: str | None
     http: Any  # cliente HTTP común con SSRF, timeout, reintentos y rate limit
+    # F6b-1 (ADR 0015): lectura local de los conjuntos que el transform declara en
+    # `@transform(datasets=[...])`; leer otro lanza `DatasetAccessError`
+    datasets: DatasetReader
 
     def log(self, level: LogLevel, message: str) -> None: ...
     def progress(self, done: int, total: int) -> None: ...

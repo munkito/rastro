@@ -25,7 +25,8 @@ def test_default_dir_is_repo_plugins() -> None:
 
 
 def test_loads_core_with_at_least_40_types_in_8_categories(service: CatalogService) -> None:
-    assert service.packages == ["core"]
+    # core y los paquetes de fuentes de plugins/ (F6b-1), que no traen tipos propios
+    assert "core" in service.packages
     assert len(service) >= 40
     cats = {service.get(i)["category"] for i in service.type_ids()}  # type: ignore[index]
     assert cats == CATEGORIES

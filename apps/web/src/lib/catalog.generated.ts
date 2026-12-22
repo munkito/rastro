@@ -44,6 +44,7 @@ export type EntityTypeId =
   | 'rastro.BankEntity'
   | 'rastro.Banner'
   | 'rastro.Brand'
+  | 'rastro.Breach'
   | 'rastro.CVE'
   | 'rastro.Campaign'
   | 'rastro.Certificate'
@@ -72,6 +73,7 @@ export type EntityTypeId =
   | 'rastro.NSRecord'
   | 'rastro.Netblock'
   | 'rastro.Organization'
+  | 'rastro.Package'
   | 'rastro.Person'
   | 'rastro.PhoneNumber'
   | 'rastro.Phrase'
@@ -79,6 +81,7 @@ export type EntityTypeId =
   | 'rastro.Post'
   | 'rastro.SHA1Hash'
   | 'rastro.SHA256Hash'
+  | 'rastro.SanctionsEntry'
   | 'rastro.Service'
   | 'rastro.SocialProfile'
   | 'rastro.ThreatActor'
@@ -140,6 +143,7 @@ export const ENTITY_TYPE_IDS: readonly EntityTypeId[] = [
   'rastro.BankEntity',
   'rastro.Banner',
   'rastro.Brand',
+  'rastro.Breach',
   'rastro.CVE',
   'rastro.Campaign',
   'rastro.Certificate',
@@ -168,6 +172,7 @@ export const ENTITY_TYPE_IDS: readonly EntityTypeId[] = [
   'rastro.NSRecord',
   'rastro.Netblock',
   'rastro.Organization',
+  'rastro.Package',
   'rastro.Person',
   'rastro.PhoneNumber',
   'rastro.Phrase',
@@ -175,6 +180,7 @@ export const ENTITY_TYPE_IDS: readonly EntityTypeId[] = [
   'rastro.Post',
   'rastro.SHA1Hash',
   'rastro.SHA256Hash',
+  'rastro.SanctionsEntry',
   'rastro.Service',
   'rastro.SocialProfile',
   'rastro.ThreatActor',

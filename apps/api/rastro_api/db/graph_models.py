@@ -155,6 +155,8 @@ class Provenance(Base):
     source_url: Mapped[str | None] = mapped_column(Text)
     raw_response_sha256: Mapped[str | None] = mapped_column(String(64))
     raw_response_ref: Mapped[str | None] = mapped_column(Text)
+    # F6b-1 D5 (0018): atribución de la fuente de esta aportación; OSV añade la del registro
+    attribution: Mapped[str | None] = mapped_column(String(500))
 
 
 class GraphPrefs(Base):

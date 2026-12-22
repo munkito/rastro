@@ -41,3 +41,24 @@
   properties:
     - {name: name, type: string, required: true, matching: strict}
   sample_value: MarcaEjemplo
+
+# F6b-1 (D1 y D2): entrada de una lista de sanciones. Siempre «posible coincidencia»: nunca se
+# funde con la persona u organización investigada.
+- id: rastro.SanctionsEntry
+  display_name: Entrada de lista de sanciones
+  display_name_en: Sanctions list entry
+  category: organization
+  base: rastro.Unknown
+  icon: icons/gavel.svg
+  value_property: entry
+  display_property: entry
+  normalizer: none
+  properties:
+    - {name: entry, type: string, required: true, matching: strict}
+    - {name: list, type: string, matching: loose}
+    - {name: list_key, type: string, matching: loose}
+    - {name: program, type: string, matching: loose}
+    - {name: listed_at, type: date, matching: loose}
+    - {name: aliases, type: 'string[]', matching: loose}
+    - {name: score, type: int, matching: loose, validation: '^(?:100|[1-9]?[0-9])$'}
+  sample_value: 'UE · Ejemplo Persona'

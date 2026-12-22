@@ -25,6 +25,7 @@ from rastro_api.db.base import get_engine, init_engine
 from rastro_api.logging_setup import configure_logging, log
 from rastro_api.middleware import JsonDepthLimit, make_middleware
 from rastro_api.routers import (
+    admin_datasets,
     admin_machines,
     admin_packages,
     admin_remote,
@@ -66,6 +67,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     app.state.transforms = load_registry(app.state.catalog, settings.plugins_dir)
     app.state.formats = load_format_registry(settings.plugins_dir)
     app.state.reports = load_report_registry(settings.plugins_dir)
+    if settings.contact_email_invalid:  # F6b-1 D4: se ignora y las fuentes que lo piden fallan
+        log.warning("settings.contact_email_invalid", note="RASTRO_CONTACT_EMAIL no es un correo")
     init_engine(settings.database_url)
     # paquetes instalados (F6 · E5): se cargan de la BD y se recargan si cambia la generación
     app.state.catalog_rt = rt = CatalogRuntime(
@@ -163,6 +166,8 @@ def create_app() -> FastAPI:
         # F7 (E1 los monta vacíos; E3 añade las rutas)
         agent_tokens,
         agent_requests,
+        # F6b-1 (E1a lo monta con las rutas en 501; E1b pone la lógica)
+        admin_datasets,
     ):
         app.include_router(module.router)
     app.state.mcp_lifespan = mount_mcp(app)

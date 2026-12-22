@@ -1,0 +1,13 @@
+# Paquete de F6b-1 (plan en docs/F6b-1-PLAN.md, D1). Esqueleto de E1a: E6 añade sus
+# fuentes, transforms y pruebas.
+id: geo
+version: 0.1.0
+contract: 1
+name: Geocodificación con Nominatim (OpenStreetMap)
+author: Rastro
+license: MIT
+depends: [{id: core, version: ">=1.0.0"}]
+sources: []
+transforms: []
+datasets: []
+enabled_by_default: true

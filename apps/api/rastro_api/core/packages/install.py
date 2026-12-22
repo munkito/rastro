@@ -113,6 +113,18 @@ def read_archive(up: Upload, max_bytes: int) -> PackageArchive:
         raise Rejected(status, exc.code, exc.message) from None
 
 
+def check_no_datasets(archive: PackageArchive) -> None:
+    """F6b-1 (ADR 0015): los conjuntos de datos llevan un analizador, que es código; solo los
+    declaran los paquetes de `plugins/`."""
+    if archive.manifest.get("datasets"):
+        raise Rejected(
+            422,
+            "package_invalid",
+            "un paquete instalable no puede declarar conjuntos de datos (datasets)",
+            {"problems": ["datasets: solo en paquetes de plugins/ (el analizador es código)"]},
+        )
+
+
 def check_identity(archive: PackageArchive, rt: CatalogRuntime) -> None:
     pkg = archive.id
     if pkg in RESERVED_IDS or pkg in rt.builtin_ids:
@@ -167,6 +179,7 @@ async def install(
     signer = check_signature(up)
     # descomprimir y analizar YAML es CPU: fuera del bucle de eventos (F51)
     archive = await asyncio.to_thread(read_archive, up, max_bytes)
+    check_no_datasets(archive)
     check_identity(archive, rt)
     check_regexes(archive)
     terms = terms_of(archive.manifest)

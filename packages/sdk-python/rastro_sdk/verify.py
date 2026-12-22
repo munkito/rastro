@@ -3,7 +3,11 @@
 Comprueba el manifiesto, los tipos de entidad, los iconos, los transforms (que importan, que sus
 ids son del paquete y que sus tipos de entrada y salida existen), los formatos de importación y
 exportación, los informes, las machines (`machines/*.yaml`: forma y validador semántico, contra
-los transforms del paquete y de los de `--with`) y el tamaño de los ficheros.
+los transforms del paquete y de los de `--with`), las fuentes y los conjuntos de datos (F6b-1,
+`verify_datasets`) y el tamaño de los ficheros.
+
+Una dependencia que no se pasa con `--with` se busca en la carpeta hermana con su id (así
+`rastro-sdk verify plugins/infra` encuentra `plugins/core`).
 """
 
 import re
@@ -20,6 +24,7 @@ from rastro_sdk.machines.validate import validate_machine
 from rastro_sdk.reports_loader import load_reports
 from rastro_sdk.transform import TransformSpec
 from rastro_sdk.transforms_loader import load_transforms
+from rastro_sdk.verify_datasets import dataset_problems, source_problems, transform_source_problems
 
 MAX_LINES = 550
 CODE_SUFFIXES = {".py", ".ts", ".tsx", ".js", ".jsx", ".sh"}
@@ -36,6 +41,7 @@ class VerifyReport:
     formats: int = 0
     reports: int = 0
     machines: int = 0
+    datasets: int = 0
     problems: list[str] = field(default_factory=list)
     specs: list[TransformSpec] = field(default_factory=list, repr=False)
 
@@ -65,8 +71,14 @@ def verify_package(path: Path, with_packages: list[Path] | None = None) -> Verif
         report.problems.extend(exc.problems)
         return report
     extras = [Path(p) for p in (with_packages or [])]
+    given = {load_manifest(p).id for p in extras}
     for dep in report.package.manifest.get("depends", []):
-        if dep["id"] not in {load_manifest(p).id for p in extras}:
+        if dep["id"] in given:
+            continue
+        sibling = path.parent / dep["id"]
+        if (sibling / "package.yaml").is_file() and load_manifest(sibling).id == dep["id"]:
+            extras.append(sibling)
+        else:
             report.problems.append(f"depende de {dep['id']}: indica su ruta con --with")
     if not (path / "tests").is_dir():
         report.problems.append("falta la carpeta tests/ (obligatoria)")
@@ -77,6 +89,11 @@ def verify_package(path: Path, with_packages: list[Path] | None = None) -> Verif
     except CatalogError as exc:
         report.problems.extend(exc.problems)
     report.problems.extend(_transform_problems(report, catalog))
+    report.problems.extend(source_problems(report.package))
+    specs, problems = dataset_problems(report.package)
+    report.datasets = len(specs)
+    report.problems.extend(problems)
+    report.problems.extend(transform_source_problems(report.package, report.specs, extras))
     report.problems.extend(_format_problems(report))
     report.problems.extend(_report_problems(report))
     report.problems.extend(_machine_problems(report, catalog, extras))

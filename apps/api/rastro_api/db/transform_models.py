@@ -148,6 +148,9 @@ class TransformJob(Base):
     cached: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     results: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     error: Mapped[str | None] = mapped_column(Text)
+    # F6b-1 D6 (0018): código del error (`source_quota`) y segundos de espera que dio la fuente
+    error_code: Mapped[str | None] = mapped_column(String(32))
+    retry_after: Mapped[int | None] = mapped_column(Integer)
     started_at: Mapped[datetime | None] = mapped_column(_TS)
     finished_at: Mapped[datetime | None] = mapped_column(_TS)
 

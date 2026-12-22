@@ -150,3 +150,39 @@
     - {name: start_date, type: date, matching: loose}
     - {name: end_date, type: date, matching: loose}
   sample_value: campaña ejemplo 2026
+
+# F6b-1 (D1): tipos que usan los paquetes vulns y breaches; viven en core porque el espacio de
+# nombres rastro. es del núcleo y apagar un paquete no debe dejar entidades de un tipo inexistente.
+- id: rastro.Package
+  display_name: Paquete de software
+  display_name_en: Software package
+  category: security
+  base: rastro.Unknown
+  icon: icons/package.svg
+  value_property: package
+  display_property: package
+  normalizer: none
+  properties:
+    - {name: package, type: string, required: true, matching: strict}
+    - {name: ecosystem, type: string, matching: loose}
+    - {name: name, type: string, matching: loose}
+    - {name: ranges, type: 'string[]', matching: loose}
+    - {name: osv_id, type: string, matching: loose}
+  sample_value: 'PyPI:requests'
+
+- id: rastro.Breach
+  display_name: Filtración
+  display_name_en: Data breach
+  category: security
+  base: rastro.Unknown
+  icon: icons/database-zap.svg
+  value_property: name
+  display_property: name
+  normalizer: lower
+  properties:
+    - {name: name, type: string, required: true, matching: strict}
+    - {name: breach_date, type: date, matching: loose}
+    - {name: data_classes, type: 'string[]', matching: loose}
+    - {name: domain, type: string, matching: loose}
+    - {name: records, type: int, matching: loose}
+  sample_value: filtración ejemplo 2024

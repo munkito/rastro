@@ -81,6 +81,8 @@ Activar o desactivar un paquete es un cambio de estado en BD (`packages.enabled`
 - El verificador comprueba que la fuente de cada transform existe, que los conjuntos que lee son de su paquete o de
   sus `depends`, que el analizador existe y que la atribución está si es obligatoria. Un paquete instalable desde la
   web no puede declarar `datasets` (el analizador es código).
+- Una dependencia que no se pasa con `--with` se busca en la carpeta hermana con su id: `rastro-sdk verify
+  plugins/infra` encuentra `plugins/core` (los siete paquetes de F6b-1 dependen de `core`).
 
 **Paquetes instalables (F6 · E5).** Además de las carpetas de `plugins/`, un `admin` puede instalar desde la web un
 paquete **solo declarativo**: `package.yaml`, `entities/*.yaml`, `icons/*.svg` (más `README.md` y licencias) y, en el

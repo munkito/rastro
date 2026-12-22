@@ -36,6 +36,8 @@ ci uv run ruff check . && ci uv run ruff format --check .
 ci uv run mypy apps/api/rastro_api apps/worker/rastro_worker packages/sdk-python/rastro_sdk scripts mcp/rastro_mcp
 ci uv run lint-imports
 ci uv run rastro-sdk verify plugins/core
+# F6b-1: los siete paquetes de fuentes sin clave (encuentran core en la carpeta hermana)
+for p in infra vulns registries sanctions crypto geo breaches; do ci uv run rastro-sdk verify "plugins/$p"; done
 ci uv run python packages/schema/gen_ts.py --check
 ci uv run pytest -q packages plugins
 (cd apps/api && ci env DATABASE_URL="$DB_URL" sh -c \

@@ -16,6 +16,8 @@ from rastro_api.core.transforms.registry import load_registry
 from rastro_api.db.base import get_engine, init_engine
 from rastro_api.logging_setup import configure_logging, log
 from rastro_api.settings import get_settings
+from rastro_worker import datasets_tick
+from rastro_worker.datasets_job import refresh_dataset
 from rastro_worker.execute import run_transform
 from rastro_worker.fair_share import DEFER_MAX_TRIES
 from rastro_worker.imports import run_import
@@ -50,6 +52,8 @@ async def startup(ctx: dict[str, Any]) -> None:
     ctx["reports"] = load_report_registry(settings.plugins_dir)
     ctx["allow"] = tuple(settings.egress_allow)
     ctx["source_stub"] = settings.source_stub or None
+    if settings.contact_email_invalid:  # F6b-1 D4: se ignora y las fuentes que lo piden fallan
+        log.warning("settings.contact_email_invalid", note="RASTRO_CONTACT_EMAIL no es un correo")
     if ctx["source_stub"]:
         log.warning("worker.source_stub", url=ctx["source_stub"], note="fuentes simuladas (E2E)")
     await fail_running_jobs()
@@ -71,8 +75,12 @@ class WorkerSettings:
         run_report,
         advance_machine,  # F5
         deliver_webhook,  # F5 · E6
+        refresh_dataset,  # F6b-1 (E1a lo reserva; E1b lo completa)
     ]
-    cron_jobs: ClassVar[list[Any]] = [cron_job(get_settings().machine_tick_seconds)]  # F5
+    cron_jobs: ClassVar[list[Any]] = [
+        cron_job(get_settings().machine_tick_seconds),  # F5
+        datasets_tick.cron_job(),  # F6b-1
+    ]
     on_startup = startup
     on_shutdown = shutdown
     redis_settings = RedisSettings.from_dsn(get_settings().redis_url)

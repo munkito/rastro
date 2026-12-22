@@ -35,7 +35,7 @@ async def test_ciclo_completo_instalar_usar_y_desinstalar(admin: Client) -> None
     assert "acme.Widget" not in await types_of(admin)
     assert (await admin.get("/api/catalog/icons/acme.Widget.svg")).status_code == 404
     listed = (await admin.get("/api/admin/packages")).json()["packages"]
-    assert [p["id"] for p in listed] == ["core"]
+    assert [p["id"] for p in listed if p["source"] != "builtin"] == []  # solo los de plugins/
 
 
 async def test_lista_con_nucleo_e_instalados(admin: Client) -> None:

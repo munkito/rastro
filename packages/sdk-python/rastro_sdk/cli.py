@@ -18,7 +18,8 @@ def _verify(args: argparse.Namespace) -> int:
         print(
             f"OK {pkg.id} {pkg.version}: {report.types} tipos de entidad, "
             f"{report.transforms} transforms, {report.formats} formatos, "
-            f"{report.reports} informes, {report.machines} machines"
+            f"{report.reports} informes, {report.machines} machines, "
+            f"{report.datasets} conjuntos de datos"
         )
         return 0
     for problem in report.problems:

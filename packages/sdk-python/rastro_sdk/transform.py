@@ -14,6 +14,10 @@ ID_RE = re.compile(r"^[a-z][a-z0-9_]*\.[a-z][a-z0-9_]*\.[a-z][a-z0-9_]*$")
 TYPE_RE = re.compile(r"^[a-z][a-z0-9_]*\.[A-Za-z][A-Za-z0-9_]*$")
 SEMVER_RE = re.compile(r"^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-[0-9A-Za-z.-]+)?$")
 RATE_RE = re.compile(r"^([1-9]\d*)/([smh])$")
+# fuente del propio paquete (`sources[].id`) y conjunto de datos completo (`paquete.nombre`)
+SOURCE_ID_RE = re.compile(r"^[a-z][a-z0-9_]{0,63}$")
+DATASET_ID_RE = re.compile(r"^[a-z][a-z0-9_]{0,31}\.[a-z][a-z0-9_]{0,31}$")
+MAX_TRANSFORM_DATASETS = 10
 SETTING_TYPES: dict[str, tuple[type, ...]] = {
     "string": (str,),
     "integer": (int,),
@@ -51,6 +55,10 @@ class TransformSpec:
     # Declara que el transform necesita llegar a las redes internas que el admin abrió con
     # `RASTRO_EGRESS_ALLOW` (por defecto no: F6 seg. F23).
     needs_egress: bool = False
+    # F6b-1: fuente del paquete (`sources[].id`) para la atribución, el User-Agent con contacto y
+    # los límites compartidos (D4 a D6), y conjuntos de datos que lee con `ctx.datasets` (D2)
+    source_id: str | None = None
+    datasets: tuple[str, ...] = ()
 
     def settings_defaults(self) -> dict[str, Any]:
         return {k: v["default"] for k, v in self.settings.items() if "default" in v}
@@ -88,6 +96,19 @@ def _settings(raw: object) -> dict[str, dict[str, Any]]:
     return out
 
 
+def _datasets(raw: object) -> tuple[str, ...]:
+    if isinstance(raw, str) or not isinstance(raw, list | tuple):
+        raise _fail("datasets", "debe ser una lista de ids paquete.conjunto")
+    if len(raw) > MAX_TRANSFORM_DATASETS:
+        raise _fail("datasets", f"como mucho {MAX_TRANSFORM_DATASETS}")
+    for item in raw:
+        if not isinstance(item, str) or not DATASET_ID_RE.fullmatch(item):
+            raise _fail("datasets", f"{item!r} no es un id paquete.conjunto")
+    if len(set(raw)) != len(raw):
+        raise _fail("datasets", "ids repetidos")
+    return tuple(raw)
+
+
 def transform(
     *,
     id: str | None = None,
@@ -108,6 +129,8 @@ def transform(
     cache_ttl: int = 86400,
     transform_set: str | None = None,
     needs_egress: bool = False,
+    source_id: str | None = None,
+    datasets: Sequence[str] = (),
 ) -> Callable[[TransformFunc], TransformFunc]:
     """Marca una función `async (entity, ctx) -> list[OutEntity]` como transform del paquete."""
     given = {"id": id, "input": input, "version": version, "active": active}
@@ -137,6 +160,11 @@ def transform(
         raise _fail("cache_ttl", "debe ser un entero de segundos (0 = sin caché)")
     if not isinstance(needs_egress, bool):
         raise _fail("needs_egress", "debe ser True o False")
+    if source_id is not None and (
+        not isinstance(source_id, str) or not SOURCE_ID_RE.fullmatch(source_id)
+    ):
+        raise _fail("source_id", f"{source_id!r} no es el id de una fuente del paquete")
+    reads = _datasets(datasets)
     decl = _settings(settings or {})
 
     def wrap(func: TransformFunc) -> TransformFunc:
@@ -162,6 +190,8 @@ def transform(
             transform_set=transform_set or id.rsplit(".", 1)[0],
             func=func,
             needs_egress=needs_egress,
+            source_id=source_id,
+            datasets=reads,
         )
         setattr(func, ATTR, spec)
         return func

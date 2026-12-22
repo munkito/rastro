@@ -6,7 +6,7 @@ tope de entidades, la imagen validada y la auditoría.
 """
 
 import re
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -37,6 +37,9 @@ class ReportData:
     classification: str = "confidential"
     lang: str = "es"
     scope: str = "graph"
+    # F6b-1 D5: fuentes distintas de las entidades del informe y su atribución, para la sección
+    # final «Fuentes y atribuciones» (`[{"source": ..., "text": ...}]`; vacía: no se pinta)
+    attributions: Sequence[Mapping[str, str]] = ()
 
     def __post_init__(self) -> None:
         for name, allowed in (
@@ -46,6 +49,11 @@ class ReportData:
         ):
             if getattr(self, name) not in allowed:
                 raise ReportSpecError(f"{name}: {getattr(self, name)!r} no es uno de {allowed}")
+        for item in self.attributions:
+            if not isinstance(item, Mapping) or not all(
+                isinstance(item.get(k), str) for k in ("source", "text")
+            ):
+                raise ReportSpecError("attributions: cada una es {source, text} de texto")
 
 
 WriteReport = Callable[[ReportData], bytes]

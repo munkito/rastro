@@ -36,7 +36,7 @@ async def test_patron_que_re2_no_admite_se_rechaza(admin: Client) -> None:
         assert body["detail"] == "type_regex_unsupported", body
         assert body["patterns"] == [where]
     listed = (await admin.get("/api/admin/packages")).json()["packages"]
-    assert [p["id"] for p in listed] == ["core"]
+    assert [p["id"] for p in listed if p["source"] != "builtin"] == []  # solo los de plugins/
 
 
 async def test_patron_catastrofico_instalado_es_inofensivo(admin: Client) -> None:

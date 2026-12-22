@@ -3,7 +3,7 @@
 Raíz `export`, una `sanctionEntity` por entrada con `subjectType` (`person` o `enterprise`), varias
 `nameAlias` (la primera es el nombre principal; `wholeName` o, si falta, nombre + apellidos) y una
 o más `regulation` con el programa y la entrada en vigor. Barcos y aeronaves se saltan. La fecha de
-inclusión es `designationDate` si existe y, si no, la entrada en vigor más antigua.
+inclusión es `designationDate` si existe y, si no, la entrada en vigor o publicación más antigua.
 """
 
 from collections.abc import Iterator, Mapping
@@ -13,7 +13,7 @@ from xml.etree.ElementTree import Element
 
 from rastro_sdk.datasets import DatasetRecordIn
 
-from ._names import children, iso_date, iter_entries, join_names, make_record
+from ._names import children, iso_date, iter_entries, join_names, make_record, unique_keys
 
 KINDS = {"person": "person", "p": "person", "enterprise": "organization", "e": "organization"}
 
@@ -43,7 +43,14 @@ def _entry(entry: Element) -> DatasetRecordIn | None:
     if not names:
         return None
     regs = children(entry, "regulation")
-    dates = [d for r in regs if (d := iso_date(r.get("entryIntoForceDate") or ""))]
+    dates = [
+        d
+        for r in regs
+        if (
+            d := iso_date(r.get("entryIntoForceDate") or "")
+            or iso_date(r.get("publicationDate") or "")
+        )
+    ]
     listed = iso_date(entry.get("designationDate") or "") or (min(dates) if dates else None)
     key = (entry.get("logicalId") or entry.get("euReferenceNumber") or "").strip()
     return make_record(
@@ -61,6 +68,10 @@ def parse(
     files: Mapping[str, Path], settings: Mapping[str, Any], partition: str | None
 ) -> Iterator[DatasetRecordIn]:
     """Un registro por persona o empresa; `data` = `program`, `listed_at`, `ref` (los que haya)."""
+    yield from unique_keys(_records(files))
+
+
+def _records(files: Mapping[str, Path]) -> Iterator[DatasetRecordIn]:
     for url in sorted(files):
         for entry in iter_entries(Path(files[url]), "export", ["sanctionEntity"]):
             rec = _entry(entry)

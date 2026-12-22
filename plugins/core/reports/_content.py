@@ -52,6 +52,8 @@ TEXTS: dict[str, dict[str, str]] = {
         "who": "Quién",
         "url": "URL",
         "sha256": "SHA-256",
+        "attributions": "Fuentes y atribuciones",
+        "attribution": "Atribución",
         "page": "Página",
         "none": "Nada que mostrar.",
         "red": "rojo",
@@ -98,6 +100,8 @@ TEXTS: dict[str, dict[str, str]] = {
         "source": "Source",
         "transform": "Query",
         "when": "Date",
+        "attributions": "Sources and attributions",
+        "attribution": "Attribution",
         "who": "Who",
         "url": "URL",
         "sha256": "SHA-256",
@@ -158,6 +162,8 @@ class Content:
     notes: list[tuple[str, str]]
     bookmarks: list[tuple[str, str]]
     provenance: list[ProvRow]
+    # F6b-1 D5: (fuente, texto) de la sección final «Fuentes y atribuciones»
+    attributions: list[tuple[str, str]] = field(default_factory=list)
 
 
 def _prop(v: Any) -> str:
@@ -272,4 +278,7 @@ def build(report: ReportData) -> Content:
         notes=notes,
         bookmarks=marks,
         provenance=prov,
+        attributions=[
+            (clean_text(a["source"], 200), clean_text(a["text"], 500)) for a in report.attributions
+        ],
     )

@@ -126,6 +126,9 @@ def _body(doc: Any, c: Content) -> None:
         _table(doc, head, rows, [4.0, 6.0, 7.0])
     else:
         _none(doc, c)
+    if c.attributions:  # F6b-1 D5
+        doc.add_heading(t["attributions"], level=1)
+        _table(doc, [t["source"], t["attribution"]], [list(a) for a in c.attributions], [5.0, 12.0])
 
 
 @report_writer(id="core.docx", display_name="Word (DOCX)", extension=".docx", media_type=MEDIA)

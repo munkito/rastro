@@ -1,6 +1,7 @@
 """Reúne lo que necesita un generador de informe (`ReportData`) desde la BD (F4b-PLAN §1.2)."""
 
 import uuid
+from collections.abc import Mapping
 from datetime import UTC, datetime
 from typing import Any
 
@@ -174,6 +175,20 @@ async def _export_graph(
     )
 
 
+def attributions_of(provenance: Mapping[str, Mapping[str, Any]]) -> list[dict[str, str]]:
+    """Una fila por fuente distinta de la procedencia del informe, con su atribución (F6b-1 D5;
+    vacía si la fuente no la declara). En orden alfabético."""
+    found: dict[str, str] = {}
+    for rec in provenance.values():
+        source = str(rec.get("source_name") or "")
+        if not source:
+            continue
+        text = rec.get("attribution") or ""
+        if text or source not in found:
+            found[source] = found.get(source) or str(text)
+    return [{"source": k, "text": v} for k, v in sorted(found.items())]
+
+
 async def report_data(
     db: AsyncSession, job: ReportJob, graph: Graph, case: Case, catalog: CatalogService
 ) -> ReportData:
@@ -194,4 +209,5 @@ async def report_data(
         classification=job.classification,
         lang=job.lang,
         scope=job.scope,
+        attributions=attributions_of(eg.provenance),
     )

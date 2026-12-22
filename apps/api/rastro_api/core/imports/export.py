@@ -64,6 +64,7 @@ def record_of(p: Provenance) -> dict[str, Any]:
         "source_url": p.source_url,
         "raw_response_sha256": p.raw_response_sha256,
         "raw_response_ref": p.raw_response_ref,
+        "attribution": p.attribution,
     }
 
 

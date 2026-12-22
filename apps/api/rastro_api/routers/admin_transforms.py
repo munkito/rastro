@@ -16,6 +16,7 @@ from sqlalchemy import select
 from rastro_api.core.audit.log import record
 from rastro_api.core.auth.deps import DB, CurrentUser, require_roles
 from rastro_api.core.secrets import keys
+from rastro_api.core.transforms.listing import source_fields
 from rastro_api.core.transforms.registry import TransformRegistry
 from rastro_api.core.transforms.remote import remote_fields, with_remotes
 from rastro_api.core.transforms.runs import RunRejected, merge_settings
@@ -138,6 +139,7 @@ async def list_admin(request: Request, _: Admin, db: DB) -> dict[str, Any]:
                 "settings_schema": {k: dict(v) for k, v in spec.settings.items()},
                 "default_cache_ttl": spec.cache_ttl,
                 "default_timeout": spec.timeout,
+                **source_fields(reg, spec),
                 "settings": row.settings if row else {},
                 "cache_ttl": row.cache_ttl if row else None,
                 "timeout": row.timeout if row else None,

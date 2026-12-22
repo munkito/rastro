@@ -16,6 +16,7 @@ from rastro_api.core.transforms.apply import RawResponse
 from rastro_api.core.transforms.http import SafeClient
 from rastro_sdk import OutEntity
 from rastro_sdk.context import LogLevel
+from rastro_sdk.datasets import NoDatasets
 from rastro_worker.sanitize import clean_text
 
 MAX_EVIDENCE_BYTES = 5 * 1024 * 1024
@@ -47,11 +48,17 @@ class WorkerContext:
         keep_evidence: bool,
         publish: Publish,
         job_id: str,
+        datasets: Any = None,
+        contact_email: str | None = None,
     ) -> None:
         self.limit = limit
         self.settings = dict(settings)
         self.api_key = api_key
         self.http = http
+        # F6b-1: lector de los conjuntos declarados (`ctx.datasets`) y correo de contacto
+        # (`RASTRO_CONTACT_EMAIL`, None si falta o es inválido)
+        self.datasets = datasets if datasets is not None else NoDatasets()
+        self.contact_email = contact_email
         self.raws: list[RawResponse] = []
         self._keep = keep_evidence
         self._publish = publish

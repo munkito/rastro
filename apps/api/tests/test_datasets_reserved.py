@@ -120,12 +120,12 @@ def test_admin_datasets_router_is_mounted() -> None:
     assert {"/api/admin/datasets", "/api/admin/datasets/{dataset_id}"} <= paths
 
 
-async def test_admin_datasets_stub_answers_501_only_to_admin(
+async def test_admin_datasets_answers_only_to_admin(
     admin: Client, make_user: MakeClient, anon: httpx.AsyncClient
 ) -> None:
-    assert (await admin.get("/api/admin/datasets")).status_code == 501
-    assert (await admin.get("/api/admin/datasets/infra.tor_exits")).status_code == 501
-    assert (await admin.post("/api/admin/datasets/infra.tor_exits/refresh")).status_code == 501
+    # E1b: ya no responden 501 (el detalle, en test_datasets_admin_api.py)
+    assert (await admin.get("/api/admin/datasets")).status_code == 200
+    assert (await admin.get("/api/admin/datasets/nada.nada")).status_code == 404
     assert (await admin.get("/api/admin/datasets/Infra.x")).status_code == 422
     analyst = await make_user("ana", role="analyst")
     assert (await analyst.get("/api/admin/datasets")).status_code == 403
@@ -151,7 +151,7 @@ def test_worker_registers_job_and_cron() -> None:
     assert datasets_tick.datasets_tick in crons
 
 
-async def test_datasets_tick_stub(monkeypatch: pytest.MonkeyPatch) -> None:
+async def test_datasets_tick_without_registry(monkeypatch: pytest.MonkeyPatch) -> None:
     from rastro_worker import datasets_tick
     from rastro_worker.datasets_job import refresh_dataset
 
@@ -159,7 +159,7 @@ async def test_datasets_tick_stub(monkeypatch: pytest.MonkeyPatch) -> None:
     assert await datasets_tick.datasets_tick(ctx) == 0
     monkeypatch.setattr(get_settings(), "datasets_enabled", False)
     assert await datasets_tick.datasets_tick(ctx) == -1
-    assert await refresh_dataset(ctx, "infra.tor_exits") == "skipped"
+    assert await refresh_dataset(ctx, "infra.tor_exits") == "missing"
 
 
 async def test_installable_package_with_datasets_is_rejected(admin: Client) -> None:

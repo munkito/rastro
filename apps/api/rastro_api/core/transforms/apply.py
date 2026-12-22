@@ -43,6 +43,8 @@ class RunInfo:
     graph_id: uuid.UUID
     executed_by: str
     parameters: dict[str, Any]  # settings sin secretos
+    # F6b-1 D5: atribución de la fuente del transform (`sources[].attribution`)
+    attribution: str | None = None
 
 
 @dataclass(frozen=True)
@@ -134,6 +136,7 @@ def _record(
         "source_url": raw.url if raw else None,
         "raw_response_sha256": raw.sha256 if raw else None,
         "raw_response_ref": f"evidence:{evidence_id}" if evidence_id else None,
+        "attribution": info.attribution[:500] if info.attribution else None,
     }
 
 

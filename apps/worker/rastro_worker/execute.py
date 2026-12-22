@@ -28,15 +28,25 @@ from rastro_api.core.transforms.registry import TransformRegistry
 from rastro_api.core.transforms.remote import is_remote, with_remotes
 from rastro_api.core.transforms.remote_run import MAX_RESPONSE_BYTES, RemoteError
 from rastro_api.core.transforms.runs import cancel_key
+from rastro_api.core.transforms.source_limits import ContactEmailMissing, gate_for, user_agent_for
 from rastro_api.db.base import get_engine
 from rastro_api.db.graph_models import Entity
 from rastro_api.db.models import Case, User
 from rastro_api.db.transform_models import ApiKey, TransformJob, TransformRun, TransformSettings
 from rastro_api.logging_setup import log
+from rastro_api.settings import get_settings
 from rastro_sdk import InEntity, OutEntity, TransformSpec
+from rastro_sdk.datasets import DatasetError
+from rastro_sdk.errors import QuotaExhausted
 from rastro_worker import fair_share, machine_hooks
 from rastro_worker.context import WorkerContext, event_json, redact
 from rastro_worker.sanitize import clean_result, clean_text
+from rastro_worker.transform_sources import (
+    QuotaJobFailed,
+    dataset_parameters,
+    datasets_for,
+    source_of,
+)
 
 CANCEL_POLL = 0.5
 MAX_ERROR_CHARS = 500
@@ -125,6 +135,12 @@ async def _run_spec(
     if ttl > 0 and (hit := await cache.get_entry(db, key, not_before=not_before)) is not None:
         results, raws = hit
         return results[: run.limit], [RawResponse(r["sha256"], r["url"], None) for r in raws], True
+    src = state.get("source")  # F6b-1: fuente del manifiesto (User-Agent, límites, atribución)
+    contact = get_settings().contact_email
+    try:
+        agent = user_agent_for(src, contact)  # sin correo, falla antes de cualquier petición
+    except ContactEmailMissing as exc:
+        raise JobFailed(str(exc)) from None
     secret = None
     source = spec.requires_api_key or spec.optional_api_key
     found = await keys.resolve_key(db, state["master"], source, run.created_by) if source else None
@@ -151,6 +167,8 @@ async def _run_spec(
         allow=egress_allow_for(spec, state),
         source_stub=None if remote else state.get("source_stub"),
         max_bytes=MAX_RESPONSE_BYTES if remote else DEFAULT_MAX_BYTES,
+        gate=gate_for(src, redis),
+        user_agent=agent,
     )
     wctx = WorkerContext(
         limit=run.limit,
@@ -160,6 +178,8 @@ async def _run_spec(
         keep_evidence=keep_evidence,
         job_id=str(job_id),
         publish=lambda ev: _publish(redis, run.id, ev),
+        datasets=await datasets_for(db, state.get("datasets"), spec),
+        contact_email=contact,
     )
     watcher = asyncio.create_task(_watch_cancel(redis, run.id, wctx))
     try:
@@ -169,6 +189,10 @@ async def _run_spec(
         raise JobFailed(f"tiempo agotado ({timeout:g} s)") from None
     except BlockedAddress as exc:
         raise JobFailed(f"destino bloqueado: {exc.host}") from None
+    except DatasetError as exc:  # «el conjunto de datos X aún no se ha descargado»…
+        raise JobFailed(str(exc)[:MAX_ERROR_CHARS]) from None
+    except QuotaExhausted as exc:  # 429/402 de la fuente o cuota propia (F6b-1 D6)
+        raise QuotaJobFailed(exc) from None
     except JobFailed:
         raise
     except RemoteError as exc:
@@ -256,7 +280,8 @@ async def run_transform(ctx: dict[str, Any], job_id: str) -> str:
                 raise JobFailed("el transform ya no está instalado o está desactivado")
             if entity is None or entity.graph_id != run.graph_id:
                 raise JobFailed("la entidad de entrada ya no existe")
-            state = {**ctx, "catalog": catalog}
+            source = source_of(registry, spec)
+            state = {**ctx, "catalog": catalog, "source": source}
             results, origin, cached = await _run_spec(
                 db, redis, state, spec, run, entity, bool(case and case.keep_evidence), jid
             )
@@ -264,7 +289,15 @@ async def run_transform(ctx: dict[str, Any], job_id: str) -> str:
             raws = wctx.raws if wctx is not None else origin if isinstance(origin, list) else []
             if wctx is not None and wctx.cancelled():
                 return await finish(db, redis, run_id, jid, "cancelled")
-            info = RunInfo(run.id, jid, run.graph_id, user.username if user else "?", run.settings)
+            params = {**run.settings, **dataset_parameters(wctx.datasets if wctx else None)}
+            info = RunInfo(
+                run.id,
+                jid,
+                run.graph_id,
+                user.username if user else "?",
+                params,
+                attribution=source.attribution if source else None,
+            )
             # se leen antes de aplicar: con un catálogo nuevo la fila puede quedar caducada
             mrun_id, mstep, graph_id = run.machine_run_id, run.machine_step, run.graph_id
             input_entity = {"id": str(entity.id), "x": entity.x, "y": entity.y}
@@ -297,6 +330,12 @@ async def run_transform(ctx: dict[str, Any], job_id: str) -> str:
         except JobFailed as exc:
             await db.rollback()
             return await finish(db, redis, run_id, jid, "error", str(exc))
+        except QuotaJobFailed as exc:
+            await db.rollback()
+            return await finish(
+                db, redis, run_id, jid, "error", str(exc),
+                error_code="source_quota", retry_after=exc.retry_after,
+            )  # fmt: skip
         except (InvalidOps, QuotaExceeded) as exc:
             await db.rollback()
             msg = "el grafo está lleno" if isinstance(exc, QuotaExceeded) else "resultado no válido"
@@ -315,6 +354,9 @@ async def finish(
     job_id: uuid.UUID,
     status: str,
     error: str | None = None,
+    *,
+    error_code: str | None = None,
+    retry_after: int | None = None,
 ) -> str:
     """Cierra el job y, si era el último, la ejecución. Publica los dos eventos."""
     # Postgres no guarda U+0000 ni sustitutos sueltos (un servidor remoto puede mandarlos).
@@ -324,6 +366,7 @@ async def finish(
         await db.rollback()
         return "missing"
     job.status, job.error, job.finished_at = status, error, datetime.now(UTC)
+    job.error_code, job.retry_after = error_code, retry_after
     cached, results = job.cached, job.results
     row = (
         await db.execute(
@@ -358,6 +401,8 @@ async def finish(
             "cached": cached,
             "results": results,
             "error": error,
+            "error_code": error_code,
+            "retry_after": retry_after,
         },
     )
     if done:

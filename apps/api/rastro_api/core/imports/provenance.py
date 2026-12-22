@@ -64,6 +64,7 @@ def clean_record(rec: dict[str, Any]) -> dict[str, Any] | None:
             "source_url": _text(rec["source_url"], 2048),
             "raw_response_sha256": _text(rec["raw_response_sha256"], 64),
             "raw_response_ref": _text(rec["raw_response_ref"], 2048),
+            "attribution": _text(rec.get("attribution"), 500),  # F6b-1 D5 (opcional)
         }
     except (ValueError, TypeError, KeyError, OverflowError):
         return None

@@ -99,6 +99,10 @@ def load_registry(
             "name": str(pkg.manifest.get("name", pkg.id)),
             "version": pkg.version,
             "sources": [str(x["id"]) for x in pkg.manifest.get("sources", []) if "id" in x],
+            # F6b-1: la entrada entera (atribución, User-Agent, límites por fuente)
+            "source_meta": {
+                str(x["id"]): dict(x) for x in pkg.manifest.get("sources", []) if "id" in x
+            },
         }
         packages.append((pkg.id, bool(pkg.manifest.get("enabled_by_default", True)), specs))
     registry = TransformRegistry(catalog, packages)

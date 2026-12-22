@@ -8,11 +8,32 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from rastro_api.core.transforms import quota
 from rastro_api.core.transforms.registry import TransformRegistry
-from rastro_api.core.transforms.remote import remote_fields, with_remotes
+from rastro_api.core.transforms.remote import is_remote, remote_fields, with_remotes
 from rastro_api.core.transforms.runs import accepted_disclaimers, disclaimer_hash
+from rastro_api.core.transforms.source_limits import spec_source
 from rastro_api.db.models import User
 from rastro_api.db.transform_models import TransformSettings
+from rastro_api.settings import get_settings
 from rastro_sdk import TransformSpec
+
+
+def source_fields(reg: TransformRegistry, spec: TransformSpec) -> dict[str, Any]:
+    """F6b-1 (docs/api/F6b-1.md §5): licencia y atribución de la fuente del transform y si exige
+    `RASTRO_CONTACT_EMAIL` (y si falta)."""
+    src = None
+    if spec.source_id and not is_remote(spec):
+        try:
+            src = spec_source(reg.package_info, reg.package_of(spec.id), spec)
+        except KeyError:
+            src = None
+    required = bool(src and src.needs_contact)
+    return {
+        "source_info": (
+            {"id": src.key, "license": src.license, "attribution": src.attribution} if src else None
+        ),
+        "contact_email_required": required,
+        "contact_email_missing": required and get_settings().contact_email is None,
+    }
 
 
 def spec_out(spec: TransformSpec, types: list[str], accepted: bool = False) -> dict[str, Any]:
@@ -78,5 +99,6 @@ async def list_transforms(
         if types and not applies:
             continue
         ok = bool(spec.disclaimer) and (spec.id, disclaimer_hash(spec.disclaimer or "")) in accepted
-        out.append(await transform_card(db, redis, user, spec, applies, accepted=ok))
+        card = await transform_card(db, redis, user, spec, applies, accepted=ok)
+        out.append({**card, **source_fields(reg, spec)})
     return out

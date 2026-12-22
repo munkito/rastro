@@ -175,8 +175,10 @@ apps/api/rastro_api/
                         # F7 · E3: confirm.py (la regla de «pide confirmación» de F5 y F7); runs.py gana
                         # `check_run(dry_run=)` y `quota_fits`; machines/launch.py, `plan_launch` (en seco)
                         #     F2: registro de transforms de los paquetes y su activación (registry.py),
-                        #     cliente HTTP seguro (http.py: SSRF sin rebinding, rate limit, reintentos,
-                        #     tope de tamaño), caché (cache.py), cuotas (quota.py), alta y cancelación de
+                        #     cliente HTTP seguro (http.py: rate limit, reintentos, tope de tamaño; F6b-1:
+                        #     https_only, gate por fuente y download a fichero; SSRF sin rebinding en
+                        #     http_ssrf.py; límites, cuota diaria, semáforo y User-Agent con contacto por
+                        #     fuente en source_limits.py), caché (cache.py), cuotas (quota.py), alta y cancelación de
                         #     ejecuciones (runs.py), cola arq en JSON (queue.py) y aplicación de
                         #     resultados con procedencia (apply.py). F6 · E3, transforms remotos:
                         #     manifiesto rastro-remote/1 (remote_manifest.py), llamada POST /run y
@@ -195,7 +197,8 @@ apps/api/rastro_api/
     datasets/           # F6b-1 (ADR 0015): conjuntos declarados por los paquetes activos (registry.py), descarga
                         #     por SafeClient con hosts, https y topes (fetch.py), análisis en proceso hijo con
                         #     RLIMIT_AS/CPU y plazo (child.py), validación, carga por tandas y cambio de generación
-                        #     o de día (load.py), lectura con pg_trgm para ctx.datasets (reader.py) y servicio de la
+                        #     o de día (load.py), una actualización entera (refresh.py), estado efectivo
+                        #     (state.py), lectura con pg_trgm para ctx.datasets (reader.py) y servicio de la
                         #     administración (admin.py)
     machines/           # F5 (ADR 0013): registro de machines de disco, paquetes instalados y BD (registry.py),
                         #     CRUD de las propias (definitions.py), validación contra el catálogo y los
@@ -238,6 +241,7 @@ apps/worker/rastro_worker/
   agent_tick.py         # F7: gancho del barrido que caduca las solicitudes del agente vencidas
   datasets_tick.py      # F6b-1: cron de 5 min que encola las actualizaciones vencidas (cerrojo consultivo)
   datasets_job.py       # F6b-1: job refresh_dataset (descarga, hijo, carga, generación; relleno del BORME por tandas)
+  transform_sources.py  # F6b-1: fuente del transform (User-Agent, límites, atribución), ctx.datasets y source_quota
   context.py            # implementación de TransformContext (tacha la clave de API, también codificada para URL, en logs, errores y procedencia; los loggers de httpx van a WARNING)
 packages/sdk-python/rastro_sdk/
   schemas.py, catalog.py, catalog_build.py, loader.py, svg.py, verify.py, cli.py   # F1: catálogo y verificador

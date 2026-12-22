@@ -70,6 +70,8 @@ def run_out(run: TransformRun, jobs: list[TransformJob]) -> dict[str, Any]:
                 "cached": j.cached,
                 "results": j.results,
                 "error": j.error,
+                "error_code": j.error_code,
+                "retry_after": j.retry_after,
             }
             for j in jobs
         ],

@@ -7,6 +7,7 @@ from arq import func
 from arq.connections import RedisSettings
 
 from rastro_api.core.catalog import load_catalog_service
+from rastro_api.core.datasets.registry import load_dataset_registry
 from rastro_api.core.formats.registry import load_format_registry
 from rastro_api.core.packages.runtime import CatalogRuntime
 from rastro_api.core.reports.registry import load_report_registry
@@ -17,7 +18,7 @@ from rastro_api.db.base import get_engine, init_engine
 from rastro_api.logging_setup import configure_logging, log
 from rastro_api.settings import get_settings
 from rastro_worker import datasets_tick
-from rastro_worker.datasets_job import refresh_dataset
+from rastro_worker.datasets_job import fail_running_datasets, refresh_dataset
 from rastro_worker.execute import run_transform
 from rastro_worker.fair_share import DEFER_MAX_TRIES
 from rastro_worker.imports import run_import
@@ -50,6 +51,9 @@ async def startup(ctx: dict[str, Any]) -> None:
     ctx["catalog"], ctx["registry"] = rt.catalog, rt.registry
     ctx["formats"] = load_format_registry(settings.plugins_dir)
     ctx["reports"] = load_report_registry(settings.plugins_dir)
+    ctx["datasets"] = load_dataset_registry(  # F6b-1 (ADR 0015)
+        settings.plugins_dir, max_bytes_ceiling=settings.dataset_max_bytes
+    )
     ctx["allow"] = tuple(settings.egress_allow)
     ctx["source_stub"] = settings.source_stub or None
     if settings.contact_email_invalid:  # F6b-1 D4: se ignora y las fuentes que lo piden fallan
@@ -57,6 +61,7 @@ async def startup(ctx: dict[str, Any]) -> None:
     if ctx["source_stub"]:
         log.warning("worker.source_stub", url=ctx["source_stub"], note="fuentes simuladas (E2E)")
     await fail_running_jobs()
+    await fail_running_datasets()  # F6b-1: un conjunto «en curso» no se queda así para siempre
     await fail_running_transform_jobs(ctx["redis"])  # F5: las machines no esperan a huérfanos
     # arq pone en ctx["redis"] su propio cliente: sirve también para publicar eventos
     log.info("worker.started", transforms=len(ctx["registry"]))
@@ -75,7 +80,7 @@ class WorkerSettings:
         run_report,
         advance_machine,  # F5
         deliver_webhook,  # F5 · E6
-        refresh_dataset,  # F6b-1 (E1a lo reserva; E1b lo completa)
+        refresh_dataset,  # F6b-1 (ADR 0015)
     ]
     cron_jobs: ClassVar[list[Any]] = [
         cron_job(get_settings().machine_tick_seconds),  # F5

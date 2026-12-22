@@ -79,5 +79,9 @@ HTML = """<!DOCTYPE html>
 <td>{{ p.entity }}</td><td>{{ p.source }}<br>{{ p.transform }}<br>{{ p.when }}<br>{{ p.who }}</td>
 <td class="mono">{{ p.url }}<br>{{ p.sha256 }}</td></tr>{% endfor %}</tbody></table>
 {% else %}<p class="muted">{{ t.none }}</p>{% endif %}
+{% if c.attributions %}<h2>{{ t.attributions }}</h2>
+<table><thead><tr><th style="width:30%">{{ t.source }}</th><th>{{ t.attribution }}</th></tr>
+</thead><tbody>{% for s, a in c.attributions %}<tr><td>{{ s }}</td><td>{{ a }}</td></tr>
+{% endfor %}</tbody></table>{% endif %}
 </body></html>
 """

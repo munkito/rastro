@@ -14,6 +14,7 @@ from sqlalchemy import text
 
 from rastro_api.bootstrap import ensure_bootstrap_admin
 from rastro_api.core.catalog import load_catalog_service
+from rastro_api.core.datasets.registry import load_dataset_registry
 from rastro_api.core.formats.registry import load_format_registry
 from rastro_api.core.machines.registry import MachineRegistry
 from rastro_api.core.packages.runtime import CatalogRuntime, refresh_state
@@ -67,6 +68,10 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     app.state.transforms = load_registry(app.state.catalog, settings.plugins_dir)
     app.state.formats = load_format_registry(settings.plugins_dir)
     app.state.reports = load_report_registry(settings.plugins_dir)
+    # conjuntos de datos (F6b-1, ADR 0015): solo los de los paquetes de `plugins/`
+    app.state.datasets = load_dataset_registry(
+        settings.plugins_dir, max_bytes_ceiling=settings.dataset_max_bytes
+    )
     if settings.contact_email_invalid:  # F6b-1 D4: se ignora y las fuentes que lo piden fallan
         log.warning("settings.contact_email_invalid", note="RASTRO_CONTACT_EMAIL no es un correo")
     init_engine(settings.database_url)

@@ -42,9 +42,16 @@ async function rightClick(page: Page, label: string): Promise<void> {
   await page.keyboard.press('Shift+F') // los resultados se colocan alrededor: se encuadra todo
   const box = (await canvas.boundingBox())!
   let p: { x: number; y: number } | null = null
+  let prev: { x: number; y: number } | null = null
   const inside = (q: { x: number; y: number } | null) => Boolean(q && q.x > 8 && q.y > 8 && q.x < box.width - 8 && q.y < box.height - 8)
+  // Shift+F anima la cámara: se espera a que el nodo esté dentro y quieto (dos lecturas iguales) antes de pulsar
+  const settled = () => Boolean(p && prev && Math.abs(p.x - prev.x) < 1 && Math.abs(p.y - prev.y) < 1)
   await expect
-    .poll(async () => inside((p = await page.evaluate((v) => (window as unknown as { __rastro: { screenOf(v: string): { x: number; y: number } | null } }).__rastro.screenOf(v), label))), { timeout: 15_000 })
+    .poll(async () => {
+      prev = p
+      p = await page.evaluate((v) => (window as unknown as { __rastro: { screenOf(v: string): { x: number; y: number } | null } }).__rastro.screenOf(v), label)
+      return inside(p) && settled()
+    }, { timeout: 15_000, intervals: [250] })
     .toBe(true)
   await page.mouse.click(box.x + p!.x, box.y + p!.y, { button: 'right' })
 }

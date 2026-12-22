@@ -3,8 +3,10 @@
 - Formato `rst_pat_` + 43 caracteres base64url (256 bits de `secrets`). Se muestra una vez.
 - Se guarda solo el SHA-256 (índice único) y los 12 primeros caracteres. La búsqueda es por el
   hash en la BD: no se compara nada secreto en Python, así que no hay fugas por tiempo.
-- Vale si no está revocado ni caducado, su usuario está activo y se creó después de la marca
-  `valid_after:<uid>` que mueve el cierre de todas las sesiones.
+- Vale si no está revocado ni caducado, su usuario está activo, se creó después de la marca
+  `valid_after:<uid>` que mueve el cierre de todas las sesiones y lleva la versión de
+  credenciales actual del usuario (`core/auth/credentials.py`; F4 del escaneo
+  CLAUDE-SECURITY-20261222-003033).
 - `last_used_at` / `last_used_ip` se escriben como mucho una vez por minuto (marca en Redis).
 - Ninguna función confirma la transacción: lo hace quien llama, junto con la auditoría.
 """
@@ -18,7 +20,7 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 
 from redis.asyncio import Redis
-from sqlalchemy import func, select, update
+from sqlalchemy import and_, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from rastro_api.core.agents import requests
@@ -33,6 +35,8 @@ from rastro_api.settings import get_settings
 TOKEN_PREFIX = "rst_pat_"  # noqa: S105  (prefijo público, no un secreto)
 PREFIX_CHARS = 12
 MAX_ACTIVE_PER_USER = 10
+HISTORY_DAYS = 30  # la lista del usuario: los activos y los revocados o caducados de estos días…
+HISTORY_MAX = 50  # …como mucho estos (F5 del escaneo CLAUDE-SECURITY-20261222-003033)
 ALLOWED_DAYS = (7, 30, 90)
 READ_ONLY_ROLES = ("viewer", "auditor")
 LAST_USED_EVERY = 60  # segundos
@@ -84,16 +88,30 @@ def _check_name(name: str) -> str:
 async def create(db: AsyncSession, user: User, *, name: str, scope: str, days: int) -> CreatedToken:
     """Crea el token de `user` y audita `agent_token.created` (sin el token). La re-autenticación
     con la contraseña la hace la ruta antes de llamar. Errores: `TokenError` con `invalid_name`,
-    `invalid_scope`, `scope_not_allowed`, `invalid_expiry` o `too_many_tokens`."""
+    `invalid_scope`, `scope_not_allowed`, `invalid_expiry`, `too_many_tokens` o
+    `not_authenticated` (las credenciales de `user` cambiaron mientras tanto).
+
+    La versión de credenciales se toma de `user` **al entrar**: es la que se cargó con el hash
+    que la ruta acaba de verificar. Con la fila ya bloqueada se relee (`populate_existing`: sin
+    él, el bloqueo no refresca un objeto que ya está en la sesión) y, si es otra, el alta se
+    rechaza: un cambio de contraseña, MFA, rol o desactivación se confirmó en medio (F4)."""
+    seen_version = user.credential_version
     name = _check_name(name)
     if scope not in TOKEN_SCOPES:
         raise TokenError("invalid_scope")
     if days not in ALLOWED_DAYS or days > get_settings().pat_max_days:
         raise TokenError("invalid_expiry")
     # el rol y el tope se leen con la fila del usuario bloqueada: dos altas a la vez no pasan de 10
-    owner = await db.scalar(select(User).where(User.id == user.id).with_for_update())
+    owner = await db.scalar(
+        select(User)
+        .where(User.id == user.id)
+        .with_for_update()
+        .execution_options(populate_existing=True)
+    )
     if owner is None or owner.disabled:
         raise TokenError("not_found")
+    if owner.credential_version != seen_version:
+        raise TokenError("not_authenticated")
     if scope == "read_write" and owner.role in READ_ONLY_ROLES:
         raise TokenError("scope_not_allowed")
     now = datetime.now(UTC)
@@ -118,6 +136,7 @@ async def create(db: AsyncSession, user: User, *, name: str, scope: str, days: i
         scope=scope,
         created_at=now,
         expires_at=now + timedelta(days=days),
+        credential_version=owner.credential_version,
     )
     db.add(token)
     record(
@@ -158,6 +177,8 @@ async def authenticate(
     now = datetime.now(UTC)
     if status_of(token, now) != "active" or user.disabled:
         return None
+    if token.credential_version != user.credential_version:
+        return None
     mark = await sessions.valid_after_mark(redis, user.id)
     if mark is not None and token.created_at.timestamp() < mark:
         return None
@@ -172,6 +193,40 @@ async def authenticate(
         )
         token.last_used_at, token.last_used_ip = now, bucket
     return Principal(user=user, token=token, scope=token.scope)
+
+
+async def listed(db: AsyncSession, user_id: uuid.UUID) -> list[AgentToken]:
+    """La lista del propio usuario (docs/api/F7.md §1.2), acotada: todos sus activos (como mucho
+    `MAX_ACTIVE_PER_USER`) y, de los revocados o caducados, los de los últimos `HISTORY_DAYS`
+    días, `HISTORY_MAX` como mucho. Los más recientes primero."""
+    now = datetime.now(UTC)
+    since = now - timedelta(days=HISTORY_DAYS)
+    order = (AgentToken.created_at.desc(), AgentToken.id.desc())
+    mine = AgentToken.user_id == user_id
+    active = await db.scalars(
+        select(AgentToken)
+        .where(mine, AgentToken.revoked_at.is_(None), AgentToken.expires_at > now)
+        .order_by(*order)
+        .limit(MAX_ACTIVE_PER_USER)
+    )
+    recent = await db.scalars(
+        select(AgentToken)
+        .where(
+            mine,
+            or_(
+                AgentToken.revoked_at >= since,
+                and_(
+                    AgentToken.revoked_at.is_(None),
+                    AgentToken.expires_at <= now,
+                    AgentToken.expires_at >= since,
+                ),
+            ),
+        )
+        .order_by(*order)
+        .limit(HISTORY_MAX)
+    )
+    rows = [*active.all(), *recent.all()]
+    return sorted(rows, key=lambda t: (t.created_at, t.id), reverse=True)
 
 
 async def revoke(

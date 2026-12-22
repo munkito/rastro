@@ -35,7 +35,8 @@ Navegador (React + sigma v4)
 - Viven en Redis: la cookie lleva un token aleatorio y Redis guarda su SHA-256 con `user_id` y `created`.
 - Caducan a las 12 h sin uso (deslizante) y, como mucho, a los 7 días de crearse (`RASTRO_SESSION_MAX_AGE`), aunque se usen sin parar.
 - Cada usuario tiene una marca `valid_after:<id>` en Redis, sin caducidad. Una sesión con `created` anterior a la marca no vale. Cambiar la contraseña, activar el MFA, cambiar el rol, desactivar al usuario y `reset-mfa` mueven la marca. Esto no depende de ningún índice que pueda caducar.
-- Al cambiar la contraseña se conserva la sesión actual: se renueva con un `created` posterior a la marca.
+- Versión de credenciales (`users.credential_version`, `core/auth/credentials.py`; F3 y F4 del escaneo CLAUDE-SECURITY-20261222-003033): los mismos hechos que mueven la marca la suben con un `UPDATE … RETURNING` en la transacción del cambio. La sesión guarda (`cv`) la versión leída en el login con el hash y el MFA verificados, y `deps.session_user` (rutas y WebSocket) la rechaza si ya no coincide. Cierra la carrera de un login que leyó la contraseña o el MFA viejos y crea su sesión después de la marca. Las sesiones anteriores a la columna cuentan como versión 0.
+- Al cambiar la contraseña se conserva la sesión actual: se renueva con un `created` posterior a la marca y la versión nueva.
 - El índice `usidx:<id>` (ordenado por fecha) limita a 20 las sesiones de un usuario: al crear una se podan las que ya no existen y se cierran las más antiguas. También sirve para borrar las claves al cerrar todas, como limpieza.
 
 ### 2.1.2 Re-autenticación
@@ -461,7 +462,11 @@ Decidido por Claude; revisable.
    pendientes pasan a `cancelled`). Todo cierre de todas las sesiones de un usuario revoca también sus tokens en la
    misma transacción: cambiar la contraseña (`password_change`), desactivarlo (`user_disabled`) y activar el MFA,
    cambiarle el rol o `cli reset-mfa` (`sessions_closed`). Además, un token creado antes de la marca
-   `valid_after:<uid>` no vale (`created_at` se fija en Python para compararlo con ella).
+   `valid_after:<uid>` no vale (`created_at` se fija en Python para compararlo con ella), ni uno cuya
+   `credential_version` no sea la actual del usuario: el alta la relee con la fila bloqueada y se niega si cambió desde
+   que se verificó la contraseña (F4). Con MFA, el alta pide también un código TOTP (F13), con el contador y la
+   anti-reutilización del login. La lista propia devuelve los activos y los revocados o caducados de los últimos 30
+   días, 50 como mucho (F5).
 9. **Auditoría como agente.** `core/audit/context.py` guarda el actor del agente en un `ContextVar`; `record()` convierte
    en `actor_kind = agent` las entradas de usuario escritas dentro de `agent_actor(...)` y añade `details.agent`
    (`token_id`, `token_name`, `tool`, `request_id`). `GET /api/audit` filtra por `actor_kind` y `token_id`.
@@ -470,7 +475,7 @@ Decidido por Claude; revisable.
 
 | Tabla | Campos clave | Notas |
 |---|---|---|
-| `users` | id, username, password_hash, mfa_secret (cifrado), role, locale, created_at | |
+| `users` | id, username, password_hash, mfa_secret (cifrado), role, locale, credential_version, created_at | `credential_version` (0017): sube con cada cambio de credenciales; sesiones y tokens la llevan |
 | `cases` | id, name, description, purpose, legal_basis (enum), balancing_text, review_date, retention_until, status, tags[], keep_evidence, agent_access (F7, migración 0016: desactivado por defecto; solo el dueño lo enciende), created_by | `balancing_text` es obligatorio si `legal_basis = legitimate_interest` (CHECK) |
 | `case_members` | case_id, user_id, role | Permisos por caso |
 | `graphs` | id, case_id, name, version (bigint) | |
@@ -507,7 +512,7 @@ Las cuotas (F2-07) son contadores en Redis por ámbito y por día o mes de calen
 | `notifications` | id, user_id, kind, payload (JSONB: ids, recuentos y enlaces), created_at, read_at | F5 · E3. Avisos en la aplicación. En cascada con el usuario; la purga por antigüedad llega en F8 |
 | `notification_webhooks` | id, name, url, secret_enc, enabled, last_status, last_error, last_at, created_by, created_at | F5 · E3. Secreto AES-256-GCM (id como dato asociado), recifrado al rotar la clave maestra; nunca sale en respuestas |
 | `transform_runs` (columnas de F5) | machine_run_id (FK con `SET NULL`), machine_step (`step_seq` del avance), trigger_depth (0 por defecto), trigger_ref | F5 · E3. Origen de la ejecución (`create_run(origin=RunOrigin(…))`, auditado en `transform.run`). `trigger_depth` da la profundidad de lo que crea |
-| `agent_tokens` | id, user_id (en cascada), name, prefix (12 caracteres), token_sha256 (único), scope (`read`/`read_write`), expires_at, created_at, last_used_at, last_used_ip (bloque), revoked_at, revoked_reason | F7 · E1. Tokens personales del MCP; el token nunca se guarda. Como mucho 10 activos por usuario |
+| `agent_tokens` | id, user_id (en cascada), name, prefix (12 caracteres), token_sha256 (único), scope (`read`/`read_write`), expires_at, created_at, last_used_at, last_used_ip (bloque), revoked_at, revoked_reason, credential_version (0017) | F7 · E1. Tokens personales del MCP; el token nunca se guarda. Como mucho 10 activos por usuario |
 | `agent_requests` | id, token_id, user_id, graph_id, case_id (en cascada), kind (`transform`/`machine`), params (JSONB congelado: transform y versión, o machine y huella; entidades, settings, límite), reasons[], reason_text (≤ 500, del agente, sin verificar), status (`pending`/`approved`/`rejected`/`expired`/`failed`/`cancelled`), auto, decided_by (`SET NULL`), decided_at, expires_at, run_id y machine_run_id (`SET NULL`), error_code, created_at | F7 · E1. Propuestas de ejecución del agente; índice parcial de pendientes por usuario y por token |
 | `machine_runs` (F7) | origin admite `agent` | F7 · E1 (migración 0015) |
 | `audit_log` | id, at, actor, actor_kind, action, case_id, target, details (JSONB) | Append-only: rol de BD sin UPDATE/DELETE y trigger que los rechaza |

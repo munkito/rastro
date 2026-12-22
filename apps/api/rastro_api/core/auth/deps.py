@@ -23,15 +23,27 @@ DB = Annotated[AsyncSession, Depends(get_db)]
 RedisDep = Annotated[Redis, Depends(get_redis)]
 
 
-async def current_user(request: Request, db: DB, redis: RedisDep) -> User:
-    token = request.cookies.get(sessions.COOKIE_NAME)
+async def session_user(
+    db: AsyncSession, redis: Redis, token: str | None, *, slide: bool = True
+) -> User | None:
+    """El usuario activo de la sesión, o None. La sesión no vale (y se borra) si el usuario no
+    existe, está desactivado o su versión de credenciales ya no es la que leyó el login."""
     s = get_settings()
-    user_id = await sessions.lookup(redis, token, s.session_ttl_seconds, s.session_max_age_seconds)
-    if user_id is None:
-        raise HTTPException(401, "not_authenticated")
-    user = await db.get(User, user_id)
-    if user is None or user.disabled:
+    info = await sessions.lookup(
+        redis, token, s.session_ttl_seconds, s.session_max_age_seconds, slide=slide
+    )
+    if info is None:
+        return None
+    user = await db.get(User, info.user_id)
+    if user is None or user.disabled or user.credential_version != info.cv:
         await sessions.destroy(redis, token)
+        return None
+    return user
+
+
+async def current_user(request: Request, db: DB, redis: RedisDep) -> User:
+    user = await session_user(db, redis, request.cookies.get(sessions.COOKIE_NAME))
+    if user is None:
         raise HTTPException(401, "not_authenticated")
     return user
 

@@ -1,6 +1,6 @@
 """Tokens personales del MCP (F7; docs/api/F7.md §1): `/api/me/agent-tokens` (los propios) y
 `/api/admin/agent-tokens` (solo `admin`), sobre `core/agents/tokens.py`. Crear pide la
-contraseña actual, con el límite de la re-autenticación; el token sale una sola vez."""
+contraseña actual y, con MFA, un código TOTP (`reauth_with_mfa`); el token sale una sola vez."""
 
 import uuid
 from datetime import UTC, datetime
@@ -16,7 +16,7 @@ from rastro_api.core.auth.deps import DB, CurrentUser, RedisDep, require_roles
 from rastro_api.core.cases.access import parse_id
 from rastro_api.db.agent_models import AgentToken
 from rastro_api.db.models import User
-from rastro_api.routers.auth import _reauth
+from rastro_api.routers.auth import reauth_with_mfa
 from rastro_api.schemas import Strict
 from rastro_api.settings import get_settings
 
@@ -31,6 +31,7 @@ class TokenIn(Strict):
     scope: Literal["read", "read_write"]
     expires_in_days: int = 30
     current_password: str = Field(max_length=4096)
+    totp: str | None = Field(default=None, max_length=16)  # obligatorio si el usuario tiene MFA
 
 
 def _iso(value: datetime | None) -> str | None:
@@ -49,15 +50,12 @@ def token_out(t: AgentToken, now: datetime | None = None) -> dict[str, Any]:
 
 @router.get("/me/agent-tokens")
 async def my_tokens(user: CurrentUser, db: DB) -> dict[str, Any]:
-    """Los tokens del usuario y si el servidor MCP está encendido (`RASTRO_MCP_ENABLED`): con
-    él apagado, la web avisa y no deja crear tokens (que no servirían de nada)."""
-    rows = await db.scalars(
-        select(AgentToken)
-        .where(AgentToken.user_id == user.id)
-        .order_by(AgentToken.created_at.desc(), AgentToken.id.desc())
-    )
+    """Los tokens del usuario (los activos y los revocados o caducados recientes, acotados:
+    `tokens.listed`) y si el servidor MCP está encendido (`RASTRO_MCP_ENABLED`): con él apagado,
+    la web avisa y no deja crear tokens (que no servirían de nada)."""
+    rows = await tokens.listed(db, user.id)
     now = datetime.now(UTC)
-    return {"items": [token_out(t, now) for t in rows.all()],
+    return {"items": [token_out(t, now) for t in rows],
             "mcp_enabled": get_settings().mcp_enabled}  # fmt: skip
 
 
@@ -65,13 +63,13 @@ async def my_tokens(user: CurrentUser, db: DB) -> dict[str, Any]:
 async def create_token(
     body: TokenIn, request: Request, user: CurrentUser, db: DB, redis: RedisDep
 ) -> Any:
-    await _reauth(request, user, db, redis, body.current_password, status=403)
+    await reauth_with_mfa(request, user, db, redis, body.current_password, body.totp)
     try:
         created = await tokens.create(
             db, user, name=body.name, scope=body.scope, days=body.expires_in_days
         )
     except tokens.TokenError as exc:
-        status = 409 if exc.code == "too_many_tokens" else 422
+        status = {"too_many_tokens": 409, "not_authenticated": 401}.get(exc.code, 422)
         return JSONResponse({"detail": exc.code}, status_code=status)
     await db.commit()
     out = token_out(created.token) | {"token": created.raw}

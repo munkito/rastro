@@ -87,7 +87,7 @@ export function DatasetSettingsDialog({ dataset, name, onClose }: { dataset: Dat
         {save.error && !field ? <Alert>{errorText(t, save.error)}</Alert> : null}
         <div className="flex justify-end gap-s2">
           <Button variant="ghost" onClick={onClose}>
-            {t('common.cancel')}
+            {dataset.settings.length > 0 ? t('common.cancel') : t('datasets.settings.close')}
           </Button>
           {dataset.settings.length > 0 && (
             <Button type="submit" variant="primary" loading={save.isPending}>

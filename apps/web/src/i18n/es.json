@@ -253,7 +253,7 @@
         "delete_action": "Borrar clave"
       },
       "remote_group": "Servidor remoto {{name}}",
-      "chip_contact": "Correo"
+      "chip_contact": "Falta correo"
     }
   },
   "account": {
@@ -1364,7 +1364,8 @@
       "open": "Ajustes",
       "title": "Ajustes de «{{name}}»",
       "none": "Este conjunto no tiene ajustes.",
-      "invalid": "Valor no válido para este ajuste."
+      "invalid": "Valor no válido para este ajuste.",
+    "close": "Cerrar"
     },
     "clear": {
       "open": "Vaciar",

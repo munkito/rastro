@@ -58,6 +58,13 @@ leer en una fuente oficial. Ninguna ha cerrado; las que han cambiado respecto a 
 `RASTRO_CONTACT_EMAIL` (configuración del administrador); sin él, esos transforms fallan con un mensaje claro en vez de
 enviar un User-Agent genérico.
 
+**Notas de E6 (paquetes `crypto`, `geo` y `breaches`):** XposedOrNot: la doc oficial de `check-email` solo muestra
+nombres de filtraciones (`{"breaches": [["Tesco", …]]}`) y un parámetro `details` sin respuesta de ejemplo; Rastro lo
+pide con `details=true` y lee con tolerancia tanto nombres como objetos (`breach`, `xposed_date`, `xposed_data`), sin
+verificar la forma real. Solo guarda nombre, fecha y clases de datos. Nominatim y XposedOrNot repiten dentro del
+transform lo que el núcleo debe aplicar (espaciado de 1 s, cuota diaria de 100, contacto), como defensa en
+profundidad; el contacto se lee de `ctx.contact_email` si el contexto lo expone.
+
 **Uso comercial:** varias fuentes son gratuitas solo para uso no comercial o sin ingresos (XposedOrNot, LeakIX,
 probablemente GreyNoise, mnemonic y PeeringDB). Rastro es una herramienta autoalojada: cada paquete muestra su licencia
 y quien lo instala decide; si el uso es comercial, debe contratar el plan correspondiente.

@@ -1,0 +1,10 @@
+{
+  "_nota": "Respuestas de Nominatim (/search y /reverse) para una dirección de ejemplo; valores inventados. Aún sin servir desde sources_stub.py.",
+  "search": [
+    {"lat": "40.4168000", "lon": "-3.7038000", "display_name": "Calle Ejemplo 1, Madrid, 28013, España"}
+  ],
+  "reverse": {
+    "display_name": "1, Calle Ejemplo, Madrid, 28013, España",
+    "address": {"house_number": "1", "road": "Calle Ejemplo", "city": "Madrid", "postcode": "28013"}
+  }
+}

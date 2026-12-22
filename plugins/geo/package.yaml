@@ -1,5 +1,4 @@
-# Paquete de F6b-1 (plan en docs/F6b-1-PLAN.md, D1). Esqueleto de E1a: E6 añade sus
-# fuentes, transforms y pruebas.
+# Paquete de F6b-1 (plan en docs/F6b-1-PLAN.md, D1; implementado en E6).
 id: geo
 version: 0.1.0
 contract: 1
@@ -7,7 +6,19 @@ name: Geocodificación con Nominatim (OpenStreetMap)
 author: Rastro
 license: MIT
 depends: [{id: core, version: ">=1.0.0"}]
-sources: []
-transforms: []
+sources:
+  - id: nominatim
+    auth: none
+    docs_url: https://operations.osmfoundation.org/policies/nominatim/
+    license: ODbL 1.0 (datos de OpenStreetMap); política de uso de Nominatim
+    quota: 1 petición/s para toda la instalación; caché obligatoria; solo consultas puntuales
+    attribution: Datos de geocodificación © colaboradores de OpenStreetMap (licencia ODbL), vía Nominatim
+    attribution_required: true
+    user_agent: contact
+    rate_limits: ["1/s"]
+    concurrency: 1
+    test_call: geo.nominatim.address_to_location
+transforms:
+  - transforms/nominatim.py
 datasets: []
 enabled_by_default: true

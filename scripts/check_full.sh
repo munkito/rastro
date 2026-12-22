@@ -52,6 +52,7 @@ export RASTRO_BOOTSTRAP_ADMIN_USER=root RASTRO_BOOTSTRAP_ADMIN_PASSWORD=root-pas
 export RASTRO_TEST_ADMIN_USER=root RASTRO_TEST_ADMIN_PASSWORD=root-password-123
 export RASTRO_PLUGINS_DIR=$ROOT/plugins RASTRO_EGRESS_ALLOW=127.0.0.1/32
 export RASTRO_TEST_DOH=http://127.0.0.1:8053/dns-query
+export RASTRO_MCP_ENABLED=true   # las pruebas adversariales de F7 llaman a /mcp
 docker exec rastro-testpg psql -U rastro -qc "DROP SCHEMA public CASCADE; CREATE SCHEMA public" 2>/dev/null
 (cd apps/api && ../../.venv/bin/alembic upgrade head)
 LOGS=$(mktemp -d)
@@ -63,7 +64,7 @@ RASTRO_TEST_BASE_URL=http://localhost:8000 .venv/bin/pytest -q -p no:cacheprovid
   -c apps/api/tests_adversarial/pytest.ini apps/api/tests_adversarial
 cleanup; PIDS=()
 for v in DATABASE_URL REDIS_URL RASTRO_MASTER_KEY RASTRO_BOOTSTRAP_ADMIN_USER RASTRO_BOOTSTRAP_ADMIN_PASSWORD \
-  RASTRO_TEST_ADMIN_USER RASTRO_TEST_ADMIN_PASSWORD RASTRO_PLUGINS_DIR RASTRO_EGRESS_ALLOW RASTRO_TEST_DOH; do unset "$v"; done
+  RASTRO_TEST_ADMIN_USER RASTRO_TEST_ADMIN_PASSWORD RASTRO_PLUGINS_DIR RASTRO_EGRESS_ALLOW RASTRO_TEST_DOH RASTRO_MCP_ENABLED; do unset "$v"; done
 
 if [ "${SKIP_E2E:-}" != 1 ]; then
   step "4. E2E (pila Docker en marcha, fuentes simuladas)"

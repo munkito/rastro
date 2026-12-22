@@ -67,6 +67,11 @@ export function TopBar() {
           </NavLink>
         )}
         {canSeeUsers(me?.role) && (
+          <NavLink to="/admin/datasets" className={link}>
+            {t('datasets.nav')}
+          </NavLink>
+        )}
+        {canSeeUsers(me?.role) && (
           <NavLink to="/admin/automation" className={link}>
             {t('automation.nav')}
           </NavLink>

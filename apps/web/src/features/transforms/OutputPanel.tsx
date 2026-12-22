@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { AlertTriangle, Ban, Bug, CheckCircle2, ChevronDown, ChevronRight, CircleDashed, Database, Info, Loader2, WifiOff, X, XCircle } from 'lucide-react'
+import { AlertTriangle, Ban, Bug, CheckCircle2, ChevronDown, ChevronRight, CircleDashed, Clock, Database, Info, Loader2, WifiOff, X, XCircle } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/ui/Button'
@@ -150,6 +150,15 @@ function RunRow({ r }: { r: RunView }) {
           {r.logs.length === 0 && <li className="text-ink-2">{t('transforms.no_log')}</li>}
           {r.logs.map((l) => {
             const lv = LEVEL[l.level]
+            if (l.quota) {
+              return (
+                <li key={l.n} className="flex items-start gap-s2 text-warn" data-retry-after={l.quota.retryAfter ?? undefined}>
+                  <Clock size={12} strokeWidth={1.75} aria-hidden className="mt-0.5 shrink-0" />
+                  <span className="sr-only">{t('transforms.level.warning')}: </span>
+                  <span className="min-w-0 whitespace-pre-wrap break-words">{l.message}</span>
+                </li>
+              )
+            }
             return (
               <li key={l.n} className="flex items-start gap-s2">
                 <lv.Icon size={12} strokeWidth={1.75} aria-hidden className={`mt-0.5 shrink-0 ${lv.cls}`} />

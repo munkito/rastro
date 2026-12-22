@@ -252,7 +252,8 @@
         "delete_confirm": "You are about to delete the key for source {{source}}. Transforms that use it will stop working until another one is added.",
         "delete_action": "Delete key"
       },
-      "remote_group": "Remote server {{name}}"
+      "remote_group": "Remote server {{name}}",
+      "chip_contact": "Email"
     }
   },
   "account": {
@@ -376,7 +377,8 @@
       "inherited": "Inherited: accepts a more general type than the selected entity"
     },
     "input_many_one": "1 entity",
-    "input_many_other": "{{count}} entities"
+    "input_many_other": "{{count}} entities",
+    "contact_email_missing": "RASTRO_CONTACT_EMAIL is missing: the source requires a User-Agent with a contact email"
   },
   "graph": {
     "property": {
@@ -568,7 +570,8 @@
       "copy": "Copy the SHA-256",
       "empty_link": "No provenance: this link was created by hand.",
       "more_one": "Show {{count}} earlier source",
-      "more_other": "Show {{count}} earlier sources"
+      "more_other": "Show {{count}} earlier sources",
+      "data_date": "Data as of"
     },
     "list": {
       "title": "Entity list",
@@ -1318,5 +1321,70 @@
   },
   "automation": {
     "nav": "Automation"
+  },
+  "datasets": {
+    "nav": "Datasets",
+    "title": "Datasets",
+    "intro": "Lists that Rastro downloads and queries locally, without sending your data to the source.",
+    "empty": "No active package declares datasets.",
+    "globally_off": "Datasets are turned off on the server (RASTRO_DATASETS=off): nothing is downloaded and the transforms that use them do not work.",
+    "col": {
+      "name": "Dataset",
+      "state": "Status",
+      "updates": "Updates",
+      "records": "Records",
+      "license": "License and attribution",
+      "actions": "Actions"
+    },
+    "package": "Package {{id}}",
+    "last": "Last successful",
+    "next": "Next",
+    "partitions": "Days: {{ok}} with data, {{empty}} empty, {{failed}} failed, {{pending}} pending",
+    "state": {
+      "ok": "Up to date",
+      "stale": "Out of date",
+      "failed": "Error",
+      "off": "Off",
+      "never": "Not downloaded",
+      "running": "Updating"
+    },
+    "error_title": "Last error of “{{name}}”",
+    "error_fix": "Fix the cause and press “Update now”. Earlier data, if any, keeps being used.",
+    "refresh": "Update now",
+    "queued": "Update queued. It will show here when it finishes.",
+    "switch": "On",
+    "on": "On",
+    "off": "Off",
+    "enable": {
+      "title": "Turn on “{{name}}”",
+      "warning": "When turned on, Rastro stores the records of “{{name}}” locally, which may include personal data (people's names). Use it only within the purpose and legal basis of each case.",
+      "action": "Turn on"
+    },
+    "settings": {
+      "open": "Settings",
+      "title": "Settings of “{{name}}”",
+      "none": "This dataset has no settings.",
+      "invalid": "Invalid value for this setting."
+    },
+    "clear": {
+      "open": "Clear",
+      "title": "Clear “{{name}}”",
+      "confirm": "The {{n}} records of “{{name}}” will be deleted. They are downloaded again on the next update.",
+      "note": "While it is empty, the transforms that use it report that it has not been downloaded yet.",
+      "action": "Clear dataset"
+    },
+    "contact": {
+      "missing_title": "RASTRO_CONTACT_EMAIL is missing",
+      "invalid_title": "RASTRO_CONTACT_EMAIL is not a valid email",
+      "body": "These sources require a contact email in their User-Agent and do not work without it: {{sources}}. Set it in the server environment (for example name@domain.tld) and restart the API and the worker."
+    },
+    "errors": {
+      "running": "It is already updating.",
+      "off_package_disabled": "This dataset's package is turned off.",
+      "off_switched_off": "The dataset is off: turn it on to update it.",
+      "off_datasets_off": "Datasets are turned off on the server.",
+      "too_soon": "It was requested a moment ago. Wait {{seconds}} s and try again.",
+      "contact_email": "RASTRO_CONTACT_EMAIL is missing: this source requires a contact email."
+    }
   }
 }

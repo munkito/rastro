@@ -252,7 +252,8 @@
         "delete_confirm": "Vas a borrar la clave de la fuente {{source}}. Los transforms que la usen dejarán de funcionar hasta que se añada otra.",
         "delete_action": "Borrar clave"
       },
-      "remote_group": "Servidor remoto {{name}}"
+      "remote_group": "Servidor remoto {{name}}",
+      "chip_contact": "Correo"
     }
   },
   "account": {
@@ -376,7 +377,8 @@
       "inherited": "Heredado: acepta un tipo más general que el de la entidad seleccionada"
     },
     "input_many_one": "1 entidad",
-    "input_many_other": "{{count}} entidades"
+    "input_many_other": "{{count}} entidades",
+    "contact_email_missing": "Falta RASTRO_CONTACT_EMAIL: la fuente exige un User-Agent con correo de contacto"
   },
   "graph": {
     "property": {
@@ -568,7 +570,8 @@
       "copy": "Copiar el SHA-256",
       "empty_link": "Sin procedencia: este enlace se creó a mano.",
       "more_one": "Ver {{count}} procedencia anterior",
-      "more_other": "Ver {{count}} procedencias anteriores"
+      "more_other": "Ver {{count}} procedencias anteriores",
+      "data_date": "Datos a fecha de"
     },
     "list": {
       "title": "Lista de entidades",
@@ -1318,5 +1321,70 @@
   },
   "automation": {
     "nav": "Automatización"
+  },
+  "datasets": {
+    "nav": "Conjuntos de datos",
+    "title": "Conjuntos de datos",
+    "intro": "Listas que Rastro descarga y consulta en local, sin mandar tus datos a la fuente.",
+    "empty": "Ningún paquete activo declara conjuntos de datos.",
+    "globally_off": "Los conjuntos de datos están apagados en el servidor (RASTRO_DATASETS=off): no se descarga nada y los transforms que los usan no funcionan.",
+    "col": {
+      "name": "Conjunto",
+      "state": "Estado",
+      "updates": "Actualización",
+      "records": "Registros",
+      "license": "Licencia y atribución",
+      "actions": "Acciones"
+    },
+    "package": "Paquete {{id}}",
+    "last": "Última correcta",
+    "next": "Próxima",
+    "partitions": "Días: {{ok}} con datos, {{empty}} vacíos, {{failed}} con error, {{pending}} pendientes",
+    "state": {
+      "ok": "Al día",
+      "stale": "Desactualizado",
+      "failed": "Error",
+      "off": "Apagado",
+      "never": "Sin descargar",
+      "running": "Actualizando"
+    },
+    "error_title": "Último error de «{{name}}»",
+    "error_fix": "Corrige la causa y pulsa «Actualizar ahora». Si había datos anteriores, se siguen usando.",
+    "refresh": "Actualizar ahora",
+    "queued": "Actualización en cola. Se verá aquí cuando termine.",
+    "switch": "Encendido",
+    "on": "Encendido",
+    "off": "Apagado",
+    "enable": {
+      "title": "Encender «{{name}}»",
+      "warning": "Al encenderlo, Rastro guardará en local los registros de «{{name}}», que pueden incluir datos personales (nombres de personas). Úsalo solo dentro de la finalidad y la base jurídica de cada caso.",
+      "action": "Encender"
+    },
+    "settings": {
+      "open": "Ajustes",
+      "title": "Ajustes de «{{name}}»",
+      "none": "Este conjunto no tiene ajustes.",
+      "invalid": "Valor no válido para este ajuste."
+    },
+    "clear": {
+      "open": "Vaciar",
+      "title": "Vaciar «{{name}}»",
+      "confirm": "Se borrarán los {{n}} registros de «{{name}}». Se vuelven a descargar en la próxima actualización.",
+      "note": "Mientras esté vacío, los transforms que lo usan avisan de que aún no se ha descargado.",
+      "action": "Vaciar conjunto"
+    },
+    "contact": {
+      "missing_title": "Falta RASTRO_CONTACT_EMAIL",
+      "invalid_title": "RASTRO_CONTACT_EMAIL no es un correo válido",
+      "body": "Estas fuentes exigen un correo de contacto en su User-Agent y no funcionan sin él: {{sources}}. Ponlo en el entorno del servidor (por ejemplo nombre@dominio.tld) y reinicia la API y el worker."
+    },
+    "errors": {
+      "running": "Ya se está actualizando.",
+      "off_package_disabled": "El paquete de este conjunto está apagado.",
+      "off_switched_off": "El conjunto está apagado: enciéndelo para actualizarlo.",
+      "off_datasets_off": "Los conjuntos de datos están apagados en el servidor.",
+      "too_soon": "Se pidió hace poco. Espera {{seconds}} s y vuelve a intentarlo.",
+      "contact_email": "Falta RASTRO_CONTACT_EMAIL: esta fuente exige un correo de contacto."
+    }
   }
 }

@@ -1,9 +1,9 @@
 import type { ReactNode } from 'react'
-import { AlertCircle, CheckCircle2, Info } from 'lucide-react'
+import { AlertCircle, CheckCircle2, Info, TriangleAlert } from 'lucide-react'
 import { cn } from './cn'
 
 interface Props {
-  kind?: 'error' | 'ok' | 'info'
+  kind?: 'error' | 'ok' | 'info' | 'warn'
   children: ReactNode
   className?: string
 }
@@ -12,6 +12,7 @@ const styles = {
   error: { cls: 'border-err text-err', Icon: AlertCircle },
   ok: { cls: 'border-ok text-ok', Icon: CheckCircle2 },
   info: { cls: 'border-info text-info', Icon: Info },
+  warn: { cls: 'border-warn text-warn', Icon: TriangleAlert },
 }
 
 /** Mensaje de estado: siempre icono + texto, y región aria-live. */

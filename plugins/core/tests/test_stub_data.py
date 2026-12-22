@@ -170,8 +170,15 @@ def test_only_documentation_ranges_and_example_domains() -> None:
     for host in set(re.findall(r"[a-z0-9.-]+\.(?:com|org|net|es|io)\b", text)):
         cymru = re.fullmatch(r"((?:\d{1,3}\.){3}\d{1,3})\.origin\.asn\.cymru\.com", host)
         assert (
-            # Hosts de las propias fuentes (no son objetivos de una investigación).
-            host in {"data.iana.org", "api.first.org", "check.torproject.org"}
+            # Hosts de las fuentes y espacios de nombres XML: no son objetivos.
+            host
+            in {
+                "data.iana.org",
+                "api.first.org",
+                "check.torproject.org",
+                "scsanctions.un.org",
+                "www.w3.org",
+            }
             or re.fullmatch(r"(?:[a-z0-9-]+\.)*example\.(?:com|org|net)", host)
             or re.fullmatch(
                 r"(?:as)?(?:6449[6-9]|6450[01])\.asn\.cymru\.com", host

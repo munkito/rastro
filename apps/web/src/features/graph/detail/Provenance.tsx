@@ -10,6 +10,10 @@ export interface ProvenanceItem {
   source_name?: string;
   source_url?: string;
   raw_response_sha256?: string;
+  /** Atribución de la fuente (F6b-1): licencia o texto que exige quien publica los datos. */
+  attribution?: string | null;
+  /** Los resultados de un conjunto de datos llevan la fecha de los datos. */
+  parameters?: { dataset_generation_at?: string } | null;
 }
 
 /** Nombre del algoritmo: no se traduce. */
@@ -76,6 +80,14 @@ export function Provenance({
           ) : (
             p.source_name
           )}
+        </p>
+      )}
+      {p.attribution && (
+        <p className="text-12 text-ink-2">{p.attribution}</p>
+      )}
+      {p.parameters?.dataset_generation_at && (
+        <p className="text-12 text-ink-2">
+          {t("graph.provenance.data_date")}: {fmt(p.parameters.dataset_generation_at)}
         </p>
       )}
       {p.executed_at && (

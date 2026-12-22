@@ -1,4 +1,4 @@
-import { Footprints, Lock, ShieldAlert } from 'lucide-react'
+import { Footprints, Lock, Mail, ShieldAlert } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import type { TransformInfo } from './api'
 
@@ -35,6 +35,12 @@ export function TransformMarks({ tr }: { tr: TransformInfo }) {
           <span className="sr-only">{t('transforms.needs_key')}</span>
         </span>
       )}
+      {tr.contact_email_required && tr.contact_email_missing && (
+        <span className="shrink-0 text-warn" title={t('transforms.contact_email_missing')}>
+          <Mail size={16} strokeWidth={1.75} aria-hidden />
+          <span className="sr-only">{t('transforms.contact_email_missing')}</span>
+        </span>
+      )}
       {tr.personal_data && (
         <span className="shrink-0 text-warn" title={t('transforms.personal_data')}>
           <ShieldAlert size={16} strokeWidth={1.75} aria-hidden />
@@ -50,6 +56,7 @@ export function TransformLegend({ list }: { list: TransformInfo[] }) {
   const { t } = useTranslation()
   const rows = [
     { show: list.some((x) => x.requires_api_key), icon: <Lock size={14} strokeWidth={1.75} aria-hidden />, text: t('transforms.needs_key') },
+    { show: list.some((x) => x.contact_email_required && x.contact_email_missing), icon: <Mail size={14} strokeWidth={1.75} aria-hidden className="text-warn" />, text: t('transforms.contact_email_missing') },
     { show: list.some((x) => x.personal_data), icon: <ShieldAlert size={14} strokeWidth={1.75} aria-hidden className="text-warn" />, text: t('transforms.personal_data') },
     { show: list.some((x) => x.active), icon: <Footprints size={14} strokeWidth={1.75} aria-hidden className="text-warn" />, text: t('transforms.active') },
     { show: list.some(isInherited), icon: <span aria-hidden className="rounded-sm border border-line px-s1">{t('transforms.inherited')}</span>, text: t('transforms.legend.inherited') },

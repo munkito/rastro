@@ -7,6 +7,8 @@ export interface LogLine {
   jobId: string | null
   level: 'debug' | 'info' | 'warning' | 'error'
   message: string
+  /** Cuota agotada de la fuente (`source_quota`): línea de aviso con su tiempo de espera, en segundos. */
+  quota?: { retryAfter: number | null }
 }
 
 /** Estado de una ejecución en el panel de salida (se reconstruye con los eventos del WebSocket). */
@@ -74,12 +76,18 @@ export function applyEvent(v: RunView, ev: RunEvent): RunView {
         cached: ev.cached ?? cur.cached,
         results: ev.results ?? cur.results,
         error: ev.error ?? (ev.status === 'error' ? cur.error : null),
+        error_code: ev.status === 'error' ? (ev.error_code ?? cur.error_code ?? null) : null,
+        retry_after: ev.status === 'error' ? (ev.retry_after ?? cur.retry_after ?? null) : null,
       }
       const jobs = { ...v.jobs, [ev.job_id]: job }
       const finished = Object.values(jobs).filter((j) => isFinal(j.status)).length
       const failed = Object.values(jobs).filter((j) => j.status === 'error').length
       const status: RunStatus = v.status === 'queued' && ev.status === 'running' ? 'running' : v.status
-      const logs = ev.status === 'error' && ev.error ? log(v, { jobId: ev.job_id, level: 'error', message: ev.error }) : v.logs
+      const quota = ev.status === 'error' && job.error_code === 'source_quota'
+      const logs =
+        ev.status === 'error' && ev.error
+          ? log(v, quota ? { jobId: ev.job_id, level: 'warning', message: ev.error, quota: { retryAfter: job.retry_after ?? null } } : { jobId: ev.job_id, level: 'error', message: ev.error })
+          : v.logs
       return { ...v, ...counts(jobs), jobs, finished, failed, status, logs }
     }
     case 'log':

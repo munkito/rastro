@@ -32,6 +32,8 @@ export interface AdminTransform {
   remote?: boolean
   server?: string | null
   requires_api_key: string | null
+  contact_email_required?: boolean
+  contact_email_missing?: boolean
   settings_schema: Record<string, SettingDecl>
   default_cache_ttl: number
   default_timeout: number

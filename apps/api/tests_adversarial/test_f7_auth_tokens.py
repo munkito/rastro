@@ -98,12 +98,17 @@ def test_wrong_password_not_echoed(owner):
 
 
 def test_reauth_failures_lock_and_close_session(make_user):
-    """F7-01: 5 fallos de contraseña bloquean (429) y cierran la sesión que lo intenta."""
+    """F7-01: el quinto fallo de contraseña cierra la sesión que lo intenta; los siguientes, 429.
+
+    docs/api/F0.md («Paginación»): «el quinto fallo de reautenticación cierra la sesión y
+    responde 401, y los siguientes 429»; aquí el fallo es 403 (docs/api/F7.md §1.2)."""
     u = make_user("analyst")
-    codes = [create_token(u, password="Pw-bad-" + str(i)).status_code for i in range(7)]
-    assert codes[:5] == [403] * 5, codes
-    assert 429 in codes[5:], codes
+    codes = [create_token(u, password="Pw-bad-" + str(i)).status_code for i in range(5)]
+    assert codes == [403] * 5, codes
     assert u.api.get("/api/auth/me").status_code == 401
+    u.api = u.relogin()  # con la sesión cerrada no se llega a la re-autenticación: otra sesión
+    r = create_token(u)  # ni con la contraseña buena: sigue bloqueado
+    assert r.status_code == 429 and r.json()["detail"] == "rate_limited", r.text
 
 
 @pytest.mark.parametrize(
@@ -261,8 +266,8 @@ def test_bad_token_formats_identical_401(owner, key):
     [
         "Basic {t}",
         "Token {t}",
-        "Bearer",
-        "Bearer ",
+        "Bearer",  # "Bearer " (con espacio) no sale por la red: h11 lo rechaza y el servidor
+        # quitaría el espacio final igualmente (RFC 9110 §5.5); lo cubre mcp/tests/test_auth.py
         "bearer-{t}",
         "Digest {t}",
         "{t}",

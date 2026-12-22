@@ -383,8 +383,10 @@ class SafeClient:
                 raise ResponseTooLarge(response.url.host, self._max_bytes)
             chunks: list[bytes] = []
             size = 0
-            # Se cuentan los bytes ya descomprimidos y de trozo en trozo: frena las bombas.
-            async for chunk in decoded_chunks(response):
+            # Se cuentan los bytes ya descomprimidos y de trozo en trozo: frena las bombas. El
+            # trabajo total (crudo y etapas) lo acota `decoded_chunks` con el límite efectivo.
+            limit = self._max_bytes if read_at_most is None else min(read_at_most, self._max_bytes)
+            async for chunk in decoded_chunks(response, limit=limit):
                 size += len(chunk)
                 if size > self._max_bytes:
                     raise ResponseTooLarge(response.url.host, self._max_bytes)

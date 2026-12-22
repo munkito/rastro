@@ -14,10 +14,12 @@ interface Props {
   hideLabel?: boolean
   /** Muestra el texto «Activo»/«Inactivo» junto al interruptor (nunca solo color). */
   showState?: boolean
+  /** Id del texto que explica el interruptor (ayuda o motivo de que esté desactivado). */
+  describedBy?: string
 }
 
 /** Interruptor accesible (checkbox con role=switch): pista y pulgar con tokens, área pulsable ≥ 44 px. */
-export function Switch({ label, checked, onChange, busy = false, hideLabel = false, showState = false, disabled = false, stateText }: Props) {
+export function Switch({ label, checked, onChange, busy = false, hideLabel = false, showState = false, disabled = false, stateText, describedBy }: Props) {
   const { t } = useTranslation()
   const id = useId()
   return (
@@ -29,6 +31,7 @@ export function Switch({ label, checked, onChange, busy = false, hideLabel = fal
           role="switch"
           checked={checked}
           disabled={disabled}
+          aria-describedby={describedBy}
           aria-disabled={busy || undefined}
           aria-busy={busy || undefined}
           onChange={(e) => {

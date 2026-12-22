@@ -121,6 +121,15 @@
       "retention_required": "Say how long the case will be kept.",
       "retention_future": "The retention date must be after today.",
       "tags": "Up to 20 tags, each at most 50 characters."
+    },
+    "agent_access": {
+      "label": "Agent access",
+      "help": "If you turn it on, an AI agent using one of your tokens can see this case and propose things in it. What Claude reads is sent to the model provider you use.",
+      "owner_only": "Only the case owner or an administrator can change agent access.",
+      "on": "On",
+      "off": "Off",
+      "forbidden": "You do not have permission to change agent access on this case.",
+      "failed": "Agent access could not be changed. Try again."
     }
   },
   "graphs": {

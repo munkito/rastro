@@ -499,6 +499,19 @@ E8 se hace contra esta sección. Sin tokens de color nuevos: se reutilizan `--wa
 
 **Como quedó en E6** (lo que difiere o precisa lo de arriba):
 
+- **Contrato de E3 (E6b).** `GET /api/me/agent-tokens` devuelve `{items, mcp_enabled}`: con `mcp_enabled: false` un `Alert`
+  informativo («El acceso de agentes (MCP) está desactivado en este servidor…») va sobre la tabla y «Nuevo token» queda
+  deshabilitado, con el aviso como descripción (`aria-describedby`). Las solicitudes enseñan `transform_name` y
+  `graph_name` (el enlace al grafo lleva el nombre del grafo; el aviso de la campana, solo `transform_name`). Los pasos de
+  una machine son `{id, name, ref, reasons}` y los disclaimers `{id, text}`. Códigos con texto propio: `agent_access_disabled`,
+  `case_closed`, `token_inactive` y `request_stale`.
+- **Interruptor «Acceso del agente» del caso** (`CaseAgentAccess` en `features/cases`, textos en `cases.agent_access`, en «Datos» del detalle del caso, junto al resto de
+  ajustes del caso). Usa el `Switch` de admin (`role="switch"`, 44 px, «Activado»/«Desactivado» en texto) con una línea
+  de ayuda en `--ink-2` unida por `aria-describedby`: lo que Claude lea se envía al proveedor del modelo. Apagado por
+  defecto. Solo el dueño o un admin puede cambiarlo; para el resto va deshabilitado, con la explicación en la misma línea
+  y como `title`. El cambio es optimista y, si el servidor falla, vuelve atrás y un `Alert` dice por qué (403: «No tienes
+  permiso…»). El diálogo de crear token y «Cómo conectar» añaden: «Claude solo verá los casos en los que actives «Acceso
+  del agente»».
 - `SecretView` vive ahora en `ui/SecretView.tsx` y recibe sus textos ya traducidos (`labels`) y la ayuda como `children`;
   la usan el webhook (`WebhookSecret`) y el token. El campo del secreto lleva `useId`, no un `id` fijo.
 - El enlace «Solicitudes del agente» va en la barra superior (no hay menú de usuario), con el número de pendientes en un

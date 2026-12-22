@@ -31,6 +31,8 @@ export interface NotificationPayload {
   request_id?: string
   kind?: 'transform' | 'machine'
   transform_id?: string
+  /** Nombre del transform o de la machine; no hay nombre de grafo (F7.md §2.3). */
+  transform_name?: string
   entity_count?: number
   token_name?: string
   expires_at?: string

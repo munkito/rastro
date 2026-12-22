@@ -8,6 +8,7 @@ import { caches, client, token, TOKEN } from './testkit'
 
 afterEach(() => vi.restoreAllMocks())
 
+const list = (items: ReturnType<typeof token>[], mcp_enabled = true) => ({ items, mcp_enabled })
 const PASSWORD = 'C0ntr4señaMuyL4rga!'
 const openCreate = async (u: ReturnType<typeof userEvent.setup>) => {
   await u.click(await screen.findByRole('button', { name: 'Nuevo token' }))
@@ -22,11 +23,11 @@ describe('tokens de agente en «Mi cuenta»', () => {
   it('lista con prefijo en mono, alcance, caducidad, último uso y estado en texto', async () => {
     fakeServer({
       'GET /api/me/agent-tokens': {
-        body: [
+        body: list([
           token({ last_used_at: new Date(Date.now() - 3600_000).toISOString() }),
           token({ id: 't2', name: 'Viejo', scope: 'read', status: 'revoked', revoked_reason: 'password_change', revoked_at: '2026-12-01T00:00:00Z' }),
           token({ id: 't3', name: 'Caducado', status: 'expired' }),
-        ],
+        ]),
       },
     })
     renderApp(<AgentTokensPanel />)
@@ -48,7 +49,7 @@ describe('tokens de agente en «Mi cuenta»', () => {
     const qc = client()
     let created = false
     const srv = fakeServer({
-      'GET /api/me/agent-tokens': () => ({ body: created ? [token()] : [] }),
+      'GET /api/me/agent-tokens': () => ({ body: list(created ? [token()] : []) }),
       'POST /api/me/agent-tokens': () => ((created = true), { status: 201, body: { ...token(), token: TOKEN } }),
     })
     const u = userEvent.setup()
@@ -83,7 +84,7 @@ describe('tokens de agente en «Mi cuenta»', () => {
   })
 
   it('Escape no destruye el token: pregunta en línea y solo «Cerrar sin copiarlo» lo borra', async () => {
-    fakeServer({ 'GET /api/me/agent-tokens': { body: [] }, 'POST /api/me/agent-tokens': { status: 201, body: { ...token(), token: TOKEN } } })
+    fakeServer({ 'GET /api/me/agent-tokens': { body: list([]) }, 'POST /api/me/agent-tokens': { status: 201, body: { ...token(), token: TOKEN } } })
     const u = userEvent.setup()
     renderApp(<AgentTokensPanel />)
     const dialog = await openCreate(u)
@@ -101,7 +102,7 @@ describe('tokens de agente en «Mi cuenta»', () => {
 
   it('un viewer o un auditor solo pueden elegir lectura', async () => {
     for (const role of ['viewer', 'auditor'] as const) {
-      fakeServer({ 'GET /api/auth/me': { body: me(role) }, 'GET /api/me/agent-tokens': { body: [] } })
+      fakeServer({ 'GET /api/auth/me': { body: me(role) }, 'GET /api/me/agent-tokens': { body: list([]) } })
       const u = userEvent.setup()
       const { unmount } = renderApp(<AgentTokensPanel />)
       const dialog = await openCreate(u)
@@ -113,7 +114,7 @@ describe('tokens de agente en «Mi cuenta»', () => {
   })
 
   it('valida en el cliente y enfoca el primer campo con error', async () => {
-    const srv = fakeServer({ 'GET /api/me/agent-tokens': { body: [] } })
+    const srv = fakeServer({ 'GET /api/me/agent-tokens': { body: list([]) } })
     const u = userEvent.setup()
     renderApp(<AgentTokensPanel />)
     const dialog = await openCreate(u)
@@ -131,7 +132,7 @@ describe('tokens de agente en «Mi cuenta»', () => {
     ['invalid_expiry', 422, /Esa caducidad no está permitida/],
     ['rate_limited', 429, /Demasiados intentos con la contraseña/],
   ])('el código %s del contrato sale con su texto', async (detail, status, text) => {
-    fakeServer({ 'GET /api/me/agent-tokens': { body: [] }, 'POST /api/me/agent-tokens': { status, body: { detail } } })
+    fakeServer({ 'GET /api/me/agent-tokens': { body: list([]) }, 'POST /api/me/agent-tokens': { status, body: { detail } } })
     const u = userEvent.setup()
     renderApp(<AgentTokensPanel />)
     const dialog = await openCreate(u)
@@ -143,7 +144,7 @@ describe('tokens de agente en «Mi cuenta»', () => {
   })
 
   it('una contraseña mala (403 invalid_credentials) se explica bajo su campo', async () => {
-    fakeServer({ 'GET /api/me/agent-tokens': { body: [] }, 'POST /api/me/agent-tokens': { status: 403, body: { detail: 'invalid_credentials' } } })
+    fakeServer({ 'GET /api/me/agent-tokens': { body: list([]) }, 'POST /api/me/agent-tokens': { status: 403, body: { detail: 'invalid_credentials' } } })
     const u = userEvent.setup()
     renderApp(<AgentTokensPanel />)
     const dialog = await openCreate(u)
@@ -156,7 +157,7 @@ describe('tokens de agente en «Mi cuenta»', () => {
   it('revocar: el foco inicial está en «Cancelar», confirma con CSRF y la fila pasa a revocada', async () => {
     let revoked = false
     const srv = fakeServer({
-      'GET /api/me/agent-tokens': () => ({ body: [token(revoked ? { status: 'revoked', revoked_reason: 'user', revoked_at: '2026-12-22T00:00:00Z' } : {})] }),
+      'GET /api/me/agent-tokens': () => ({ body: list([token(revoked ? { status: 'revoked', revoked_reason: 'user', revoked_at: '2026-12-22T00:00:00Z' } : {})]) }),
       'DELETE /api/me/agent-tokens/t1': () => ((revoked = true), { status: 204 }),
     })
     const u = userEvent.setup()
@@ -171,5 +172,32 @@ describe('tokens de agente en «Mi cuenta»', () => {
     expect((init.headers as Record<string, string>)['X-Rastro-CSRF']).toBe('1')
     expect(await screen.findByText('Revocado')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /^Revocar/ })).toBeNull()
+  })
+
+  it('con MCP desactivado en el servidor, un Alert lo dice y «Nuevo token» queda deshabilitado con el motivo', async () => {
+    fakeServer({ 'GET /api/me/agent-tokens': { body: list([token()], false) } })
+    renderApp(<AgentTokensPanel />)
+    const alert = await screen.findByText(/está desactivado en este servidor/)
+    expect(alert.closest('[role="status"]')).not.toBeNull()
+    const btn = screen.getByRole('button', { name: 'Nuevo token' })
+    expect(btn).toBeDisabled()
+    expect(btn).toHaveAccessibleDescription(/desactivado en este servidor/)
+    expect(await axeViolations()).toEqual([])
+  })
+
+  it('con MCP activado no hay aviso y se puede crear', async () => {
+    fakeServer({ 'GET /api/me/agent-tokens': { body: list([]) } })
+    renderApp(<AgentTokensPanel />)
+    expect(await screen.findByText('Todavía no has creado ningún token.')).toBeInTheDocument()
+    expect(screen.queryByText(/está desactivado en este servidor/)).toBeNull()
+    expect(screen.getByRole('button', { name: 'Nuevo token' })).toBeEnabled()
+  })
+
+  it('el diálogo de crear dice que Claude solo verá los casos con «Acceso del agente»', async () => {
+    fakeServer({ 'GET /api/me/agent-tokens': { body: list([]) } })
+    const u = userEvent.setup()
+    renderApp(<AgentTokensPanel />)
+    const dialog = await openCreate(u)
+    expect(within(dialog).getByText(/Claude solo verá los casos en los que actives «Acceso del agente»/)).toBeInTheDocument()
   })
 })

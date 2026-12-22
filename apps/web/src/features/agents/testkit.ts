@@ -11,7 +11,7 @@ export const token = (over: Partial<AgentToken> = {}): AgentToken => ({
 export const request = (over: Partial<AgentRequest> = {}): AgentRequest => ({
   id: 'r1', kind: 'transform', status: 'pending', auto: false,
   token: { id: 't1', name: 'Claude Code portátil', prefix: 'rst_pat_Ab3x' },
-  case_id: 'c1', graph_id: 'g1',
+  case_id: 'c1', graph_id: 'g1', transform_name: 'Filtraciones de correo', graph_name: 'Grafo 1',
   transform: { id: 'core.hibp.email_breaches', version: '1.0.0', display_name: 'Filtraciones de correo' },
   machine: null,
   entities: [{ id: 'e1', type_id: 'rastro.EmailAddress', value: 'ana@example.com' }],

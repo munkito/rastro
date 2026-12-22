@@ -53,7 +53,7 @@ function Body({ r }: { r: AgentRequest }) {
       </Row>
       <Row label={t(`${k}graph`)}>
         <Link to={graph} className="inline-flex min-h-[44px] items-center text-ink underline pointer-fine:min-h-6">
-          {t(`${k}open_graph`)}
+          {r.graph_name}
         </Link>
       </Row>
       {r.kind === 'transform' && (
@@ -72,9 +72,9 @@ function Body({ r }: { r: AgentRequest }) {
       {r.kind === 'machine' && (r.confirm_steps ?? []).length > 0 && (
         <Row label={t(`${k}confirm_steps`)}>
           <ul className="list-inside list-disc">
-            {(r.confirm_steps ?? []).map((s, i) => (
-              <li key={i} className="break-words">
-                {typeof s === 'string' ? s : (s.name ?? s.ref ?? s.id ?? '')}
+            {(r.confirm_steps ?? []).map((s) => (
+              <li key={s.id} className="break-words">
+                {s.name}
               </li>
             ))}
           </ul>

@@ -42,7 +42,8 @@ export function AgentTokensPanel() {
       }, 0)
     },
   })
-  const tokens = Array.isArray(list.data) ? list.data : null
+  const tokens = list.data?.items ?? null
+  const mcpOff = list.data?.mcp_enabled === false
   const abs = (iso: string) => new Date(iso).toLocaleString(i18n.language)
   const k = 'agents.tokens.'
   return (
@@ -50,13 +51,18 @@ export function AgentTokensPanel() {
       <Panel
         title={t(`${k}title`)}
         actions={
-          <Button variant="primary" onClick={() => (setNotice(null), setCreating(true))}>
+          <Button variant="primary" disabled={mcpOff} aria-describedby={mcpOff ? 'agent-mcp-off' : undefined} onClick={() => (setNotice(null), setCreating(true))}>
             <Plus size={16} strokeWidth={1.75} aria-hidden />
             {t(`${k}new`)}
           </Button>
         }
       >
         <p className="mb-s3 text-14 text-ink-2">{t(`${k}intro`)}</p>
+        {mcpOff && (
+          <Alert kind="info" className="mb-s3">
+            <span id="agent-mcp-off">{t(`${k}mcp_off`)}</span>
+          </Alert>
+        )}
         {notice && (
           <Alert kind="ok" className="mb-s3">
             {notice}

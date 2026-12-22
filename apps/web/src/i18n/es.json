@@ -121,6 +121,15 @@
       "retention_required": "Indica hasta cuándo se conservará el caso.",
       "retention_future": "La fecha de retención debe ser posterior a hoy.",
       "tags": "Hasta 20 etiquetas de 50 caracteres como máximo."
+    },
+    "agent_access": {
+      "label": "Acceso del agente",
+      "help": "Si lo activas, un agente de IA con un token tuyo puede ver este caso y proponer cosas en él. Lo que Claude lea se envía al proveedor del modelo que uses.",
+      "owner_only": "Solo el dueño del caso o un administrador puede cambiar el acceso del agente.",
+      "on": "Activado",
+      "off": "Desactivado",
+      "forbidden": "No tienes permiso para cambiar el acceso del agente en este caso.",
+      "failed": "No se pudo cambiar el acceso del agente. Inténtalo de nuevo."
     }
   },
   "graphs": {

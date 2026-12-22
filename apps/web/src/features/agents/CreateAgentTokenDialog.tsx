@@ -129,7 +129,9 @@ export function CreateAgentTokenDialog({ role, onClose, onCreated }: { role: Glo
             autoComplete="current-password"
             required
           />
-          <Alert kind="info">{t('agents.tokens.leak_warning')}</Alert>
+          <Alert kind="info">
+            {t('agents.tokens.leak_warning')} {t('agents.tokens.case_scope')}
+          </Alert>
           {alertCode && <Alert>{agentErrorText(t, create.error)}</Alert>}
           <div className="flex justify-end gap-s2">
             <Button onClick={finish}>{t('common.cancel')}</Button>

@@ -10,6 +10,9 @@ const OWN = new Set([
   'too_many_tokens',
   'request_not_pending',
   'request_stale',
+  'agent_access_disabled',
+  'case_closed',
+  'token_inactive',
   'forbidden',
   'legal_basis_required',
   'api_key_required',
@@ -42,6 +45,7 @@ export function clock(secs: number): string {
 
 /** Nombre de lo que se ejecutará, según sea transform o machine. */
 export function requestName(r: AgentRequest): string {
+  if (r.transform_name) return r.transform_name
   return r.kind === 'machine' ? (r.machine?.display_name ?? r.machine?.ref ?? '') : (r.transform?.display_name || r.transform?.id || '')
 }
 

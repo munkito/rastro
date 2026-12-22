@@ -11,7 +11,7 @@ import { canEditCase, canManageCase } from './permissions'
 const theCase = (my_role: CaseRole | null): Case => ({
   id: 'c1', name: 'Caso uno', description: null, purpose: 'Investigar un posible fraude',
   legal_basis: 'consent', balancing_text: null, review_date: null, retention_until: '2999-01-01',
-  status: 'open', tags: [], created_by: 'u1', created_at: '2026-01-01T00:00:00Z', my_role,
+  status: 'open', tags: [], created_by: 'u1', created_at: '2026-01-01T00:00:00Z', my_role, agent_access: false,
 })
 
 function backend(role: GlobalRole, myRole: CaseRole | null = 'owner') {

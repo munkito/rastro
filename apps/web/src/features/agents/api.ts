@@ -28,7 +28,12 @@ export interface CreateTokenBody {
 }
 
 export const TOKENS_KEY = ['agent-tokens'] as const
-export const listTokens = () => api<AgentToken[]>('/me/agent-tokens')
+/** `mcp_enabled`: si el servidor MCP está encendido en el despliegue (`RASTRO_MCP_ENABLED`). */
+export interface AgentTokenList {
+  items: AgentToken[]
+  mcp_enabled: boolean
+}
+export const listTokens = () => api<AgentTokenList>('/me/agent-tokens')
 export const createToken = (body: CreateTokenBody) => api<CreatedAgentToken>('/me/agent-tokens', { method: 'POST', body })
 export const revokeToken = (id: string) => api(`/me/agent-tokens/${encodeURIComponent(id)}`, { method: 'DELETE' })
 
@@ -49,6 +54,9 @@ export interface AgentRequest {
   token: { id: string; name: string; prefix: string }
   case_id: string
   graph_id: string
+  /** Nombre del transform o de la machine, y del grafo (docs/api/F7.md §2.1). */
+  transform_name: string
+  graph_name: string
   transform: { id: string; version: string; display_name: string } | null
   machine: { ref: string; display_name: string; definition_sha256: string } | null
   /** Solo en el detalle. */
@@ -60,7 +68,7 @@ export interface AgentRequest {
   reasons: RequestReason[]
   disclaimer?: { id: string; text: string } | null
   /** Pasos de una machine que pedirían confirmación. */
-  confirm_steps?: Array<string | { id?: string; ref?: string; name?: string }>
+  confirm_steps?: Array<{ id: string; name: string; ref: string; reasons: Array<'api_key' | 'personal_data'> }>
   disclaimers?: Array<{ id: string; text: string }>
   /** Lo que escribió el agente: sin verificar. */
   reason_text: string | null

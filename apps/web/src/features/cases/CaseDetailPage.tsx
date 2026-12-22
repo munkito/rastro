@@ -10,6 +10,7 @@ import { Button } from '@/ui/Button'
 import { Page, Panel } from '@/ui/Page'
 import { errorText } from '@/lib/errors'
 import { useMe } from '@/features/auth/useAuth'
+import { CaseAgentAccess } from './CaseAgentAccess'
 import { getCase } from './api'
 import { DeleteCaseDialog } from './DeleteCaseDialog'
 import { StatusBadge } from './StatusBadge'
@@ -95,6 +96,9 @@ export function CaseDetailPage() {
             ) : (
               t('common.none')
             )}
+          </Row>
+          <Row label={t('cases.agent_access.label')}>
+            <CaseAgentAccess caseId={id} value={data.agent_access} canChange={manage} />
           </Row>
           <Row label={t('cases.fields.my_role')}>{data.my_role ? t(`case_role.${data.my_role}`) : t('common.none')}</Row>
         </dl>

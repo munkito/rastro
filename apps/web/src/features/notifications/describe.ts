@@ -10,8 +10,8 @@ export function notificationText(t: TFunction, n: AppNotification, nameOf: (ref:
   if (!KINDS.has(n.kind)) return t('notifications.kind.unknown')
   const p = n.payload ?? {}
   if (n.kind === 'agent_request') {
-    if (p.kind === 'machine') return t('notifications.kind.agent_request_machine', { name: nameOf(p.machine_ref) })
-    return t('notifications.kind.agent_request', { name: p.transform_id ?? t('notifications.a_transform'), count: p.entity_count ?? 0 })
+    if (p.kind === 'machine') return t('notifications.kind.agent_request_machine', { name: p.transform_name ?? nameOf(p.machine_ref) })
+    return t('notifications.kind.agent_request', { name: p.transform_name ?? p.transform_id ?? t('notifications.a_transform'), count: p.entity_count ?? 0 })
   }
   const reason =
     n.kind === 'machine_failed'

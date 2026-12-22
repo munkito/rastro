@@ -26,7 +26,7 @@ vi.mock('./sigmaConfig', () => ({ prewarmSigma: warm.prewarm, releasePrewarmedSi
 
 const theCase = (my_role: CaseRole): Case => ({
   id: 'c1', name: 'Caso', description: null, purpose: 'x', legal_basis: 'consent', balancing_text: null,
-  review_date: null, retention_until: '2999-01-01', status: 'open', tags: [], created_by: 'u1', created_at: '', my_role,
+  review_date: null, retention_until: '2999-01-01', status: 'open', tags: [], created_by: 'u1', created_at: '', my_role, agent_access: false,
 })
 
 function backend(role: GlobalRole, myRole: CaseRole) {

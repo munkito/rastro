@@ -63,7 +63,9 @@
     "connect_code": "Claude Code",
     "connect_desktop": "Claude Desktop (through the mcp-remote bridge, in claude_desktop_config.json)",
     "connect_ca": "With Caddy's internal certificate, Node must trust its CA: point NODE_EXTRA_CA_CERTS at the root Caddy exports (docker compose cp caddy:/data/caddy/pki/authorities/local/root.crt .).",
-    "connect_placeholder": "rst_pat_… (the token you created)"
+    "connect_placeholder": "rst_pat_… (the token you created)",
+    "mcp_off": "Agent access (MCP) is turned off on this server, so tokens cannot be created. Ask whoever administers Rastro to turn it on.",
+    "case_scope": "Claude will only see the cases where you turn on \"Agent access\"."
   },
   "requests": {
     "title": "Agent requests",
@@ -107,7 +109,6 @@
     "transform_line": "Transform {{name}} (version {{version}})",
     "machine_line": "Machine {{name}}",
     "graph": "Graph",
-    "open_graph": "Open the graph",
     "entities": "Entities",
     "entities_more": "Showing the first 100 of {{count}}.",
     "settings": "Settings",
@@ -140,6 +141,9 @@
     "too_many_pending_jobs": "You have too many pending jobs. Wait for them to finish and have the agent propose it again.",
     "machine_run_active": "That machine is already running on this graph. Wait for it to finish.",
     "rate_limited": "Too many password attempts. Wait about 5 minutes before trying again.",
-    "unknown": "The action could not be completed. Try again."
+    "unknown": "The action could not be completed. Try again.",
+    "agent_access_disabled": "This case has \"Agent access\" turned off. Turn it on in the case if you want the agent to work on it.",
+    "case_closed": "The case is closed and accepts no changes. Reopen it if you want the agent to continue.",
+    "token_inactive": "The agent's token expired or was revoked before approval. Create another and have the agent propose it again."
   }
 }

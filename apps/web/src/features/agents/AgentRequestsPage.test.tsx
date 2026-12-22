@@ -35,7 +35,7 @@ describe('página «Solicitudes del agente»', () => {
             item({ id: 'r4', status: 'cancelled' }),
             item({ id: 'r5', status: 'failed', error_code: 'quota_exceeded' }),
             item({ id: 'r6', status: 'approved', run_id: 'run1' }),
-            item({ id: 'r7', kind: 'machine', transform: null, machine: { ref: 'osint.dns', display_name: 'DNS completo', definition_sha256: 'x' }, status: 'approved', reasons: ['machine'] }),
+            item({ id: 'r7', kind: 'machine', transform_name: 'DNS completo', transform: null, machine: { ref: 'osint.dns', display_name: 'DNS completo', definition_sha256: 'x' }, status: 'approved', reasons: ['machine'] }),
           ],
         },
       },
@@ -72,7 +72,7 @@ describe('página «Solicitudes del agente»', () => {
     expect(within(dialog).getByText('region: eu')).toBeInTheDocument()
     expect(within(dialog).getByText('12')).toBeInTheDocument()
     expect(within(dialog).getByText('Los datos de esta fuente son personales.')).toBeInTheDocument()
-    expect(within(dialog).getByRole('link', { name: 'Abrir el grafo' })).toHaveAttribute('href', '/cases/c1/graphs/g1')
+    expect(within(dialog).getByRole('link', { name: 'Grafo 1' })).toHaveAttribute('href', '/cases/c1/graphs/g1')
     expect(within(dialog).getByText('Motivo que da el agente (sin verificar)')).toBeInTheDocument()
     expect(within(dialog).getByText('Comprobar si el correo aparece en filtraciones')).toBeInTheDocument()
     const reject = within(dialog).getByRole('button', { name: 'Rechazar' })
@@ -99,7 +99,7 @@ describe('página «Solicitudes del agente»', () => {
   it('una machine enseña sus pasos de confirmación y sus disclaimers', async () => {
     fakeServer({
       'GET /api/agent-requests/r1': {
-        body: request({ kind: 'machine', transform: null, entities: [], machine: { ref: 'osint.dns', display_name: 'DNS completo', definition_sha256: 'x' }, reasons: ['machine', 'disclaimer'], confirm_steps: ['Buscar en HIBP'], disclaimers: [{ id: 'd1', text: 'Aviso de la fuente HIBP' }], disclaimer: null }),
+        body: request({ kind: 'machine', transform: null, entities: [], machine: { ref: 'osint.dns', display_name: 'DNS completo', definition_sha256: 'x' }, reasons: ['machine', 'disclaimer'], transform_name: 'DNS completo', confirm_steps: [{ id: 'steps/0', name: 'Buscar en HIBP', ref: 'core.hibp.email_breaches', reasons: ['personal_data'] }], disclaimers: [{ id: 'd1', text: 'Aviso de la fuente HIBP' }], disclaimer: null }),
       },
       'GET /api/agent-requests?': { body: { items: [], pending: 1 } },
     })

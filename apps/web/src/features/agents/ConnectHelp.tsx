@@ -17,6 +17,7 @@ export function ConnectHelp({ token }: { token?: string }) {
     <details className="text-13 text-ink-2">
       <summary className="inline-flex min-h-[44px] cursor-pointer items-center text-ink underline pointer-fine:min-h-6">{t('agents.tokens.connect')}</summary>
       <div className="mt-s1 flex flex-col gap-s2">
+        <p>{t('agents.tokens.case_scope')}</p>
         <p className="font-medium text-ink">{t('agents.tokens.connect_code')}</p>
         <pre tabIndex={0} className={pre}>
           {code}

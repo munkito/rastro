@@ -63,7 +63,9 @@
     "connect_code": "Claude Code",
     "connect_desktop": "Claude Desktop (con el puente mcp-remote, en claude_desktop_config.json)",
     "connect_ca": "Con el certificado interno de Caddy, Node debe confiar en su CA: apunta NODE_EXTRA_CA_CERTS a la raíz que exporta Caddy (docker compose cp caddy:/data/caddy/pki/authorities/local/root.crt .).",
-    "connect_placeholder": "rst_pat_… (el token que has creado)"
+    "connect_placeholder": "rst_pat_… (el token que has creado)",
+    "mcp_off": "El acceso de agentes (MCP) está desactivado en este servidor, así que no se pueden crear tokens. Pídele a quien administre Rastro que lo active.",
+    "case_scope": "Claude solo verá los casos en los que actives «Acceso del agente»."
   },
   "requests": {
     "title": "Solicitudes del agente",
@@ -107,7 +109,6 @@
     "transform_line": "Transform {{name}} (versión {{version}})",
     "machine_line": "Machine {{name}}",
     "graph": "Grafo",
-    "open_graph": "Abrir el grafo",
     "entities": "Entidades",
     "entities_more": "Se muestran las 100 primeras de {{count}}.",
     "settings": "Ajustes",
@@ -140,6 +141,9 @@
     "too_many_pending_jobs": "Tienes demasiados trabajos pendientes. Espera a que acaben y que el agente lo proponga otra vez.",
     "machine_run_active": "Esa machine ya está en marcha en este grafo. Espera a que termine.",
     "rate_limited": "Demasiados intentos con la contraseña. Espera unos 5 minutos antes de volver a probar.",
-    "unknown": "No se pudo completar la acción. Inténtalo de nuevo."
+    "unknown": "No se pudo completar la acción. Inténtalo de nuevo.",
+    "agent_access_disabled": "Este caso tiene apagado el «Acceso del agente». Actívalo en el caso si quieres que el agente trabaje en él.",
+    "case_closed": "El caso está cerrado y no admite cambios. Reábrelo si quieres que el agente siga.",
+    "token_inactive": "El token del agente caducó o se revocó antes de aprobar. Crea otro y que el agente lo proponga de nuevo."
   }
 }

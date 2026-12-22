@@ -42,6 +42,8 @@ export interface Case {
   created_by: string
   created_at: string
   my_role: CaseRole | null
+  /** Si el agente (MCP) puede ver y proponer en el caso; apagado por defecto (docs/api/F7.md §5). */
+  agent_access: boolean
 }
 
 /** Campos editables de un caso (cuerpo de POST y PATCH). */

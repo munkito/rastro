@@ -23,3 +23,6 @@ export const setMember = (caseId: string, userId: string, role: CaseRole) =>
   api(`/cases/${caseId}/members/${userId}`, { method: 'PUT', body: { role } })
 export const removeMember = (caseId: string, userId: string) =>
   api(`/cases/${caseId}/members/${userId}`, { method: 'DELETE' })
+
+/** Acceso del agente por caso (docs/api/F7.md §5): solo el dueño o un admin lo cambia. */
+export const setCaseAgentAccess = (caseId: string, agent_access: boolean) => api<Case>(`/cases/${encodeURIComponent(caseId)}`, { method: 'PATCH', body: { agent_access } })

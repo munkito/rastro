@@ -5,6 +5,10 @@ un cursor, su profundidad y quién las creó.
   `add_links` son enlaces).
 - La ejecución que la creó sale de la propia operación: el `_provenance` que el worker pone en
   cada alta (`apply.py`). Sin él, la creó una persona, una importación o un agente.
+- Las operaciones con `author_kind = agent` (MCP `add_entities`) no cuentan: ninguna entrada
+  elegida por el agente dispara un trigger sin que una persona apruebe esa solicitud (auditoría
+  22/12, F10). El cursor avanza igualmente. Lo que crea un transform lanzado desde una solicitud
+  aprobada es `author_kind = transform`: es salida de una ejecución aprobada y sigue contando.
 - Profundidad: la `trigger_depth` de esa ejecución (la de su entrada + 1 si la lanzó un trigger;
   0 si no). Lo creado por una persona o una importación tiene profundidad 0.
 """
@@ -159,6 +163,7 @@ async def read_new(
                         GraphOp.seq > cursor,
                         GraphOp.seq <= until,
                         GraphOp.type == "add_entities",
+                        GraphOp.author_kind != "agent",  # F10: lo del agente no dispara
                     )
                     .order_by(GraphOp.seq)
                     .limit(PAGE)

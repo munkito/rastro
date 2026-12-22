@@ -439,6 +439,8 @@ Decidido por Claude; revisable.
    versión y llaman a `submit_ops` con autor `agent:<usuario>` y `author_kind = agent`, en una sola operación (todo o
    nada; `op_id` idempotente). Solo añaden: `annotate` agrega la nota al final con el prefijo `[agente] `. Un cambio de
    catálogo o un conflicto se reintentan hasta 3 veces (`version_conflict`). Auditan `graph.ops` como agente.
+   Las entidades que añade el agente **no disparan triggers** (`trigger_scan` ignora `author_kind = agent`; F10, auditoría
+   22/12); las que crea un transform lanzado desde una solicitud aprobada sí.
    `export_graph` (`tools_run.py`) llama a `export_service.export_graph` y devuelve el fichero como recurso embebido
    (texto o base64) si cabe en 1 MiB; si no, `export_too_large` (la exportación ya quedó auditada).
 5. **Proponer.** Solo en casos con `agent_access` encendido (desactivado por defecto; lo enciende el dueño del caso,

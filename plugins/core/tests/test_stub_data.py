@@ -164,8 +164,23 @@ def test_only_documentation_ranges_and_example_domains() -> None:
         p.read_text(encoding="utf-8") for p in (STUB_PATH.parent / "stub_data").iterdir()
     )
     for ip in set(re.findall(r"\b\d{1,3}(?:\.\d{1,3}){3}\b", text)):
-        assert any(ipaddress.ip_address(ip) in n for n in DOC_NETS), ip
+        # Los nombres de consulta DNS inversa (Team Cymru) llevan la IP con los octetos al revés.
+        rev = ".".join(reversed(ip.split(".")))
+        assert any(ipaddress.ip_address(a) in n for a in (ip, rev) for n in DOC_NETS), ip
     for host in set(re.findall(r"[a-z0-9.-]+\.(?:com|org|net|es|io)\b", text)):
-        assert host == "data.iana.org" or re.fullmatch(
-            r"(?:[a-z0-9-]+\.)*example\.(?:com|org|net)", host
-        )
+        cymru = re.fullmatch(r"((?:\d{1,3}\.){3}\d{1,3})\.origin\.asn\.cymru\.com", host)
+        assert (
+            # Hosts de las propias fuentes (no son objetivos de una investigación).
+            host in {"data.iana.org", "api.first.org", "check.torproject.org"}
+            or re.fullmatch(r"(?:[a-z0-9-]+\.)*example\.(?:com|org|net)", host)
+            or re.fullmatch(
+                r"(?:as)?(?:6449[6-9]|6450[01])\.asn\.cymru\.com", host
+            )  # AS de documentación
+            or (
+                cymru
+                and any(
+                    ipaddress.ip_address(".".join(reversed(cymru[1].split(".")))) in n
+                    for n in DOC_NETS
+                )
+            )
+        ), host

@@ -106,8 +106,50 @@ def json_problems(defn: MachineDef) -> list[Problem]:
     return []
 
 
+# Fuentes que solo se consultan a mano (F6b-1 D1): su política de uso prohíbe lo periódico y lo
+# masivo, así que una machine programada o con triggers no puede llamarlas. `<paquete>.<fuente>`.
+ON_DEMAND_ONLY = frozenset({"geo.nominatim"})
+
+
+def _on_demand_source(spec: TransformSpec | None) -> str | None:
+    if spec is None or spec.source_id is None:
+        return None
+    source = f"{spec.id.split('.', 1)[0]}.{spec.source_id}"
+    return source if source in ON_DEMAND_ONLY else None
+
+
+def on_demand_problems(defn: MachineDef, transforms: Transforms) -> list[Problem]:
+    """`source_on_demand_only`: transforms de fuentes solo bajo demanda en una programación (los
+    pasos) o en un trigger (su `run`)."""
+    refs: list[tuple[str, str]] = []
+    if defn.schedule:
+        refs += [(f"{path}/run", step.transform) for path, step in run_steps(defn)]
+    refs += [(f"triggers/{i}/run", trig.run) for i, trig in enumerate(defn.triggers)]
+    out = []
+    for path, tid in refs:
+        source = _on_demand_source(transforms.specs.get(tid))
+        if source is not None:
+            line, col = defn.where(path)
+            where = "una programación" if path.startswith("steps") else "un trigger"
+            out.append(
+                Problem(
+                    path,
+                    line,
+                    col,
+                    "source_on_demand_only",
+                    f"«{tid}» usa {source}, que solo admite consultas puntuales a mano: "
+                    f"no puede ir en {where}",
+                )
+            )
+    return out
+
+
 def check(defn: MachineDef, catalog: CatalogService, transforms: Transforms) -> Check:
-    problems = json_problems(defn) + validate_machine(defn, catalog.catalog, transforms.infos)
+    problems = (
+        json_problems(defn)
+        + validate_machine(defn, catalog.catalog, transforms.infos)
+        + on_demand_problems(defn, transforms)
+    )
     return Check(sorted(problems, key=lambda p: (p.line, p.col, p.path, p.code)))
 
 

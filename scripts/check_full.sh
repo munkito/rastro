@@ -18,6 +18,7 @@ ROOT=$PWD
 step() { printf '\n== %s ==\n' "$*"; }
 
 step "1. Calidad y pruebas unitarias"
+uv sync --all-packages --frozen   # el entorno puede venir de una fase anterior (p. ej. sin el SDK de MCP)
 uv run ruff check . && uv run ruff format --check .
 uv run mypy apps/api/rastro_api apps/worker/rastro_worker packages/sdk-python/rastro_sdk scripts mcp/rastro_mcp
 uv run lint-imports

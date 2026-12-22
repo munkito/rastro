@@ -155,6 +155,13 @@ async def test_list_transforms_for_type(mcp_app: FastAPI, make_user: MakeUser) -
     )
     parse = {t["id"]: t for t in phone.structured_content["transforms"]}["core.phone.parse"]
     assert parse["needs_approval"] is True and "personal_data" in parse["approval_reasons"]
+    ips = await _call(
+        mcp_app, await new_token("ana"), "list_transforms", {"for_type": "rastro.IPv4Address"}
+    )
+    keyed = [t for t in ips.structured_content["transforms"] if t["needs_api_key"]]
+    assert keyed  # una sola regla (core/transforms/confirm.py): gastar clave es «quota»
+    for t in keyed:
+        assert "quota" in t["approval_reasons"] and "api_key" not in t["approval_reasons"]
     unknown = await _call(
         mcp_app, await new_token("ana"), "list_transforms", {"for_type": "rastro.NoExiste"}
     )

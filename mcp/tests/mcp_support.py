@@ -56,14 +56,18 @@ def case_body(**over: object) -> dict[str, object]:
         "purpose": "Investigar la infraestructura de ejemplo.com",
         "legal_basis": "internal_security",
         "retention_until": "2099-01-01",
+        # desactivado por defecto (Q2); los casos de las pruebas lo abren al agente al crearlos
+        "agent_access": True,
     }
     body.update(over)
     return body
 
 
-async def new_case(c: httpx.AsyncClient, name: str = "Caso de prueba") -> tuple[str, str]:
+async def new_case(
+    c: httpx.AsyncClient, name: str = "Caso de prueba", *, agent_access: bool = True
+) -> tuple[str, str]:
     """Crea un caso y devuelve (case_id, id de su primer grafo)."""
-    r = await c.post("/api/cases", json=case_body(name=name))
+    r = await c.post("/api/cases", json=case_body(name=name, agent_access=agent_access))
     assert r.status_code == 201, r.text
     cid = r.json()["id"]
     gid = (await c.get(f"/api/cases/{cid}/graphs")).json()[0]["id"]
@@ -143,3 +147,28 @@ async def user_id(username: str) -> str:
         uid = await db.scalar(select(User.id).where(User.username == username))
         assert uid is not None
         return str(uid)
+
+
+@asynccontextmanager
+async def mcp_local(app: FastAPI, raw: str) -> AsyncIterator[Client]:
+    """Cliente MCP real del SDK en el mismo proceso (sin HTTP), con todas las herramientas."""
+    from rastro_mcp.auth import AuthInfo, acting_as
+    from rastro_mcp.server import build_server
+
+    async with AsyncSession(get_engine(), expire_on_commit=False) as db:
+        p = await tokens.authenticate(db, app.state.redis, raw)
+        assert p is not None
+        info = AuthInfo.of(p)
+    with acting_as(info):
+        async with Client(build_server(app.state)) as client:
+            yield client
+
+
+async def call(app: FastAPI, raw: str, tool: str, args: dict[str, Any]) -> Any:
+    async with mcp_http(app, raw) as c:
+        return await c.call_tool(tool, args)
+
+
+async def count(sql: str, **params: Any) -> int:
+    async with get_engine().connect() as conn:
+        return int(await conn.scalar(text(sql), params) or 0)

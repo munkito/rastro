@@ -50,8 +50,11 @@ Este documento, junto con REQUIREMENTS, es lo único que ven los agentes de las 
   ni un mensaje interno.
 - **Topes de llamada:** 60 llamadas/min por token y, de ellas, 20/min de las que escriben o proponen
   (`RASTRO_AGENT_WRITE_RATE_PER_MIN`).
-- **Acceso del agente por caso** (Q2, `cases.agent_access`, que añade E3): un caso con el acceso apagado no aparece
-  en `list_cases` ni en `search_entities`, y sus grafos y entidades dan `not_found`.
+- **Acceso del agente por caso** (Q2, `cases.agent_access`, **desactivado por defecto**; solo el dueño del caso lo
+  enciende): un caso con el acceso apagado no aparece en `list_cases` ni en `search_entities`, y sus grafos y
+  entidades dan `not_found` en las herramientas que leen (también `export_graph`). Las que escriben o proponen dan
+  `agent_access_disabled` a un miembro del caso (a quien no lo es, `not_found`). La regla es una sola:
+  `core/agents/requests.py::agent_allowed`.
 - **Auditoría:** cada llamada deja `agent.call` con `actor_kind: "agent"` y `details`:
   `{"tool", "result": "ok" | "<código de error>", "duration_ms", "ids": {…}, "counts": {…}, "agent": {token_id,
   token_name, tool, request_id}}`. Nunca valores de entidades, la entrada en bruto ni secretos. Las acciones de dominio
@@ -72,10 +75,13 @@ Este documento, junto con REQUIREMENTS, es lo único que ven los agentes de las 
 | `scope_insufficient` | Token `read` en una herramienta que escribe | — |
 | `rate_limited` | Tope por token superado | `retry_after` (segundos) |
 | `invalid_cursor` | Cursor manipulado o ajeno | — |
+| `agent_access_disabled` | El caso tiene apagado el acceso del agente (docs/api/F7.md §5) y la herramienta escribe o propone. Las que leen dan `not_found` | — |
 | `case_closed` | El caso está cerrado y la herramienta escribe | — |
 | `legal_basis_required` | El caso no tiene base jurídica vigente para tratar datos personales | — |
 | `quota_exceeded` | Cuota del grafo, de la fuente o por usuario | `limit` |
 | `too_many_pending_requests` | 5 solicitudes pendientes del token o 20 del usuario | `limit` |
+| `too_many_pending_jobs` | El usuario ya tiene 2.000 jobs en cola (`run_transform`) | — |
+| `machine_run_active` / `machine_runs_limit` | Ya hay una machine activa del usuario en ese grafo, o demasiadas en marcha (`run_machine`) | — |
 | `version_conflict` | `add_*` o `annotate` chocaron 3 veces con otras escrituras | — |
 | `unknown_type` | `type_id` que no está en el catálogo | `index` |
 | `not_applicable` | El transform no acepta el tipo de alguna entidad | `entity_ids` |
@@ -85,6 +91,11 @@ Este documento, junto con REQUIREMENTS, es lo único que ven los agentes de las 
 | `note_too_long` | La nota resultante de `annotate` pasaría del tope de notas del grafo (`MAX_NOTE_CHARS`, 100.000) | — |
 | `export_too_large` | El fichero exportado pasa de 1 MiB | `size` |
 | `internal_error` | Fallo inesperado (se registra en el log del servidor) | — |
+
+Los códigos internos del núcleo se traducen: `entity_not_found` → `not_found`; `invalid_entity_count`,
+`invalid_entity_id` e `invalid_limit` → `invalid_input`. `request_stale` (el transform o la machine cambiaron) y
+`token_inactive` (el token caducó antes de aprobar) no son errores de herramienta: aparecen como `error_code` de una
+solicitud `failed` en `get_agent_request`, igual que cualquier otro código con el que falle al aprobarla.
 
 ## 4. Herramientas
 
@@ -133,8 +144,9 @@ Notación: `?` = opcional. «Lee» = alcance `read`; «escribe» = `read_write`.
   needs_approval, approval_reasons}]}`. Solo los aplicables al tipo (con herencia) y habilitados.
   - `quota_used` = `{day, month}` (lo gastado por el usuario) y `quota_limit` = `{daily, monthly}` (tope del
     administrador por usuario, `null` sin tope).
-  - `approval_reasons` ⊆ `personal_data`, `api_key` (gasta cuota de una clave), `quota` (el admin le puso cuota por
-    usuario), `disclaimer` (sin aceptar) y `active` (Q1); `needs_approval` si hay alguno.
+  - `approval_reasons` ⊆ `personal_data`, `quota` (gasta cuota de una clave —obligatoria, u opcional con clave
+    disponible— o el admin le puso cuota por usuario), `disclaimer` (sin aceptar) y `active` (Q1); `needs_approval`
+    si hay alguno. Es la misma regla que aplica `run_transform` (`core/transforms/confirm.py::agent_reasons`).
   - Un `for_type` que no está en el catálogo da `unknown_type` (sin `index`). Con `graph_id`, el grafo debe ser
     visible (si no, `not_found`).
 

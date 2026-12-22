@@ -31,6 +31,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from rastro_api.core.agents import limits
 from rastro_api.core.agents.principal import Principal, ScopeInsufficient
+from rastro_api.core.agents.requests_run import RequestError
 from rastro_api.core.audit.context import agent_actor
 from rastro_api.core.audit.log import record
 from rastro_api.core.packages.runtime import refresh_state
@@ -51,9 +52,17 @@ KNOWN_CODES = frozenset(
         "invalid_cursor", "case_closed", "legal_basis_required", "quota_exceeded",
         "too_many_pending_requests", "version_conflict", "unknown_type", "not_applicable",
         "disabled_transform", "unavailable_machine", "api_key_required", "invalid_setting",
-        "note_too_long", "export_too_large", "internal_error",
+        "note_too_long", "export_too_large", "internal_error", "agent_access_disabled",
+        "too_many_pending_jobs", "machine_run_active", "machine_runs_limit",
     }
 )  # fmt: skip
+# códigos del núcleo (E3: `RequestError`) que el contrato del MCP llama de otra forma
+_RENAMED = {
+    "entity_not_found": "not_found",
+    "invalid_entity_count": "invalid_input",
+    "invalid_entity_id": "invalid_input",
+    "invalid_limit": "invalid_input",
+}
 _BY_STATUS = {404: "not_found", 403: "forbidden", 429: "rate_limited"}
 
 
@@ -220,9 +229,19 @@ def _translate(exc: Exception) -> tuple[str, dict[str, Any]]:
         return "scope_insufficient", {}
     if isinstance(exc, cursors.InvalidCursor):
         return "invalid_cursor", {}
+    if isinstance(exc, RequestError):
+        code = _RENAMED.get(exc.code, exc.code)
+        if code == "invalid_input":
+            return code, {"errors": [{"loc": [], "msg": exc.code}]}
+        if code in KNOWN_CODES:
+            return code, dict(exc.info) if code == exc.code else {}
+        if exc.status in _BY_STATUS:
+            return _BY_STATUS[exc.status], {}
     if isinstance(exc, HTTPException | RunRejected):
         status = exc.status_code if isinstance(exc, HTTPException) else exc.status
         detail = exc.detail if isinstance(exc, HTTPException) else exc.code
+        if isinstance(detail, str):
+            detail = _RENAMED.get(detail, detail)
         if isinstance(detail, str) and detail in KNOWN_CODES:
             return detail, {}
         if status in _BY_STATUS:

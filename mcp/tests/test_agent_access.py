@@ -41,6 +41,7 @@ async def test_fresh_case_is_invisible_until_the_owner_enables_it(
         ("get_graph_summary", {"graph_id": gid}),
         ("get_entity", {"graph_id": gid, "entity_id": eid}),
         ("list_transforms", {"for_type": "rastro.Domain", "graph_id": gid}),
+        ("export_graph", {"graph_id": gid, "format": "core.graphml"}),
     ]
     async with mcp_http(mcp_app, await new_token("ana")) as c:
         res = [await c.call_tool(tool, args) for tool, args in calls]

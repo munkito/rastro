@@ -435,13 +435,18 @@ Decidido por Claude; revisable.
 3. **Lectura.** Cada herramienta refresca el catálogo, comprueba permisos como su ruta REST (`load_case`,
    `load_graph`), llama al servicio del núcleo, marca los datos de entidades como `untrusted`, corta la respuesta a
    256 KiB y audita `agent.call` (y la acción de dominio, como agente).
-4. **Escritura.** `add_entities`, `add_link` y `annotate` llaman a `submit_ops` con `author_kind = agent` sobre la versión
-   actual (hasta 3 reintentos ante 409).
+4. **Escritura.** `add_entities`, `add_link` y `annotate` (F7 · E5, `tools_write.py`) bloquean el grafo, leen su
+   versión y llaman a `submit_ops` con autor `agent:<usuario>` y `author_kind = agent`, en una sola operación (todo o
+   nada; `op_id` idempotente). Solo añaden: `annotate` agrega la nota al final con el prefijo `[agente] `. Un cambio de
+   catálogo o un conflicto se reintentan hasta 3 veces (`version_conflict`). Auditan `graph.ops` como agente.
+   `export_graph` (`tools_run.py`) llama a `export_service.export_graph` y devuelve el fichero como recurso embebido
+   (texto o base64) si cabe en 1 MiB; si no, `export_too_large` (la exportación ya quedó auditada).
 5. **Proponer.** Solo en casos con `agent_access` encendido (desactivado por defecto; lo enciende el dueño del caso,
    auditado `case.agent_access_changed`; si no, `agent_access_disabled`). `run_transform` y `run_machine` crean una fila en `agent_requests` con los parámetros congelados y la
    comprobación en seco de `create_run` o `launch`. Si no pide aprobación (F7-PLAN §1.4), nace `approved` (`auto`) y se
-   crea la ejecución; si la pide, queda `pending`, se crea el aviso `agent_request` y la herramienta devuelve
-   `request_id`, `approve_url` y `expires_at`.
+   crea la ejecución, cuyos jobs se encolan **después** de confirmar la transacción; si la pide, queda `pending`, se
+   crea el aviso `agent_request` y la herramienta devuelve `request_id`, `approve_url`, `expires_at` y un `message`
+   que dice que una persona debe aprobarla en `/agent-requests`. El agente sigue el estado con `get_agent_request`.
 6. **Aprobar.** Lo aprobado debe seguir siendo lo que se ejecutaría (versión y disclaimer del transform; huella,
    pasos que confirmar y disclaimers de la machine; si no, `request_stale`), el token vigente, el caso con
    `agent_access` y abierto. El disclaimer mostrado lo acepta la persona (auditado como suyo). El dueño abre el aviso o «Solicitudes del agente» y aprueba (`POST /api/agent-requests/{id}/approve`,

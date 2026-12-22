@@ -53,7 +53,7 @@ KNOWN_CODES = frozenset(
         "too_many_pending_requests", "version_conflict", "unknown_type", "not_applicable",
         "disabled_transform", "unavailable_machine", "api_key_required", "invalid_setting",
         "note_too_long", "export_too_large", "internal_error", "agent_access_disabled",
-        "too_many_pending_jobs", "machine_run_active", "machine_runs_limit",
+        "too_many_pending_jobs", "machine_run_active", "machine_runs_limit", "unknown_format",
     }
 )  # fmt: skip
 # códigos del núcleo (E3: `RequestError`) que el contrato del MCP llama de otra forma
@@ -87,6 +87,10 @@ class ToolCall:
     ids: dict[str, str] = field(default_factory=dict)
     counts: dict[str, int] = field(default_factory=dict)
     case_id: uuid.UUID | None = None
+    # bloques que acompañan al JSON (p. ej. el fichero de `export_graph` como recurso embebido)
+    extra_content: list[Any] = field(default_factory=list)
+    # lo que se hace tras confirmar (encolar los jobs de una propuesta); solo si salió bien
+    after_commit: list[Callable[[], Awaitable[None]]] = field(default_factory=list)
 
     @property
     def user(self) -> User:
@@ -205,10 +209,11 @@ def _error(code: str, info: dict[str, Any] | None = None) -> CallToolResult:
     )
 
 
-def _ok(structured: dict[str, Any]) -> CallToolResult:
+def _ok(structured: dict[str, Any], extra: list[Any] | None = None) -> CallToolResult:
     text = UNTRUSTED_NOTICE + "\n" + json.dumps(structured, ensure_ascii=False)
     return CallToolResult(
-        content=[TextContent(type="text", text=text)], structured_content=structured
+        content=[TextContent(type="text", text=text), *(extra or [])],
+        structured_content=structured,
     )
 
 
@@ -295,6 +300,12 @@ async def run_tool(
                     },
                 )
             await db.commit()
+            if code == "ok":
+                for hook in call.after_commit:
+                    try:
+                        await hook()
+                    except Exception as exc:  # lo confirmado no se deshace; queda en el log
+                        log.exception("mcp.after_commit_failed", error=type(exc).__name__)
     return result
 
 
@@ -315,4 +326,4 @@ async def _invoke(
     structured = spec.output_model.model_validate(raw).model_dump(mode="json")
     if result_size(structured) > get_settings().mcp_max_result_bytes:
         raise RuntimeError(f"respuesta de {call.tool} por encima del tope de tamaño")
-    return _ok(structured)
+    return _ok(structured, call.extra_content)

@@ -89,7 +89,8 @@ Este documento, junto con REQUIREMENTS, es lo único que ven los agentes de las 
 | `api_key_required` | El transform necesita una clave que no hay | — |
 | `invalid_setting` | Setting desconocido, `admin_only` o con valor no válido | `name` |
 | `note_too_long` | La nota resultante de `annotate` pasaría del tope de notas del grafo (`MAX_NOTE_CHARS`, 100.000) | — |
-| `export_too_large` | El fichero exportado pasa de 1 MiB | `size` |
+| `export_too_large` | El fichero exportado pasa de 1 MiB | `size`, `hint` (exportar desde la web) |
+| `unknown_format` | `export_graph` con un `format` que no es de ningún exportador | — |
 | `internal_error` | Fallo inesperado (se registra en el log del servidor) | — |
 
 Los códigos internos del núcleo se traducen: `entity_not_found` → `not_found`; `invalid_entity_count`,
@@ -153,8 +154,10 @@ Notación: `?` = opcional. «Lee» = alcance `read`; «escribe» = `read_write`.
 ### 4.6 `run_transform` (escribe)
 
 - **Entrada:** `graph_id`, `transform_id`, `entity_ids` (1–100 UUID, sin repetir), `limit?` (12 | 50 | 256; 12),
-  `settings?` (≤ 20 claves; nunca `admin_only`), `reason?` (≤ 500).
-- **Salida:** `{request_id, status: "running" | "pending_approval", run_id?, approve_url?, expires_at?, reasons}`.
+  `settings?` (≤ 20 claves con valores escalares, textos ≤ 1.000; nunca `admin_only`), `reason?` (≤ 500).
+- **Salida:** `{request_id, status: "running" | "pending_approval", run_id?, approve_url?, expires_at?, reasons,
+  message}`. `message` explica qué pasa ahora (en `pending_approval`: que una persona debe aprobarla en Rastro, en
+  «Solicitudes del agente», y que hasta entonces no se ejecuta nada). Los campos que no aplican van a `null`.
   - Si no pide aprobación: `running` con `run_id` (la solicitud nace `approved`, `auto`).
   - Si la pide (`personal_data`, cuota, disclaimer sin aceptar, activo): `pending_approval` con `approve_url`
     (`<RASTRO_PUBLIC_URL>/agent-requests?id=<request_id>`) y `expires_at`. No se encola nada.
@@ -165,7 +168,7 @@ Notación: `?` = opcional. «Lee» = alcance `read`; «escribe» = `read_write`.
 
 - **Entrada:** `graph_id`, `machine_ref`, `entity_ids` (1–100), `reason?` (≤ 500).
 - **Salida:** siempre `{request_id, status: "pending_approval", approve_url, expires_at, confirm_steps: [{path,
-  transform_id, reasons}], disclaimers: [{transform_id, text}]}`.
+  transform_id, reasons}], disclaimers: [{transform_id, text}], message}`.
 - **Auditoría:** `agent.request_created`; `machine.run` como agente al aprobar (`origin: agent`).
 
 ### 4.8 `get_agent_request` (lee)
@@ -177,7 +180,9 @@ Notación: `?` = opcional. «Lee» = alcance `read`; «escribe» = `read_write`.
 ### 4.9 `add_entities` (escribe)
 
 - **Entrada:** `graph_id`, `entities` (1–500: `{type_id, value (1–1.000), properties? (≤ 50 claves; valores ≤ 1.000
-  caracteres)}`), `op_id?` (UUID: repetir la llamada con el mismo `op_id` no duplica).
+  caracteres; valores escalares)}`), `op_id?` (UUID: repetir la llamada con el mismo `op_id` no duplica).
+- Una sola operación: o se añaden todas o ninguna. Un `type_id` que no está en el catálogo da `unknown_type` con el
+  `index` de la primera.
 - **Salida:** `{"entities": [{index, id, merged: bool}], "version"}`.
 - Por `submit_ops` con `author_kind = agent`, fusión en el servidor y cuotas del grafo; ante un conflicto de versión,
   hasta 3 reintentos y luego `version_conflict`.
@@ -186,21 +191,28 @@ Notación: `?` = opcional. «Lee» = alcance `read`; «escribe» = `read_write`.
 ### 4.10 `add_link` (escribe)
 
 - **Entrada:** `graph_id`, `source_id`, `target_id`, `label?` (≤ 200), `op_id?`.
-- **Salida:** `{link_id, version}`.
+- **Salida:** `{link_id, version}`. Las dos entidades deben estar en ese grafo (si no, `not_found`). Un enlace igual
+  (mismo origen, destino y etiqueta) suma su recuento en vez de duplicarse.
 
 ### 4.11 `annotate` (escribe)
 
 - **Entrada:** `graph_id`, `entity_id`, `note?` (1–2.000; **se añade** al final de la nota existente con el prefijo
   `[agente] `, nunca la sustituye), `bookmark?` (un color del catálogo o `null` para quitarlo). Al menos uno de los
-  dos.
-- **Salida:** `{entity_id, bookmark, untrusted: {note}, version}`.
+  dos. Si la nota resultante pasa de 100.000 caracteres, `note_too_long`.
+- **Salida:** `{entity_id, bookmark, untrusted: {note}, version}` (`note`, la nota completa, cortada como todo dato no
+  fiable).
+- Las tres: autor `agent:<usuario>`, `author_kind = agent`; nunca borran ni cambian valores. En un caso con el acceso
+  del agente apagado, `agent_access_disabled`; cerrado, `case_closed`; con rol `viewer` en el caso, `forbidden`.
 
 ### 4.12 `export_graph` (lee; rol `analyst` o `admin`)
 
 - **Entrada:** `graph_id`, `format` (id de un exportador: `core.graphml`, `core.rastro`, `core.csv`…).
 - **Salida:** el fichero como recurso embebido si ocupa ≤ 1 MiB: `text` si el formato es de texto (GraphML), `blob` en
-  base64 si es un ZIP (`.rastro`, CSV), con `mimeType` y nombre. Si no cabe: `export_too_large` con `size` y la
-  indicación de exportar desde la web. Nunca incluye evidencias.
+  base64 si es un ZIP (`.rastro`, CSV), con `mimeType` y `uri` `rastro://graphs/<id>/export/<nombre>`; y en
+  `structuredContent` `{graph_id, format, filename, mime_type, uri, encoding: "text" | "base64", bytes, sha256,
+  entities, links}`. Si no cabe: `export_too_large` con `size` y la indicación de exportar desde la web (la exportación
+  queda auditada igualmente). Nunca incluye evidencias. Un caso con el acceso del agente apagado da `not_found`.
+  El contenido del fichero son datos no fiables (lo dice la descripción).
 - **Auditoría:** `graph.export` (como agente) y `agent.call`.
 
 ## 5. Topes

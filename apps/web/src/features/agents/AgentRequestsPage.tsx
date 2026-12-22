@@ -58,7 +58,8 @@ export function AgentRequestsPage() {
   const { t } = useTranslation()
   const k = 'agents.requests.'
   const [params, setParams] = useSearchParams()
-  const open = params.get('request')
+  // `?request=` (la campana y la lista) o `?id=` (el `approve_url` que el MCP da al agente, docs/api/F7-mcp.md §4.6)
+  const open = params.get('request') ?? params.get('id')
   const [decision, setDecision] = useState<Decision | null>(null)
   const list = useQuery({ queryKey: REQUESTS_KEY, queryFn: () => listRequests(), refetchInterval: REQUESTS_POLL_MS })
   const items = Array.isArray(list.data?.items) ? list.data!.items : []
@@ -69,6 +70,7 @@ export function AgentRequestsPage() {
   const close = (d?: Decision) => {
     const next = new URLSearchParams(params)
     next.delete('request')
+    next.delete('id')
     setParams(next, { replace: true })
     if (d) setDecision(d)
   }

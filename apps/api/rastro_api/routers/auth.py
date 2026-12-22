@@ -1,7 +1,7 @@
 """Login, logout, MFA y cambio de contraseña."""
 
 from fastapi import APIRouter, HTTPException, Request, Response
-from sqlalchemy import select
+from sqlalchemy import select, text
 
 from rastro_api.core.agents import tokens as agent_tokens
 from rastro_api.core.audit.log import record
@@ -105,8 +105,15 @@ async def login(
 async def _reauth(
     request: Request, user: User, db: DB, redis: RedisDep, password: str, status: int
 ) -> None:
-    """Comprueba la contraseña actual. 5 fallos en 5 min: se cierra esta sesión y luego 429."""
+    """Comprueba la contraseña actual. 5 fallos en 5 min: se cierra esta sesión y luego 429.
+
+    Las re-autenticaciones de un mismo usuario van de una en una (cerrojo de la transacción):
+    el intento se cuenta antes de verificar, y sin el cerrojo varias contraseñas correctas a
+    la vez llenaban el contador con intentos aún sin devolver y daban un 429 sin ningún fallo."""
     uid = str(user.id)
+    await db.execute(
+        text("SELECT pg_advisory_xact_lock(hashtextextended(:k, 0))"), {"k": f"reauth:{uid}"}
+    )
     attempt = await ratelimit.reauth_attempt(redis, uid)
     if attempt > ratelimit.REAUTH_MAX_FAILURES:
         raise HTTPException(429, "rate_limited")

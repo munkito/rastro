@@ -144,7 +144,7 @@ def test_removal_from_case_is_instant(env, other):
     """F7-03: quitar al usuario del caso hace que su token deje de verlo en la siguiente llamada."""
     from helpers import add_member
 
-    add_member(env.owner.api, env.cid, other.id, "analyst")
+    add_member(env.owner.api, env.cid, other.id, "editor")  # rol del caso (F0.md «Roles»)
     t = mk_token(other)["token"]
     assert call(t, "get_graph_summary", {"graph_id": env.gid}).ok
     r = env.owner.api.delete(f"/api/cases/{env.cid}/members/{other.id}")

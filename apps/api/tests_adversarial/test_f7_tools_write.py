@@ -94,8 +94,9 @@ def test_only_owner_can_toggle_agent_access(env, make_user):
     )
 
 
-def test_viewer_member_cannot_write_or_export(env, make_user):
-    """F7-03/F7-18: un viewer del caso lee, pero escribir y exportar dan forbidden."""
+def test_viewer_member_cannot_write_but_can_export(env, make_user):
+    """F7-03/F7-18: un viewer del caso lee y exporta (F4a.md §1: exportar depende del rol global
+    `analyst`/`admin`, no del rol en el caso), pero escribir da forbidden."""
     from helpers import add_member
 
     v = make_user("analyst")
@@ -106,9 +107,7 @@ def test_viewer_member_cannot_write_or_export(env, make_user):
         t, "add_entities", {"graph_id": env.gid, "entities": [ent(env, "domain", "v.example")]}
     )
     assert r.code == "forbidden"
-    assert (
-        call(t, "export_graph", {"graph_id": env.gid, "format": "core.graphml"}).code == "forbidden"
-    )
+    assert call(t, "export_graph", {"graph_id": env.gid, "format": "core.graphml"}).ok
 
 
 def test_closed_case_blocks_writes(env):

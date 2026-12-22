@@ -81,8 +81,12 @@ async def test_list_cases_cursor_walks_everything_once(
             last = res.structured_content["next_cursor"]
             args = {"cursor": last}
         bad = await c.call_tool("list_cases", {"cursor": last + "A"})
+        empty = await c.call_tool("list_cases", {"cursor": ""})  # vacío: no es un cursor emitido
+        text_limit = await c.call_tool("list_cases", {"limit": "5"})  # el esquema dice entero
     assert sorted(seen) == [f"Caso {i}" for i in range(5)] and len(seen) == 5
     assert bad.structured_content["code"] == "invalid_cursor"
+    assert empty.structured_content["code"] == "invalid_cursor"
+    assert text_limit.structured_content["code"] == "invalid_input"
     await ana.aclose()
 
 

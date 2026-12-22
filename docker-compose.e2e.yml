@@ -1,7 +1,9 @@
 # Solo para el E2E (scripts/check_full.sh, paso 4): el worker pide toda fuente externa a un servidor
 # simulado en una red aislada, para que el E2E no dependa de Internet ni de terceros.
 #   docker compose -f docker-compose.yml -f docker-compose.e2e.yml up -d --wait sources-stub worker
-# Al acabar, `docker compose up -d worker` deja el worker como estaba. Nunca en producción.
+# Además monta el servidor MCP en la API (`/mcp`, F7) para `apps/web/e2e/agent-mcp.spec.ts`:
+#   docker compose -f docker-compose.yml -f docker-compose.e2e.yml up -d --wait sources-stub worker api
+# Al acabar, `docker compose up -d worker api` los deja como estaban. Nunca en producción.
 services:
   sources-stub:
     image: python:3.12-alpine
@@ -22,6 +24,10 @@ services:
       RASTRO_MACHINE_TICK_SECONDS: "2"  # el barrido de machines (pausas, preguntas) sin esperar 15 s
     depends_on:
       sources-stub: { condition: service_healthy }
+
+  api:
+    environment:
+      RASTRO_MCP_ENABLED: "true"  # solo en la pila E2E; en docker-compose.yml sigue apagado por defecto
 
 networks:
   e2e-stub:

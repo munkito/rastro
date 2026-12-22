@@ -178,6 +178,17 @@ async def test_invalid_input_never_echoes_the_input(mcp_app: FastAPI) -> None:
     assert "ZZZ" not in str(res.model_dump()) and "99" not in str(sc)
 
 
+@pytest.mark.parametrize("bad", ["2", True, 2.5, "x"])
+async def test_input_types_follow_the_published_schema(mcp_app: FastAPI, bad: Any) -> None:
+    """Un entero del esquema no acepta "2" ni true (adversarial F7-06): sin conversiones."""
+    async with _client(mcp_app) as c:
+        res = await c.call_tool("echo", {"n": bad})
+        ok = await c.call_tool("echo", {"n": 2, "graph_id": str(uuid.uuid4())})
+    assert res.is_error and res.structured_content is not None
+    assert res.structured_content["code"] == "invalid_input"
+    assert not ok.is_error
+
+
 async def test_unexpected_error_is_internal_error_without_trace(mcp_app: FastAPI) -> None:
     async with _client(mcp_app) as c:
         res = await c.call_tool("boom", {})

@@ -1,5 +1,6 @@
 """Rutas de los tokens personales (F7 · E3; docs/api/F7.md §1)."""
 
+import asyncio
 import uuid
 from typing import Any
 
@@ -62,6 +63,15 @@ async def test_bad_password_is_403_and_counts(
     other = await make_user("bea")
     r = await other.post("/api/me/agent-tokens", json=missing)
     assert r.status_code == 422
+
+
+async def test_concurrent_good_passwords_are_not_throttled(make_user: MakeClient) -> None:
+    """Contraseñas correctas a la vez no son fallos: nunca 429 (adversarial F7-01)."""
+    ana = await make_user("ana")
+    codes = await asyncio.gather(*(ana.post("/api/me/agent-tokens", json=body(name=f"t{i}"))
+                                   for i in range(12)))  # fmt: skip
+    statuses = sorted(r.status_code for r in codes)
+    assert statuses == [201] * 10 + [409] * 2, statuses
 
 
 @pytest.mark.parametrize(

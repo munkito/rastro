@@ -63,7 +63,8 @@ async function chain(page: Page, api: Api, caseId: string, graphId: string): Pro
     .not.toBe('')
   // llega al lienzo sin recargar (WebSocket + ops del servidor)
   await rightClick(page, ip)
-  await runFromMenu(page, /Sistema autónomo de la IP/)
+  // con el proveedor: desde F6b-1 también está «Sistema autónomo de la IP (Team Cymru)»
+  await runFromMenu(page, /^Sistema autónomo de la IP RIPEstat/)
   await expect(output.getByText('Terminada').nth(1)).toBeVisible({ timeout: 45_000 })
   await expect
     .poll(async () => (await api.state(graphId)).entities.some((e) => e.type_id === 'rastro.AS'), { timeout: 15_000 })

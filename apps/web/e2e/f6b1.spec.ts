@@ -231,9 +231,11 @@ test.describe('F6b-1 · paquetes nuevos', () => {
   test('infra: la cuota agotada de mnemonic sale como aviso con su espera, no como error', async ({ page, api }) => {
     await seed(api, graphId, [{ type: 'rastro.DNSName', value: 'quota.example' }])
     await openGraph(page, caseId, graphId)
-    await runTransform(page, 'quota.example', 'Historial DNS (mnemonic)', { status: 'Con error' })
+    // la ejecución termina (sus jobs, fallidos o no, han acabado); la cuota es una línea de aviso con su espera
+    await runTransform(page, 'quota.example', 'Historial DNS (mnemonic)')
     const line = page.getByRole('region', { name: 'Salida de transforms' }).locator('[data-retry-after]')
     await expect(line).toBeVisible()
+    await expect(line).toContainText('cuota agotada en infra.mnemonic')
     expect(Number(await line.getAttribute('data-retry-after'))).toBeGreaterThan(0)
   })
 })

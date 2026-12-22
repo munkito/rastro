@@ -95,7 +95,7 @@ const ip = await until((es) => es.find((e) => e.type_id === 'rastro.IPv4Address'
 await page.getByRole('region', { name: 'Salida de transforms' }).getByText('Terminada').first().waitFor({ timeout: 45_000 })
 await shot('02-resultados-y-salida.png')
 await rightClick(ip)
-await page.getByRole('menuitem', { name: /Sistema autónomo de la IP/ }).click()
+await page.getByRole('menuitem', { name: /^Sistema autónomo de la IP RIPEstat/ }).click()
 const as = await until((es) => es.find((e) => e.type_id === 'rastro.AS')?.value, 'AS')
 await page.waitForTimeout(1500)
 await rightClick(as)

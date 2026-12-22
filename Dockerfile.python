@@ -24,7 +24,8 @@ COPY mcp mcp
 RUN uv sync --frozen --no-dev --all-packages \
  && rm -rf apps/api/tests apps/api/tests_adversarial packages/sdk-python/tests \
     packages/schema/tests plugins/*/tests mcp/tests \
- && useradd --system --uid 10001 rastro
+ && useradd --system --uid 10001 rastro \
+ && mkdir -p /var/lib/rastro/tmp && chown rastro:rastro /var/lib/rastro/tmp
 USER rastro
 WORKDIR /app/apps/api
 EXPOSE 8000

@@ -75,7 +75,12 @@ services:
     # Toda petición saliente pasa por SafeClient (anti-SSRF): bloquea rangos privados, salvo los
     # que el admin permita en RASTRO_EGRESS_ALLOW (F2-11).
     networks: [backend, egress]
-    environment: *python-env
+    environment:
+      <<: *python-env
+      # Descargas temporales de los conjuntos de datos en disco, no en /tmp (tmpfs en RAM, F6b-1).
+      RASTRO_DATASET_TMP_DIR: /var/lib/rastro/tmp
+    volumes:
+      - dataset_tmp:/var/lib/rastro/tmp
     depends_on:
       api: { condition: service_healthy }
     healthcheck:
@@ -185,4 +190,5 @@ networks:
 
 volumes:
   pgdata:
+  dataset_tmp:
   caddy_data:

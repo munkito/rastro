@@ -1,7 +1,8 @@
 """Paquetes afectados por un CVE según OSV.dev, con la licencia del registro.
 
 Sin clave ni límites declarados. La licencia depende de la base de datos que originó el
-registro (prefijo del id); se guarda en la nota y en el enlace de cada paquete.
+registro (prefijo del id); se guarda en la nota, en el enlace de cada paquete y en la
+atribución de su procedencia («… · Licencia del registro: CC-BY-4.0 (GHSA-…)»).
 """
 
 from dataclasses import replace
@@ -136,6 +137,7 @@ async def osv_cve(entity: Any, ctx: Any) -> list[Any]:
                 properties={**p, "osv_id": osv_id, "osv_license": lic},
             ),
             note=note,
+            attribution=note,  # F6b1-12: tras la atribución de OSV en la procedencia
             link_properties={"license": lic, "osv_id": osv_id},
         )
         for key, p in list(packages.items())[:cap]

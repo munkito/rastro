@@ -49,4 +49,5 @@ def clean_result(r: OutEntity) -> OutEntity:
         link_color=clean_obj(r.link_color),
         note=clean_obj(r.note),
         bookmark=clean_obj(r.bookmark),
+        attribution=clean_text(r.attribution) if isinstance(r.attribution, str) else "",
     )

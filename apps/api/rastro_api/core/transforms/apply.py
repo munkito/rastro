@@ -122,7 +122,10 @@ def _record(
     raw: RawResponse | None,
     now: str,
     evidence_id: uuid.UUID | None,
+    extra: str = "",
 ) -> dict[str, Any]:
+    # F6b1-12: la del resultado (p. ej. la licencia de cada registro) va tras la de la fuente
+    text = " · ".join(t for t in (info.attribution, extra.strip() if extra else "") if t)
     return {
         "id": str(uuid.uuid4()),
         "transform_id": spec.id,
@@ -136,7 +139,7 @@ def _record(
         "source_url": raw.url if raw else None,
         "raw_response_sha256": raw.sha256 if raw else None,
         "raw_response_ref": f"evidence:{evidence_id}" if evidence_id else None,
-        "attribution": info.attribution[:500] if info.attribution else None,
+        "attribution": text[:500] or None,
     }
 
 
@@ -190,8 +193,8 @@ async def apply_results(
     )
     ents, links, records = [], [], []
     for i, r in enumerate(results):
-        er = _record(spec, info, input_id, last, now, evidence_id)
-        lr = _record(spec, info, input_id, last, now, evidence_id)
+        er = _record(spec, info, input_id, last, now, evidence_id, r.attribution)
+        lr = _record(spec, info, input_id, last, now, evidence_id, r.attribution)
         records.append((f"e{i}", er, f"l{i}", lr))
         ents.append(
             {

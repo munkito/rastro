@@ -18,7 +18,13 @@ class InEntity:
 
 @dataclass(frozen=True)
 class OutEntity:
-    """Una entidad de salida y el enlace que la une a la entrada (de la entrada a ella)."""
+    """Una entidad de salida y el enlace que la une a la entrada (de la entrada a ella).
+
+    `attribution` es la atribución propia de este resultado (p. ej. «Licencia del registro:
+    CC-BY-4.0» cuando la licencia cambia de un registro a otro). El núcleo la añade, tras « · », a
+    la de la fuente (`sources[].attribution`) en la procedencia de la entidad y de su enlace
+    (F6b1-12); vacía, la procedencia lleva solo la de la fuente.
+    """
 
     type_id: str
     value: str
@@ -31,3 +37,4 @@ class OutEntity:
     note: str = ""
     weight: int = 0
     bookmark: str | None = None
+    attribution: str = ""

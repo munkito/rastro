@@ -93,15 +93,22 @@ async def test_contacts_justo_dentro_de_2_mib_si_cuenta() -> None:
 )
 @pytest.mark.parametrize("tid", [PAGE, CONTACTS])
 async def test_html_patologico_de_2_mib_es_rapido(tid: str, evil: str) -> None:
-    """HTML patológico de 2 MiB se analiza en menos de 2 s sin romper."""
+    """HTML patológico de 2 MiB: tarda del orden de 2 MiB de HTML normal y no rompe."""
     # Calentamiento: la primera llamada importa y compila módulos (en un entorno limpio, sin .pyc,
-    # eran segundos de `compile` dentro de la medida). Se mide solo el análisis.
+    # eran segundos de `compile` dentro de la medida).
     site(b"<html><body>x</body></html>")
     await invoke(tid, "rastro.URL", "https://example.com/")
-    site(evil.encode()[: 2 * MIB + 5])
+    # Referencia de la misma ejecución (sin umbrales absolutos): 2 MiB de párrafos normales.
+    site(("<p>texto normal</p>" * (2 * MIB // 19)).encode())
+    t0 = time.perf_counter()
+    await invoke(tid, "rastro.URL", "https://example.com/")
+    ref = time.perf_counter() - t0
+    _, page = site(evil.encode()[: 2 * MIB + 5])
     t0 = time.perf_counter()
     out, _, exc = await invoke(tid, "rastro.URL", "https://example.com/")
-    assert time.perf_counter() - t0 < 2
+    elapsed = time.perf_counter() - t0
+    assert page.calls.last.response.content.startswith(evil[:16].encode())  # se midió el malo
+    assert elapsed < 4 * ref + 1, (elapsed, ref)  # un coste cuadrático serían minutos
     assert exc is None or out == []
 
 

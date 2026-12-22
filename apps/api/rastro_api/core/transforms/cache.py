@@ -24,15 +24,26 @@ from rastro_sdk import OutEntity
 
 
 def cache_key(
-    transform_id: str, version: str, value: str, settings: dict[str, Any], case_id: str
+    transform_id: str,
+    version: str,
+    value: str,
+    settings: dict[str, Any],
+    case_id: str,
+    *,
+    type_id: str = "",
+    properties: dict[str, Any] | None = None,
 ) -> str:
-    """Clave de la caché: el valor exacto que recibe la fuente, dentro de un caso.
+    """Clave de la caché: la entidad exacta que recibe la fuente, dentro de un caso.
+
+    Entran el tipo y todas las propiedades (hash canónico): varios transforms consultan por
+    `properties` (LEI, CIK, coordenadas) y dos entidades con el mismo valor y distintas
+    propiedades no pueden compartir resultado (F5).
 
     El caso entra en la clave para que ninguna investigación pueda sembrar resultados en otra ni
     saber, por un acierto de caché, que otra consultó el mismo valor (F17, F19).
     """
     canon = json.dumps(
-        [transform_id, version, value, settings, case_id],
+        [transform_id, version, value, settings, case_id, type_id, properties or {}],
         sort_keys=True,
         separators=(",", ":"),
         ensure_ascii=False,

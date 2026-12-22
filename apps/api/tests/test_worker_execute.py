@@ -15,6 +15,7 @@ from rastro_api.core.secrets import keys
 from rastro_api.core.transforms.queue import channel
 from rastro_api.core.transforms.registry import TransformRegistry
 from rastro_api.db.base import get_engine
+from rastro_api.db.graph_models import Entity
 from rastro_api.main import app
 from rastro_api.routers.common import master_key
 from rastro_worker.execute import run_transform
@@ -110,6 +111,27 @@ async def test_la_cache_no_cruza_casos(admin: Client, reg: TransformRegistry) ->
     await run_transform(ctx(reg), run_b["jobs"][0]["id"])
     job = (await admin.get(f"/api/runs/{run_b['id']}")).json()["jobs"][0]
     assert job["cached"] is False and job["results"] == 2
+
+
+async def test_la_cache_distingue_las_propiedades_de_la_entidad(
+    admin: Client, reg: TransformRegistry
+) -> None:
+    """F5: mismo valor y otras propiedades (LEI, CIK, coordenadas) no es un acierto de caché."""
+    gid, run = await launch(admin, "demo.x.dns_to_ip", ("rastro.DNSName", "www.ejemplo.com"))
+    await run_transform(ctx(reg), run["jobs"][0]["id"])
+    eid = run["jobs"][0]["input_entity_id"]
+    async with AsyncSession(get_engine()) as db:
+        ent = await db.get(Entity, uuid.UUID(eid))
+        assert ent is not None
+        ent.properties = {"lei": "549300URJH9VSI58CS32"}
+        await db.commit()
+    run2 = (await start(admin, gid, "demo.x.dns_to_ip", [eid])).json()
+    await run_transform(ctx(reg), run2["jobs"][0]["id"])
+    job = (await admin.get(f"/api/runs/{run2['id']}")).json()["jobs"][0]
+    assert job["cached"] is False
+    run3 = (await start(admin, gid, "demo.x.dns_to_ip", [eid])).json()  # mismas propiedades
+    await run_transform(ctx(reg), run3["jobs"][0]["id"])
+    assert (await admin.get(f"/api/runs/{run3['id']}")).json()["jobs"][0]["cached"] is True
 
 
 async def test_el_limite_recorta(admin: Client, reg: TransformRegistry) -> None:

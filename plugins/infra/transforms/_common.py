@@ -26,7 +26,8 @@ class SourceError(Exception):
 
 
 def _host(url: str) -> str:
-    return url.split("/")[2] if "://" in url else url
+    """`host[:puerto]` para los mensajes de error: sin credenciales, ruta ni consulta."""
+    return origin(url).split("://", 1)[-1] or "la fuente"
 
 
 def origin(url: str) -> str:

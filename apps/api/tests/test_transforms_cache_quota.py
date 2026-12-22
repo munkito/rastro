@@ -30,6 +30,18 @@ def test_la_clave_depende_de_todo_y_no_del_orden_de_los_settings() -> None:
         assert other != base
 
 
+def test_la_clave_distingue_tipo_y_propiedades() -> None:
+    """F5: el LEI, el CIK o las coordenadas cambian lo que consulta la fuente."""
+    args = ("core.dns.a", "1.0.0", "ejemplo.com", {}, CASE)
+    base = cache.cache_key(*args, type_id="rastro.Company", properties={"lei": "A", "x": 1})
+    assert base == cache.cache_key(*args, type_id="rastro.Company", properties={"x": 1, "lei": "A"})
+    assert base != cache.cache_key(*args, type_id="rastro.Company", properties={"lei": "B", "x": 1})
+    assert base != cache.cache_key(
+        *args, type_id="rastro.Organization", properties={"lei": "A", "x": 1}
+    )
+    assert base != cache.cache_key(*args, type_id="rastro.Company")
+
+
 def test_serializar_ida_y_vuelta() -> None:
     assert cache.loads(cache.dumps(OUT)) == OUT
 

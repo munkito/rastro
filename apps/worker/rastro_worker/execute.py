@@ -139,7 +139,15 @@ async def _run_spec(
     job_id: uuid.UUID,
 ) -> tuple[list[OutEntity], WorkerContext | list[RawResponse], bool]:
     """Resultados, contexto (o huellas de la caché) y si salió de la caché."""
-    key = cache.cache_key(spec.id, spec.version, entity.value, run.settings, str(run.case_id))
+    key = cache.cache_key(
+        spec.id,
+        spec.version,
+        entity.value,
+        run.settings,
+        str(run.case_id),
+        type_id=entity.type_id,
+        properties=dict(entity.properties or {}),
+    )
     admin = await db.get(TransformSettings, spec.id)
     ttl = admin.cache_ttl if admin and admin.cache_ttl is not None else spec.cache_ttl
     not_before = await machine_hooks.cache_not_before(db, run.machine_run_id)  # F5-19

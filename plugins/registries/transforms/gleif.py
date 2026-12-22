@@ -18,6 +18,7 @@ HOST = "api.gleif.org"
 LEI_RE = re.compile(r"^[A-Z0-9]{18}[0-9]{2}$")
 MAX_CHAIN = 6
 PAGE = "10"
+MAX_NAME = 512  # un nombre legal más largo no es un nombre real: se salta sin normalizarlo
 ERRORS = {
     400: "GLEIF rechazó la consulta (parámetros no válidos)",
     404: "GLEIF no tiene ese LEI",
@@ -82,9 +83,21 @@ def _one(body: Any) -> Any:
     return data if isinstance(data, dict) else None
 
 
+def _has_name(record: Any, wanted: str) -> bool:
+    if not isinstance(record, dict):
+        return False
+    raw = _entity(record).get("legalName")
+    raw = raw.get("name") if isinstance(raw, dict) else None
+    if not isinstance(raw, str) or len(raw) > MAX_NAME:
+        return False
+    return normalize_name(_text(raw)) == wanted
+
+
 async def find_record(ctx: Any, name: str, lei: str) -> Any | None:
     if lei:
         return _one(await get_json(ctx, f"{BASE}/lei-records/{lei}", source="gleif", errors=ERRORS))
+    if len(name) > MAX_NAME:
+        raise SourceError(f"el nombre es demasiado largo para GLEIF (máximo {MAX_NAME})")
     wanted = normalize_name(name)
     found: list[Any] = []
     for field in ("filter[entity.legalName]", "filter[fulltext]"):
@@ -96,9 +109,8 @@ async def find_record(ctx: Any, name: str, lei: str) -> Any | None:
             errors=ERRORS,
         )
         data = body.get("data") if isinstance(body, dict) else None
-        records = [
-            r for r in data or [] if isinstance(r, dict) and normalize_name(legal_name(r)) == wanted
-        ]
+        data = data[: int(PAGE)] if isinstance(data, list) else []  # nunca más de lo pedido
+        records = [r for r in data if _has_name(r, wanted)]
         found = [r for r in records if lei_of(r)]
         if found:
             break

@@ -190,9 +190,10 @@ test.describe('F6b-1 · paquetes nuevos', () => {
     await expect.poll(async () => find(await rawState(api, graphId), 'rastro.Organization', 'Ejemplo E2E Corp')?.properties?.cik, { timeout: 15_000 }).toBe('0000999999')
 
     await runTransform(page, 'Ejemplo E2E Holding SL', 'Cargos y actos del BORME de la empresa', { disclaimer: true })
-    let person: Raw | undefined
-    await expect.poll(async () => (person = find(await rawState(api, graphId), 'rastro.Person')) !== undefined, { timeout: 15_000 }).toBe(true)
-    expect(person!.value.toLowerCase()).toMatch(/mart[ií]n soler|luc[ií]a/)
+    // el BORME simulado trae un nombramiento (Martín Soler, Lucía) y un cese (Ortega Prieto, Marcos): llegan en cualquier orden
+    const people = async () => (await rawState(api, graphId)).entities.filter((e) => e.type_id === 'rastro.Person')
+    await expect.poll(async () => (await people()).map((e) => e.value.toLowerCase()).sort().join(' | '), { timeout: 15_000 }).toMatch(/mart[ií]n soler.*\| .*ortega prieto|ortega prieto.*\| .*mart[ií]n soler/)
+    const person = (await people()).find((e) => /mart[ií]n soler/i.test(e.value)) as Raw | undefined
     expect(person!.provenance?.some((p) => BOE.test(p.attribution ?? ''))).toBe(true)
 
     // la atribución se ve en la procedencia del detalle

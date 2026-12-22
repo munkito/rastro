@@ -1,7 +1,7 @@
 import './texts'
 import { useEffect, useId, useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { Pause, Play, Square, WifiOff, X } from 'lucide-react'
+import { Maximize2, OctagonX, Pause, Play, WifiOff, X } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { useGraphStore } from '@/features/graph/store'
 import { errorText } from '@/lib/errors'
@@ -41,6 +41,7 @@ function Body({ onClose }: { onClose: () => void }) {
   const view = useMachineRuns((s) => s.view)!
   const undo = useMachineRuns((s) => s.undo)
   const answeredElsewhere = useMachineRuns((s) => s.answeredElsewhere)
+  const fitOffered = useMachineRuns((s) => s.fitOffered)
   const readOnly = useGraphStore((s) => s.readOnly)
   const { run, produced, stale } = view
   const titleId = useId()
@@ -114,8 +115,8 @@ function Body({ onClose }: { onClose: () => void }) {
             </Button>
           )}
           {canAct && !confirming && (
-            <Button ref={cancelBtn} variant="ghost" className="text-err" onClick={() => setConfirming(true)}>
-              <Square size={16} strokeWidth={1.75} aria-hidden />
+            <Button ref={cancelBtn} variant="secondary" className="text-err" onClick={() => setConfirming(true)}>
+              <OctagonX size={16} strokeWidth={1.75} aria-hidden />
               {t('machines.panel.cancel')}
             </Button>
           )}
@@ -146,6 +147,15 @@ function Body({ onClose }: { onClose: () => void }) {
         {run.status === 'waiting_capacity' && <p className="px-s3 pt-s2 text-13 text-ink-2">{t('machines.capacity_hint')}</p>}
         {errText && <Alert className="m-s2 text-13">{errText}</Alert>}
         {error ? <Alert className="m-s2 text-13">{errorText(t, error)}</Alert> : null}
+        {fitOffered && (
+          <p className="flex flex-wrap items-center gap-s2 px-s3 pt-s2 text-13 text-ink-2">
+            {t('machines.panel.fit_hint')}
+            <Button onClick={() => useMachineRuns.getState().fitView()}>
+              <Maximize2 size={16} strokeWidth={1.75} aria-hidden />
+              {t('machines.panel.fit')}
+            </Button>
+          </p>
+        )}
         {answeredElsewhere && <Alert kind="info" className="m-s2 text-13">{t('machines.panel.answered')}</Alert>}
         {stale && (
           <p className="flex items-center gap-s1 px-s3 pt-s2 text-13 text-warn">

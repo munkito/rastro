@@ -13,6 +13,7 @@ import { answerPrompt, controlRun, getMachineRun, isFinalRun, launchMachine, lis
 import type { LaunchBody, MachineRun, MachineRunEvent } from './api'
 import { applyMachineEvent, fromMachineRun } from './runState'
 import type { MachineRunView } from './runState'
+import { placeStepResults } from './placeStep'
 import { throttle } from './timing'
 
 export const REFRESH_MS = 1000
@@ -40,6 +41,8 @@ interface State {
   promptOpen: boolean
   /** La pregunta que estaba abierta la respondió otra persona (o caducó). */
   answeredElsewhere: boolean
+  /** Un paso añadió entidades pero el usuario había movido la vista: se ofrece «Ajustar a la vista». */
+  fitOffered: boolean
   undo: Record<number, UndoEntry>
   bind(graphId: string | null, me?: string | null): void
   openLaunch(ref: string, ids: string[]): void
@@ -47,6 +50,8 @@ interface State {
   setPanel(open: boolean): void
   setTab(tab: BottomTab): void
   setPromptOpen(open: boolean): void
+  /** «Ajustar a la vista»: encuadra el grafo y retira la oferta. */
+  fitView(): void
   /** Lanza la machine (lanza `ApiError` si la API la rechaza). */
   launch(body: Omit<LaunchBody, 'entity_ids'> & { entity_ids: string[] }): Promise<MachineRun | null>
   /** Muestra una ejecución ya existente (la activa que impidió lanzar otra). */
@@ -58,10 +63,14 @@ interface State {
 }
 
 /** Fábrica de WebSocket y refresco del grafo (las pruebas los sustituyen). */
-export const machineDeps: { socket: (url: string) => WebSocket; refresh: () => Promise<void> } = {
+export const machineDeps: { socket: (url: string) => WebSocket; refresh: () => Promise<void>; place: (ids: string[]) => Promise<void> } = {
   socket: (url) => new WebSocket(url),
   refresh: () => useGraphStore.getState().refreshFromServer(),
+  place: placeStepResults,
 }
+
+/** Los pasos se colocan de uno en uno, en el orden en que acabaron. */
+let placing: Promise<void> = Promise.resolve()
 
 let ws: WebSocket | null = null
 /** La pregunta que estamos respondiendo nosotros (su cierre por el WebSocket no es «respondió otra persona»). */
@@ -110,12 +119,14 @@ export const useMachineRuns = create<State>((set, get) => {
 
   const show = (run: MachineRun, open: boolean) => {
     const view = fromMachineRun(run)
+    useGraphStore.setState({ viewMoved: false })
     const final = isFinalRun(run.status)
     set({
       view,
       finishedAt: final ? Date.parse(run.finished_at ?? '') || Date.now() : null,
       undo: {},
       answeredElsewhere: false,
+      fitOffered: false,
       promptOpen: !final && run.status === 'waiting_user' && run.prompt !== null && run.created_by?.id === get().me,
       ...(open ? { panelOpen: true, tab: 'machine' as const } : {}),
     })
@@ -146,6 +157,7 @@ export const useMachineRuns = create<State>((set, get) => {
     launching: null,
     promptOpen: false,
     answeredElsewhere: false,
+    fitOffered: false,
     undo: {},
 
     bind(graphId, me = null) {
@@ -154,7 +166,7 @@ export const useMachineRuns = create<State>((set, get) => {
       set({ me })
       if (same) return
       closeSocket()
-      set({ graphId, view: null, finishedAt: null, panelOpen: false, tab: 'output', launching: null, promptOpen: false, answeredElsewhere: false, undo: {} })
+      set({ graphId, view: null, finishedAt: null, panelOpen: false, tab: 'output', launching: null, promptOpen: false, answeredElsewhere: false, fitOffered: false, undo: {} })
       if (!graphId) return
       // una ejecución en marcha de antes (otra pestaña, recarga): se retoma
       void (async () => {
@@ -173,6 +185,10 @@ export const useMachineRuns = create<State>((set, get) => {
     setPanel: (panelOpen) => set({ panelOpen }),
     setTab: (tab) => set({ tab, panelOpen: true }),
     setPromptOpen: (promptOpen) => set({ promptOpen }),
+    fitView() {
+      useGraphStore.setState((g) => ({ fitRequest: g.fitRequest + 1, viewMoved: false }))
+      set({ fitOffered: false })
+    },
 
     async launch(body) {
       const graphId = get().graphId
@@ -246,6 +262,21 @@ export const useMachineRuns = create<State>((set, get) => {
       if (ev.type === 'step_finished' && ev.kind === 'delete_unselected') {
         const st = next.run.steps?.find((s) => s.seq === ev.seq)
         if (st && st.op_seq_from !== null && st.op_seq_to !== null && get().graphId) void prepareUndo(get().graphId!, ev.seq, st.op_seq_from, st.op_seq_to)
+      }
+      if (ev.type === 'step_finished' && ev.kind !== 'delete_unselected') {
+        const ids = next.produced[ev.index] ?? []
+        const graphId = get().graphId
+        if (ids.length && graphId) {
+          placing = placing
+            .then(() => machineDeps.place(ids))
+            .catch(() => {})
+            .then(() => {
+              if (get().graphId !== graphId) return
+              // si el usuario movió la vista durante la ejecución, no se le quita: se le ofrece encuadrar
+              if (useGraphStore.getState().viewMoved) set({ fitOffered: true })
+              else useGraphStore.setState((g) => ({ fitRequest: g.fitRequest + 1 }))
+            })
+        }
       }
       if (isFinalRun(next.run.status) && !isFinalRun(v.run.status)) {
         patch.finishedAt = Date.now()

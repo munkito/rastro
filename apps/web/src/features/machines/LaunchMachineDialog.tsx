@@ -12,6 +12,7 @@ import { getMachine, getMachineRun } from './api'
 import type { MachineDetail, MachineDisclaimer } from './api'
 import { MachineChips, requirementsOf, useTransformIndex } from './MachineChips'
 import { machineName } from './MachinesPage'
+import { useTypeName } from './typeNames'
 import { StepNumber } from './StepNumber'
 import { defSteps, stepKind, stepText, stepTransforms } from './steps'
 import { useMachineRuns } from './useMachineRuns'
@@ -47,6 +48,7 @@ function Body({ machineRef, ids, onClose }: { machineRef: string; ids: string[];
 function Form({ detail, ids, onClose }: { detail: MachineDetail; ids: string[]; onClose: () => void }) {
   const { t, i18n } = useTranslation()
   const { byId, nameOf } = useTransformIndex()
+  const typeOf = useTypeName()
   const base = useId()
   const qc = useQueryClient()
   const root = useRef<HTMLDivElement>(null)
@@ -125,7 +127,7 @@ function Form({ detail, ids, onClose }: { detail: MachineDetail; ids: string[]; 
         ) : (
           <ol className="flex flex-col gap-s2">
             {steps.map((s, i) => {
-              const txt = stepText(t, s, stepKind(s), nameOf)
+              const txt = stepText(t, s, stepKind(s), nameOf, typeOf)
               return (
                 <li key={i} className="flex items-start gap-s2">
                   <StepNumber index={i} />

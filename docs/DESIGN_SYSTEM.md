@@ -116,7 +116,7 @@ Todos los componentes interactivos tienen los estados: normal, hover, foco visib
 | Medio | Icono sobre disco y anillo de bookmark |
 | Cerca | Icono, etiqueta (con detección de colisiones) y overlays |
 
-Etiquetas: Inter de 12 px con halo del color de `--canvas` para que se lean sobre los enlaces. Selección: anillo de 3 px `--accent`.
+Etiquetas: Inter de 12 px con halo del color de `--canvas` para que se lean sobre los enlaces (en sigma, la placa de la etiqueta, `labelBackgroundColor` con 4 px de holgura, `labelBackgroundPadding`). Selección: anillo de 3 px `--accent`.
 
 ## 9. Disposición
 
@@ -321,7 +321,7 @@ La prueba `stepColors.test.ts` comprueba el contraste, la paridad con `tokens.cs
 - **Lanzar** (`LaunchMachineDialog`, ancho).
   - Arriba, nombre, descripción y «Se ejecutará sobre N entidades».
   - Lista numerada de pasos, cada uno con su número en el color de paso, el nombre en llano (el del transform o
-    «Filtrar…», «Seleccionar…», «Preguntar…») y sus chips.
+    «Filtrar…», «Seleccionar Nombre DNS» con el tipo de su filtro, «Preguntar…») y sus chips.
   - Los disclaimers pendientes, con su texto, y la casilla «Acepto los avisos de las fuentes».
   - La casilla «Confirmo ahora los pasos que gastan cuota o tratan datos personales; no volverá a preguntar»,
     **desmarcada por defecto**, con la lista de esos pasos enlazada con `aria-describedby`.
@@ -329,9 +329,12 @@ La prueba `stepColors.test.ts` comprueba el contraste, la paridad con `tokens.cs
   - 409 `machine_run_active`: `Alert` con enlace a la ejecución activa.
 - **Panel de ejecución** (`MachineRunPanel`). Comparte el panel inferior con «Salida» mediante `Tabs` («Salida» y
   «Machine»), 256 px, `section` con `h2`.
-  - Cabecera: nombre de la machine, estado (icono y texto), «Paso n de m», tiempo transcurrido y las acciones.
-  - Acciones según el estado: «Pausar» (`Pause`), «Reanudar» (`Play`) y «Cancelar machine» (`Square`, texto
-    `--err`, con confirmación en línea).
+  - Cabecera: nombre de la machine, estado (icono y texto), «Paso n de m», «Transcurrido: mm:ss» y las acciones.
+  - Acciones según el estado: «Pausar» (`Pause`), «Reanudar» (`Play`) y «Cancelar machine» (`OctagonX`, botón
+    secundario con borde, texto `--err`, con confirmación en línea; nunca `Square`, que parece una casilla).
+  - Tras cada paso que añade entidades se colocan con la colocación de la importación (F4a) y se encuadra el grafo.
+    Si el usuario movió la vista (rueda o arrastre) durante la ejecución, no se le quita: aparece una línea con el
+    botón «Ajustar a la vista» (`Maximize2`).
   - Una fila por paso: número en un círculo con su color de paso, nombre, estado, «N entradas → M resultados» y, en
     los `run`, «N de caché» y «N con error» como en «Salida».
   - Tras un `delete_unselected`, la fila ofrece «Deshacer el borrado (N entidades)».
@@ -349,7 +352,7 @@ La prueba `stepColors.test.ts` comprueba el contraste, la paridad con `tokens.cs
     «Responder» y llega un aviso a la campana.
   - Título «La machine espera tu respuesta». Debajo, el texto de la pregunta (o, si es implícita, «El siguiente paso
     gasta cuota de tu clave de <fuente>» o «…trata datos personales»), el paso siguiente con sus chips y el plazo
-    («Se cancelará a las 15:40 si nadie responde»).
+    con la hora y una cuenta atrás viva («Se cancelará a las 15:40 (en 2 min) si nadie responde»).
   - Botones «Detener la machine» (secundario, texto `--err`) y «Continuar» (primario). Escape cierra sin responder
     (la pregunta sigue pendiente). El foco empieza en «Continuar».
   - Una respuesta de otra persona cierra el diálogo con un `Alert` «Ya respondió otra persona» (*desviación E7:* los

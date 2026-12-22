@@ -101,6 +101,7 @@ export function Canvas({
     let fitted: { x: number; y: number; ratio: number } | null = null
     /** `duration` > 0: con transición (lo pedido desde fuera, como tras importar); si no, al instante. */
     const fit = (duration = 0) => {
+      if (useGraphStore.getState().viewMoved) useGraphStore.setState({ viewMoved: false })
       const pts: Placed[] = []
       // lo que no se ve (oculto, dentro de una colección) no cuenta para encuadrar
       sigma.getGraph().forEachNode((id, a) => {
@@ -189,6 +190,13 @@ export function Canvas({
       menuRef.current?.(ids, { x: orig.clientX, y: orig.clientY })
     })
     fit()
+    // movimiento hecho a mano (rueda o arrastre): las machines ya no reencuadran solas
+    const moved = () => {
+      if (!useGraphStore.getState().viewMoved) useGraphStore.setState({ viewMoved: true })
+    }
+    const dragged = (e: PointerEvent) => e.buttons !== 0 && moved()
+    el.addEventListener('wheel', moved, { passive: true })
+    el.addEventListener('pointermove', dragged)
     apiRef.current = {
       zoomIn: () => void sigma.getCamera().zoomIn({ duration: 180 }),
       zoomOut: () => void sigma.getCamera().zoomOut({ duration: 180 }),
@@ -240,6 +248,8 @@ export function Canvas({
     ro.observe(el)
     force((n) => n + 1)
     return () => {
+      el.removeEventListener('wheel', moved)
+      el.removeEventListener('pointermove', dragged)
       unfocus()
       unfit()
       unpulse()

@@ -177,6 +177,7 @@ def test_only_documentation_ranges_and_example_domains() -> None:
                 "api.first.org",
                 "check.torproject.org",
                 "scsanctions.un.org",
+                "www.boe.es",
                 "www.w3.org",
             }
             or re.fullmatch(r"(?:[a-z0-9-]+\.)*example\.(?:com|org|net)", host)

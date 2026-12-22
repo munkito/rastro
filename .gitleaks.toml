@@ -20,3 +20,11 @@ paths = [
   '''mcp/tests/''',                       # tests del MCP (F7): tokens rst_pat_ ficticios
   '''\.github/workflows/ci\.yml''',
 ]
+
+# Lista de sanciones de la UE (F6b-1): la URL pública de descarga lleva un token fijo que la
+# Comisión publica a todos (no es una credencial; ver docs/fuentes.md, fila 23a).
+[[allowlists]]
+description = "Token público de la lista consolidada de sanciones de la UE"
+paths = ['''plugins/sanctions/package\.yaml''']
+regexTarget = "line"
+regexes = ['''https://webgate\.ec\.europa\.eu/fsd/fsf/public/files/[A-Za-z0-9_/]+/content\?token=''']

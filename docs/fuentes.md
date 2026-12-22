@@ -30,6 +30,11 @@ Leídas el 18/12/2026.
 Leídas en la documentación oficial y probadas con peticiones de solo lectura. «Sin verificar» marca lo que no se pudo
 leer en una fuente oficial. Ninguna ha cerrado; las que han cambiado respecto a «sin clave y gratis» van en **negrita**.
 
+**Implementadas en F6b-1 (terminada el 22/12/2026)**, en siete paquetes: `infra` (13, 14, 17a, 17b, 18, 19, LeakIX),
+`vulns` (15a–15c, 16), `registries` (20, 21, 22a, 22b), `sanctions` (23a–23c), `crypto` (24), `geo` (25) y `breaches`
+(XposedOrNot). Las listas (Tor, KEV, tickers de la SEC, sanciones y el índice del BORME) se descargan con el servicio de
+conjuntos de datos (ADR 0015); el índice del BORME viene apagado por defecto.
+
 | # | Fuente | Acceso | Límites | Licencia y uso | Situación |
 |---|---|---|---|---|---|
 | 13 | mnemonic PassiveDNS v3 (`api.mnemonic.no/pdns/v3/<consulta>`) | Sin clave (solo datos TLP white); clave `Argus-API-Key` por correo | **10 peticiones/min y 1.000/día sin clave** (402 con `millisUntilResourcesAvailable`); `limit` ≤ 1.000 | ToS de la API (404 al abrirla; sin verificar el uso comercial). Prohíbe saltarse límites y montar servicios competidores | Sigue sin clave; sin clave da resultados parciales (`partialResult`, fechas a 0) |

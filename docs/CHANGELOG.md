@@ -2,6 +2,63 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 
+## [F6b-1] — terminada (22/12/2026): fuentes sin clave
+
+- **Plan y decisiones:** el plan interno de F6b-1 y ADR 0015 (servicio de conjuntos de datos); fuentes verificadas en su
+  documentación oficial (`docs/fuentes.md`, ninguna cerrada). Decisiones de Claude, revisables: índice del BORME
+  apagado por defecto; token público de la UE en la URL del manifiesto de
+  `sanctions`; aviso legal en «Persona en Wikidata», como en Nominatim; Nominatim solo bajo demanda (regla
+  `source_on_demand_only` en machines y triggers).
+- **Núcleo:** contratos, tipos `rastro.Package`, `rastro.SanctionsEntry` y `rastro.Breach`, migración 0018 (E1a,
+  `8206320`); servicio de conjuntos de datos (descarga por `SafeClient`, analizador en proceso hijo con límites,
+  generaciones con cambio atómico o particiones diarias, búsqueda con pg_trgm, `datasets_tick`), límites por fuente
+  (`rate_limits`, `daily_quota`, `concurrency`, error `source_quota` con `retry_after`), User-Agent con contacto
+  (`RASTRO_CONTACT_EMAIL`) y atribución en la procedencia (E1b, `e3c1a9b`).
+- **Paquetes:** `infra` (mnemonic, Team Cymru, PeeringDB, Tor, dominios parecidos, LeakIX, GreyNoise; E2, `b2aff82`),
+  `vulns` (KEV, EPSS, OSV, CIRCL hashlookup; E3, `e52cd0b`), `registries` (GLEIF, SEC, Wikidata, BORME; E4, `e241ba3`,
+  `898c987`), `sanctions` (UE, OFAC y ONU como posible coincidencia; E5, `d51de47`), `crypto`, `geo` y `breaches`
+  (Esplora, Nominatim, XposedOrNot; E6, `a85fe33`, `5be021b`).
+- **Interfaz:** página de administración «Conjuntos de datos», atribución en el panel Detalle y aviso de cuota
+  agotada (E7, `11975f6`), con su revisión de frontend (`bd4adef`).
+- **Pruebas adversariales a ciegas:** infra y vulns (39 fallos, `65e3890`), registries y sanctions (5, `fedd1a8`),
+  conjuntos de datos (1, `fad10e5`: marcadores bidireccionales en los nombres) y datos personales (2: el worker vuelve
+  a comprobar la base jurídica, `74df6a0`; licencia de cada registro de OSV en la atribución, `44e9b60`). Todos
+  corregidos en el código.
+- **E2E:** fuentes simuladas para las 17 fuentes nuevas, `e2e/f6b1.spec.ts` y capturas (`0dab3cd`).
+- **Despliegue:** el worker guarda las descargas temporales en el volumen en disco `dataset_tmp`
+  (`RASTRO_DATASET_TMP_DIR`), no en el `/tmp` en RAM (`869c9fc`). Gitleaks admite solo el token público de la UE
+  (`b6fbeb6`, `0df83fe`).
+- **Seguridad:** ver «[Seguridad] — 22/12/2026: escaneo de código de F6b-1».
+- **Validación local (`check_full.sh`, 22–23/12):** 4.720 pruebas de paquetes y 8.661 de la API, 1.691 web y 13 de
+  rendimiento, 2.821 adversariales, E2E 46 de 46 con las imágenes reconstruidas y banco de fps (100.000 entidades, peor
+  tramo 39 fps). Lo que destapó, corregido: una prueba de regex con umbral fijo (`87a1e20`), la página de conjuntos de
+  datos en el bundle inicial (+8,1 KiB; ahora diferida, `6ef83aa`), una adversarial de F2 que daba por hecho un solo
+  paquete (`2bb9667`) y tres E2E (nombres de menú, cuota y clic durante la animación; `8dafd44`, `1179a85`, `1ced8df`).
+  Capturas en `docs/capturas/F6b-1/` (`e2e/capturas-f6b1.mjs`).
+
+## [Seguridad] — 22/12/2026: escaneo de código de F6b-1
+
+Escaneo de las carpetas de F6b-1 (`CLAUDE-SECURITY-20261222-185229/`): 10 hallazgos verificados, todos bajos, todos
+corregidos con TDD. Pasada dirigida a las 11 pistas sin seguimiento y a los ficheros reescritos
+(`CLAUDE-SECURITY-20261222-195307/`): 6 hallazgos (2 medios, 4 bajos), también corregidos.
+
+- Escaneo, F1, F8 (`5eb2d1d`): un refresco cancelado dejaba el conjunto «en curso» para siempre; ahora la reserva se
+  suelta en toda salida, la espera de turno tiene tope, el barrido falla las reservas atascadas y se borran las
+  generaciones huérfanas.
+- Escaneo, F2, F4, F5 (`5eb2d1d`): el modo diario acumulaba descargas en RAM y analizaba el índice del día y
+  normalizaba nombres fuera del proceso con límites; ahora cada día se borra al cargarlo, hay tope por día y por job,
+  el índice va a otro proceso hijo con tope de 2 MiB y los nombres se normalizan en el hijo.
+- Escaneo, F3, F7, F9, F10 (`18a0a14`): contrapartes de bitcoin sin coste cuadrático, sanciones con defusedxml (la
+  comprobación de DTD se podía saltar), `Retry-After` no finito rechazado y espera de Nominatim con tope.
+- Escaneo, F6 (`a875b31`): los ajustes solo de administrador (el resolvedor DoH) ya no llegan a la procedencia.
+- Pasada dirigida, F1 y F4, medio (`2af129f`): la compresión apilada inflaba gigas sin contarlos; ahora se cuenta
+  todo el trabajo de descompresión, una sola codificación, datos tras el final son error y el bucle cede el turno.
+- Pasada dirigida, F2 y F3, medio y bajo (`3847d5c`): las credenciales del resolvedor salían en los mensajes de error.
+- Pasada dirigida, F5 y F6, bajos (`3847d5c`): la caché distingue tipo y propiedades de la entidad; GLEIF acota los
+  nombres.
+- Pendiente: `trx_probe` y la lectura de manifiestos remotos no tienen plazo total (pistas sin seguimiento de la
+  pasada dirigida); las procedencias guardadas antes con un resolvedor privado lo conservan.
+
 ## [F7] — terminada (22/12/2026): servidor MCP
 
 - **Plan y decisiones:** el plan interno de F7 y ADR 0014. Respuestas a Q1–Q3: Q1 sí; Q2 el acceso del

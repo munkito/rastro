@@ -9,6 +9,16 @@ from tests.package_fixtures import install_ok, upload, widget, zip_of
 
 HOSTILE = "^(a+)+$"
 HOSTILE_VALUE = "a" * 2047 + "!"
+# Con retroceso catastrófico, 2048 caracteres tardarían años; sin él, lo mismo que una entrada
+# corta. Se compara con una referencia de la misma ejecución (CLAUDE.md: sin umbrales absolutos),
+# con margen para una máquina cargada.
+SLACK = 5
+
+
+async def timed(call: Any) -> tuple[float, Any]:
+    start = time.perf_counter()
+    result = await call
+    return time.perf_counter() - start, result
 
 
 def add(value: str) -> dict[str, Any]:
@@ -42,16 +52,19 @@ async def test_patron_que_re2_no_admite_se_rechaza(admin: Client) -> None:
 async def test_patron_catastrofico_instalado_es_inofensivo(admin: Client) -> None:
     await install_ok(admin, zip_of(types=[hostile_widget()]))
     _, gid = await new_graph(admin)
-    start = time.perf_counter()
-    r = await post(admin, gid, 0, add(HOSTILE_VALUE))
-    assert time.perf_counter() - start < 1
+    ref, short = await timed(post(admin, gid, 0, add("a!")))
+    assert short.status_code == 422, short.text
+    elapsed, r = await timed(post(admin, gid, 0, add(HOSTILE_VALUE)))
+    assert elapsed < SLACK * ref + 0.5, (elapsed, ref)
     assert r.status_code == 422, r.text
     await post_ok(admin, gid, 0, add("a" * 2048))
 
 
 async def test_sample_value_hostil_no_cuelga_la_instalacion(admin: Client) -> None:
-    start = time.perf_counter()
-    r = await upload(admin, zip_of(types=[hostile_widget(sample_value=HOSTILE_VALUE)]))
-    assert time.perf_counter() - start < 1
+    ref, short = await timed(upload(admin, zip_of(types=[hostile_widget(sample_value="a!")])))
+    assert short.status_code == 422, short.text
+    hostile = zip_of(types=[hostile_widget(sample_value=HOSTILE_VALUE)])
+    elapsed, r = await timed(upload(admin, hostile))
+    assert elapsed < SLACK * ref + 0.5, (elapsed, ref)
     assert r.status_code == 422, r.text
     assert r.json()["detail"] == "package_invalid"

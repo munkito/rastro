@@ -23,6 +23,16 @@ const THEMES = {
   light: { label: '#14181f', halo: '#ffffff', edge: 'rgba(75,85,99,0.45)', accent: '#1f6feb', mark: '#9a6700' },
 } as const
 
+/** Holgura de la placa (halo) de una etiqueta alrededor del texto, en px de pantalla (DESIGN_SYSTEM §6). */
+export const LABEL_BG_PAD_PX = 4
+/** Aro de selección o de marcado: lo que sobresale del nodo (`backdropPadding` sin halo de machine). */
+export const RING_PX = 3
+/**
+ * Distancia del borde del nodo al texto. sigma pone la placa a `radio + margen − holgura`: con 8 − 4 empieza 1 px
+ * fuera del aro de selección (con el margen de serie, 5, lo tapaba 2 px del lado de la etiqueta).
+ */
+export const LABEL_MARGIN_PX = 8
+
 /** Solo atributos, constantes y `whenState` de nodo: nada de funciones (ADR 0003, consecuencia 1). */
 export function stylesFor(theme: ThemeName) {
   const c = THEMES[theme]
@@ -37,8 +47,9 @@ export function stylesFor(theme: ThemeName) {
       labelColor: c.label,
       labelSize: 12,
       labelBackgroundColor: c.halo,
-      // halo: la placa del color del lienzo sobresale 4 px del texto, para que ningún enlace lo roce (DESIGN_SYSTEM §6)
-      labelBackgroundPadding: 4,
+      // halo: placa opaca del color del lienzo, 4 px más grande que el texto. sigma la pinta después de todos los
+      // enlaces (capas edges y topEdges antes que nodes), así que ningún enlace cruza ni roza el texto (DESIGN_SYSTEM §6)
+      labelBackgroundPadding: LABEL_BG_PAD_PX,
       // oculto (ocultar, aislar, filtros de F3a): estado `isHidden`; dentro de una colección (F3b): `isCollapsed`
       visibility: { whenState: 'isHidden', then: 'hidden', else: { whenState: 'isCollapsed', then: 'hidden', else: 'visible' } },
       // lo resaltado (F3a) no fuerza la etiqueta: pasa primero por la rejilla, que no deja que tape otro nodo
@@ -58,7 +69,7 @@ export function stylesFor(theme: ThemeName) {
         else: { whenState: 'isMarked', then: c.mark, else: { whenData: 'ring', then: { attribute: 'ring', defaultValue: c.accent }, else: 'rgba(0,0,0,0)' } },
       },
       backdropShadowBlur: 0,
-      backdropPadding: { whenData: 'halo', then: 6, else: 3 },
+      backdropPadding: { whenData: 'halo', then: 6, else: RING_PX },
       backdropBorderWidth: { whenData: 'halo', then: 3, else: 0 },
       backdropBorderColor: { attribute: 'halo', defaultValue: 'rgba(0,0,0,0)' },
     },
@@ -99,7 +110,7 @@ function buildSigma(container: HTMLElement, empty: Graph, theme: ThemeName, imag
         shapes: [sdfCircle(), sdfSquare()],
         variables: { image: { type: 'string', default: '' } },
         layers: [layerFill(), layerImage({ drawingMode: 'image', padding: 0.18, textureManager: tm })],
-        label: { font: { family: 'Inter Variable, Inter, sans-serif', size: 12 } },
+        label: { font: { family: 'Inter Variable, Inter, sans-serif', size: 12 }, margin: LABEL_MARGIN_PX },
       },
     },
     styles: stylesFor(theme),
@@ -212,7 +223,7 @@ function attach(sigma: GraphSigma, graph: Graph, opts: DragOptions): void {
   labelThreshold()
   for (const ev of ['nodeAdded', 'nodeDropped', 'cleared'] as const) graph.on(ev, labelThreshold)
   // ancho aproximado de la etiqueta en pantalla, para no pintar dos etiquetas que se pisan
-  installUnboundedLabelGrid(sigma, (key) => String(graph.getNodeAttribute(key, 'label') ?? '').length * CHAR_PX + 6, markedSet)
+  installUnboundedLabelGrid(sigma, (key) => String(graph.getNodeAttribute(key, 'label') ?? '').length * CHAR_PX + LABEL_MARGIN_PX + 1, markedSet)
   sigma.setGraph(graph)
   // sigma 4.1.2 no pasa el grafo nuevo de `setGraph` a su gestor de arrastre
   const drag = (sigma as unknown as { internals?: { dragManager?: { graph?: unknown } } }).internals?.dragManager

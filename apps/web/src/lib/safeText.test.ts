@@ -63,4 +63,28 @@ describe('safeText', () => {
     expect(safeText(undefined)).toEqual({ text: '', hidden: false })
     expect(safeText(42)).toEqual({ text: '42', hidden: false })
   })
+
+  it.each([
+    ['\u3164', '<U+3164>'],
+    ['\u115F', '<U+115F>'],
+    ['\uFFA0', '<U+FFA0>'],
+    ['\u034F', '<U+034F>'],
+    ['\u{E0100}', '<U+E0100>'],
+    ['\u180B', '<U+180B>'],
+  ])('escapa también los caracteres invisibles que no son de control (%j)', (ch, esc) => {
+    expect(safeText(`a${ch}b`)).toEqual({ text: `a${esc}b`, hidden: true })
+  })
+
+  it('en un valor de una línea, los espacios que no son el normal se escriben (finos, de no separación)', () => {
+    expect(safeText('evil\u200Acom')).toEqual({ text: 'evil<U+200A>com', hidden: true })
+    expect(safeText('a\u00A0b')).toEqual({ text: 'a<U+00A0>b', hidden: true })
+  })
+
+  it('en un texto de varias líneas, un espacio de no separación se deja (tipografía normal)', () => {
+    expect(safeText('a\u00A0b', { multiline: true })).toEqual({ text: 'a\u00A0b', hidden: false })
+  })
+
+  it('el selector de presentación emoji (U+FE0F) no es un disfraz: se deja', () => {
+    expect(safeText('\u2764\uFE0F')).toEqual({ text: '\u2764\uFE0F', hidden: false })
+  })
 })

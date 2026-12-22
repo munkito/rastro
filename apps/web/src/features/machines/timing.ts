@@ -61,11 +61,11 @@ export function debounce<A extends unknown[]>(fn: (...args: A) => void, ms: numb
 }
 
 /** Cuenta atrás en llano: `{ key, n, h, m }` con la clave de `machines.prompt.left_*` (segundos < 1 min, minutos hacia arriba). */
-export function remaining(ms: number): { key: 'now' | 's' | 'min' | 'h'; n: number; h: number; m: number } {
+export function remaining(ms: number): { key: 'now' | 's' | 'min' | 'h' | 'h_exact'; n: number; h: number; m: number } {
   const s = Math.ceil(ms / 1000)
   if (s <= 0) return { key: 'now', n: 0, h: 0, m: 0 }
   if (s < 60) return { key: 's', n: s, h: 0, m: 0 }
   const min = Math.ceil(s / 60)
   if (min < 60) return { key: 'min', n: min, h: 0, m: 0 }
-  return { key: 'h', n: min, h: Math.floor(min / 60), m: min % 60 }
+  return { key: min % 60 ? 'h' : 'h_exact', n: min, h: Math.floor(min / 60), m: min % 60 }
 }

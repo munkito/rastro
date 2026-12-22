@@ -56,13 +56,17 @@ function Body({ r, ready }: { r: AgentRequest; ready: boolean }) {
         </span>
       </Row>
       <Row label={t(`${k}graph`)}>
-        <Link to={graph} className="inline-flex min-h-[44px] max-w-full items-center break-all text-ink underline pointer-fine:min-h-6">
-          <SafeValue value={r.graph_name} />
-        </Link>
+        {r.access_lost || !r.graph_name ? (
+          <span className="text-ink-2">{t(`${k}graph_unavailable`)}</span>
+        ) : (
+          <Link to={graph} className="inline-flex min-h-[44px] max-w-full items-center break-all text-ink underline pointer-fine:min-h-6">
+            <SafeValue value={r.graph_name} />
+          </Link>
+        )}
       </Row>
       <Row label={t(`${k}entities`)}>
         {!ready ? (
-          <p className="text-ink-2">{t(`${k}entities_unavailable`)}</p>
+          <p className="text-ink-2">{t(r.access_lost ? `${k}access_lost` : `${k}entities_unavailable`)}</p>
         ) : entities.length === 0 ? (
           <span className="text-ink-2">{t(`${k}entities_none`)}</span>
         ) : (
@@ -137,7 +141,8 @@ export function AgentRequestDialog({ id, onClose }: { id: string; onClose: (d?: 
   const r = detail.data
   const pending = r?.status === 'pending'
   const now = useNow(1000, pending)
-  const ready = !!r && Array.isArray(r.entities)
+  // solo se aprueba viendo todas las entidades: con acceso al caso y tantas como dice su recuento (§18)
+  const ready = !!r && !r.access_lost && Array.isArray(r.entities) && (typeof r.entity_count !== 'number' || r.entities.length === r.entity_count)
   const expired = pending && secondsLeft(r.expires_at, now) === 0
 
   // el foco inicial va a «Rechazar» en cuanto la solicitud está en pantalla (la carga puede ser posterior a la apertura)

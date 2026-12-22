@@ -132,7 +132,9 @@
     "entities_unavailable": "No se puede aprobar sin ver las entidades sobre las que se ejecutaría. Cierra el diálogo y vuelve a abrir la solicitud.",
     "entities_none": "Ninguna entidad",
     "summary_machine_one": "Machine {{name}} sobre {{count}} entidad",
-    "summary_machine_other": "Machine {{name}} sobre {{count}} entidades"
+    "summary_machine_other": "Machine {{name}} sobre {{count}} entidades",
+    "access_lost": "Ya no tienes acceso a este caso, así que no se enseñan sus entidades y no se puede aprobar. Puedes rechazarla.",
+    "graph_unavailable": "No disponible (sin acceso al caso)"
   },
   "error": {
     "scope_not_allowed": "Tu rol solo permite tokens de solo lectura. Elige ese alcance.",

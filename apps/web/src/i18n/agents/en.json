@@ -132,7 +132,9 @@
     "entities_unavailable": "It cannot be approved without seeing the entities it would run on. Close the dialog and open the request again.",
     "entities_none": "No entities",
     "summary_machine_one": "Machine {{name}} on {{count}} entity",
-    "summary_machine_other": "Machine {{name}} on {{count}} entities"
+    "summary_machine_other": "Machine {{name}} on {{count}} entities",
+    "access_lost": "You no longer have access to this case, so its entities are not shown and it cannot be approved. You can reject it.",
+    "graph_unavailable": "Not available (no access to the case)"
   },
   "error": {
     "scope_not_allowed": "Your role only allows read-only tokens. Choose that scope.",

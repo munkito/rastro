@@ -116,7 +116,7 @@ Todos los componentes interactivos tienen los estados: normal, hover, foco visib
 | Medio | Icono sobre disco y anillo de bookmark |
 | Cerca | Icono, etiqueta (con detección de colisiones) y overlays |
 
-Etiquetas: Inter de 12 px con halo del color de `--canvas` para que se lean sobre los enlaces (en sigma, la placa de la etiqueta, `labelBackgroundColor` con 4 px de holgura, `labelBackgroundPadding`). Selección: anillo de 3 px `--accent`.
+Etiquetas: Inter de 12 px con halo del color de `--canvas` para que se lean sobre los enlaces (en sigma, la placa de la etiqueta, `labelBackgroundColor` con 4 px de holgura, `labelBackgroundPadding`). sigma pinta la placa, opaca, después de todos los enlaces, así que ningún enlace cruza el texto; la holgura solo deja aire alrededor. El texto va a 8 px del borde del nodo (`primitives.nodes.label.margin`) para que la placa empiece fuera del anillo de selección. Selección: anillo de 3 px `--accent`.
 
 ## 9. Disposición
 
@@ -321,7 +321,9 @@ La prueba `stepColors.test.ts` comprueba el contraste, la paridad con `tokens.cs
 - **Lanzar** (`LaunchMachineDialog`, ancho).
   - Arriba, nombre, descripción y «Se ejecutará sobre N entidades».
   - Lista numerada de pasos, cada uno con su número en el color de paso, el nombre en llano (el del transform o
-    «Filtrar…», «Seleccionar Nombre DNS» con el tipo de su filtro, «Preguntar…») y sus chips.
+    «Filtrar…», «Seleccionar nombres DNS» con el tipo de su filtro en plural y en minúscula, «Preguntar…») y sus chips.
+    El plural sale de `machines.type_plural` para los 48 tipos del núcleo; un tipo de otro paquete usa su nombre del
+    catálogo con la inicial en minúscula (salvo siglas), porque el catálogo no trae plural.
   - Los disclaimers pendientes, con su texto, y la casilla «Acepto los avisos de las fuentes».
   - La casilla «Confirmo ahora los pasos que gastan cuota o tratan datos personales; no volverá a preguntar»,
     **desmarcada por defecto**, con la lista de esos pasos enlazada con `aria-describedby`.
@@ -333,7 +335,8 @@ La prueba `stepColors.test.ts` comprueba el contraste, la paridad con `tokens.cs
   - Acciones según el estado: «Pausar» (`Pause`), «Reanudar» (`Play`) y «Cancelar machine» (`OctagonX`, botón
     secundario con borde, texto `--err`, con confirmación en línea; nunca `Square`, que parece una casilla).
   - Tras cada paso que añade entidades se colocan con la colocación de la importación (F4a) y se encuadra el grafo.
-    Si el usuario movió la vista (rueda o arrastre) durante la ejecución, no se le quita: aparece una línea con el
+    Si el usuario movió la vista (rueda, arrastre del fondo o pellizco, botones de zoom, o el teclado al salirse de la
+    vista; arrastrar una entidad no cuenta) durante la ejecución, no se le quita: aparece una línea con el
     botón «Ajustar a la vista» (`Maximize2`).
   - Una fila por paso: número en un círculo con su color de paso, nombre, estado, «N entradas → M resultados» y, en
     los `run`, «N de caché» y «N con error» como en «Salida».
@@ -494,11 +497,15 @@ E8 se hace contra esta sección. Sin tokens de color nuevos: se reutilizan `--wa
 - **Texto del agente a prueba de disfraces (F1, F11 y F14 del escaneo F7).** El diálogo enseña exactamente lo que se
   ejecutará y sobre qué: la lista de entidades (tipo y valor, con su recuento) sale **también en las machines**, y el
   resumen de la lista dice «Machine X sobre N entidades». «Aprobar y ejecutar» queda deshabilitado mientras el detalle
-  no ha cargado con su lista de entidades; si falla la carga o no trae la lista, sigue deshabilitado y un texto dice
-  que no se puede aprobar sin verlas. Todo texto que el agente puede influir (valores y tipos de entidad, claves y
+  no ha cargado con su lista de entidades; si falla la carga, no trae la lista o trae menos entidades que su `entity_count`, sigue deshabilitado y un texto
+  dice que no se puede aprobar sin verlas. Con `access_lost` (el usuario ya no es miembro del caso) no se dice
+  «Ninguna entidad»: un texto explica que no se puede aprobar y que puede rechazarla, y el grafo sale como «No
+  disponible», sin enlace. Todo texto que el agente puede influir (valores y tipos de entidad, claves y
   valores de los ajustes, motivo, nombres de transform, machine, grafo y token, pasos y disclaimers) pasa por
   `safeText` (`lib/safeText.ts`): los caracteres de control (C0, DEL, C1), de formato (bidi U+202A–U+202E y
-  U+2066–U+2069, U+200E/F, U+061C, ancho cero, U+00AD, U+FEFF…) y los separadores de línea y párrafo se escriben
+  U+2066–U+2069, U+200E/F, U+061C, ancho cero, U+00AD, U+FEFF…) los que se ignoran al pintar (`Default_Ignorable_Code_Point`: relleno hangul U+3164, selectores de variación
+  U+E0100…, salvo U+FE0E/U+FE0F), los separadores de línea y párrafo y, en los valores de una línea, los espacios que
+  no son el normal (U+00A0, U+200A…) se escriben
   visibles como `<U+202E>` (el motivo y los disclaimers conservan saltos de línea y tabuladores). `SafeValue` lo
   pinta en un `<span dir="ltr">` con `unicode-bidi: isolate` y, si había alguno, añade el chip `--warn` con icono
   «contiene caracteres ocultos». La campana aplica el mismo escape a los nombres del aviso `agent_request`.

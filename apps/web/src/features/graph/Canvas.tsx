@@ -21,6 +21,7 @@ import { fitBox, type Placed } from '@/features/analysis/labelFit'
 import type { ThemeName } from './sigmaConfig'
 import { useGraphStore } from './store'
 import type { Pt } from './sync/spatial'
+import { trackViewMoves } from './viewMoves'
 
 export interface CanvasApi {
   zoomIn(): void
@@ -90,6 +91,10 @@ export function Canvas({
     sigmaRef.current = sigma
     setActiveSigma(sigma)
     performance.mark('rastro:sigma')
+    // vista movida a mano (rueda, arrastre del fondo, botones de zoom, teclado): las machines ya no reencuadran solas
+    const moved = () => {
+      if (!useGraphStore.getState().viewMoved) useGraphStore.setState({ viewMoved: true })
+    }
     const frame = (b: Box, duration: number) => {
       const { width, height } = sigma.getDimensions()
       const mid = sigma.graphToFramedGraph({ x: (b.x0 + b.x1) / 2, y: (b.y0 + b.y1) / 2 })
@@ -161,7 +166,11 @@ export function Canvas({
       const { width, height } = sigma.getDimensions()
       const p = sigma.graphToViewport({ x: graph.getNodeAttribute(id, 'x') as number, y: graph.getNodeAttribute(id, 'y') as number })
       const m = 40
-      if (p.x < m || p.y < m || p.x > width - m || p.y > height - m) focus([id])
+      // recorrer con el teclado hasta salirse de la vista la mueve: cuenta como movida a mano
+      if (p.x < m || p.y < m || p.x > width - m || p.y > height - m) {
+        moved()
+        focus([id])
+      }
     }
     const focus = (ids: string[]) => {
       const b = bounds(sigma, ids)
@@ -190,16 +199,16 @@ export function Canvas({
       menuRef.current?.(ids, { x: orig.clientX, y: orig.clientY })
     })
     fit()
-    // movimiento hecho a mano (rueda o arrastre): las machines ya no reencuadran solas
-    const moved = () => {
-      if (!useGraphStore.getState().viewMoved) useGraphStore.setState({ viewMoved: true })
-    }
-    const dragged = (e: PointerEvent) => e.buttons !== 0 && moved()
-    el.addEventListener('wheel', moved, { passive: true })
-    el.addEventListener('pointermove', dragged)
+    const untrack = trackViewMoves(el, sigma.getCamera(), moved)
     apiRef.current = {
-      zoomIn: () => void sigma.getCamera().zoomIn({ duration: 180 }),
-      zoomOut: () => void sigma.getCamera().zoomOut({ duration: 180 }),
+      zoomIn: () => {
+        moved()
+        void sigma.getCamera().zoomIn({ duration: 180 })
+      },
+      zoomOut: () => {
+        moved()
+        void sigma.getCamera().zoomOut({ duration: 180 })
+      },
       fit,
       focus,
       center,
@@ -248,8 +257,7 @@ export function Canvas({
     ro.observe(el)
     force((n) => n + 1)
     return () => {
-      el.removeEventListener('wheel', moved)
-      el.removeEventListener('pointermove', dragged)
+      untrack()
       unfocus()
       unfit()
       unpulse()

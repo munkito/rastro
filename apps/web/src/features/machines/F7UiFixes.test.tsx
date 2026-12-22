@@ -83,7 +83,7 @@ describe('F5-UI 3: nombre de «Seleccionar»', () => {
     })
     renderApp(<MachineRunPanel onClose={() => {}} />)
     act(() => useMachineRuns.setState({ view: { run: run({ steps_total: 2 }), produced: {}, stale: false }, panelOpen: true, tab: 'machine' }))
-    expect(await screen.findByText('Seleccionar Nombre DNS')).toBeInTheDocument()
+    expect(await screen.findByText('Seleccionar nombres DNS')).toBeInTheDocument()
   })
 })
 

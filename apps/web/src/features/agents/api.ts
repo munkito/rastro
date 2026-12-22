@@ -56,12 +56,15 @@ export interface AgentRequest {
   graph_id: string
   /** Nombre del transform o de la machine, y del grafo (docs/api/F7.md §2.1). */
   transform_name: string
-  graph_name: string
+  /** `null` si el usuario ya no tiene acceso al caso (`access_lost`). */
+  graph_name: string | null
+  /** El usuario ya no es miembro del caso: el detalle llega con `entities: []` (docs/api/F7.md §2.2). */
+  access_lost?: boolean
   transform: { id: string; version: string; display_name: string } | null
   machine: { ref: string; display_name: string; definition_sha256: string } | null
   /** Solo en el detalle. */
   entities?: AgentRequestEntity[]
-  /** Solo en la lista. */
+  /** En la lista; en el detalle, al menos cuando se perdió el acceso. */
   entity_count?: number
   settings?: Record<string, unknown>
   limit?: number | null

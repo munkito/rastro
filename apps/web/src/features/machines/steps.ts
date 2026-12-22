@@ -17,7 +17,7 @@ export function stepTransforms(step: MachineStep | undefined): string[] {
 /** Pasos de primer nivel de una definición (una definición rota da una lista vacía). */
 export const defSteps = (def: MachineDef | null | undefined): MachineStep[] => (Array.isArray(def?.steps) ? def.steps : [])
 
-/** «Seleccionar Nombre DNS» si el filtro dice el tipo; si no, el genérico «Seleccionar…». */
+/** «Seleccionar nombres DNS» si el filtro dice el tipo; si no, el genérico «Seleccionar…». */
 function withType(t: TFunction, kind: 'filter' | 'select', type: string | undefined, typeOf?: (id: string) => string): string {
   return type && typeOf ? t(`machines.kind.${kind}_type`, { type: typeOf(type) }) : t(`machines.kind.${kind}`)
 }

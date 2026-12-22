@@ -9,7 +9,6 @@ import { canSeeAudit, canSeeUsers, ME_KEY, useMe } from '@/features/auth/useAuth
 import { AuditPage } from '@/features/admin/AuditPage'
 import { UsersPage } from '@/features/admin/UsersPage'
 import { ExtensionsPage } from '@/features/admin/ExtensionsPage'
-import { DatasetsPage } from '@/features/admin/datasets/DatasetsPage'
 import { TransformsAdminPage } from '@/features/admin/TransformsAdminPage'
 import { CaseDetailPage } from '@/features/cases/CaseDetailPage'
 import { CaseFormPage } from '@/features/cases/CaseFormPage'
@@ -25,6 +24,8 @@ const GraphPage = lazy(() => import('@/features/graph/GraphPage').then((m) => ({
 const MachinesPage = lazy(() => import('@/features/machines/MachinesPage').then((m) => ({ default: m.MachinesPage })))
 // administración de la automatización (F5 · E8): solo la pide un administrador
 const AutomationPage = lazy(() => import('@/features/admin/automation/AutomationPage').then((m) => ({ default: m.AutomationPage })))
+// conjuntos de datos (F6b-1 · E7): solo la pide un administrador
+const DatasetsPage = lazy(() => import('@/features/admin/datasets/DatasetsPage').then((m) => ({ default: m.DatasetsPage })))
 // solicitudes del agente (F7 · E6): su página y su diálogo van en su propio trozo
 const AgentRequestsPage = lazy(() => import('@/features/agents/AgentRequestsPage').then((m) => ({ default: m.AgentRequestsPage })))
 const MachineEditor = lazy(() => import('@/features/machines/MachineEditor').then((m) => ({ default: m.MachineEditor })))
@@ -107,7 +108,7 @@ export function App() {
         <Route path="/users" element={<Guard allow={canSeeUsers}><UsersPage /></Guard>} />
         <Route path="/admin/transforms" element={<Guard allow={canSeeUsers}><TransformsAdminPage /></Guard>} />
         <Route path="/admin/extensions" element={<Guard allow={canSeeUsers}><ExtensionsPage /></Guard>} />
-        <Route path="/admin/datasets" element={<Guard allow={canSeeUsers}><DatasetsPage /></Guard>} />
+        <Route path="/admin/datasets" element={<Guard allow={canSeeUsers}><Suspense fallback={<Loading />}><DatasetsPage /></Suspense></Guard>} />
         <Route path="/admin/automation" element={<Guard allow={canSeeUsers}><Suspense fallback={<Loading />}><AutomationPage /></Suspense></Guard>} />
         <Route path="/audit" element={<Guard allow={canSeeAudit}><AuditPage /></Guard>} />
         <Route path="/search" element={<SearchPage />} />

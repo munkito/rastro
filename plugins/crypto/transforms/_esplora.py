@@ -6,6 +6,7 @@ la petición y no se repite: otro servidor diría lo mismo.
 """
 
 import json
+import math
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -21,6 +22,7 @@ SOURCE = "crypto.mempool"
 PAGE = 25  # transacciones confirmadas por página
 MAX_PAGES = 8  # tope duro de peticiones de listado: 200 transacciones
 MAX_JSON_BYTES = 8 * 1024 * 1024
+MAX_RETRY_AFTER = 86_400.0
 
 
 class SourceError(Exception):
@@ -50,9 +52,10 @@ def status_of(tx: dict[str, Any]) -> dict[str, Any]:
 
 def _retry_after(resp: httpx.Response) -> float | None:
     try:
-        return max(0.0, float(resp.headers.get("retry-after", "")))
+        seconds = float(resp.headers.get("retry-after", ""))
     except ValueError:
         return None
+    return min(max(0.0, seconds), MAX_RETRY_AFTER) if math.isfinite(seconds) else None
 
 
 async def _get(ctx: Any, host: str, url: str) -> Any:

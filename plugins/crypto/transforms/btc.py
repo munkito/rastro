@@ -14,6 +14,7 @@ from ._btc_addr import is_valid_btc_address, normalize
 from ._esplora import SourceError, fetch_address, status_of
 
 COUNTERPARTIES_PER_TX = 25
+MAX_SIDE_ITEMS = 3_000  # vin/vout leídos por transacción (una real no pasa de unos miles)
 SAT = 100_000_000
 
 
@@ -27,7 +28,7 @@ def _stat(stats: dict[str, Any], key: str) -> int:
 
 def _side(items: Any, key: str) -> list[tuple[str, int]]:
     out = []
-    for item in items if isinstance(items, list) else []:
+    for item in items[:MAX_SIDE_ITEMS] if isinstance(items, list) else []:
         if not isinstance(item, dict):
             continue
         box = item.get("prevout") if key == "vin" else item
@@ -44,10 +45,14 @@ def _tx_view(tx: dict[str, Any], addr: str) -> tuple[float, list[str]]:
     ins, outs = _side(tx.get("vin"), "vin"), _side(tx.get("vout"), "vout")
     net = sum(v for a, v in outs if a == addr) - sum(v for a, v in ins if a == addr)
     others: list[str] = []
+    seen: set[str] = set()
     for a, _ in ins + outs:
-        if a != addr and a not in others:
+        if a != addr and a not in seen:
+            seen.add(a)
             others.append(a)
-    return net / SAT, others[:COUNTERPARTIES_PER_TX]
+            if len(others) >= COUNTERPARTIES_PER_TX:
+                break
+    return net / SAT, others
 
 
 def _when(tx: dict[str, Any]) -> str | None:

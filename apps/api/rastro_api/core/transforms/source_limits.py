@@ -11,6 +11,7 @@ Decisión de Claude; revisable.
 
 import asyncio
 import json
+import math
 from collections.abc import AsyncIterator, Mapping, Sequence
 from contextlib import asynccontextmanager
 from dataclasses import dataclass, field
@@ -134,9 +135,11 @@ def retry_after_of(response: httpx.Response) -> float | None:
     raw = response.headers.get("Retry-After", "").strip()
     if raw:
         try:
-            return min(max(float(raw), 0.0), MAX_RETRY_AFTER)
+            seconds = float(raw)
         except ValueError:
-            pass
+            seconds = None
+        if seconds is not None and math.isfinite(seconds):
+            return min(max(seconds, 0.0), MAX_RETRY_AFTER)
         try:
             from email.utils import parsedate_to_datetime
 

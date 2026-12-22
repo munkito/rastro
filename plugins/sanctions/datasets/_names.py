@@ -3,8 +3,9 @@
 Los ficheros pesan decenas de MB: se leen con `iterparse` y cada entrada se libera al acabar, así
 que la memoria no crece con el fichero. Un fichero que no es la lista esperada (raíz distinta, XML
 roto, sin ninguna entrada) es un error del conjunto: el núcleo deja la generación anterior en vez
-de cargar registros inventados. Un documento con DTD (`<!DOCTYPE`) se rechaza: ninguna de las tres
-listas lo lleva y es la vía de las bombas de entidades.
+de cargar registros inventados. Un documento con DTD o entidades se rechaza al analizarlo con
+`defusedxml` (no por un prefijo, que se esquiva con un comentario largo o con UTF-16): ninguna de
+las tres listas lo lleva y es la vía de las bombas de entidades.
 """
 
 import re
@@ -14,13 +15,14 @@ from dataclasses import replace
 from datetime import date
 from pathlib import Path
 
+from defusedxml.common import DefusedXmlException
+from defusedxml.ElementTree import iterparse
+
 from rastro_sdk.datasets import DatasetRecordIn, check_record
 
 MAX_ALIASES = 50
 MAX_NAME = 512
 MAX_PROGRAM = 200
-HEAD_BYTES = 64 * 1024
-_DTD = re.compile(rb"<!\s*(?:DOCTYPE|ENTITY)", re.IGNORECASE)
 _DATE = re.compile(r"(\d{4})-(\d{2})-(\d{2})")
 
 
@@ -55,12 +57,11 @@ def iter_entries(path: Path, root: str, tags: Iterable[str]) -> Iterator[ET.Elem
     wanted = frozenset(tags)
     seen = False
     with path.open("rb") as fh:
-        if _DTD.search(fh.read(HEAD_BYTES)):
-            raise ListFormatError("el XML lleva DTD o entidades, que no se admiten")
-        fh.seek(0)
         try:
             first = True
-            for event, el in ET.iterparse(fh, events=("start", "end")):  # noqa: S314 (DTD rechazado arriba)
+            for event, el in iterparse(
+                fh, events=("start", "end"), forbid_dtd=True, forbid_entities=True
+            ):
                 if first:
                     first = False
                     if local(el.tag) != root:
@@ -69,6 +70,8 @@ def iter_entries(path: Path, root: str, tags: Iterable[str]) -> Iterator[ET.Elem
                     seen = True
                     yield el
                     el.clear()
+        except DefusedXmlException:
+            raise ListFormatError("el XML lleva DTD o entidades, que no se admiten") from None
         except ET.ParseError:
             raise ListFormatError("XML no válido") from None
     if not seen:

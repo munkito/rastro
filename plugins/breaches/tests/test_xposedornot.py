@@ -180,3 +180,12 @@ async def test_unexpected_shapes_give_no_results(body: Any) -> None:
     respx.get(URL).mock(return_value=httpx.Response(200, json=body))
     out, _ = await run()
     assert out == []
+
+
+@pytest.mark.parametrize("raw", ["nan", "inf", "-inf", "1e309"])
+@respx.mock
+async def test_non_finite_retry_after_is_ignored(raw: str) -> None:
+    respx.get(URL).mock(return_value=httpx.Response(429, headers={"Retry-After": raw}))
+    with pytest.raises(QuotaExhausted) as err:
+        await run()
+    assert err.value.retry_after is None

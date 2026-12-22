@@ -9,6 +9,7 @@ núcleo no lo hiciera.
 
 import asyncio
 import json
+import math
 import time
 from collections.abc import Awaitable, Callable
 from typing import Any
@@ -20,6 +21,8 @@ from rastro_sdk.errors import QuotaExhausted
 BASE = "https://nominatim.openstreetmap.org"
 SOURCE = "geo.nominatim"
 MIN_INTERVAL = 1.0
+MAX_WAIT = 20.0  # espera máxima por hueco: más allá se rechaza en vez de acumular cola
+MAX_RETRY_AFTER = 86_400.0
 MAX_JSON_BYTES = 2 * 1024 * 1024
 MISSING_CONTACT = (
     "falta RASTRO_CONTACT_EMAIL: la fuente geo.nominatim exige un User-Agent con contacto"
@@ -50,9 +53,20 @@ async def _wait_turn() -> None:
     global _next_slot
     now = clock()
     slot = max(now, _next_slot)
+    if slot - now > MAX_WAIT:
+        raise SourceError(
+            f"Nominatim está saturado (cola de más de {MAX_WAIT:.0f} s); inténtalo más tarde"
+        )
     _next_slot = slot + MIN_INTERVAL
     if slot > now:
-        await sleep(slot - now)
+        try:
+            await sleep(slot - now)
+        except BaseException:
+            # espera cancelada (p. ej. por el tiempo del transform): se devuelve el hueco
+            # si sigue siendo la última reserva
+            if _next_slot == slot + MIN_INTERVAL:
+                _next_slot = slot
+            raise
 
 
 async def get(ctx: Any, path: str, params: dict[str, str]) -> Any:
@@ -66,9 +80,10 @@ async def get(ctx: Any, path: str, params: dict[str, str]) -> Any:
     ctx.raw(resp.content, str(resp.url))
     if resp.status_code == 429:
         try:
-            wait: float | None = max(0.0, float(resp.headers.get("retry-after", "")))
+            seconds = float(resp.headers.get("retry-after", ""))
         except ValueError:
-            wait = None
+            seconds = math.nan
+        wait = min(max(0.0, seconds), MAX_RETRY_AFTER) if math.isfinite(seconds) else None
         raise QuotaExhausted(SOURCE, wait)
     if resp.status_code == 403:
         raise SourceError("Nominatim bloqueó la petición (403): revisa el contacto y el volumen")

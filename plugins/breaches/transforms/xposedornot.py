@@ -9,6 +9,7 @@ los mensajes, ni en la URL de la procedencia.
 """
 
 import json
+import math
 import re
 from datetime import UTC, datetime
 from typing import Any
@@ -24,6 +25,7 @@ PROVENANCE_URL = "https://api.xposedornot.com/v1/check-email/{correo}"
 SOURCE = "breaches.xposedornot"
 DAILY_QUOTA = 100
 MAX_BODY = 4 * 1024 * 1024
+MAX_RETRY_AFTER = 86_400.0
 MAX_BREACHES = 500
 EMAIL = re.compile(r"^[^@\s/\\?#%]{1,64}@[^@\s/\\?#%]{1,253}\.[^@\s/\\?#%.]{2,63}$")
 FULL_DATE = re.compile(r"^(\d{4})-(\d{2})-(\d{2})")
@@ -140,9 +142,10 @@ async def email_breaches(entity: Any, ctx: Any) -> list[Any]:
         return []
     if resp.status_code == 429:
         try:
-            wait: float | None = max(0.0, float(resp.headers.get("retry-after", "")))
+            seconds = float(resp.headers.get("retry-after", ""))
         except ValueError:
-            wait = None
+            seconds = math.nan
+        wait = min(max(0.0, seconds), MAX_RETRY_AFTER) if math.isfinite(seconds) else None
         raise QuotaExhausted(SOURCE, wait)
     if resp.status_code != 200 or len(resp.content) > MAX_BODY:
         raise SourceError(f"XposedOrNot respondió {resp.status_code}")

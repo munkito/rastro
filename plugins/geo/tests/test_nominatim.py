@@ -157,3 +157,12 @@ async def test_concurrent_runs_are_spaced_at_least_one_second(fake_clock: Any) -
 
 def test_ctx_class_exposes_contact() -> None:
     assert Ctx().contact_email == "ops@example.org"
+
+
+@pytest.mark.parametrize("raw", ["nan", "inf", "-inf", "1e309"])
+@respx.mock
+async def test_non_finite_retry_after_is_ignored(raw: str) -> None:
+    respx.get(SEARCH).mock(return_value=httpx.Response(429, headers={"Retry-After": raw}))
+    with pytest.raises(QuotaExhausted) as err:
+        await run(TO_LOC, "rastro.Address", "x")
+    assert err.value.retry_after is None

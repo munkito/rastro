@@ -96,6 +96,16 @@ describe('página «Solicitudes del agente»', () => {
     expect(within(dialog).getByText('<b>negrita</b>')).toBeInTheDocument()
   })
 
+  it('el enlace `approve_url` del MCP (`?id=`) abre la solicitud y el foco empieza en «Rechazar»', async () => {
+    fakeServer({
+      'GET /api/agent-requests/r1': { body: request() },
+      'GET /api/agent-requests?': { body: { items: [item()], pending: 1 } },
+    })
+    page('/agent-requests?id=r1')
+    const dialog = await screen.findByRole('dialog')
+    await waitFor(() => expect(within(dialog).getByRole('button', { name: 'Rechazar' })).toHaveFocus())
+  })
+
   it('una machine enseña sus pasos de confirmación y sus disclaimers', async () => {
     fakeServer({
       'GET /api/agent-requests/r1': {

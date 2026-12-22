@@ -19,7 +19,7 @@ step() { printf '\n== %s ==\n' "$*"; }
 
 step "1. Calidad y pruebas unitarias"
 uv run ruff check . && uv run ruff format --check .
-uv run mypy apps/api/rastro_api apps/worker/rastro_worker packages/sdk-python/rastro_sdk scripts
+uv run mypy apps/api/rastro_api apps/worker/rastro_worker packages/sdk-python/rastro_sdk scripts mcp/rastro_mcp
 uv run lint-imports
 uv run python scripts/check_file_size.py
 # secretos en todo el historial (antes lo hacía la CI de GitHub)
@@ -66,9 +66,10 @@ for v in DATABASE_URL REDIS_URL RASTRO_MASTER_KEY RASTRO_BOOTSTRAP_ADMIN_USER RA
 
 if [ "${SKIP_E2E:-}" != 1 ]; then
   step "4. E2E (pila Docker en marcha, fuentes simuladas)"
-  # el worker pide las fuentes externas a scripts/e2e/sources_stub.py; al salir vuelve a su configuración
-  docker compose -f docker-compose.yml -f docker-compose.e2e.yml up -d --wait sources-stub worker
-  restore_worker() { docker compose up -d --wait worker >/dev/null 2>&1 || true; docker compose -f docker-compose.yml -f docker-compose.e2e.yml rm -sf sources-stub >/dev/null 2>&1 || true; }
+  # el worker pide las fuentes externas a scripts/e2e/sources_stub.py y la API monta /mcp
+  # (RASTRO_MCP_ENABLED=true, para agent-mcp.spec.ts); al salir los dos vuelven a su configuración
+  docker compose -f docker-compose.yml -f docker-compose.e2e.yml up -d --wait sources-stub worker api
+  restore_worker() { docker compose up -d --wait worker api >/dev/null 2>&1 || true; docker compose -f docker-compose.yml -f docker-compose.e2e.yml rm -sf sources-stub >/dev/null 2>&1 || true; }
   trap 'cleanup; restore_worker' EXIT
   set -a; . ./.env; set +a
   (cd apps/web && RASTRO_E2E_USER="$RASTRO_BOOTSTRAP_ADMIN_USER" RASTRO_E2E_PASSWORD="$RASTRO_BOOTSTRAP_ADMIN_PASSWORD" \

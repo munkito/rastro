@@ -50,6 +50,8 @@ class AddedEntity(BaseModel):
     index: int
     id: uuid.UUID
     merged: bool
+    merged_existing: bool
+    ignored_properties: list[str]
 
 
 class AddEntitiesOut(BaseModel):

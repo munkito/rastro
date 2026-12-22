@@ -176,6 +176,7 @@ class EntityUntrusted(BaseModel):
 
 class ProvenanceUntrusted(BaseModel):
     source: str
+    executed_by: str  # quién lanzó la ejecución (usuario, o `agent:<usuario>`)
 
 
 class ProvenanceOut(BaseModel):

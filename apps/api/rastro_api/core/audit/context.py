@@ -15,6 +15,8 @@ from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass
 
+TOOL_MAX_CHARS = 64  # nombre de herramienta en `details.agent` (escaneo 20261222-003033, F2)
+
 
 @dataclass(frozen=True, slots=True)
 class AgentActor:
@@ -28,7 +30,7 @@ class AgentActor:
         return {
             "token_id": str(self.token_id),
             "token_name": self.token_name[:64],
-            "tool": self.tool,
+            "tool": self.tool[:TOOL_MAX_CHARS] if self.tool is not None else None,
             "request_id": str(self.request_id) if self.request_id else None,
         }
 

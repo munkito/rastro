@@ -42,8 +42,12 @@ async def search_entities(
     graph_id: uuid.UUID | None = None,
     type_id: str | None = None,
     limit: int = MAX_RESULTS,
+    agent_only: bool = False,
 ) -> SearchResult:
-    """Entidades cuyo valor o propiedades se parecen a `q` (ya validado: 3-200, sin NUL)."""
+    """Entidades cuyo valor o propiedades se parecen a `q` (ya validado: 3-200, sin NUL).
+
+    `agent_only`: solo casos con el acceso del agente encendido, ya en la consulta, para que el
+    tope y `truncated` no cuenten lo que el agente no ve (escaneo 20261222-003033, F6)."""
     limit = max(1, min(limit, MAX_RESULTS))
     norm = q.lower()
     pattern = f"%{like_escape(norm)}%"
@@ -64,6 +68,8 @@ async def search_entities(
         .order_by(score.desc(), Entity.value, Entity.id)
         .limit(limit + 1)
     )
+    if agent_only:
+        stmt = stmt.where(Case.agent_access.is_(True))
     if case_id is not None:
         stmt = stmt.where(Case.id == case_id)
     if graph_id is not None:

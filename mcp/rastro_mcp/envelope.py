@@ -65,6 +65,10 @@ _RENAMED = {
     "invalid_limit": "invalid_input",
 }
 _BY_STATUS = {404: "not_found", 403: "forbidden", 429: "rate_limited"}
+# nombre de herramienta: uno más largo se rechaza sin buscarlo; uno que no está en el registro se
+# audita como «unknown», nunca tal cual (escaneo CLAUDE-SECURITY-20261222-003033, F2)
+TOOL_NAME_MAX = 128
+UNKNOWN_TOOL = "unknown"
 
 
 class ToolFail(Exception):
@@ -275,12 +279,13 @@ async def run_tool(
         token = await db.get(AgentToken, auth.token_id)
         if user is None or user.disabled or token is None or token.revoked_at is not None:
             return _error("invalid_token")
-        call = ToolCall(db, redis, state, Principal(user, token, auth.scope), name)
+        label = spec.name if spec is not None and spec.name == name else UNKNOWN_TOOL
+        call = ToolCall(db, redis, state, Principal(user, token, auth.scope), label)
         # un rollback caduca los objetos de la sesión: lo que hace falta después, ya leído
         username, token_id = user.username, token.id
-        with agent_actor(token.id, token.name, tool=name):
+        with agent_actor(token.id, token.name, tool=label):
             try:
-                result = await _invoke(spec, call, arguments)
+                result = await _invoke(spec, call, arguments, len(name))
                 code: str = "ok"
             except Exception as exc:  # todo error sale como {code, info}, nunca como traza
                 await db.rollback()
@@ -293,7 +298,7 @@ async def run_tool(
                     action="agent.call",
                     case_id=call.case_id,
                     details={
-                        "tool": name[:64],
+                        "tool": label,
                         "result": code,
                         "duration_ms": int((time.monotonic() - started) * 1000),
                         "ids": call.ids,
@@ -311,11 +316,14 @@ async def run_tool(
 
 
 async def _invoke(
-    spec: ToolSpec | None, call: ToolCall, arguments: dict[str, Any]
+    spec: ToolSpec | None, call: ToolCall, arguments: dict[str, Any], name_len: int
 ) -> CallToolResult:
+    # primero el tope: un nombre desconocido o rechazado también cuenta (F2)
+    await limits.check_call(call.redis, call.principal.token.id, write=bool(spec and spec.write))
+    if name_len > TOOL_NAME_MAX:
+        raise ToolFail("invalid_input", errors=[{"loc": ["name"], "msg": "nombre demasiado largo"}])
     if spec is None:
         raise ToolFail("not_found")
-    await limits.check_call(call.redis, call.principal.token.id, write=spec.write)
     if spec.write:
         call.principal.require_write()
     try:

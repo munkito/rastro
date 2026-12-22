@@ -137,6 +137,16 @@ def test_equal_loose_values_produce_no_history() -> None:
     assert merge(old, new, CAT, author="bea").history == []
 
 
+def test_append_only_never_changes_type_or_values() -> None:
+    """Fusión de un agente (F7-mcp §4.9; escaneo CLAUDE-SECURITY-20261222-003033, F9)."""
+    old = make_entity("rastro.DNSName", "a.com", properties={"registrar": "R1"})
+    new = make_entity("rastro.Domain", "a.com", properties={"registrar": "R2", "extra": 1})
+    result = merge(old, new, CAT, author="agent:bea", append_only=True)
+    assert result.entity["type_id"] == "rastro.DNSName"
+    assert result.entity["properties"] == {"fqdn": "a.com", "registrar": "R1", "extra": 1}
+    assert result.history == []
+
+
 def test_unknown_properties_are_loose() -> None:
     old = make_entity("rastro.Domain", "a.com", properties={"tag": [1]})
     new = make_entity("rastro.Domain", "a.com", properties={"tag": [2]})

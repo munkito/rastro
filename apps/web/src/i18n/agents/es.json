@@ -65,7 +65,13 @@
     "connect_ca": "Con el certificado interno de Caddy, Node debe confiar en su CA: apunta NODE_EXTRA_CA_CERTS a la raíz que exporta Caddy (docker compose cp caddy:/data/caddy/pki/authorities/local/root.crt .).",
     "connect_placeholder": "rst_pat_… (el token que has creado)",
     "mcp_off": "El acceso de agentes (MCP) está desactivado en este servidor, así que no se pueden crear tokens. Pídele a quien administre Rastro que lo active.",
-    "case_scope": "Claude solo verá los casos en los que actives «Acceso del agente»."
+    "case_scope": "Claude solo verá los casos en los que actives «Acceso del agente».",
+    "totp": "Código de verificación",
+    "totp_hint": "El código de 6 cifras de tu aplicación de autenticación.",
+    "totp_asked": "Tu cuenta tiene MFA: escribe el código de 6 cifras de tu aplicación. La contraseña se conserva.",
+    "totp_required": "Escribe el código de tu aplicación.",
+    "totp_invalid": "El código no es válido o ya se usó. Espera al siguiente código de tu aplicación e inténtalo otra vez.",
+    "totp_rate_limited": "Demasiados intentos fallidos. Espera unos 15 minutos antes de volver a probar."
   },
   "requests": {
     "title": "Solicitudes del agente",

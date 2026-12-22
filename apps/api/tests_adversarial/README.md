@@ -90,3 +90,27 @@ uv run --with pytest --with httpx --with pyotp --with anyio pytest apps/api/test
 | `test_reports_png.py` | F4b-06: PNG del navegador (falso, roto, bombas, 8.000 px y 20 MiB exactos) y anuncio de imagen estricto |
 | `test_reports_hostile.py` | F4b-04/06: HTML, CSS, `file://`, URLs internas, controles y textos largos en valores, propiedades, notas, enlaces y caso: salen como texto en PDF y DOCX, sin ninguna petición; marca por página e idioma; selección |
 | `test_reports_hostile_png.py` | F4b-06: ataques a `image_png` (formatos, bombas, chunks de texto y datos tras IEND, tipos JSON) |
+
+## Pruebas de MCP, tokens y aprobaciones (F7)
+
+Escritas a ciegas desde `docs/REQUIREMENTS.md` (F7-01…F7-19), `docs/api/F7.md`, `docs/api/F7-mcp.md`, `SYSTEM_DESIGN.md` §2.14 y `F7-PLAN.md` §1 y §6, sin mirar la implementación. Hablan con la API REST (cookie + CSRF) y con `/mcp` por JSON-RPC sobre Streamable HTTP con httpx (`f7_helpers.py`), con `Authorization: Bearer`.
+
+| Fichero | Área |
+|---|---|
+| `test_f7_auth_tokens.py` | F7-01/04/05: formato y alta de tokens (nombre, alcance, caducidad, tope de 10, carreras), re-autenticación, 401 idéntico para formatos malos (truncado, otro prefijo, Unicode, enorme), token como cookie/query/otra cabecera, token en `/api/*`, sesión web en `/mcp`, `Origin` y `Host` ajenos |
+| `test_f7_auth_revoke.py` | F7-02/03/16: revocar (dueño, admin, ajeno), revocación por cambio de contraseña, desactivar, cambio de rol y MFA, permisos por llamada, `last_used_at`, el token nunca en listas ni auditoría |
+| `test_f7_approvals.py` | F7-08…13/17: aprobación automática o pendiente, aprobar la de otro (404), con Bearer, sin CSRF, carreras (una sola ejecución), 409 tras rechazar/revocar, base jurídica y `agent_access` entre proponer y aprobar, topes de 5/20 pendientes, avisos |
+| `test_f7_tools.py` | F7-06/15/17: las 12 herramientas con entradas límite, campos de más o de menos, tipos, NUL, JSON-RPC roto o profundo, datos no fiables bajo `untrusted`, control, cortes de 2.000, cursores (manipulados, de otro token o herramienta), paginación completa |
+| `test_f7_tools_write.py` | F7-03/07/17/18: alcance `read` en escrituras, `agent_access` apagado, no miembro, viewer, `add_entities` (500/501, atómico, `op_id`), `add_link` entre grafos, `annotate` (añade, tope), `export_graph` (formatos, sha256, 1 MiB) |
+| `test_f7_limits_secrets.py` | F7-14/16/17: 60/min y 20 de escritura/min por token, 30/min de búsqueda, bloqueo por IP (`ip_lockout`, al final), tamaño de respuesta, `agent.call` por llamada sin valores, claves centinela (usuario y organización), errores sin eco ni trazas |
+
+```bash
+# El MCP tiene que estar encendido: RASTRO_MCP_ENABLED=true en el despliegue (con false, /mcp da 404).
+# La API valida `Host` contra RASTRO_PUBLIC_URL: las pruebas lo mandan solo (RASTRO_TEST_ORIGIN, o RASTRO_TEST_MCP_HOST si el host público lleva puerto).
+uv run --with pytest --with httpx --with pyotp --with anyio pytest apps/api/tests_adversarial/test_f7_*.py -q
+```
+
+- Cada prueba crea su propio usuario (tope de tokens, de pendientes y de búsquedas por usuario) y su caso con `agent_access` encendido; los casos se borran al acabar. Son lentas (límites de 60/min, bloqueo por IP, espera de 429).
+- Los fallos de autenticación de las pruebas cuentan contra el límite de 10/min por IP: cada petición lleva un `X-Forwarded-For` aleatorio y, si la API no se fía, `f7_helpers.mcp_http` los espacia y reintenta tras un 429 (usa `Retry-After`).
+- Las pruebas de aprobaciones descubren transforms con `list_transforms` (uno con `personal_data` y uno sin motivos); si no hay, se saltan. Las machines, la clave centinela de usuario/organización, el cambio de contraseña, `PATCH` de fecha de revisión y el cierre del caso usan rutas que el contrato F7 no fija: si no existen, la prueba se salta.
+- Interpretaciones que pueden ser matices y no fallos: el orden entre `scope_insufficient`/`agent_access_disabled`/`not_found` y la validación; `invalid_input` frente a un error JSON-RPC en entradas rotas; quitar también los controles C1 (0x80-0x9F); `status` 422 o 200 en el filtro de admin; que las rechazadas por tope sigan contando para el 60/min.

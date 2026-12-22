@@ -253,7 +253,7 @@
         "delete_action": "Delete key"
       },
       "remote_group": "Remote server {{name}}",
-      "chip_contact": "Email"
+      "chip_contact": "Email missing"
     }
   },
   "account": {
@@ -1364,7 +1364,8 @@
       "open": "Settings",
       "title": "Settings of “{{name}}”",
       "none": "This dataset has no settings.",
-      "invalid": "Invalid value for this setting."
+      "invalid": "Invalid value for this setting.",
+    "close": "Close"
     },
     "clear": {
       "open": "Clear",

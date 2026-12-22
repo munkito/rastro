@@ -36,15 +36,16 @@ export function DatasetRow({ d, onQueued }: { d: Dataset; onQueued: () => void }
   const [settings, setSettings] = useState(false)
   const [clearing, setClearing] = useState(false)
   const [confirmOn, setConfirmOn] = useState(false)
-  const [queued, setQueued] = useState(false)
+  // «en cola» se muestra hasta que llega una actualización correcta distinta de la que había al pedirla
+  const [queued, setQueued] = useState<{ since: string | null } | null>(null)
   const refresh = useMutation({
     mutationFn: () => refreshDataset(d.id),
     onSuccess: () => {
-      setQueued(true)
+      setQueued({ since: d.last_success_at })
       onQueued()
       void qc.invalidateQueries({ queryKey: DATASETS_KEY })
     },
-    onMutate: () => setQueued(false),
+    onMutate: () => setQueued(null),
   })
   const toggle = useMutation({
     mutationFn: (enabled: boolean) => patchDataset(d.id, { enabled }),
@@ -62,12 +63,13 @@ export function DatasetRow({ d, onQueued }: { d: Dataset; onQueued: () => void }
     )
   const p = d.partitions
   const running = d.state === 'running'
+  const showQueued = queued !== null && queued.since === d.last_success_at
   return (
     <>
       <tr>
         <td className={td} data-label={t('datasets.col.name')}>
-          <div className="font-medium">{name}</div>
-          <div className="font-mono text-12 text-ink-2">{d.id}</div>
+          <div className="break-words font-medium">{name}</div>
+          <div className="break-all font-mono text-12 text-ink-2">{d.id}</div>
           <div className="text-12 text-ink-2">{t('datasets.package', { id: d.package })}</div>
         </td>
         <td className={td} data-label={t('datasets.col.state')}>
@@ -92,8 +94,8 @@ export function DatasetRow({ d, onQueued }: { d: Dataset; onQueued: () => void }
           )}
         </td>
         <td className={`${td} text-13 text-ink-2`} data-label={t('datasets.col.license')}>
-          <div>{d.source.license ?? t('common.none')}</div>
-          {d.source.attribution && <div className="text-12">{d.source.attribution}</div>}
+          <div className="break-words">{d.source.license ?? t('common.none')}</div>
+          {d.source.attribution && <div className="break-words text-12">{d.source.attribution}</div>}
         </td>
         <td className={td} data-label={t('datasets.col.actions')}>
           <div className="flex flex-wrap items-center gap-s2">
@@ -121,7 +123,7 @@ export function DatasetRow({ d, onQueued }: { d: Dataset; onQueued: () => void }
             </div>
           )}
           <div aria-live="polite">
-            {queued && !refresh.isError && <p className="mt-s1 text-13 text-ink-2">{t('datasets.queued')}</p>}
+            {showQueued && !refresh.isError && <p className="mt-s1 text-13 text-ink-2">{t('datasets.queued')}</p>}
             {refresh.isError && <p className="mt-s1 text-13 text-err">{refreshError(t, refresh.error)}</p>}
             {toggle.isError && <p className="mt-s1 text-13 text-err">{errorText(t, toggle.error)}</p>}
           </div>

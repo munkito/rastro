@@ -584,3 +584,6 @@ E8 se hace contra esta sección. Sin tokens de color nuevos.
 - **Componentes nuevos:** `DatasetsPage`, `DatasetRow`, `DatasetSettingsDialog` y `ClearDatasetDialog`.
 - **Textos** (`datasets.*` en `es.json` y `en.json`): «conjunto de datos», no «dataset»; «Sanciones» como «posible
   coincidencia», nunca «coincide».
+- **Retoques de la revisión de E8:** «en cola» se oculta cuando llega una actualización correcta nueva; el diálogo de un
+  conjunto sin ajustes ofrece «Cerrar» (no «Cancelar»); el chip de la administración de transforms dice «Falta correo»;
+  id, nombre y licencia parten línea (`break-words`) para no desbordar en 375 px.

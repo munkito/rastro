@@ -22,12 +22,14 @@ services:
       RASTRO_SOURCE_STUB: http://10.213.0.2:8080
       RASTRO_EGRESS_ALLOW: 10.213.0.0/29
       RASTRO_MACHINE_TICK_SECONDS: "2"  # el barrido de machines (pausas, preguntas) sin esperar 15 s
+      RASTRO_CONTACT_EMAIL: e2e@example.org  # User-Agent con contacto de SEC, Wikidata y Nominatim (F6b-1)
     depends_on:
       sources-stub: { condition: service_healthy }
 
   api:
     environment:
       RASTRO_MCP_ENABLED: "true"  # solo en la pila E2E; en docker-compose.yml sigue apagado por defecto
+      RASTRO_CONTACT_EMAIL: e2e@example.org  # la administración de conjuntos lo comprueba antes de «Actualizar ahora»
 
 networks:
   e2e-stub:

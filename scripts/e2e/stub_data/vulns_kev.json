@@ -1,0 +1,12 @@
+{
+  "_nota": "Formato del feed CISA KEV con CVE ficticios (CVE-2099-*).",
+  "title": "CISA Catalog of Known Exploited Vulnerabilities",
+  "catalogVersion": "2099.01.01",
+  "dateReleased": "2099-01-01T00:00:00.000Z",
+  "count": 3,
+  "vulnerabilities": [
+    {"cveID": "CVE-2099-0001", "vendorProject": "Example", "product": "Widget", "vulnerabilityName": "Example Widget RCE", "dateAdded": "2099-01-01", "shortDescription": "RCE.", "requiredAction": "Apply updates.", "dueDate": "2099-01-22", "knownRansomwareCampaignUse": "Known", "notes": "", "cwes": ["CWE-78"]},
+    {"cveID": "cve-2099-0002", "vendorProject": "Example", "product": "Gadget", "dateAdded": "2099-01-02", "knownRansomwareCampaignUse": "Unknown"},
+    {"vendorProject": "Sin id", "product": "X"}
+  ]
+}

@@ -1,0 +1,6 @@
+{
+  "_nota": "Respuestas de api.first.org/data/v1/epss con CVE ficticios.",
+  "found": {"status": "OK", "status-code": 200, "version": "1.0", "total": 1, "offset": 0, "limit": 100,
+    "data": [{"cve": "CVE-2099-0001", "epss": "0.94321", "percentile": "0.99876", "date": "2099-01-02"}]},
+  "empty": {"status": "OK", "status-code": 200, "version": "1.0", "total": 0, "offset": 0, "limit": 100, "data": []}
+}

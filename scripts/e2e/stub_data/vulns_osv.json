@@ -1,0 +1,13 @@
+{
+  "_nota": "Respuestas de api.osv.dev/v1/vulns/<id> con CVE ficticios.",
+  "found": {"id": "GHSA-xxxx-xxxx-xxxx", "aliases": ["CVE-2099-0001"],
+    "affected": [
+      {"package": {"ecosystem": "PyPI", "name": "example-lib"},
+       "ranges": [{"type": "ECOSYSTEM", "events": [{"introduced": "0"}, {"fixed": "1.2.3"}]}]},
+      {"package": {"ecosystem": "npm", "name": "example-lib"},
+       "ranges": [{"type": "SEMVER", "events": [{"introduced": "1.0.0"}, {"last_affected": "1.4.0"}]}]},
+      {"package": {"ecosystem": "Go"}},
+      "basura"
+    ]},
+  "no_packages": {"id": "CVE-2099-0003", "aliases": [], "details": "sin paquetes"}
+}

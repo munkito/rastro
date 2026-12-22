@@ -72,7 +72,7 @@ Este documento, junto con REQUIREMENTS, es lo único que ven los agentes de las 
 - Una llamada rechazada por el tope por token (`rate_limited`) deja como mucho una `agent.call` por minuto y token,
   para que un agente que insiste no inunde la auditoría.
 - **Secretos:** ninguna salida ni auditoría lleva claves de API, tokens de servidores remotos, secretos de webhooks,
-  valores de settings `admin_only`, tokens personales ni sus hashes.
+  valores de settings `admin_only` (tampoco en `provenance[].parameters` ni en `source_url`), tokens personales ni sus hashes.
 
 ## 3. Códigos de error
 

@@ -148,3 +148,14 @@ async def test_ptr_ipv4_e_ipv6(run: Run) -> None:
     assert route.calls.last.request.url.params["name"].endswith("8.b.d.0.1.0.0.2.ip6.arpa")
     with pytest.raises(Exception, match="no es una IP"):
         await run("core.dns.ip_to_dnsname", "rastro.IPv4Address", "nada")
+
+
+@respx.mock
+async def test_source_url_del_resolvedor_solo_lleva_esquema_y_host(run: Run) -> None:
+    """F6: el resolvedor del admin puede llevar credenciales o un perfil privado."""
+    private = "https://usuario:CLAVE-9f3c@8.8.8.8:8443/dns-query/PERFIL?token=TOKEN-SECRETO"
+    respx.get(host="8.8.8.8").mock(return_value=httpx.Response(200, json=answer(1, "192.0.2.1")))
+    out, ctx = await run(
+        "core.dns.domain_to_ipv4", "rastro.DNSName", "a.ejemplo.com", resolver=private
+    )
+    assert out and {url for _, url in ctx.raws} == {"https://8.8.8.8:8443"}

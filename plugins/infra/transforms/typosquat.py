@@ -12,7 +12,7 @@ from typing import Any
 
 from rastro_sdk import transform
 
-from ._common import SourceError, clean_name
+from ._common import SourceError, clean_name, origin
 from ._doh import RESOLVER, SETTINGS, query
 from .typosquat_gen import MAX_CANDIDATES, Candidate, generate
 
@@ -106,7 +106,7 @@ async def domain(entity: Any, ctx: Any) -> list[Any]:
     found = [(c, r) for c, r in results if r is not None]
     resolver = str(ctx.settings.get("resolver") or RESOLVER)
     summary = [{"name": c.name, "kind": c.kind, **r} for c, r in found]
-    ctx.raw(json.dumps(summary, sort_keys=True).encode(), resolver)
+    ctx.raw(json.dumps(summary, sort_keys=True).encode(), origin(resolver))
     if len(found) > ctx.limit:
         ctx.log("info", f"{len(found)} dominios registrados; se muestran {ctx.limit}")
     return [

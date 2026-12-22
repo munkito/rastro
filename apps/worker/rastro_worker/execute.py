@@ -15,6 +15,7 @@ from redis.asyncio import Redis
 from sqlalchemy import update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from rastro_api.core.audit.log import record
 from rastro_api.core.cases.access import READ_ONLY_GLOBAL, WRITE_CASE_ROLES, member_role
 from rastro_api.core.catalog.generation import CatalogChanged
 from rastro_api.core.graph.ops import InvalidOps, QuotaExceeded
@@ -27,7 +28,7 @@ from rastro_api.core.transforms.queue import channel
 from rastro_api.core.transforms.registry import TransformRegistry
 from rastro_api.core.transforms.remote import is_remote, with_remotes
 from rastro_api.core.transforms.remote_run import MAX_RESPONSE_BYTES, RemoteError
-from rastro_api.core.transforms.runs import cancel_key
+from rastro_api.core.transforms.runs import cancel_key, legal_basis_ok
 from rastro_api.core.transforms.source_limits import ContactEmailMissing, gate_for, user_agent_for
 from rastro_api.db.base import get_engine
 from rastro_api.db.graph_models import Entity
@@ -54,6 +55,16 @@ MAX_ERROR_CHARS = 500
 
 class JobFailed(Exception):
     """Error que se muestra al usuario tal cual (ya sin secretos)."""
+
+
+class LegalBasisLost(JobFailed):
+    """F2-10 en el momento de uso: el caso perdió la base jurídica entre encolar y ejecutar."""
+
+    code = "legal_basis_required"
+
+    def __init__(self, actor: str, case_id: uuid.UUID, transform_id: str) -> None:
+        super().__init__("el caso está cerrado o con la revisión vencida (base jurídica)")
+        self.actor, self.case_id, self.transform_id = actor, case_id, transform_id
 
 
 async def _publish(redis: Redis, run_id: uuid.UUID, event: dict[str, Any]) -> None:
@@ -108,7 +119,7 @@ def _valid_results(
             wctx.log("warning", f"resultado descartado: {type(r).__name__}")
             continue
         texts = (r.value, r.link_label, r.note, r.link_color, r.properties, r.link_properties)
-        if _has_nul(texts):
+        if _has_nul(texts) or _has_nul(r.attribution):
             wctx.log("warning", f"resultado descartado: {r.type_id} con el carácter nulo (U+0000)")
             continue
         good.append(clean_result(r))  # sin sustitutos sueltos: Postgres no los guarda
@@ -278,6 +289,9 @@ async def run_transform(ctx: dict[str, Any], job_id: str) -> str:
                 raise JobFailed("el usuario ya no tiene acceso de escritura al caso")
             if spec is None or run.transform_id not in await registry.enabled_ids(db):
                 raise JobFailed("el transform ya no está instalado o está desactivado")
+            # F2-10 también al ejecutar: el caso pudo cerrarse o vencer su revisión tras encolar
+            if spec.personal_data and case and user and not legal_basis_ok(case):
+                raise LegalBasisLost(user.username, case.id, spec.id)
             if entity is None or entity.graph_id != run.graph_id:
                 raise JobFailed("la entidad de entrada ya no existe")
             source = source_of(registry, spec)
@@ -327,6 +341,17 @@ async def run_transform(ctx: dict[str, Any], job_id: str) -> str:
                 )
                 await machine_hooks.ops_hint(redis, mrun_id, graph_id, applied)
             return await finish(db, redis, run_id, jid, "done")
+        except LegalBasisLost as exc:
+            await db.rollback()
+            record(  # como el rechazo al lanzar; `finish` lo confirma con el job
+                db,
+                actor=exc.actor,
+                action="transform.rejected",
+                case_id=exc.case_id,
+                target=exc.transform_id,
+                details={"reason": exc.code, "stage": "worker", "job_id": job_id},
+            )
+            return await finish(db, redis, run_id, jid, "error", str(exc), error_code=exc.code)
         except JobFailed as exc:
             await db.rollback()
             return await finish(db, redis, run_id, jid, "error", str(exc))

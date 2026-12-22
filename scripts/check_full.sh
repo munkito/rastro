@@ -54,6 +54,7 @@ export RASTRO_PLUGINS_DIR=$ROOT/plugins RASTRO_EGRESS_ALLOW=127.0.0.1/32
 export RASTRO_TEST_DOH=http://127.0.0.1:8053/dns-query
 export RASTRO_MCP_ENABLED=true   # las pruebas adversariales de F7 llaman a /mcp
 docker exec rastro-testpg psql -U rastro -qc "DROP SCHEMA public CASCADE; CREATE SCHEMA public" 2>/dev/null
+docker exec rastro-testredis redis-cli -n 2 FLUSHDB >/dev/null   # límites de intentos de una ejecución anterior
 (cd apps/api && ../../.venv/bin/alembic upgrade head)
 LOGS=$(mktemp -d)
 (cd apps/api && exec ../../.venv/bin/uvicorn rastro_api.main:app --port 8000 >"$LOGS/api.log" 2>&1) & PIDS+=($!)

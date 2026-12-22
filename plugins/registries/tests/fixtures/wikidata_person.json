@@ -1,0 +1,125 @@
+{
+ "head": {
+  "vars": [
+   "item",
+   "itemLabel",
+   "viaf",
+   "position",
+   "positionLabel",
+   "start",
+   "end"
+  ]
+ },
+ "results": {
+  "bindings": [
+   {
+    "item": {
+     "type": "uri",
+     "value": "http://www.wikidata.org/entity/Q9000"
+    },
+    "itemLabel": {
+     "type": "literal",
+     "value": "Ana Ejemplo Prueba"
+    },
+    "viaf": {
+     "type": "literal",
+     "value": "12345678"
+    },
+    "position": {
+     "type": "uri",
+     "value": "http://www.wikidata.org/entity/Q100"
+    },
+    "positionLabel": {
+     "type": "literal",
+     "value": "ministra de Hacienda"
+    },
+    "start": {
+     "type": "literal",
+     "value": "2018-06-07T00:00:00Z"
+    },
+    "end": {
+     "type": "literal",
+     "value": "2023-11-21T00:00:00Z"
+    }
+   },
+   {
+    "item": {
+     "type": "uri",
+     "value": "http://www.wikidata.org/entity/Q9000"
+    },
+    "itemLabel": {
+     "type": "literal",
+     "value": "Ana Ejemplo Prueba"
+    },
+    "viaf": {
+     "type": "literal",
+     "value": "12345678"
+    },
+    "position": {
+     "type": "uri",
+     "value": "http://www.wikidata.org/entity/Q100"
+    },
+    "positionLabel": {
+     "type": "literal",
+     "value": "ministra de Hacienda"
+    },
+    "start": {
+     "type": "literal",
+     "value": "2018-06-07T00:00:00Z"
+    },
+    "end": {
+     "type": "literal",
+     "value": "2023-11-21T00:00:00Z"
+    }
+   },
+   {
+    "item": {
+     "type": "uri",
+     "value": "http://www.wikidata.org/entity/Q9000"
+    },
+    "itemLabel": {
+     "type": "literal",
+     "value": "Ana Ejemplo Prueba"
+    },
+    "viaf": {
+     "type": "literal",
+     "value": "12345678"
+    },
+    "position": {
+     "type": "uri",
+     "value": "http://www.wikidata.org/entity/Q200"
+    },
+    "positionLabel": {
+     "type": "literal",
+     "value": "diputada"
+    },
+    "start": {
+     "type": "literal",
+     "value": "2011-12-13T00:00:00Z"
+    }
+   },
+   {
+    "item": {
+     "type": "uri",
+     "value": "http://www.wikidata.org/entity/Q9000"
+    },
+    "itemLabel": {
+     "type": "literal",
+     "value": "Ana Ejemplo Prueba"
+    },
+    "viaf": {
+     "type": "literal",
+     "value": "12345678"
+    },
+    "position": {
+     "type": "uri",
+     "value": "http://www.wikidata.org/entity/Q300"
+    },
+    "positionLabel": {
+     "type": "literal",
+     "value": "Q300"
+    }
+   }
+  ]
+ }
+}

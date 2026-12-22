@@ -1,0 +1,61 @@
+{
+ "data": {
+  "type": "lei-records",
+  "id": "5493006QMFDDMYWIAM13",
+  "attributes": {
+   "lei": "5493006QMFDDMYWIAM13",
+   "entity": {
+    "legalName": {
+     "name": "BANCO SANTANDER S.A.",
+     "language": "en"
+    },
+    "legalAddress": {
+     "language": "en",
+     "addressLines": [
+      "PASEO DE PEREDA 9-12"
+     ],
+     "city": "SANTANDER",
+     "region": "ES-S",
+     "country": "ES",
+     "postalCode": "39004"
+    },
+    "headquartersAddress": {
+     "language": "en",
+     "addressLines": [
+      "PASEO DE PEREDA 9-12"
+     ],
+     "city": "SANTANDER",
+     "region": "ES-S",
+     "country": "ES",
+     "postalCode": "39004"
+    },
+    "registeredAs": "A39000013",
+    "jurisdiction": "ES",
+    "category": "GENERAL",
+    "legalForm": {
+     "id": "5RDO",
+     "other": null
+    },
+    "status": "ACTIVE"
+   },
+   "registration": {
+    "status": "ISSUED"
+   }
+  },
+  "relationships": {
+   "direct-parent": {
+    "links": {
+     "reporting-exception": "https://api.gleif.org/api/v1/lei-records/5493006QMFDDMYWIAM13/direct-parent-reporting-exception"
+    }
+   },
+   "ultimate-parent": {
+    "links": {
+     "reporting-exception": "https://api.gleif.org/api/v1/lei-records/5493006QMFDDMYWIAM13/ultimate-parent-reporting-exception"
+    }
+   }
+  },
+  "links": {
+   "self": "https://api.gleif.org/api/v1/lei-records/5493006QMFDDMYWIAM13"
+  }
+ }
+}

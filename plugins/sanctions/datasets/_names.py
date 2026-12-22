@@ -10,6 +10,7 @@ listas lo lleva y es la vía de las bombas de entidades.
 import re
 import xml.etree.ElementTree as ET
 from collections.abc import Iterable, Iterator
+from dataclasses import replace
 from datetime import date
 from pathlib import Path
 
@@ -122,3 +123,20 @@ def make_record(
         data={k: v for k, v in data.items() if v},
     )
     return rec if key and name and check_record(rec) is None else None
+
+
+def unique_keys(records: Iterable[DatasetRecordIn]) -> Iterator[DatasetRecordIn]:
+    """Pasa los registros; una clave repetida pasa a `clave#2`, `clave#3`… (nunca dos iguales)."""
+    used: set[str] = set()
+    count: dict[str, int] = {}
+    for rec in records:
+        key = rec.key
+        if key in used:
+            n = count.get(key, 1)
+            while f"{key}#{n + 1}" in used:
+                n += 1
+            n += 1
+            count[key] = n
+            rec = replace(rec, key=f"{key}#{n}")
+        used.add(rec.key)
+        yield rec

@@ -25,6 +25,7 @@ COMMON: dict[str, Any] = {
     "rate_limit": "20/s",
     "transform_set": "infra.cymru",
 }
+MAX_ASN = 4294967295
 ASN_RE = re.compile(r"^(?:AS)?([0-9]{1,10})$", re.IGNORECASE)
 CC_RE = re.compile(r"^[A-Za-z]{2}$")
 DATE_RE = re.compile(r"^(\d{4}-\d{2}-\d{2})?$")
@@ -136,6 +137,8 @@ async def as_info(entity: Any, ctx: Any) -> list[Any]:
     if not m:
         raise SourceError(f"{entity.value!r} no es un número de AS")
     asn = str(int(m.group(1)))
+    if int(asn) > MAX_ASN:
+        raise SourceError(f"{entity.value!r} no es un número de AS")
     texts = await query(ctx, f"AS{asn}.{ASN_NAME}", "TXT", source="cymru")
     if not texts:
         ctx.log("info", f"Team Cymru no conoce AS{asn}")

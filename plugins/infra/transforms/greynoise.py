@@ -51,13 +51,20 @@ async def ip(entity: Any, ctx: Any) -> list[Any]:
         URL.format(ip=addr),
         source="greynoise",
         headers={"Accept": "application/json"},
+        quota_codes=(402, 429),
         body_hint=lambda _resp: seconds_to_utc_midnight(),  # cuota diaria: hasta el fin del día UTC
     )
     if resp.status_code == 401:
         raise SourceError("GreyNoise rechazó la consulta anónima (401)")
     if resp.status_code not in (200, 404):
         raise SourceError(f"api.greynoise.io respondió {resp.status_code}")
-    data = decode_json(resp, URL)
+    if resp.status_code == 404:
+        try:
+            data = decode_json(resp, URL)
+        except SourceError:
+            data = {}
+    else:
+        data = decode_json(resp, URL)
     if not isinstance(data, dict):
         raise SourceError("GreyNoise devolvió una respuesta inesperada")
     props: dict[str, Any] = {

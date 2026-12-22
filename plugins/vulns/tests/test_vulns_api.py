@@ -90,10 +90,10 @@ async def test_osv_packages_ranges_and_license() -> None:
 async def test_osv_404_and_no_packages_zero_results_with_warning() -> None:
     respx.get(OSV + "CVE-2099-0001").respond(404)
     out, ctx = await execute("vulns.osv.cve", "rastro.CVE", "CVE-2099-0001")
-    assert out == [] and ctx.logs[-1][0] == "warn"
+    assert out == [] and ctx.logs[-1][0] == "warning"
     respx.get(OSV + "CVE-2099-0003").respond(json=stub("osv")["no_packages"])
     out, ctx = await execute("vulns.osv.cve", "rastro.CVE", "CVE-2099-0003")
-    assert out == [] and ctx.logs[-1][0] == "warn"
+    assert out == [] and ctx.logs[-1][0] == "warning"
 
 
 @respx.mock
@@ -102,7 +102,7 @@ async def test_osv_200_packages_capped_with_warning() -> None:
     respx.get(OSV + "CVE-2099-0001").respond(json={"id": "PYSEC-1", "affected": affected})
     out, ctx = await execute("vulns.osv.cve", "rastro.CVE", "CVE-2099-0001", limit=500)
     assert len(out) == 100
-    assert any(level == "warn" and "200" in m for level, m in ctx.logs)
+    assert any(level == "warning" and "200" in m for level, m in ctx.logs)
 
 
 @respx.mock

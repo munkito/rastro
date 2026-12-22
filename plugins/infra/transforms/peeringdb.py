@@ -13,6 +13,7 @@ from rastro_sdk import transform
 from ._common import SourceError, decode_json, dedupe, fetch, get_json
 
 BASE = "https://www.peeringdb.com/api"
+MAX_ASN = 4294967295
 ASN_RE = re.compile(r"^(?:AS)?([0-9]{1,10})$", re.IGNORECASE)
 WAIT_RE = re.compile(r"(\d+(?:\.\d+)?)\s*second", re.IGNORECASE)
 
@@ -38,7 +39,9 @@ async def _org_name(ctx: Any, net: dict[str, Any]) -> str:
         return _text(org.get("name"))
     org_id = net.get("org_id")
     if isinstance(org_id, int) and not isinstance(org_id, bool):
-        resp = await fetch(ctx, f"{BASE}/org/{org_id}", source="peeringdb", body_hint=_wait)
+        resp = await fetch(
+            ctx, f"{BASE}/org/{org_id}", source="peeringdb", quota_codes=(402, 429), body_hint=_wait
+        )
         if resp.status_code == 200:
             found = _rows(decode_json(resp, BASE))
             if found and _text(found[0].get("name")):
@@ -68,12 +71,15 @@ async def as_network(entity: Any, ctx: Any) -> list[Any]:
     if not m:
         raise SourceError(f"{entity.value!r} no es un número de AS")
     asn = int(m.group(1))
+    if asn > MAX_ASN:
+        raise SourceError(f"{entity.value!r} no es un número de AS")
     data = await get_json(
         ctx,
         f"{BASE}/net",
         source="peeringdb",
         params={"asn": str(asn), "depth": "2"},
         headers={"Accept": "application/json"},
+        quota_codes=(402, 429),
         body_hint=_wait,
     )
     nets = _rows(data)

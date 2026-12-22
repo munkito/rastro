@@ -107,14 +107,18 @@ async def osv_cve(entity: Any, ctx: Any) -> list[Any]:
     cve = normalize_cve(entity.value)
     data = await get_json(ctx, URL.format(id=cve), "osv", missing_ok=True)
     if data is None:
-        ctx.log("warn", f"OSV no tiene {cve}")
+        ctx.log("warning", f"OSV no tiene {cve}")
         return []
     if not isinstance(data, dict):
         raise SourceError("api.osv.dev devolvió una respuesta inesperada")
     osv_id = str(data.get("id") or cve)
     lic = license_for(osv_id)
     packages: dict[str, dict[str, Any]] = {}
-    for aff in data.get("affected") or []:
+    affected = data.get("affected")
+    if affected is not None and not isinstance(affected, list):
+        ctx.log("warning", f"OSV devolvió «affected» con un formato inesperado para {cve}")
+        affected = []
+    for aff in affected or []:
         pkg = aff.get("package") if isinstance(aff, dict) else None
         if not isinstance(pkg, dict) or not pkg.get("name") or not pkg.get("ecosystem"):
             continue
@@ -122,11 +126,13 @@ async def osv_cve(entity: Any, ctx: Any) -> list[Any]:
         entry = packages.setdefault(f"{eco}:{name}", {"ecosystem": eco, "name": name, "ranges": []})
         entry["ranges"] = [*entry["ranges"], *_ranges(aff)][:MAX_RANGES]
     if not packages:
-        ctx.log("warn", f"OSV tiene {cve} pero sin paquetes por ecosistema")
+        ctx.log("warning", f"OSV tiene {cve} pero sin paquetes por ecosistema")
         return []
     cap = min(MAX_PACKAGES, ctx.limit)
     if len(packages) > cap:
-        ctx.log("warn", f"{cve} afecta a {len(packages)} paquetes; se devuelven los primeros {cap}")
+        ctx.log(
+            "warning", f"{cve} afecta a {len(packages)} paquetes; se devuelven los primeros {cap}"
+        )
     note = f"Licencia del registro: {lic} ({osv_id})"
     return [
         replace(

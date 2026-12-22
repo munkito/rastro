@@ -249,3 +249,9 @@ async def test_fake_context_has_datasets() -> None:
     assert rec is not None and rec.kind == "other"
     ctx.datasets.mark_stale("infra.tor_exits")
     assert (await ctx.datasets.status("infra.tor_exits")).stale
+
+
+@pytest.mark.parametrize("mark", ["‮", "‪", "⁦", "⁩"])
+def test_bidi_override_in_name_is_a_problem(mark: str) -> None:
+    rec = DatasetRecordIn(key="k1", name=f"Ana{mark}Pérez")
+    assert check_record(rec) == "name: lleva caracteres de control"

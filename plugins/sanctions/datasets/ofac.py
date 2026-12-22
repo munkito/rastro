@@ -13,7 +13,7 @@ from xml.etree.ElementTree import Element
 
 from rastro_sdk.datasets import DatasetRecordIn
 
-from ._names import children, iter_entries, join_names, make_record, text
+from ._names import children, iter_entries, join_names, make_record, text, unique_keys
 
 KINDS = {"individual": "person", "entity": "organization"}
 
@@ -42,6 +42,10 @@ def parse(
     files: Mapping[str, Path], settings: Mapping[str, Any], partition: str | None
 ) -> Iterator[DatasetRecordIn]:
     """Un registro por persona o entidad; `data` = `program` y `ref` (el `uid` de OFAC)."""
+    yield from unique_keys(_records(files))
+
+
+def _records(files: Mapping[str, Path]) -> Iterator[DatasetRecordIn]:
     for url in sorted(files):
         for entry in iter_entries(Path(files[url]), "sdnList", ["sdnEntry"]):
             rec = _entry(entry)

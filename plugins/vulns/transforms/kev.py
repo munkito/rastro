@@ -32,6 +32,8 @@ async def kev_cve(entity: Any, ctx: Any) -> list[Any]:
     except DatasetError as exc:
         raise SourceError(str(exc)) from None
     at = status.generation_at.isoformat() if status.generation_at else ""
+    if status.stale and status.generation_at:
+        ctx.log("warning", f"la lista KEV está desactualizada (datos del {at[:10]})")
     if rec is None:
         # «no está» también se guarda, con la fecha de la lista: no es lo mismo que «no consultado»
         props: dict[str, Any] = {"kev": False, "kev_list_at": at}

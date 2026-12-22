@@ -121,7 +121,11 @@ async def borme_company(entity: Any, ctx: Any) -> list[Any]:
     min_score = check_min_score(ctx)
     status = await ctx.datasets.status(DATASET)
     if status.stale:
-        ctx.log("warning", "el conjunto BORME lleva más de tres intervalos sin actualizarse")
+        day = status.generation_at.date().isoformat() if status.generation_at else "?"
+        ctx.log(
+            "warning",
+            f"el conjunto BORME lleva más de tres intervalos sin actualizarse; datos del {day}",
+        )
     hits = _sorted_hits(
         await ctx.datasets.search(
             DATASET, squash_dots(name), kind="organization", limit=MAX_HITS, min_score=min_score

@@ -35,7 +35,9 @@ MAX_SEARCH_LIMIT = 100
 DEFAULT_MIN_SCORE = 85
 RECORD_FIELDS = frozenset({"key", "name", "kind", "aliases", "data"})
 
-_CONTROL = re.compile(r"[\x00-\x1f\x7f]")
+# Controles C0 y DEL, y los marcadores bidireccionales de sobrescritura y aislamiento, que
+# permiten disfrazar un nombre al pintarlo (U+202A a U+202E, U+2066 a U+2069).
+_CONTROL = re.compile(r"[\x00-\x1f\x7f\u202a-\u202e\u2066-\u2069]")
 _APOSTROPHES = frozenset("'`\u2019\u02bc\u00b4\u2018")  # apóstrofos y comillas simples
 # letras latinas que NFKD no descompone
 _LATIN_FOLD = {

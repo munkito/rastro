@@ -11,7 +11,7 @@ from typing import Any
 from rastro_sdk.errors import QuotaExhausted
 
 MAX_JSON_BYTES = 20 * 1024 * 1024
-CVE_RE = re.compile(r"CVE-[0-9]{4}-[0-9]{4,}")
+CVE_RE = re.compile(r"CVE-[0-9]{4}-[0-9]{4,19}")
 PACKAGE = "vulns"
 
 

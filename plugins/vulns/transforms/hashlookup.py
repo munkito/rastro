@@ -13,7 +13,15 @@ from ._common import SourceError, get_json
 URL = "https://hashlookup.circl.lu/lookup/{kind}/{value}"
 KINDS = {32: "md5", 40: "sha1", 64: "sha256"}
 HEX_RE = re.compile(r"[A-Fa-f0-9]+")
+MAX_NAME = 255
 HASH_TYPES = ["rastro.Hash", "rastro.MD5Hash", "rastro.SHA1Hash", "rastro.SHA256Hash"]
+
+
+def _trust(value: Any) -> int | float | None:
+    """Confianza entre 0 y 100; cualquier otra cosa (texto, NaN, fuera de rango) se ignora."""
+    if isinstance(value, bool) or not isinstance(value, int | float):
+        return None
+    return value if 0 <= value <= 100 else None  # NaN no cumple la comparación
 
 
 def _product(doc: dict[str, Any]) -> str:
@@ -51,10 +59,10 @@ async def hashlookup_hash(entity: Any, ctx: Any) -> list[Any]:
         return [ctx.entity(entity.type_id, value, properties={"hashlookup": "unknown"})]
     if not isinstance(doc, dict):
         raise SourceError("hashlookup.circl.lu devolvió una respuesta inesperada")
-    name = str(doc.get("FileName") or "").strip()
-    trust = doc.get("hashlookup:trust")
+    name = str(doc.get("FileName") or "").strip()[:MAX_NAME]
+    trust = _trust(doc.get("hashlookup:trust"))
     marks: dict[str, Any] = {"hashlookup": "known"}
-    if isinstance(trust, int | float) and not isinstance(trust, bool):
+    if trust is not None:
         marks["hashlookup_trust"] = trust
     out = [ctx.entity(entity.type_id, value, properties=marks)]
     if not name:
@@ -64,7 +72,7 @@ async def hashlookup_hash(entity: Any, ctx: Any) -> list[Any]:
         "product": _product(doc),
         "source": str(doc.get("source", "")),
     }
-    if isinstance(trust, int | float) and not isinstance(trust, bool):
+    if trust is not None:
         props["trust"] = trust
     size = str(doc.get("FileSize", ""))
     if size.isdigit():

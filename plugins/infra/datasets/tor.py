@@ -1,7 +1,9 @@
 """Analizador de la lista de nodos de salida de Tor (`torbulkexitlist`): una IPv4 por línea.
 
 Función pura: lee los ficheros que se le pasan y entrega registros. Ignora lo que no es una IPv4
-(comentarios, líneas vacías, IPv6) y las repeticiones.
+(comentarios, líneas vacías, IPv6) y las repeticiones. Un fichero sin ninguna IPv4 (una página de
+error, un cuerpo vacío) es un error: así el núcleo conserva la generación anterior en vez de
+sustituirla por una lista vacía.
 """
 
 import ipaddress
@@ -30,3 +32,5 @@ def parse(
                 if key not in seen:
                     seen.add(key)
                     yield DatasetRecordIn(key=key, name=key)
+    if not seen:
+        raise ValueError("la lista de nodos de salida de Tor no trae ninguna IPv4")

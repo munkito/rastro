@@ -104,7 +104,10 @@ def test_analizador_ips_unicas_y_basura_fuera(tmp_path: Path) -> None:
 
 
 def test_analizador_vacio_binario_y_sin_salto_final(tmp_path: Path) -> None:
-    assert _parse(tmp_path, b"") == []
+    # sin ninguna IPv4 es un error: el núcleo conserva la generación anterior, no la vacía
+    for junk in (b"", b"<html>503</html>", b"# solo comentarios\n2001:db8::1\n"):
+        with pytest.raises(ValueError, match="ninguna IPv4"):
+            _parse(tmp_path, junk)
     assert _parse(tmp_path, b"\xff\xfe\x00\x01 \x80\n198.51.100.7") == ["198.51.100.7"]
 
 

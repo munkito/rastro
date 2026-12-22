@@ -84,8 +84,10 @@ def test_fichero_que_no_es_la_lista_es_error(tmp_path: Path, content: bytes) -> 
 
 
 def test_sin_filas_validas_no_inventa(tmp_path: Path) -> None:
-    assert run(tmp_path, {}) == []
-    assert run(tmp_path, {"0": {"cik_str": 0}}) == []
+    # sin ninguna empresa válida es un error: el núcleo conserva la generación anterior
+    for raw in ({}, {"0": {"cik_str": 0}}, [1, 2]):
+        with pytest.raises(ValueError, match="ninguna empresa"):
+            run(tmp_path, raw)
 
 
 def test_nombre_enorme_se_recorta(tmp_path: Path) -> None:

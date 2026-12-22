@@ -65,6 +65,8 @@ def parse(
                 names.append(name)
             if ticker and ticker not in tickers and len(tickers) < MAX_TICKERS:
                 tickers.append(ticker)
+        if not companies:
+            raise TickersFormatError("company_tickers.json: no trae ninguna empresa válida")
         for cik in sorted(companies):
             names, tickers = companies[cik]
             padded = f"{cik:010d}"

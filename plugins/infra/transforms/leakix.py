@@ -11,7 +11,7 @@ from urllib.parse import quote
 
 from rastro_sdk import transform
 
-from ._common import SourceError, clean_name, day, get_json
+from ._common import SourceError, day, dns_name, get_json
 
 BASE = "https://leakix.net"
 MAX_LEAKS = 50
@@ -129,7 +129,5 @@ async def host(entity: Any, ctx: Any) -> list[Any]:
     **COMMON,
 )
 async def domain(entity: Any, ctx: Any) -> list[Any]:
-    name = clean_name(entity.value)
-    if not name or "/" in name or " " in name:
-        raise SourceError(f"{entity.value!r} no es un dominio")
+    name = dns_name(entity.value, "un dominio")
     return await _lookup(ctx, f"domain/{quote(name, safe='')}", "rastro.Domain", name)

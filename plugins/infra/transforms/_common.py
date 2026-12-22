@@ -129,6 +129,23 @@ def clean_name(name: str) -> str:
     return name.strip().rstrip(".").lower()
 
 
+_LABEL = re.compile(r"^[a-z0-9_](?:[a-z0-9_-]{0,61}[a-z0-9_])?$")
+
+
+def dns_name(value: str, what: str = "un nombre DNS") -> str:
+    """Nombre DNS válido en minúsculas, sin punto final y en punycode; `SourceError` si no lo es."""
+    text = clean_name(value)
+    try:
+        ascii_name = text if text.isascii() else text.encode("idna").decode("ascii")
+    except UnicodeError:
+        raise SourceError(f"{value!r} no es {what}") from None
+    if not ascii_name or len(ascii_name) > 253:
+        raise SourceError(f"{value!r} no es {what}")
+    if not all(_LABEL.fullmatch(label) for label in ascii_name.split(".")):
+        raise SourceError(f"{value!r} no es {what}")
+    return ascii_name
+
+
 _DATE = re.compile(r"^\d{4}-\d{2}-\d{2}")
 
 

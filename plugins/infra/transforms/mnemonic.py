@@ -11,7 +11,7 @@ from urllib.parse import quote
 
 from rastro_sdk import transform
 
-from ._common import SourceError, clean_name, get_json, ms_day
+from ._common import SourceError, clean_name, dns_name, get_json, ms_day
 
 BASE = "https://api.mnemonic.no/pdns/v3/{query}"
 FETCH_LIMIT = "500"
@@ -109,9 +109,7 @@ def _results(ctx: Any, rows: list[tuple[str, str, str, str | None, str | None]])
     **COMMON,
 )
 async def dns_history(entity: Any, ctx: Any) -> list[Any]:
-    name = clean_name(entity.value)
-    if not name or "/" in name or " " in name:
-        raise SourceError(f"{entity.value!r} no es un nombre DNS")
+    name = dns_name(entity.value)
     rows = []
     for rec in await _records(ctx, name):
         rtype = str(rec.get("rrtype", "")).lower()
@@ -156,6 +154,8 @@ async def ip_history(entity: Any, ctx: Any) -> list[Any]:
         ip = ipaddress.ip_address(entity.value.strip())
     except ValueError:
         raise SourceError(f"{entity.value!r} no es una IP") from None
+    if getattr(ip, "scope_id", None):
+        raise SourceError(f"{entity.value!r} no es una IP (lleva identificador de ámbito)")
     rows = []
     for rec in await _records(ctx, str(ip)):
         rtype = str(rec.get("rrtype", "")).lower()

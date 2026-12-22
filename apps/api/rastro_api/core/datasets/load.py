@@ -11,6 +11,11 @@ generación que nadie lee todavía:
   viejo y pasa el nuevo a la generación vigente en una sola transacción.
 
 Un fallo borra lo escrito a medias (`drop_generation`) y deja la generación vigente intacta.
+Al empezar cada actualización se borra cualquier otra generación (`drop_other_generations`).
+
+Los nombres normalizados (`dataset_names`) los calcula el hijo, con sus límites de CPU y memoria,
+y van en la línea como `_names`: el padre solo comprueba su forma y su tamaño (`MAX_NORM`), sin
+normalizar nada en el bucle del worker (escaneo de seguridad del 22/12/2026, F5).
 """
 
 import json
@@ -23,18 +28,19 @@ from typing import Any
 from sqlalchemy import delete, insert, select, update
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
+from rastro_api.core.datasets.child import MAX_NORM
 from rastro_api.db.dataset_models import Dataset, DatasetName, DatasetRecordRow
 from rastro_sdk.datasets import (
+    MAX_ALIASES,
     DatasetRecordError,
     DatasetRecordIn,
-    normalize_name,
     record_from_dict,
 )
 
 BATCH = 5000
 DELETE_BATCH = 5000
 MAX_DISCARD_RATIO = 0.01
-MAX_LINE = 256 * 1024  # 16 KiB de data + 50 alias de 512 caracteres, con holgura
+MAX_LINE = 512 * 1024  # 16 KiB de data + 50 alias y sus normalizados, con holgura
 
 
 class LoadFailed(Exception):
@@ -53,8 +59,21 @@ class LoadStats:
         self.reasons[field_name] = self.reasons.get(field_name, 0) + 1
 
 
-def read_lines(path: Path, stats: LoadStats) -> Iterator[DatasetRecordIn]:
-    """Registros válidos del JSON Lines; los demás, a `stats`. Una línea gigante se salta."""
+def _check_names(raw: object) -> list[str]:
+    if not isinstance(raw, list) or len(raw) > 1 + MAX_ALIASES:
+        raise DatasetRecordError("_names: debe ser una lista corta")
+    for n in raw:
+        if not isinstance(n, str) or not n or len(n) > MAX_NORM:
+            raise DatasetRecordError("_names: nombre normalizado no válido")
+    return list(dict.fromkeys(raw))
+
+
+Line = tuple[DatasetRecordIn, list[str]]
+
+
+def read_lines(path: Path, stats: LoadStats) -> Iterator[Line]:
+    """Registros válidos del JSON Lines con sus nombres normalizados; los demás, a `stats`.
+    Una línea gigante se salta."""
     with path.open("r", encoding="utf-8", errors="replace") as f:
         while True:
             line = f.readline(MAX_LINE)
@@ -68,22 +87,16 @@ def read_lines(path: Path, stats: LoadStats) -> Iterator[DatasetRecordIn]:
             if not line.strip():
                 continue
             try:
-                yield record_from_dict(json.loads(line))
+                raw = json.loads(line)
+                norms = raw.pop("_names", None) if isinstance(raw, dict) else None
+                rec = record_from_dict(raw)
+                yield rec, _check_names(norms)
             except (ValueError, DatasetRecordError) as exc:
                 stats.discard(str(exc) if isinstance(exc, DatasetRecordError) else "json: ilegible")
 
 
-def _names(rec: DatasetRecordIn) -> list[str]:
-    seen: dict[str, None] = {}
-    for text in (rec.name, *rec.aliases):
-        norm = normalize_name(text)
-        if norm:
-            seen[norm] = None
-    return list(seen)
-
-
 async def _write_batch(
-    db: AsyncSession, dataset_id: str, generation: int, partition: str, batch: list[DatasetRecordIn]
+    db: AsyncSession, dataset_id: str, generation: int, partition: str, batch: list[Line]
 ) -> None:
     rows = [
         {
@@ -96,7 +109,7 @@ async def _write_batch(
             "aliases": list(r.aliases),
             "data": dict(r.data),
         }
-        for r in batch
+        for r, _ in batch
     ]
     ids = (
         (
@@ -112,8 +125,8 @@ async def _write_batch(
     )
     names: list[dict[str, Any]] = [
         {"record_id": rid, "dataset_id": dataset_id, "generation": generation, "name_norm": n}
-        for rid, rec in zip(ids, batch, strict=True)
-        for n in _names(rec)
+        for rid, (_, norms) in zip(ids, batch, strict=True)
+        for n in norms
     ]
     if names:
         await db.execute(insert(DatasetName), names)
@@ -132,7 +145,7 @@ async def write_generation(
     pasan de `max_records` o se descarta más del 1 %; quien llama borra lo escrito."""
     stats = LoadStats()
     keys: set[str] = set()
-    batch: list[DatasetRecordIn] = []
+    batch: list[Line] = []
 
     async def flush() -> None:
         async with AsyncSession(engine) as db:
@@ -140,7 +153,7 @@ async def write_generation(
             await db.commit()
         batch.clear()
 
-    for rec in read_lines(path, stats):
+    for rec, norms in read_lines(path, stats):
         if rec.key in keys:
             stats.discard("key: repetida")
             continue
@@ -148,7 +161,7 @@ async def write_generation(
         stats.records += 1
         if stats.records > max_records:
             raise LoadFailed(f"más de {max_records} registros")
-        batch.append(rec)
+        batch.append((rec, norms))
         if len(batch) >= BATCH:
             await flush()
     if batch:
@@ -181,6 +194,34 @@ async def drop_generation(
             await db.execute(delete(DatasetRecordRow).where(DatasetRecordRow.id.in_(ids)))
             await db.commit()
             total += len(ids)
+
+
+async def drop_other_generations(engine: AsyncEngine, dataset_id: str, *, keep: int) -> int:
+    """Borra todas las generaciones del conjunto salvo `keep` (la vigente): restos de cortes,
+    cancelaciones o temporales del modo `daily`. Lo llama la actualización con la reserva puesta,
+    así que no hay otra escribiendo. Devuelve cuántos registros borró."""
+    async with AsyncSession(engine) as db:
+        gens = list(
+            (
+                await db.scalars(
+                    select(DatasetRecordRow.generation)
+                    .where(
+                        DatasetRecordRow.dataset_id == dataset_id,
+                        DatasetRecordRow.generation != keep,
+                    )
+                    .distinct()
+                )
+            ).all()
+        )
+        await db.commit()
+    total = 0
+    for gen in gens:
+        total += await drop_generation(engine, dataset_id, gen)
+    if total:
+        from rastro_api.logging_setup import log
+
+        log.warning("dataset.stray_generations_dropped", dataset=dataset_id, records=total)
+    return total
 
 
 async def swap(

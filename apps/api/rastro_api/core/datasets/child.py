@@ -6,6 +6,9 @@ carga el analizador del paquete y escribe cada registro como una línea JSON en 
 es un `DatasetRecordIn` o no se puede serializar sale como `{"_bad": motivo}`: el padre lo cuenta
 como descartado. El padre valida cada línea otra vez (`load.py`): aquí no se confía en nada.
 
+Cada línea lleva además `_names`: el nombre y los alias ya normalizados (`names_of`), para que el
+padre no normalice texto de fuera en su bucle de eventos.
+
 `run_parser` es la parte del padre: lanza el hijo, le pone plazo y lo mata si vence o si la
 tarea se cancela. Si el hijo muere, vence o pasa un tope, `ParseFailed` (la generación vigente
 no se toca). El mensaje solo lleva el tipo de la excepción del analizador, nunca su texto (podría
@@ -24,6 +27,7 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any
 
+MAX_NORM = 4 * 512  # tope de un nombre normalizado: 4 x MAX_NAME (NFKD puede alargarlo)
 EXIT_PARSER = 3  # el analizador lanzó
 EXIT_LIMIT = 4  # pasó max_records
 EXIT_LOAD = 5  # no se pudo cargar el analizador
@@ -57,13 +61,31 @@ def _limit(job: ParseJob) -> None:
     resource.setrlimit(resource.RLIMIT_FSIZE, (job.max_output_bytes, job.max_output_bytes))
 
 
+def names_of(rec: Any) -> list[str]:
+    """Nombre y alias normalizados, sin repetir y recortados a `MAX_NORM`. Se calculan aquí, con
+    los límites del hijo, y no en el bucle del worker (escaneo del 22/12/2026, F5)."""
+    from rastro_sdk.datasets import normalize_name
+
+    seen: dict[str, None] = {}
+    for text in (rec.name, *rec.aliases):
+        if not isinstance(text, str):
+            continue
+        norm = normalize_name(text)[:MAX_NORM].strip()
+        if norm:
+            seen[norm] = None
+    return list(seen)
+
+
 def _line(rec: object) -> str:
     from rastro_sdk.datasets import DatasetRecordIn, record_to_dict
 
     if not isinstance(rec, DatasetRecordIn):
         return json.dumps({"_bad": f"no es un DatasetRecordIn ({type(rec).__name__})"})
     try:
-        return json.dumps(record_to_dict(rec), ensure_ascii=False, allow_nan=False)
+        raw = record_to_dict(rec)
+        if isinstance(raw.get("aliases", []), list) and isinstance(raw.get("name"), str):
+            raw["_names"] = names_of(rec)
+        return json.dumps(raw, ensure_ascii=False, allow_nan=False)
     except (TypeError, ValueError):
         return json.dumps({"_bad": "no se puede serializar en JSON"})
 

@@ -12,7 +12,7 @@ import respx
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from rastro_api.core.datasets import refresh as refresh_mod
+from rastro_api.core.datasets import daily as daily_mod
 from rastro_api.core.datasets.refresh import refresh
 from rastro_api.core.datasets.registry import DatasetRegistry
 from rastro_api.db.base import get_engine
@@ -105,7 +105,7 @@ async def test_daily_failed_day_marks_error_but_keeps_others(
 async def test_daily_backfill_in_batches_and_purge(
     registry: DatasetRegistry, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr(refresh_mod, "DAILY_BATCH", 2)
+    monkeypatch.setattr(daily_mod, "DAILY_BATCH", 2)
     with respx.mock() as mock:
         mock.route(host="dias.example").mock(side_effect=_site(set()))
         first = await refresh(deps(registry, tmp_path), "dtest.dias", package_on=True, now=NOW)

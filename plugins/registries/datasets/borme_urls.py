@@ -17,6 +17,7 @@ from rastro_sdk.safe_io import parse_xml
 SUMARIO_URL = "https://www.boe.es/datosabiertos/api/borme/sumario/{}"
 HOST = "www.boe.es"
 MAX_URLS = 100  # una por provincia (52) y holgura
+MAX_SUMARIO = 2 * 1024 * 1024  # un sumario real ocupa decenas de KiB (escaneo 22/12/2026, F16)
 _ID = re.compile(r"^BORME-A-\d{4}-\d{1,4}-\d{2}$")
 _NOT_PUBLISHED = frozenset({"404"})
 
@@ -81,6 +82,8 @@ def _from_json(raw: bytes) -> list[Any]:
 def section_a_urls(raw: bytes) -> list[str]:
     """URL de los XML de la sección A de un sumario (XML o JSON). Vacío: no hay publicación.
     Lanza `SumarioError` si la respuesta no es un sumario."""
+    if len(raw) > MAX_SUMARIO:
+        raise SumarioError("el sumario es demasiado grande")
     text = raw.lstrip()
     if not text:
         return []

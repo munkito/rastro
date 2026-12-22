@@ -99,6 +99,9 @@ class Settings(BaseSettings):
         default=512, ge=128, le=4096, alias="RASTRO_DATASET_PARSE_MEM_MB"
     )
     datasets_enabled: bool = Field(default=True, alias="RASTRO_DATASETS")
+    # carpeta de los temporales de las actualizaciones (vacía: la del sistema). En Docker, /tmp
+    # es un tmpfs en RAM: mejor un volumen en disco (escaneo del 22/12/2026, F2)
+    dataset_tmp_dir: str = Field(default="", alias="RASTRO_DATASET_TMP_DIR")
 
     @field_validator("trusted_proxies_raw")
     @classmethod

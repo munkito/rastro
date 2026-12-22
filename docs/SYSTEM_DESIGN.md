@@ -487,9 +487,23 @@ Decisiones de Claude; revisables.
    paquete y escribe JSON Lines. El padre valida cada registro y lo carga por tandas de 5.000 en la generación nueva.
 5. `snapshot`: una transacción cambia `datasets.generation` y la generación anterior se borra después. `daily` (BORME):
    cada día se sustituye entero en una transacción y `dataset_partitions` apunta el estado; el relleno va en tandas de
-   7 días por job. Un fallo borra lo escrito a medias, guarda `last_error` y deja la generación vigente.
+   7 días por job. Un fallo borra lo escrito a medias, guarda `last_error` y deja la generación vigente. Al empezar
+   cada actualización se borra toda generación que no sea la vigente (restos de cortes), y el borrado de la
+   sustituida va protegido de la cancelación.
+   En `daily`, `urls_for_day` corre en un proceso hijo con límites: cuando pide una URL, el padre la descarga por
+   `SafeClient` (tope de 2 MiB para el índice) y le pasa el cuerpo; el resultado se recorta a 50 URL. Los ficheros
+   de un día suman como mucho `max_bytes` y se borran nada más cargarlo; un job descarga como mucho 4 × `max_bytes`
+   y deja el resto de días al siguiente. Los temporales van a `RASTRO_DATASET_TMP_DIR` (vacía: `/tmp`).
+   Escaneo de seguridad del 22/12/2026, F2, F4, F8.
+8. Reserva «en curso» (escaneo del 22/12/2026, F1): se suelta en cualquier salida, también si arq cancela el job
+   (escritura protegida con `asyncio.shield`). El job espera su turno 20 min como mucho (si no, acaba `busy` y el
+   barrido lo vuelve a encolar) y su plazo en arq es la espera más los 10 min de la actualización y 5 de margen.
+   El barrido pasa a `failed` lo que lleva «en curso» más de 20 min y, al arrancar, el worker pasa a `failed` lo
+   que quedó a medias; en los dos casos el siguiente intento espera (una hora como mucho), para que un conjunto
+   que tumba el worker no lo haga en bucle.
 6. Un transform lee con `ctx.datasets.search/get/status` (solo los conjuntos que declara), sin red: `pg_trgm` sobre
-   `dataset_names.name_norm` (nombre normalizado: sin acentos, minúsculas, sin puntuación y palabras ordenadas).
+   `dataset_names.name_norm` (nombre normalizado: sin acentos, minúsculas, sin puntuación y palabras ordenadas;
+   lo calcula el proceso hijo y se recorta a 2.048 caracteres, F5).
 7. Cada resultado lleva en la procedencia la fuente, su atribución (`provenance.attribution`) y la fecha de los datos.
 
 **Fuentes con contacto y cuotas.** Las fuentes con `user_agent: contact` (SEC, Wikidata, Nominatim) mandan

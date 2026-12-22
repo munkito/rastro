@@ -113,3 +113,11 @@ async def test_tope_de_urls() -> None:
         f"{items}</seccion></diario></sumario></data></response>"
     )
     assert len((await run(xml.encode()))[0]) == U.MAX_URLS == 100
+
+
+async def test_sumario_demasiado_grande_no_se_analiza() -> None:
+    """Escaneo del 22/12/2026 (F16): un sumario real ocupa decenas de KiB; uno enorme se rechaza
+    antes de `json.loads` o del XML (el núcleo, además, lo analiza en un hijo con límites)."""
+    huge = b'{"status": {"code": "200"}, "x": [' + b"[]," * (U.MAX_SUMARIO // 3) + b"[]]}"
+    with pytest.raises(U.SumarioError, match="grande"):
+        await run(huge)

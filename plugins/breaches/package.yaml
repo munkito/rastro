@@ -1,5 +1,4 @@
-# Paquete de F6b-1 (plan en docs/F6b-1-PLAN.md, D1). Esqueleto de E1a: E6 añade sus
-# fuentes, transforms y pruebas.
+# Paquete de F6b-1 (plan en docs/F6b-1-PLAN.md, D1; implementado en E6).
 id: breaches
 version: 0.1.0
 contract: 1
@@ -7,7 +6,18 @@ name: Correo → filtraciones (XposedOrNot)
 author: Rastro
 license: MIT
 depends: [{id: core, version: ">=1.0.0"}]
-sources: []
-transforms: []
+sources:
+  - id: xposedornot
+    auth: none
+    docs_url: https://xposedornot.com/api_doc
+    license: Gratis solo sin ingresos (código abierto, investigación); atribución obligatoria; sin reventa
+    quota: 2/s, 25/hora y 100/día por IP (429 al agotarla)
+    attribution: Datos de filtraciones de XposedOrNot (xposedornot.com)
+    attribution_required: true
+    rate_limits: ["2/s", "25/h"]
+    daily_quota: 100
+    test_call: breaches.xposedornot.email
+transforms:
+  - transforms/xposedornot.py
 datasets: []
 enabled_by_default: true

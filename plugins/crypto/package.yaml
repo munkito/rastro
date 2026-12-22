@@ -1,5 +1,4 @@
-# Paquete de F6b-1 (plan en docs/F6b-1-PLAN.md, D1). Esqueleto de E1a: E6 añade sus
-# fuentes, transforms y pruebas.
+# Paquete de F6b-1 (plan en docs/F6b-1-PLAN.md, D1; implementado en E6).
 id: crypto
 version: 0.1.0
 contract: 1
@@ -7,7 +6,22 @@ name: Bitcoin sin clave (mempool.space, Blockstream)
 author: Rastro
 license: MIT
 depends: [{id: core, version: ">=1.0.0"}]
-sources: []
-transforms: []
+sources:
+  - id: mempool
+    auth: none
+    docs_url: https://mempool.space/docs/api/rest
+    license: Términos de mempool.space sin verificar; uso razonable (429 y bloqueo si se abusa)
+    quota: Sin cifras publicadas; Rastro pide como mucho 2/s
+    rate_limits: ["2/s"]
+    test_call: crypto.btc.address
+  - id: blockstream
+    auth: none
+    docs_url: https://github.com/Blockstream/esplora/blob/master/API.md
+    license: Términos de Blockstream sin verificar; respaldo de mempool.space (misma API Esplora)
+    quota: Sin cifras publicadas; comparte el cubo de mempool.space
+    rate_limits: ["2/s"]
+    test_call: crypto.btc.address
+transforms:
+  - transforms/btc.py
 datasets: []
 enabled_by_default: true

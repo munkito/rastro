@@ -252,6 +252,12 @@ async def still_allowed(db: AsyncSession, user: User | None, case: Case | None) 
     return user.role not in READ_ONLY_GLOBAL and role in WRITE_CASE_ROLES
 
 
+def _is_admin_only(spec: TransformSpec, key: str) -> bool:
+    """Un setting desconocido para el spec se trata como secreto: más vale callar de más."""
+    decl = spec.settings.get(key)
+    return decl is None or bool(decl.get("admin_only"))
+
+
 async def run_transform(ctx: dict[str, Any], job_id: str) -> str:
     """Punto de entrada de arq. Devuelve el estado final del job."""
     redis: Redis = ctx["redis"]
@@ -303,7 +309,9 @@ async def run_transform(ctx: dict[str, Any], job_id: str) -> str:
             raws = wctx.raws if wctx is not None else origin if isinstance(origin, list) else []
             if wctx is not None and wctx.cancelled():
                 return await finish(db, redis, run_id, jid, "cancelled")
-            params = {**run.settings, **dataset_parameters(wctx.datasets if wctx else None)}
+            # la procedencia la leen visores, exportaciones y agentes: sin settings `admin_only`
+            public = {k: v for k, v in run.settings.items() if not _is_admin_only(spec, k)}
+            params = {**public, **dataset_parameters(wctx.datasets if wctx else None)}
             info = RunInfo(
                 run.id,
                 jid,

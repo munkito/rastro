@@ -122,7 +122,44 @@ async def test_dominio_invalido_no_hace_peticiones() -> None:
 
 
 @respx.mock
-async def test_la_procedencia_agregada_lleva_el_resolvedor() -> None:
+async def test_la_procedencia_agregada_lleva_solo_el_origen_del_resolvedor() -> None:
     respx.get(DOH).mock(side_effect=registered({"jemplo.com": ("A", "192.0.2.5")}))
     _, ctx = await run(TID, "rastro.Domain", "ejemplo.com")
-    assert ctx.raws[0][1] == DOH and len(ctx.raws[0][0]) == 64
+    assert ctx.raws[0][1] == "https://cloudflare-dns.com" and len(ctx.raws[0][0]) == 64
+
+
+PRIVATE = "https://usuario:CLAVE-9f3c@8.8.8.8:8443/dns-query/PERFIL-PRIVADO?token=TOKEN-SECRETO"
+
+
+@respx.mock
+async def test_source_url_del_resolvedor_solo_lleva_esquema_y_host() -> None:
+    """F6: el resolvedor del admin puede llevar credenciales o un perfil privado."""
+    respx.get(host="8.8.8.8").mock(
+        side_effect=registered({"jemplo.com": ("A", "192.0.2.5")})  # type: ignore[arg-type]
+    )
+    out, ctx = await run_raw(TID, "rastro.Domain", "ejemplo.com", resolver=PRIVATE)
+    assert out and {url for _, url in ctx.raws} == {"https://8.8.8.8:8443"}
+
+
+@respx.mock
+async def test_source_url_del_doh_de_cymru_no_lleva_ruta_ni_consulta() -> None:
+    respx.get(host="8.8.8.8").mock(
+        return_value=httpx.Response(
+            200,
+            json={
+                "Status": 0,
+                "Answer": [
+                    {
+                        "name": "x.",
+                        "type": 16,
+                        "TTL": 1,
+                        "data": '"15169 | 8.8.8.0/24 | US | arin | 1992-12-01"',
+                    }
+                ],
+            },
+        )
+    )
+    _, ctx = await run_raw(
+        "infra.cymru.ip_to_as", "rastro.IPv4Address", "8.8.8.8", resolver=PRIVATE
+    )
+    assert ctx.raws and {url for _, url in ctx.raws} == {"https://8.8.8.8:8443"}

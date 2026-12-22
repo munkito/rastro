@@ -11,6 +11,7 @@ import re
 from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 from typing import Any
+from urllib.parse import urlsplit
 
 from rastro_sdk.errors import QuotaExhausted
 
@@ -26,6 +27,17 @@ class SourceError(Exception):
 
 def _host(url: str) -> str:
     return url.split("/")[2] if "://" in url else url
+
+
+def origin(url: str) -> str:
+    """`scheme://host[:puerto]` de una URL: sin credenciales, ruta ni consulta (F6 · F6)."""
+    parts = urlsplit(url)
+    try:
+        port = f":{parts.port}" if parts.port else ""
+    except ValueError:
+        port = ""
+    host = parts.hostname or ""
+    return f"{parts.scheme}://{'[' + host + ']' if ':' in host else host}{port}"
 
 
 def seconds_to_utc_midnight(now: datetime | None = None) -> float:
@@ -66,11 +78,12 @@ async def fetch(
     quota_codes: tuple[int, ...] = (429,),
     body_hint: BodyHint | None = None,
     record: bool = True,
+    raw_url: str | None = None,
 ) -> Any:
     """GET que registra la respuesta en bruto y da `QuotaExhausted` si la fuente limita."""
     resp = await ctx.http.get(url, params=params, headers=headers)
     if record:
-        ctx.raw(resp.content, str(resp.url))
+        ctx.raw(resp.content, raw_url or str(resp.url))
     if resp.status_code in quota_codes:
         raise QuotaExhausted(f"{PACKAGE}.{source}", retry_after(resp, body_hint))
     return resp
@@ -94,6 +107,7 @@ async def get_json(
     quota_codes: tuple[int, ...] = (429,),
     body_hint: BodyHint | None = None,
     record: bool = True,
+    raw_url: str | None = None,
 ) -> Any:
     """GET que devuelve el JSON. Con `missing_ok`, un 404 devuelve `None` (sin datos)."""
     resp = await fetch(
@@ -105,6 +119,7 @@ async def get_json(
         quota_codes=quota_codes,
         body_hint=body_hint,
         record=record,
+        raw_url=raw_url,
     )
     if missing_ok and resp.status_code == 404:
         return None

@@ -5,7 +5,7 @@ Copia adaptada de `core.dns` (un paquete no importa a otro). Por defecto, Cloudf
 
 from typing import Any
 
-from ._common import SourceError, get_json
+from ._common import SourceError, get_json, origin
 
 RESOLVER = "https://cloudflare-dns.com/dns-query"
 # `admin_only`: el resolvedor es una URL que visita el worker; solo la fija el admin.
@@ -24,6 +24,7 @@ async def query(ctx: Any, name: str, rtype: str, *, source: str, record: bool = 
         params={"name": name, "type": rtype},
         headers={"Accept": "application/dns-json"},
         record=record,
+        raw_url=origin(resolver),  # el resolvedor puede llevar credenciales o un perfil privado
     )
     status = data.get("Status", 0) if isinstance(data, dict) else -1
     if status == 3:  # NXDOMAIN

@@ -6,6 +6,7 @@ su respuesta se registra con `ctx.raw()` (SHA-256 en la procedencia y, si el cas
 
 import json
 from typing import Any
+from urllib.parse import urlsplit
 
 MAX_JSON_BYTES = 20 * 1024 * 1024
 
@@ -21,10 +22,11 @@ async def get_json(
     params: dict[str, str] | None = None,
     headers: dict[str, str] | None = None,
     missing_ok: bool = False,
+    raw_url: str | None = None,
 ) -> Any:
     """GET que devuelve el JSON. Con `missing_ok`, un 404 devuelve `None` (sin datos)."""
     resp = await ctx.http.get(url, params=params, headers=headers)
-    ctx.raw(resp.content, str(resp.url))
+    ctx.raw(resp.content, raw_url or str(resp.url))
     if missing_ok and resp.status_code == 404:
         return None
     if resp.status_code != 200:
@@ -33,6 +35,17 @@ async def get_json(
         return json.loads(resp.content)
     except ValueError:
         raise SourceError(f"{_host(url)} no devolvió JSON válido") from None
+
+
+def origin(url: str) -> str:
+    """`scheme://host[:puerto]` de una URL: sin credenciales, ruta ni consulta (F6 · F6)."""
+    parts = urlsplit(url)
+    try:
+        port = f":{parts.port}" if parts.port else ""
+    except ValueError:
+        port = ""
+    host = parts.hostname or ""
+    return f"{parts.scheme}://{'[' + host + ']' if ':' in host else host}{port}"
 
 
 def _host(url: str) -> str:

@@ -11,6 +11,7 @@ Los errores (`FetchError`) llevan un texto para el admin: host y motivo, nunca l
 
 from dataclasses import dataclass
 from pathlib import Path
+from typing import IO
 from urllib.parse import urlsplit
 
 import httpx
@@ -41,6 +42,44 @@ class FetchResult:
     etag: str | None
     last_modified: str | None
     size: int
+
+
+class BudgetExceeded(Exception):
+    pass
+
+
+class Budget:
+    """Tope de bytes de varias descargas juntas (los ficheros de un día del modo `daily`)."""
+
+    def __init__(self, limit: int) -> None:
+        self.limit = limit
+        self.used = 0
+
+
+class _BudgetSink:
+    """Fichero de destino que cuenta lo escrito contra un `Budget` y corta al pasarse. Un
+    reintento de `SafeClient` (`seek(0)` + `truncate()`) devuelve lo contado de este fichero."""
+
+    def __init__(self, sink: IO[bytes], budget: Budget) -> None:
+        self._sink, self._budget, self._mine = sink, budget, 0
+
+    def write(self, chunk: bytes) -> int:
+        if self._budget.used + len(chunk) > self._budget.limit:
+            raise BudgetExceeded
+        self._budget.used += len(chunk)
+        self._mine += len(chunk)
+        return self._sink.write(chunk)
+
+    def seek(self, pos: int, whence: int = 0) -> int:
+        return self._sink.seek(pos, whence)
+
+    def truncate(self, size: int | None = None) -> int:
+        self._budget.used -= self._mine
+        self._mine = 0
+        return self._sink.truncate(size)
+
+    def tell(self) -> int:
+        return self._sink.tell()
 
 
 def _host(url: str) -> str:
@@ -115,9 +154,11 @@ async def download(
     etag: str | None = None,
     last_modified: str | None = None,
     accept: str | None = None,
+    budget: Budget | None = None,
 ) -> FetchResult:
     """Descarga `url` en `dest`. Con `etag`/`last_modified` pide la descarga condicional: un
-    304 (o el mismo `ETag`) es `unchanged` y `dest` queda vacío."""
+    304 (o el mismo `ETag`) es `unchanged` y `dest` queda vacío. Con `budget`, lo descargado
+    cuenta contra ese tope común y la descarga se corta al pasarlo."""
     check_url(url, hosts)
     host = _host(url)
     headers = {"Accept": accept} if accept else {}
@@ -126,11 +167,15 @@ async def download(
     if last_modified:
         headers["If-Modified-Since"] = last_modified
     try:
-        with dest.open("wb") as sink:
-            response = await client.download(url, sink, headers=headers)
+        with dest.open("wb") as raw:
+            sink = _BudgetSink(raw, budget) if budget is not None else raw
+            response = await client.download(url, sink, headers=headers)  # type: ignore[arg-type]
             size = sink.tell()
     except FetchError:
         raise
+    except BudgetExceeded:
+        assert budget is not None
+        raise FetchError(f"las descargas del día pasan del tope de {budget.limit} bytes") from None
     except Exception as exc:
         raise _explain(exc, host) from None
     new_etag = response.headers.get("ETag")
@@ -146,15 +191,19 @@ async def download(
     )
 
 
-async def fetch_bytes(client: SafeClient, url: str, hosts: tuple[str, ...]) -> bytes:
-    """La `fetch` que recibe `urls_for_day`: solo a `hosts`, con el tope del conjunto y
-    `Accept: DAILY_ACCEPT`. Un 404 devuelve su cuerpo (un día sin publicación: el analizador del
-    paquete decide); otro estado que no sea 200 es `FetchError`."""
+async def fetch_bytes(
+    client: SafeClient, url: str, hosts: tuple[str, ...], *, max_bytes: int | None = None
+) -> bytes:
+    """La `fetch` que recibe `urls_for_day`: solo a `hosts`, con el tope del conjunto (o
+    `max_bytes`, si es menor) y `Accept: DAILY_ACCEPT`. Un 404 devuelve su cuerpo (un día sin
+    publicación: el analizador del paquete decide); otro estado que no sea 200 es `FetchError`."""
     check_url(url, hosts)
     try:
-        response = await client.get(url, headers={"Accept": DAILY_ACCEPT})
+        response = await client.get(url, headers={"Accept": DAILY_ACCEPT}, read_at_most=max_bytes)
     except Exception as exc:
         raise _explain(exc, _host(url)) from None
+    if max_bytes is not None and len(response.content) > max_bytes:
+        raise FetchError(f"el índice del día de {_host(url)} pasa del tope de {max_bytes} bytes")
     if response.status_code not in (200, 404):
         raise FetchError(f"{_host(url)} respondió HTTP {response.status_code}")
     return response.content

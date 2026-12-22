@@ -18,7 +18,7 @@ from rastro_api.db.base import get_engine, init_engine
 from rastro_api.logging_setup import configure_logging, log
 from rastro_api.settings import get_settings
 from rastro_worker import datasets_tick
-from rastro_worker.datasets_job import fail_running_datasets, refresh_dataset
+from rastro_worker.datasets_job import JOB_TIMEOUT, fail_running_datasets, refresh_dataset
 from rastro_worker.execute import run_transform
 from rastro_worker.fair_share import DEFER_MAX_TRIES
 from rastro_worker.imports import run_import
@@ -80,7 +80,8 @@ class WorkerSettings:
         run_report,
         advance_machine,  # F5
         deliver_webhook,  # F5 · E6
-        refresh_dataset,  # F6b-1 (ADR 0015)
+        # F6b-1 (ADR 0015): su plazo cubre la espera del turno y el plazo total de la actualización
+        func(refresh_dataset, timeout=JOB_TIMEOUT),
     ]
     cron_jobs: ClassVar[list[Any]] = [
         cron_job(get_settings().machine_tick_seconds),  # F5

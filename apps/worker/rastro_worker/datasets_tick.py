@@ -3,24 +3,67 @@
 Con un cerrojo consultivo (`pg_try_advisory_lock`), crea las filas de los conjuntos nuevos y
 encola `refresh_dataset` de los encendidos (paquete activo e interruptor propio) y vencidos
 (`next_refresh_at` pasado o nunca descargados). Con `RASTRO_DATASETS=off` no hace nada.
+
+Antes, falla las reservas colgadas: un conjunto «en curso» desde hace más de `STUCK_AFTER` (el
+plazo total más margen) es de una actualización que ya no existe (escaneo del 22/12/2026, F1).
+Su siguiente intento se aplaza como tras cualquier fallo, para que un cuelgue no se repita en
+bucle.
 """
 
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from arq.cron import CronJob, cron
-from sqlalchemy import select, text
+from sqlalchemy import select, text, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from rastro_api.core.datasets.admin import job_id
+from rastro_api.core.datasets.base import FAILED_RETRY, TOTAL_TIMEOUT
 from rastro_api.core.datasets.registry import DatasetRegistry
 from rastro_api.core.datasets.state import off_reason
 from rastro_api.db.base import get_engine
 from rastro_api.db.dataset_models import Dataset
+from rastro_api.logging_setup import log
 from rastro_api.settings import get_settings
 
 LOCK = "datasets_tick"
 EVERY_MINUTES = 5
+STUCK_AFTER = timedelta(seconds=TOTAL_TIMEOUT) + timedelta(minutes=10)
+STUCK = "actualización colgada: pasó del plazo total sin terminar"
+
+
+async def fail_stuck(registry: DatasetRegistry, now: datetime) -> list[str]:
+    """Pasa a `failed` los conjuntos «en curso» desde antes de `now - STUCK_AFTER`."""
+    async with AsyncSession(get_engine()) as db:
+        stuck = list(
+            (
+                await db.scalars(
+                    update(Dataset)
+                    .where(Dataset.status == "running", Dataset.started_at < now - STUCK_AFTER)
+                    .values(
+                        status="failed",
+                        started_at=None,
+                        last_error=STUCK,
+                        last_error_at=now,
+                        next_refresh_at=now + FAILED_RETRY,
+                    )
+                    .returning(Dataset.id)
+                )
+            ).all()
+        )
+        for dataset_id in stuck:  # como tras un fallo: un intervalo, como mucho una hora
+            entry = registry.get(dataset_id)
+            if entry is not None:
+                every = timedelta(seconds=entry.spec.refresh_seconds)
+                await db.execute(
+                    update(Dataset)
+                    .where(Dataset.id == dataset_id)
+                    .values(next_refresh_at=now + min(every, FAILED_RETRY))
+                )
+        await db.commit()
+    if stuck:
+        log.warning("datasets.stuck_failed", datasets=stuck)
+    return stuck
 
 
 async def due(registry: DatasetRegistry, now: datetime) -> list[str]:
@@ -57,7 +100,9 @@ async def datasets_tick(ctx: dict[str, Any]) -> int:
             return -1
         try:
             queued = 0
-            for dataset_id in await due(registry, datetime.now(UTC)):
+            now = datetime.now(UTC)
+            await fail_stuck(registry, now)
+            for dataset_id in await due(registry, now):
                 job = await ctx["redis"].enqueue_job(
                     "refresh_dataset", dataset_id, False, _job_id=job_id(dataset_id)
                 )

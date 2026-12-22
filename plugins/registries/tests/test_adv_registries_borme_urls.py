@@ -97,9 +97,14 @@ def test_urls_fetch_failure_is_not_swallowed_into_wrong_data() -> None:
 
 
 def test_urls_many_items_are_bounded() -> None:
-    """F6b1-22: un sumario con 100 000 ítems no cuelga ni devuelve URLs ajenas."""
+    """F6b1-22: un sumario con 100 000 ítems no cuelga ni devuelve URLs ajenas. Desde el escaneo
+    del 22/12/2026 (F16), un sumario de más de 2 MiB (este ocupa unos 7) se rechaza entero con
+    `SumarioError` antes de analizarlo: también cumple «acotado y sin URLs ajenas»."""
     items = [{"url_xml": f"{BASE}BORME-A-2024-1-{i}"} for i in range(100_000)]
     start = time.monotonic()
-    out = _urls(_sumario(items))
+    try:
+        out = _urls(_sumario(items))
+    except ValueError:  # SumarioError
+        out = []
     assert time.monotonic() - start < 30
     assert all(u.startswith(BASE) for u in out)

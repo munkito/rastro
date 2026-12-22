@@ -21,6 +21,14 @@ ERRORS = {
     503: "Wikidata no está disponible ahora mismo",
     504: "Wikidata tardó demasiado en responder (consulta cortada a los 60 s)",
 }
+
+# Decisión de Claude (22/12/2026), revisable: como en Nominatim, el nombre sale a un tercero.
+PERSON_DISCLAIMER = (
+    "El nombre de la persona se envía a Wikidata (Wikimedia Foundation), un tercero. Los datos de "
+    "Wikidata son públicos (CC0), pero un nombre y sus cargos son datos personales: úsalo solo "
+    "con una base jurídica y para personas con presencia pública."
+)
+
 COMMON: dict[str, Any] = {
     "version": "1.0.0",
     "source": "Wikidata Query Service (CC0)",
@@ -116,6 +124,7 @@ async def wikidata_organization(entity: Any, ctx: Any) -> list[Any]:
         "si tiene ficha pública en Wikidata. Son datos personales: hace falta base jurídica."
     ),
     personal_data=True,
+    disclaimer=PERSON_DISCLAIMER,
     **COMMON,
 )
 async def wikidata_person(entity: Any, ctx: Any) -> list[Any]:

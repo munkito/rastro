@@ -29,6 +29,7 @@ def item(qid: str, **kw: str) -> dict[str, str]:
 def test_declaracion() -> None:
     o, p = spec(ORG), spec(PERSON)
     assert (o.personal_data, p.personal_data) == (False, True)
+    assert "Wikidata" in (p.disclaimer or "") and not o.disclaimer
     assert o.source_id == p.source_id == "wikidata" and o.active is False and not o.datasets
     assert o.cache_ttl == p.cache_ttl == 7 * 86400 and o.timeout >= 60
     assert set(o.inputs) == {"rastro.Organization", "rastro.Company"} and p.inputs == (

@@ -45,6 +45,17 @@ ATTEMPTS = 3
 AGENT_PREFIX = "[agente] "
 NOTE_JOIN = "\n\n"
 APPEND_ONLY = " Solo añade: no borra ni cambia valores existentes."
+# espacio propio de los `op_id` del agente: el que manda se guarda como
+# uuid5(AGENT_OP_NS, "agent:<token_id>:<op_id>"), así nunca coincide con el de una machine, un
+# transform, la web u otro token (escaneo CLAUDE-SECURITY-20261222-003033, F12)
+AGENT_OP_NS = uuid.UUID("7f1d2c4e-9a51-4c38-b0e2-3d6a8f5e1b97")
+
+
+def agent_op_id(call: ToolCall, client_op_id: uuid.UUID | None) -> uuid.UUID:
+    """El `op_id` que se guarda: uno nuevo si no manda ninguno; si lo manda, en su espacio."""
+    if client_op_id is None:
+        return uuid.uuid4()
+    return uuid.uuid5(AGENT_OP_NS, f"agent:{call.principal.token.id}:{client_op_id}")
 
 
 def _op_errors(errors: list[dict[str, Any]]) -> list[dict[str, Any]]:
@@ -113,8 +124,10 @@ def _id_maps(out: OpsOutcome) -> dict[str, dict[str, Any]]:
     write=True,
     description=(
         "Añade entre 1 y 500 entidades al grafo (`type_id`, `value` y `properties` opcionales). "
-        "El servidor fusiona las que ya existen (`merged`). Todo o nada; repetir con el mismo "
-        "`op_id` no duplica." + APPEND_ONLY
+        "El servidor fusiona las que ya existen (`merged`; `merged_existing` si ya estaban "
+        "antes de la llamada): a una existente solo se le añaden las propiedades que no tiene, "
+        "nunca se le cambia el tipo ni un valor (`ignored_properties`, las que no se aplicaron). "
+        "Todo o nada; repetir con el mismo `op_id` no duplica." + APPEND_ONLY
     ),
 )
 async def add_entities(call: ToolCall, args: AddEntitiesIn) -> dict[str, Any]:
@@ -122,7 +135,7 @@ async def add_entities(call: ToolCall, args: AddEntitiesIn) -> dict[str, Any]:
         if e.type_id not in call.state.catalog:
             raise ToolFail("unknown_type", index=i)
     graph, case = await access.graph_for_write(call.db, call.user, args.graph_id)
-    op_id = args.op_id or uuid.uuid4()
+    op_id = agent_op_id(call, args.op_id)
     items = [
         {"tmp_id": f"e{i}", "type_id": e.type_id, "value": e.value,
          **({"properties": dict(e.properties)} if e.properties else {})}
@@ -134,9 +147,24 @@ async def add_entities(call: ToolCall, args: AddEntitiesIn) -> dict[str, Any]:
 
     out = await _write(call, graph, case, build)
     maps = _id_maps(out)
+    ids = [uuid.UUID(maps[f"e{i}"]["id"]) for i in range(len(items))]
+    merged = [bool(maps[f"e{i}"].get("merged")) for i in range(len(items))]
+    created = {eid for eid, m in zip(ids, merged, strict=True) if not m}
+    rows = await call.db.execute(select(Entity.id, Entity.properties).where(Entity.id.in_(ids)))
+    final = {eid: props or {} for eid, props in rows.all()}
     entities = [
-        {"index": i, "id": maps[f"e{i}"]["id"], "merged": bool(maps[f"e{i}"].get("merged"))}
-        for i in range(len(items))
+        {
+            "index": i,
+            "id": eid,
+            "merged": merged[i],
+            # fundida con una entidad que ya estaba en el grafo antes de esta llamada
+            "merged_existing": merged[i] and eid not in created,
+            # las que no se aplicaron porque la entidad ya tenía otro valor (solo se añade, F9)
+            "ignored_properties": [
+                k for k, v in (e.properties or {}).items() if final.get(eid, {}).get(k) != v
+            ],
+        }
+        for i, (eid, e) in enumerate(zip(ids, args.entities, strict=True))
     ]
     call.counts["entities"] = len(entities)
     call.counts["merged"] = sum(1 for e in entities if e["merged"])
@@ -165,7 +193,7 @@ async def _existing(call: ToolCall, graph_id: uuid.UUID, ids: set[uuid.UUID]) ->
 async def add_link(call: ToolCall, args: AddLinkIn) -> dict[str, Any]:
     graph, case = await access.graph_for_write(call.db, call.user, args.graph_id)
     await _existing(call, graph.id, {args.source_id, args.target_id})
-    op_id = args.op_id or uuid.uuid4()
+    op_id = agent_op_id(call, args.op_id)
     link = {
         "tmp_id": "l0", "source_id": str(args.source_id), "target_id": str(args.target_id),
         "label": args.label,

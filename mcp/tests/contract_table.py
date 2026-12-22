@@ -85,7 +85,7 @@ CONTRACT: dict[str, Contract] = {
         nested={
             "untrusted": _s("value", "properties", "note"),
             "provenance[]": _s("transform_id", "run_id", "at", "untrusted"),
-            "provenance[].untrusted": _s("source"),
+            "provenance[].untrusted": _s("source", "executed_by"),
             "neighbors[]": _s("link_id", "direction", "entity_id", "type_id", "untrusted"),
             "neighbors[].untrusted": _s("label", "value"),
         },
@@ -150,7 +150,7 @@ CONTRACT: dict[str, Contract] = {
         write=True,
         nested={
             "in:entities[]": _s("type_id", "value", "properties"),
-            "entities[]": _s("index", "id", "merged"),
+            "entities[]": _s("index", "id", "merged", "merged_existing", "ignored_properties"),
         },
     ),
     # §4.10

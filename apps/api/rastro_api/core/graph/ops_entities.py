@@ -60,7 +60,7 @@ def build_entity(st: GraphState, item: dict[str, Any], loc: Loc, eid: str) -> En
 
 def _merge_into(st: GraphState, target: Entity, incoming: Entity, loc: Loc) -> Entity:
     try:
-        result = merge(target, incoming, st.catalog, author=st.author)
+        result = merge(target, incoming, st.catalog, author=st.author, append_only=st.append_only)
     except Problem as exc:
         raise exc.under(*loc) from None
     st.record_history(target["id"], result.history)

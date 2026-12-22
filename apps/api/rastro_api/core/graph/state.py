@@ -82,8 +82,11 @@ class GraphState:
         author: str,
         now: str,
         new_id: Callable[[], str],
+        append_only: bool = False,
     ) -> None:
         self.snap = snap
+        # fusiones que solo añaden (autor `agent`): ver `merge.merge`
+        self.append_only = append_only
         self.catalog = catalog
         self.author = author
         self.now = now

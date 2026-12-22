@@ -98,9 +98,17 @@ def max_attempts(ops: list[IndexedOp]) -> int:
 
 
 def _attempt(
-    snap: Snapshot, fresh: list[IndexedOp], catalog: CatalogLike, author: str, now: str
+    snap: Snapshot,
+    fresh: list[IndexedOp],
+    catalog: CatalogLike,
+    author: str,
+    now: str,
+    append_only: bool,
 ) -> tuple[GraphState, list[list[Effect]]]:
-    st = GraphState(snap, catalog, author=author, now=now, new_id=lambda: str(uuid.uuid4()))
+    st = GraphState(
+        snap, catalog, author=author, now=now, new_id=lambda: str(uuid.uuid4()),
+        append_only=append_only,
+    )  # fmt: skip
     return st, run_batch(st, fresh)
 
 
@@ -111,6 +119,7 @@ async def _run(
     catalog: CatalogLike,
     author: str,
     now: str,
+    append_only: bool = False,
 ) -> tuple[GraphState, list[list[Effect]]]:
     snap = Snapshot()
     snap.entity_count, snap.link_count = await store.counts(db, graph_id)
@@ -118,7 +127,7 @@ async def _run(
     for _ in range(max_attempts(fresh)):
         try:
             # CPU pura: en un hilo, para no parar el bucle de eventos de los demás usuarios
-            return await asyncio.to_thread(_attempt, snap, fresh, catalog, author, now)
+            return await asyncio.to_thread(_attempt, snap, fresh, catalog, author, now, append_only)
         except NeedMore as need:
             await store.fill(db, graph_id, snap, need)
     raise BatchTooComplex
@@ -162,7 +171,11 @@ async def submit_ops(
         return OpsOutcome(graph.version, [known[str(o)] for o in op_ids], 0)
     now = ts(datetime.now(UTC))
     try:
-        st, effects = await _run(db, graph_id, fresh, catalog, author, now)
+        # un agente solo añade: sus fusiones no cambian tipos ni valores (F7-mcp §4.9; escaneo
+        # CLAUDE-SECURITY-20261222-003033, F9)
+        st, effects = await _run(
+            db, graph_id, fresh, catalog, author, now, append_only=author_kind == "agent"
+        )
     except Problem as exc:
         raise InvalidOps([_err(exc.loc, exc.msg, exc.kind)]) from None
     if (

@@ -97,14 +97,30 @@ def _overlays(a: list[dict[str, Any]], b: list[dict[str, Any]]) -> list[dict[str
     return out[:MAX_OVERLAYS]
 
 
-def merge(existing: Entity, incoming: Entity, catalog: CatalogLike, *, author: str) -> MergeResult:
-    """Funde `incoming` en `existing` (reglas 3 a 5). Supone `can_merge(existing, incoming)`."""
-    type_id = most_specific(catalog, existing["type_id"], incoming["type_id"])
+def merge(
+    existing: Entity,
+    incoming: Entity,
+    catalog: CatalogLike,
+    *,
+    author: str,
+    append_only: bool = False,
+) -> MergeResult:
+    """Funde `incoming` en `existing` (reglas 3 a 5). Supone `can_merge(existing, incoming)`.
+
+    `append_only` (escrituras del agente, docs/api/F7-mcp.md §4.9): nunca cambia el tipo ni un
+    valor de propiedad que ya tenga la entidad; solo rellena las propiedades que le faltan."""
+    type_id = (
+        existing["type_id"]
+        if append_only
+        else most_specific(catalog, existing["type_id"], incoming["type_id"])
+    )
     info = type_info(catalog, type_id)
     props = dict(existing["properties"])
     history: list[tuple[str, Any]] = []
     for name, value in incoming["properties"].items():
         old = props.get(name)
+        if append_only and old is not None:
+            continue
         if old is not None and old != value:
             history.append((name, old))  # solo `loose`: un `strict` distinto impide fusionar
         props[name] = value

@@ -76,7 +76,13 @@ async def test_add_entities_merges_is_idempotent_and_audited(
     out = first.structured_content
     assert [e["index"] for e in out["entities"]] == [0, 1]
     assert out["entities"][0]["merged"] is False
-    assert out["entities"][1] == {"index": 1, "id": old, "merged": True}
+    assert out["entities"][1] == {
+        "index": 1,
+        "id": old,
+        "merged": True,
+        "merged_existing": True,
+        "ignored_properties": [],
+    }
     assert again.structured_content == out  # mismo op_id: no duplica
     assert await _entities(gid) == 2
     assert await count(

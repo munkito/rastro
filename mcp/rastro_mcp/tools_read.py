@@ -49,11 +49,14 @@ async def list_cases(call: ToolCall, args: ListCasesIn) -> dict[str, Any]:
         if c_status not in STATUSES or not isinstance(c_limit, int) or not 1 <= c_limit <= 100:
             raise ToolFail("invalid_cursor")
         status, limit, offset = c_status, c_limit, cur.offset
+    # los casos sin acceso del agente se quitan en la consulta, antes de LIMIT/OFFSET: así una
+    # página corta o vacía no delata cuántos hay ni dónde (escaneo 20261222-003033, F7)
     rows = await cases_listing.list_cases(
-        call.db, call.user, limit=limit + 1, offset=offset, status=status
+        call.db, call.user, limit=limit + 1, offset=offset, status=status, agent_only=True
     )
     has_more = len(rows) > limit
     rows = rows[:limit]
+    # defensa en profundidad: la misma regla en Python (con el filtro SQL no quita nada)
     kept = [(i, case, role) for i, (case, role) in enumerate(rows) if access.agent_allowed(case)]
     graphs: dict[Any, list[dict[str, Any]]] = {case.id: [] for _, case, _ in kept}
     if graphs:
@@ -114,6 +117,7 @@ async def search_entities(call: ToolCall, args: SearchIn) -> dict[str, Any]:
         graph_id=args.graph_id,
         type_id=args.type_id,
         limit=args.limit,
+        agent_only=True,  # el tope y `truncated` solo cuentan lo visible (F6)
     )
     case_ids = {h.case_id for h in res.hits}
     cases = (await call.db.scalars(select(Case).where(Case.id.in_(case_ids)))).all()

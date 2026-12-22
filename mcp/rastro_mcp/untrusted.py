@@ -2,9 +2,10 @@
 
 Valores, propiedades, notas, etiquetas y procedencia de las entidades vienen de fuentes externas
 o de otras personas: pueden llevar instrucciones para el modelo (prompt injection). Antes de
-salir por el MCP se les quitan los caracteres de control (salvo `\\n` y `\\t`) y los de control de
-dirección del texto, y cada texto se corta a 2.000 caracteres con el sufijo `…[cortado]`. Las
-herramientas los devuelven dentro de un objeto `untrusted`.
+salir por el MCP se les quitan los caracteres de control (salvo `\\n` y `\\t`), los de control de
+dirección del texto y los invisibles (anchura cero, BOM, separadores Unicode), y cada texto se
+corta a 2.000 caracteres con el sufijo `…[cortado]`. Las herramientas los devuelven dentro de un
+objeto `untrusted`.
 """
 
 import re
@@ -13,8 +14,14 @@ from typing import Any
 from rastro_api.core.agents.limits import TEXT_MAX_CHARS
 
 CUT_SUFFIX = "…[cortado]"
-# C0 (menos \t y \n), DEL, C1 y los controles bidireccionales (U+202A a 202E, U+2066 a 2069)
-_CONTROL = re.compile("[\\x00-\\x08\\x0b-\\x1f\\x7f-\\x9f\\u202a-\\u202e\\u2066-\\u2069]")
+# C0 (menos \t y \n), DEL, C1, los controles bidireccionales (U+202A a 202E, U+2066 a 2069) y
+# los invisibles que sirven para disfrazar un texto ante una persona o un modelo: ALM (U+061C),
+# espacios y uniones de anchura cero y marcas LRM/RLM (U+200B a 200F), separadores de línea y
+# párrafo (U+2028, U+2029), WJ e invisibles matemáticos (U+2060 a 2064) y BOM (U+FEFF)
+_CONTROL = re.compile(
+    "[\\x00-\\x08\\x0b-\\x1f\\x7f-\\x9f\\u061c\\u200b-\\u200f\\u2028\\u2029"
+    "\\u202a-\\u202e\\u2060-\\u2064\\u2066-\\u2069\\ufeff]"
+)
 # tope total de texto de un valor anidado (p. ej. las propiedades de una entidad)
 VALUE_BUDGET = 60_000
 MAX_ITEMS = 100  # claves de un objeto o elementos de una lista

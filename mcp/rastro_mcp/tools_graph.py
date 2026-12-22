@@ -181,7 +181,10 @@ async def get_entity(call: ToolCall, args: EntityIn) -> dict[str, Any]:
                 "transform_id": p.transform_id,
                 "run_id": p.run_id,
                 "at": p.executed_at.isoformat(),
-                "untrusted": {"source": clean_text(p.source_name)},
+                "untrusted": {
+                    "source": clean_text(p.source_name),
+                    "executed_by": clean_text(p.executed_by),
+                },
             }
             for p in prov
         ],

@@ -473,6 +473,31 @@ Decidido por Claude; revisable.
    en `actor_kind = agent` las entradas de usuario escritas dentro de `agent_actor(...)` y añade `details.agent`
    (`token_id`, `token_name`, `tool`, `request_id`). `GET /api/audit` filtra por `actor_kind` y `token_id`.
 
+### 2.15 Conjuntos de datos y fuentes sin clave (F6b-1, plan interno de F6b-1, ADR 0015)
+
+Decisiones de Claude; revisables.
+
+1. Un paquete de `plugins/` declara conjuntos en `package.yaml` (`datasets`). Al arrancar, el worker los registra
+   (fila en `datasets` si no existe).
+2. Cada 5 min, `datasets_tick` (cron de arq, cerrojo consultivo) busca los conjuntos de paquetes activos, encendidos y
+   vencidos y encola `refresh_dataset`. «Actualizar ahora» en la administración encola lo mismo (409 si ya corre).
+3. `refresh_dataset` descarga por `SafeClient` (solo `https`, hosts declarados, redirecciones solo a `https`, tope de
+   bytes contado al leer, 10 min en total) a un temporal. Con el mismo `ETag`/`Last-Modified`, termina `unchanged`.
+4. Un proceso hijo con `RLIMIT_AS` (`RASTRO_DATASET_PARSE_MEM_MB`), `RLIMIT_CPU` y plazo ejecuta el analizador del
+   paquete y escribe JSON Lines. El padre valida cada registro y lo carga por tandas de 5.000 en la generación nueva.
+5. `snapshot`: una transacción cambia `datasets.generation` y la generación anterior se borra después. `daily` (BORME):
+   cada día se sustituye entero en una transacción y `dataset_partitions` apunta el estado; el relleno va en tandas de
+   7 días por job. Un fallo borra lo escrito a medias, guarda `last_error` y deja la generación vigente.
+6. Un transform lee con `ctx.datasets.search/get/status` (solo los conjuntos que declara), sin red: `pg_trgm` sobre
+   `dataset_names.name_norm` (nombre normalizado: sin acentos, minúsculas, sin puntuación y palabras ordenadas).
+7. Cada resultado lleva en la procedencia la fuente, su atribución (`provenance.attribution`) y la fecha de los datos.
+
+**Fuentes con contacto y cuotas.** Las fuentes con `user_agent: contact` (SEC, Wikidata, Nominatim) mandan
+`Rastro/<versión> (+https://github.com/munkito/Rastro; <RASTRO_CONTACT_EMAIL>)`; sin la variable fallan antes de la
+petición. Los transforms con `source_id` comparten el cubo de límite, la cuota diaria (Redis,
+`quota:source:<paquete>.<id>:d:AAAAMMDD`) y el semáforo de su fuente. Un 429 o 402 de la fuente, o la cuota propia
+agotada, dan el error de job `source_quota` con el tiempo de espera.
+
 ## 3. Datos (PostgreSQL)
 
 | Tabla | Campos clave | Notas |
@@ -517,6 +542,11 @@ Las cuotas (F2-07) son contadores en Redis por ámbito y por día o mes de calen
 | `agent_tokens` | id, user_id (en cascada), name, prefix (12 caracteres), token_sha256 (único), scope (`read`/`read_write`), expires_at, created_at, last_used_at, last_used_ip (bloque), revoked_at, revoked_reason, credential_version (0017) | F7 · E1. Tokens personales del MCP; el token nunca se guarda. Como mucho 10 activos por usuario |
 | `agent_requests` | id, token_id, user_id, graph_id, case_id (en cascada), kind (`transform`/`machine`), params (JSONB congelado: transform y versión, o machine y huella; entidades, settings, límite), reasons[], reason_text (≤ 500, del agente, sin verificar), status (`pending`/`approved`/`rejected`/`expired`/`failed`/`cancelled`), auto, decided_by (`SET NULL`), decided_at, expires_at, run_id y machine_run_id (`SET NULL`), error_code, created_at | F7 · E1. Propuestas de ejecución del agente; índice parcial de pendientes por usuario y por token |
 | `machine_runs` (F7) | origin admite `agent` | F7 · E1 (migración 0015) |
+| `datasets` | id (`<paquete>.<nombre>`), package_id, enabled (interruptor propio; null = `enabled_by_default`), settings (JSONB, solo admin), generation, status (`idle`/`running`/`failed`), records, last_success_at, last_error, last_error_at, etag, last_modified, next_refresh_at, updated_at | F6b-1 (0018). Una fila por conjunto declarado. El estado que ve la administración |
+| `dataset_records` | id, dataset_id (en cascada), generation, partition (día en `daily`, vacío en `snapshot`), key, name, kind (`person`/`organization`/`other`), data (JSONB ≤ 16 KiB) | F6b-1 (0018). Único (dataset_id, generation, partition, key) |
+| `dataset_names` | record_id (en cascada), dataset_id, generation, name_norm | F6b-1 (0018). Nombre y alias normalizados; índice GIN `gin_trgm_ops` sobre `name_norm` e índice (dataset_id, generation) |
+| `dataset_partitions` | dataset_id (en cascada), partition, status, records, fetched_at, error | F6b-1 (0018). Días del modo `daily` (BORME) y su relleno. PK (dataset_id, partition) |
+| `provenance` (F6b-1) | attribution (texto ≤ 500, nulo) | F6b-1 (0018). Atribución de la fuente de cada aportación; OSV añade la licencia del registro |
 | `audit_log` | id, at, actor, actor_kind, action, case_id, target, details (JSONB) | Append-only: rol de BD sin UPDATE/DELETE y trigger que los rechaza |
 
 Toda clave foránea tiene un índice que empieza por su columna (migración 0004 y `tests/test_db_fk_indexes.py`), para que los borrados en cascada no recorran tablas enteras.
@@ -533,6 +563,11 @@ Toda clave foránea tiene un índice que empieza por su columna (migración 0004
 | crt.sh | Domain → subdominios y certificados | Sin clave | Lento e inestable: timeout de 60 s, caché larga, reintentos con backoff |
 | Shodan InternetDB | IP → puertos, CVE, hostnames y tags | Sin clave | Uso no comercial; personal, así que es compatible |
 | RIPEstat Data API | IP → AS, prefijo y país; AS → prefijos | Sin clave | Parámetro `sourceapp=rastro` |
+
+Desde F6b-1, las fuentes 13–25, LeakIX y XposedOrNot (condiciones, límites y licencias en `docs/fuentes.md`, sección
+«Fuentes 13–25, LeakIX y XposedOrNot»), en siete paquetes (`infra`, `vulns`, `registries`, `sanctions`, `crypto`,
+`geo`, `breaches`), todas sin clave. Cinco se descargan como conjuntos de datos (§2.15): Tor, CISA KEV, tickers de la
+SEC, BORME y las listas de sanciones UE, OFAC y ONU.
 
 Desde F5 hay además una salida que no es una fuente: los **webhooks de aviso** de las programaciones. Sus URL las da
 de alta un `admin`; se llaman por `SafeClient` (las redes privadas solo con `RASTRO_EGRESS_ALLOW`), firmadas con
@@ -576,6 +611,12 @@ Las condiciones de cada fuente se **verifican en su documentación oficial al im
 | Token personal solo por `Authorization: Bearer` y solo en `/mcp`; `/mcp` ignora las cookies (F7). Decidido por Claude; revisable | El token no salta el CSRF de `/api/*` y una sesión web no sirve para hablar MCP |
 | Aprobación humana en la web (solicitudes con parámetros congelados), no elicitation ni un parámetro `confirm` (F7). Decidido por Claude; revisable | El agente no puede aprobarse a sí mismo: la aprobación exige la sesión del dueño |
 | `actor_kind = agent` por un `ContextVar` que lee `record()` (F7). Decidido por Claude; revisable | Todo lo que audita el núcleo durante una llamada MCP sale como agente sin cambiar la firma de los servicios |
+| Conjuntos de datos como servicio del núcleo: el paquete declara y analiza (función pura en un proceso hijo con límites), el núcleo descarga, valida, guarda por generaciones y planifica (F6b-1, ADR 0015). Decisión de Claude; revisable | Cinco fuentes no tienen API por entidad y piden indexar en local; un servicio común evita repetir descarga, topes y estado en cada paquete y deja ver los fallos al admin. Solo paquetes de `plugins/`: el analizador es código |
+| Siete paquetes por familia de fuentes; los tipos nuevos (`rastro.Package`, `rastro.SanctionsEntry`, `rastro.Breach`) en `core` (F6b-1). Decisión de Claude; revisable | Apagar un grupo de fuentes sin tocar los demás; el espacio `rastro.` es del núcleo y apagar un paquete no deja entidades de un tipo inexistente |
+| Límite, cuota diaria y concurrencia por fuente (`source_id`), no por transform (F6b-1). Decisión de Claude; revisable | mnemonic, LeakIX y Nominatim tienen dos transforms que deben compartir el límite de la fuente; Nominatim lo exige para toda la instalación |
+| `RASTRO_CONTACT_EMAIL` solo en el User-Agent de las fuentes que lo piden; sin él, fallan antes de la petición (F6b-1). Decisión de Claude; revisable | SEC, Wikidata y Nominatim lo exigen (SEC da 403); no se reparte el correo a las demás |
+| Atribución por fuente en `package.yaml`, guardada en cada procedencia y listada en los informes (F6b-1). Decisión de Claude; revisable | BOE, OSM/ODbL, CIRCL, XposedOrNot, FIRST y OSV la piden; en la procedencia viaja con el dato |
+| Coincidencias de sanciones por `pg_trgm` sobre nombres normalizados, umbral 85, siempre «posible coincidencia» y sin fundir (F6b-1). Decisión de Claude; revisable | Ya está `pg_trgm`; normalizar acentos y orden cubre las variantes habituales; afirmar identidad sería un falso positivo con consecuencias |
 
 ## 6. Configuración (variables de entorno)
 
@@ -586,6 +627,12 @@ En F0: `DATABASE_URL`, `REDIS_URL`, `RASTRO_MASTER_KEY` (32 bytes en base64), `R
 F7: `RASTRO_MCP_ENABLED` (`false` por defecto), `RASTRO_MCP_ALLOWED_ORIGINS` (vacía), `RASTRO_MCP_MAX_RESULT_BYTES`
 (262144), `RASTRO_PAT_MAX_DAYS` (90), `RASTRO_AGENT_RATE_PER_MIN` (60), `RASTRO_AGENT_WRITE_RATE_PER_MIN` (20),
 `RASTRO_AGENT_MAX_PENDING` (5 por token; 20 por usuario, fijo) y `RASTRO_AGENT_REQUEST_TTL_MINUTES` (15, entre 1 y 60).
+
+F6b-1: `RASTRO_CONTACT_EMAIL` (vacía; correo del User-Agent de SEC, Wikidata y Nominatim), `RASTRO_DATASET_MAX_BYTES`
+(techo de los topes de los conjuntos, 64 MiB; como mucho 256 MiB), `RASTRO_DATASET_PARSE_MEM_MB` (512, memoria del
+proceso hijo que analiza) y `RASTRO_DATASETS` (`on` u `off`; `off` para el barrido y «Actualizar ahora» sin borrar
+datos). Los settings de cada conjunto (token público de la UE, `backfill_days` del BORME) se cambian en la
+administración, no por variables.
 
 Las sesiones no usan un secreto de firma: la cookie es un token aleatorio de 256 bits y Redis guarda su SHA-256.
 

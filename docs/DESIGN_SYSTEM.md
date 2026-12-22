@@ -554,3 +554,33 @@ E8 se hace contra esta sección. Sin tokens de color nuevos: se reutilizan `--wa
   que el resultado lo leerá el agente y saldrá hacia el proveedor del modelo (`agents.requests.approve_note`); los
   bloques de órdenes de «Cómo conectar» llevan nombre accesible; el prefijo del token y el nombre del grafo parten
   línea en 375 px.
+
+## 19. Conjuntos de datos y atribución (F6b-1, plan en F6b-1-PLAN.md)
+
+Decisión de Claude; revisable. Se implementa en E7 y la revisión de frontend de
+E8 se hace contra esta sección. Sin tokens de color nuevos.
+
+- **Página «Conjuntos de datos»** (`/admin/datasets`, solo `admin`, enlace junto a «Extensiones»). `h1` y una frase en
+  llano: «Listas que Rastro descarga y consulta en local, sin mandar tus datos a la fuente». Tabla (`TableWrap cards`
+  en móvil): nombre y id en mono; paquete; estado como chip (`--ok` «Al día», `--warn` «Desactualizado» si pasan tres
+  intervalos, `--err` «Error», `--ink-2` «Apagado» o «Sin descargar»; siempre con icono y texto, nunca solo color);
+  última actualización correcta y próxima (fecha relativa con la absoluta en `title` y para lectores); registros con
+  separador de miles; licencia y atribución en `--ink-2`.
+- **Error:** bajo la fila, `Alert` `--err` con el mensaje guardado (p. ej. «La UE cambió el token público…») y la
+  acción que lo arregla.
+- **Acciones de fila:** «Actualizar ahora» (secundario, `loading` mientras se encola; el 409 se explica en línea),
+  «Ajustes» (diálogo estrecho con los settings declarados; el token de la UE como texto en mono, no es secreto),
+  `Switch` «Encendido/Apagado» si el conjunto tiene interruptor propio (BORME: al encenderlo, un aviso dice qué datos
+  personales guarda) y «Vaciar» con texto `--err` y el patrón destructivo (diálogo que nombra el conjunto y el número
+  de registros; foco inicial en «Cancelar»; al cerrar, el foco vuelve a la fila).
+- **Falta `RASTRO_CONTACT_EMAIL`:** `Alert` `--warn` sobre la tabla que nombra las fuentes afectadas (SEC, Wikidata,
+  Nominatim) y cómo ponerla. También en la ficha de esos transforms.
+- **Procedencia:** bajo el nombre de la fuente, la atribución en `--ink-2` a 12 px (p. ej. «Fuente de los datos:
+  Agencia Estatal Boletín Oficial del Estado»), y la fecha de los datos si vienen de un conjunto.
+- **Cuota agotada (`source_quota`):** en el panel de salida, línea `--warn` con `Clock` y «Cuota agotada en X; vuelve a
+  probar en N min».
+- **Tipos nuevos:** «Paquete de software» (`package`), «Entrada de lista de sanciones» (`gavel`) y «Filtración»
+  (`database-zap`), con los colores de su categoría (§2.3).
+- **Componentes nuevos:** `DatasetsPage`, `DatasetRow`, `DatasetSettingsDialog` y `ClearDatasetDialog`.
+- **Textos** (`datasets.*` en `es.json` y `en.json`): «conjunto de datos», no «dataset»; «Sanciones» como «posible
+  coincidencia», nunca «coincide».

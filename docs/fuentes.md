@@ -25,11 +25,58 @@ Leídas el 18/12/2026.
 | AbuseIPDB API v2 (`/check`) | Clave gratuita del usuario | Cuenta gratuita: 1.000 comprobaciones y reportes al día; 429 con `Retry-After` y cabeceras `X-RateLimit-*` | Términos de AbuseIPDB | Cuota diaria de la clave 1.000, `Retry-After` | Implementado en F6 · E2, desactivado sin clave | `ABUSEIPDB_API_KEY` | `core.abuseipdb.ip` |
 | NVD CVE API 2.0 (NIST) | Sin clave; clave opcional | Sin clave: 5 peticiones en 30 s; con clave: 50 en 30 s (cabecera `apiKey`) | Datos públicos del Gobierno de EE. UU. | 5/30 s (o 50/30 s con clave), caché de 7 días | Implementado en F6 · E2 (sin clave, 10/min) | `NVD_API_KEY` (opcional) | `core.nvd.cve` |
 
+## Fuentes 13–25, LeakIX y XposedOrNot (F6b-1): condiciones comprobadas el 22/12/2026
+
+Leídas en la documentación oficial y probadas con peticiones de solo lectura. «Sin verificar» marca lo que no se pudo
+leer en una fuente oficial. Ninguna ha cerrado; las que han cambiado respecto a «sin clave y gratis» van en **negrita**.
+
+| # | Fuente | Acceso | Límites | Licencia y uso | Situación |
+|---|---|---|---|---|---|
+| 13 | mnemonic PassiveDNS v3 (`api.mnemonic.no/pdns/v3/<consulta>`) | Sin clave (solo datos TLP white); clave `Argus-API-Key` por correo | **10 peticiones/min y 1.000/día sin clave** (402 con `millisUntilResourcesAvailable`); `limit` ≤ 1.000 | ToS de la API (404 al abrirla; sin verificar el uso comercial). Prohíbe saltarse límites y montar servicios competidores | Sigue sin clave; sin clave da resultados parciales (`partialResult`, fechas a 0) |
+| 14 | GreyNoise Community (`api.greynoise.io/v3/community/{ip}`) | Sin clave, o clave gratuita (cabecera `key`; no se admiten correos gratuitos) | **Sin clave, unas pocas consultas al día** (la doc dice 10; la cabecera medida, 25); con cuenta, 50 por semana | Uso comercial sin verificar | **Sin clave solo sirve para probar.** La clave llega con el asistente de F6b-2 |
+| 15a | CISA KEV (feed JSON) | Sin clave | Sin límite; se actualiza varias veces al día | CC0 1.0; sin logotipo de CISA ni sugerir aval | Sin cambios |
+| 15b | FIRST EPSS (`api.first.org/data/v1/epss?cve=`) | Sin clave | Sin límite declarado; datos diarios (`max-age=86400`); endpoint en beta | Datos públicos y gratuitos; licencia y atribución sin verificar: se cita a FIRST | Sin cambios |
+| 15c | OSV.dev (`api.osv.dev/v1/vulns/<id>`) | Sin clave | «Sin límites»; respuesta ≤ 32 MiB en HTTP/1.1 | Licencia por fuente (de CC0 a CC-BY-SA y CC-BY-NC-ND); se atribuye por registro | Sin cambios |
+| 16 | CIRCL hashlookup (`hashlookup.circl.lu/lookup/{md5,sha1,sha256}/`) | Sin clave | Sin límites, servicio «best-effort» | CC-BY; uso comercial permitido citando la fuente | Sin cambios. Un 404 es «desconocido», no «malicioso» |
+| 17a | Team Cymru IP→ASN por DNS (`origin.asn.cymru.com`, `origin6`, `AS<n>.asn.cymru.com`) | Sin clave | Servicio comunitario; se pide DNS en vez de WHOIS masivo | Uso comercial sin verificar (remiten a soporte) | Sin cambios. El país es el del registro RIR, no geolocalización |
+| 17b | PeeringDB (`www.peeringdb.com/api/net?asn=`) | Sin clave, o clave `Api-Key` | **Anónimo: 20/min por IP; 2/min si la petición es idéntica**; con clave, 40/min | Datos con copyright bajo su AUP: sin marketing ni publicidad; sin pasar datos en bloque a terceros | **Límites estrictos:** caché larga y un único consumidor. La clave, en F6b-2 |
+| 18 | Nodos de salida Tor (`check.torproject.org/torbulkexitlist`) | Sin clave | Sin límites; se actualiza continuamente | Datos de Tor Metrics CC0; licencia de la lista sin indicar | Sin cambios. Solo IPv4 |
+| 19 | Permutaciones de dominio (cálculo local) + DNS | Local | Las del DNS (1.1.1.1) | Código propio (dnstwist es Apache-2.0, pero lanza hilos y sus extras traen dependencias) | Sin cambios |
+| 20 | GLEIF API v1 (`api.gleif.org/api/v1`) | Sin clave | Cifra sin publicar; se usa 1 petición/s | CC0 | Sin cambios |
+| 21 | BOE · BORME (`boe.es/datosabiertos/api/borme/sumario/AAAAMMDD` y XML de la sección A por provincia) | Sin clave | Sin límites publicados; el BOE puede cortar a quien incumpla | Reutilización comercial y no comercial **con atribución** («Fuente de los datos: Agencia Estatal Boletín Oficial del Estado»); los nombres de administradores son datos personales (RGPD) | Datos desde 2009. Los actos vienen como texto semiestructurado: hace falta un analizador, y el resultado no es oficial (solo el PDF lo es) |
+| 22a | SEC EDGAR (`data.sec.gov/submissions/`, `company_tickers.json`) | Sin clave | 10 peticiones/s | Sin términos adicionales | **Exige un User-Agent con contacto real** (si no, 403). La búsqueda de texto completo no es una API documentada: no se usa |
+| 22b | Wikidata SPARQL (`query.wikidata.org/sparql`) | Sin clave | 60 s de cómputo por minuto, 5 consultas en paralelo por IP | CC0 | **Exige un User-Agent con contacto** |
+| 23a | Sanciones UE (lista consolidada FSF, XML y CSV, ~33 MB) | **Token público en la URL**, no documentado oficialmente (sin él, 403) | Sin límite publicado | Sin licencia expresa; solo el DOUE es auténtico | **Frágil:** si la UE cambia el token, la descarga falla y se avisa en la administración. Alternativa: OpenSanctions (solo no comercial) |
+| 23b | OFAC SDN y consolidada (`sanctionslistservice.ofac.treas.gov/api/PublicationPreview/exports/`) | Sin clave | Sin límite publicado | Sin términos publicados (dominio público de EE. UU.) | Redirige a una URL firmada de 1 h: se descarga siguiendo la redirección |
+| 23c | ONU, lista consolidada del Consejo de Seguridad (XML, ~2 MB) | Sin clave | Sin límite publicado | Términos sin encontrar | Redirige a una URL firmada de 1 h, como OFAC |
+| 24 | mempool.space y Blockstream Esplora (`/api/address/:a`, `/txs`) | Sin clave | Sin cifras publicadas; 429 y bloqueo si se abusa | Términos sin verificar | Sin cambios. Misma API: un adaptador, mempool.space por defecto y Blockstream de respaldo |
+| 25 | Nominatim (`nominatim.openstreetmap.org/search` y `/reverse`) | Sin clave | **1 petición/s para toda la instalación**; caché obligatoria; nada masivo ni periódico | ODbL: atribución a OpenStreetMap | **Exige User-Agent propio.** Solo consultas puntuales; para lotes, una instancia propia |
+| — | LeakIX (`leakix.net/host/:ip`, `/domain/:d`) | Sin clave (limitado) o cuenta gratuita con clave | **Anónimo: datos con 30 días de retraso y pocos resultados**; gratis con clave: 3.000 peticiones, 1/s, 15 días de retraso | Uso comercial solo en el plan Enterprise | Sin clave por ahora; la clave, en F6b-2. Solo se guarda el tipo de fuga y la fecha |
+| — | XposedOrNot (`api.xposedornot.com/v1/check-email/{correo}`) | Sin clave para correos | **2/s, 25/hora y 100/día por IP** | Gratis solo sin ingresos (código abierto, investigación); **atribución obligatoria**; sin reventa | Se envía el correo en claro a un tercero: `personal_data=true`, base jurídica y auditoría |
+
+**Requisito común nuevo:** SEC, Wikidata y Nominatim piden un User-Agent con un contacto real. Rastro lo construye con
+`RASTRO_CONTACT_EMAIL` (configuración del administrador); sin él, esos transforms fallan con un mensaje claro en vez de
+enviar un User-Agent genérico.
+
+**Uso comercial:** varias fuentes son gratuitas solo para uso no comercial o sin ingresos (XposedOrNot, LeakIX,
+probablemente GreyNoise, mnemonic y PeeringDB). Rastro es una herramienta autoalojada: cada paquete muestra su licencia
+y quien lo instala decide; si el uso es comercial, debe contratar el plan correspondiente.
+
+Fuentes oficiales consultadas (22/12/2026): docs.mnemonic.no (PassiveDNS public API), docs.greynoise.io (Community API),
+cisa.gov (KEV y su licencia), first.org/epss y api.first.org, google.github.io/osv.dev (API y datos),
+circl.lu/services/hashlookup, team-cymru.com/ip-asn-mapping, docs.peeringdb.com (límites y claves) y peeringdb.com/aup,
+support.torproject.org y metrics.torproject.org/onionoo, github.com/elceef/dnstwist, gleif.org (API y datos abiertos),
+boe.es/datosabiertos (API, FAQ de BORME) y boe.es/informacion/aviso_legal, sec.gov (APIs de EDGAR y acceso justo),
+mediawiki.org (manual de WDQS) y la política de User-Agent de Wikimedia, wikidata.org (licencia),
+webgate.ec.europa.eu/fsd/fsf, ofac.treasury.gov (Sanctions List Service), scsanctions.un.org,
+mempool.space/docs/api, github.com/Blockstream/esplora (API.md), operations.osmfoundation.org/policies/nominatim,
+leakix.net (API y planes), xposedornot.com (API y términos).
+
 ## Previstas: correo → filtraciones (F6b, aprobado el 19/12/2026)
 
 | Fuente | Acceso | Licencia y uso | Estado | Situación |
 |---|---|---|---|---|
-| XposedOrNot | API gratuita, según el usuario; **pendiente de verificar** acceso, límites y términos en su documentación oficial | Por verificar | Activada por defecto cuando se implemente | No implementada (F6b) |
+| XposedOrNot | Ver la tabla de F6b-1 (verificada el 22/12/2026) | Gratis sin ingresos, con atribución | Activada por defecto | F6b-1 |
 | Have I Been Pwned | Suscripción de pago con clave de API, que contrata el usuario y se introduce con `scripts/credenciales.py` o con la administración | Por verificar en su documentación oficial (términos y límites de la suscripción) | Desactivada hasta que haya clave | No implementada (F6b) |
 
 Las dos se tratan con `personal_data=true`. El resultado solo guarda el nombre de cada filtración y sus fechas, y
@@ -51,7 +98,7 @@ cada fuente al implementarla. «Activo» significa que contacta con el objetivo 
 | Netlas | Servicios, DNS y WHOIS | No | No | Cuota diaria del plan gratuito |
 | Criminal IP | Servicios y reputación de IP y dominio | No | No | Cuota mensual del plan gratuito |
 | BinaryEdge | Servicios expuestos | No | No | **Comprobar si sigue ofreciendo API pública**: puede haber cerrado o cambiado de dueño. Si no, se sustituye por LeakIX o Netlas |
-| LeakIX | Servicios expuestos y fugas de configuración | No | Puede haberlos en las fugas | Minimizar: solo el tipo de fuga y la fecha |
+| LeakIX | Servicios expuestos y fugas de configuración | No | Puede haberlos en las fugas | Minimizar: solo el tipo de fuga y la fecha. Verificada el 22/12/2026 (tabla de F6b-1) |
 | BuiltWith | Tecnologías de una web (desde su base de datos) | No | No | La API gratuita es muy limitada |
 | Wappalyzer | Tecnologías de una web | **Sí** si se analiza la web en directo | No | La API oficial es de pago; la alternativa es el análisis local, que es activo |
 | Hunter.io | Dominio → correos y personas; verificación de correo | No | Sí | Plan gratuito con cuota mensual baja |

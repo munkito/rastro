@@ -22,6 +22,7 @@ plugins/<paquete>/
   formats/*.py          # importadores y exportadores con @importer / @exporter (opcional, ADR 0010)
   reports/*.py          # generadores de informe con @report_writer (opcional, ADR 0012)
   machines/*.yaml       # machines declarativas, una por fichero (opcional, F5, ADR 0013)
+  datasets/*.py         # analizadores de conjuntos de datos, funciones puras (opcional, F6b-1, ADR 0015)
   tests/                # obligatorio: tests propios + cassettes respx
 ```
 
@@ -66,6 +67,20 @@ enabled_by_default: true       # false en las fuentes con licencia restringida
 - ningún fichero pasa de 550 líneas.
 
 Activar o desactivar un paquete es un cambio de estado en BD (`packages.enabled`) que el worker recarga sin tocar el código de otros paquetes.
+
+**Fuentes y conjuntos de datos (F6b-1, ADR 0015).** Decisión de Claude; revisable.
+
+- Cada entrada de `sources` puede declarar además `attribution` (y `attribution_required`), `user_agent: contact`,
+  `rate_limits`, `daily_quota` y `concurrency`. Un transform se enlaza con su fuente con `@transform(source_id=…)`:
+  el núcleo usa la fuente para la atribución de la procedencia, el User-Agent con `RASTRO_CONTACT_EMAIL` y los
+  límites compartidos.
+- Un paquete de `plugins/` puede declarar `datasets` (id, fuente, modo `snapshot`/`daily`, URL, `hosts`, `refresh`,
+  `max_bytes`, `max_records`, `parser`, `settings`, `enabled_by_default`). El analizador es una función pura del
+  paquete (`rastro_sdk.datasets`): recibe los ficheros descargados y devuelve registros; no abre red ni escribe.
+  Un transform declara los conjuntos que lee (`@transform(datasets=[…])`) y los consulta con `ctx.datasets`.
+- El verificador comprueba que la fuente de cada transform existe, que los conjuntos que lee son de su paquete o de
+  sus `depends`, que el analizador existe y que la atribución está si es obligatoria. Un paquete instalable desde la
+  web no puede declarar `datasets` (el analizador es código).
 
 **Paquetes instalables (F6 · E5).** Además de las carpetas de `plugins/`, un `admin` puede instalar desde la web un
 paquete **solo declarativo**: `package.yaml`, `entities/*.yaml`, `icons/*.svg` (más `README.md` y licencias) y, en el
@@ -175,6 +190,11 @@ apps/api/rastro_api/
                         #     y catálogo en uso con recarga por generación (runtime.py: CatalogRuntime,
                         #     refresh_state para la API, refresh_ctx para el worker). La generación y
                         #     `CatalogChanged` viven en catalog/generation.py (las usa graph/ops.py)
+    datasets/           # F6b-1 (ADR 0015): conjuntos declarados por los paquetes activos (registry.py), descarga
+                        #     por SafeClient con hosts, https y topes (fetch.py), análisis en proceso hijo con
+                        #     RLIMIT_AS/CPU y plazo (child.py), validación, carga por tandas y cambio de generación
+                        #     o de día (load.py), lectura con pg_trgm para ctx.datasets (reader.py) y servicio de la
+                        #     administración (admin.py)
     machines/           # F5 (ADR 0013): registro de machines de disco, paquetes instalados y BD (registry.py),
                         #     CRUD de las propias (definitions.py), validación contra el catálogo y los
                         #     transforms en uso, confirmaciones, disclaimers y definición congelada
@@ -199,9 +219,9 @@ apps/api/rastro_api/
                         #     admin_packages.py: /api/admin/packages, listar, instalar y desinstalar;
                         #     F5: machines.py, machine_runs.py, ws_machines.py (WebSocket de una ejecución de
                         #     machine, con el mismo `relay` que ws.py), machine_triggers.py, machine_schedules.py (tope por usuario `schedule_limit` y huella revisada `machine_changed`),
-                        #     notifications.py, admin_machines.py y admin_webhooks.py)
+                        #     notifications.py, admin_machines.py y admin_webhooks.py; F6b-1: admin_datasets.py)
   db/                   # modelos SQLAlchemy (models.py, graph_models.py, transform_models.py, remote_models.py,
-                        #     package_models.py; F5: machine_models.py y notification_models.py) y migraciones
+                        #     package_models.py; F5: machine_models.py y notification_models.py; F6b-1: dataset_models.py) y migraciones
   credentials_cli.py    # claves de las fuentes desde la terminal (scripts/credenciales.py lo llama en el contenedor)
 apps/worker/rastro_worker/
   main.py               # WorkerSettings de arq: carga catálogo, registro y clave maestra al arrancar
@@ -214,10 +234,14 @@ apps/worker/rastro_worker/
                         #     «en curso» pasan a error con `finish()` (y su machine sigue); webhook_job.py: job
                         #     deliver_webhook (una entrega firmada, reintentos aplazados 30 s/2 min/10 min)
   agent_tick.py         # F7: gancho del barrido que caduca las solicitudes del agente vencidas
+  datasets_tick.py      # F6b-1: cron de 5 min que encola las actualizaciones vencidas (cerrojo consultivo)
+  datasets_job.py       # F6b-1: job refresh_dataset (descarga, hijo, carga, generación; relleno del BORME por tandas)
   context.py            # implementación de TransformContext (tacha la clave de API, también codificada para URL, en logs, errores y procedencia; los loggers de httpx van a WARNING)
 packages/sdk-python/rastro_sdk/
   schemas.py, catalog.py, catalog_build.py, loader.py, svg.py, verify.py, cli.py   # F1: catálogo y verificador
   transform.py (@transform), results.py, context.py, testing.py (FakeContext), transforms_loader.py   # F2
+  datasets.py (F6b-1): DatasetRecordIn, DatasetHit, DatasetStatus, normalize_name y forma de parse/urls_for_day;
+  errors.py gana QuotaExhausted (cuota de la fuente agotada, con tiempo de espera)
   serve.py (F6)
   package_archive.py (zip declarativo revisado), package_sign.py (Ed25519), package_cli.py (F6 · E5)
   safe_yaml.py (F5: YAML sin alias y con anidamiento y tamaño acotados, sacado de package_archive)
@@ -285,6 +309,13 @@ El trabajo pesado (detección al pegar en lotes grandes y los layouts de F3a) va
 - `plugins/core`: los tipos de entidad base (48 en F1, con iconos Lucide) y sus transforms: los 14 de F2, en `transforms/dns.py`, `rdap.py`, `crtsh.py`, `internetdb.py` y `ripestat.py`, y los locales de F6 (sin red): `email.py` (correo → dominio), `parse.py` (texto → indicadores) y `phone.py` (teléfono, con `phonenumbers`), y las fuentes de F6 · E2: `web.py` y `web_contacts.py` (activos, con `_web.py`: `robots.txt` y análisis del HTML con `html.parser`), `wayback.py`, `nvd.py`, `virustotal.py` y `abuseipdb.py` (con `_keyed.py` para las de clave). Todos declaran `active` (deja rastro en el objetivo; obligatorio desde F6, el SDK rechaza el transform que no lo declare). Comparten `_common.py` (GET con registro de la respuesta en bruto). Solo usan `rastro_sdk` y `ctx.http`; el DNS va por DNS sobre HTTPS para pasar por el cliente anti-SSRF. Sus pruebas (respx, sin red) están en `plugins/core/tests`.
 - `plugins/core/machines` (F5): las cinco machines de ejemplo (`domain_footprint`, `ip_pivot`, `hash_analysis`,
   `cert_inventory` y `exposed_surface`), solo con transforms de `core`.
+- **Paquetes de fuentes de F6b-1** (todos sin clave, activados por defecto; plan en `F6b-1-PLAN.md`): `plugins/infra`
+  (mnemonic, Team Cymru, PeeringDB, Tor, typosquatting, LeakIX, GreyNoise), `plugins/vulns` (KEV, EPSS, OSV, CIRCL
+  hashlookup), `plugins/registries` (GLEIF, SEC, Wikidata, BORME), `plugins/sanctions` (UE, OFAC, ONU),
+  `plugins/crypto` (mempool.space y Blockstream), `plugins/geo` (Nominatim) y `plugins/breaches` (XposedOrNot). Cada
+  uno con sus transforms, sus analizadores en `datasets/` si los tiene y sus pruebas sin red. No se importan entre sí:
+  lo común (DoH) se copia. Los tipos nuevos (`rastro.Package`, `rastro.SanctionsEntry`, `rastro.Breach`) están en
+  `plugins/core/entities`.
 - `plugins/examples`: ejemplos que **no son plugins del servidor** (no hay `package.yaml` en `plugins/examples/`, y el cargador solo mira las carpetas directas de `plugins/`). `remote/` es un paquete de dos transforms pasivos y sin red que sirve `rastro-sdk serve` (F6 · E3), en el servicio `remote-example` de Docker Compose (perfil `examples`, red `backend`, sin puerto publicado; el operador permite su subred en `RASTRO_EGRESS_ALLOW`). `trx/` es un servidor TRX de prueba propio (F6 · E4, `server.py`, solo biblioteca estándar, sin `package.yaml`), en el servicio `trx-example` del mismo perfil y con las mismas condiciones de red; token opcional en `TRX_EXAMPLE_TOKEN`.
 - `rastro-sdk serve <paquete>` (`rastro_sdk/serve.py`, extra opcional `serve` con Starlette y uvicorn): servidor del protocolo `rastro-remote/1` (`docs/api/remotos.md`) con token en `RASTRO_REMOTE_TOKEN` (≥ 32 caracteres, comparación en tiempo constante). Guía en `docs/desarrollo-transforms.md`.
 
@@ -326,6 +357,10 @@ Volúmenes: `pgdata` y `evidence`. Límites de memoria pensados para el PC de re
 | api/worker → servidores remotos (F6 · E3) | Servidor remoto malicioso o caído: SSRF a la red interna, respuestas enormes o mal formadas, robo del token | Solo los da de alta un `admin` (auditado). Token cifrado con la clave maestra, solo en la cabecera `Authorization`, tachado de errores y registros; nunca en respuestas, auditoría ni evidencias. Las llamadas van por el cliente con protección SSRF (red interna solo con `RASTRO_EGRESS_ALLOW`) y sin fuentes simuladas; manifiesto ≤ 1 MiB y 200 transforms, respuesta ≤ 5 MiB, validadas con Pydantic; tipos solo del catálogo y de los `outputs` declarados; `timeout` ≤ 60 s. El servidor recibe `case_id_hash`, no el id del caso. mTLS: F8 |
 | worker → servidores TRX (F6 · E4) | XML hostil (bombas de entidades, entidades externas, DTD, anidado sin fin, enorme o mal codificado), SSRF, tipos inesperados | Las mismas barreras que los remotos (alta solo por `admin`, cliente con protección SSRF, 5 MiB, `outputs` y topes del grafo). El XML ajeno **solo** se lee con `defusedxml` (`forbid_dtd`, `forbid_entities`, `forbid_external`), con el tamaño comprobado antes de leer y la profundidad (≤ 32) antes de recorrer; `xml.etree` solo construye la petición. Un tipo desconocido se convierte en Frase (no se crean tipos). El token, opcional, solo va en `Authorization` y se tacha de errores y registros |
 | Datos personales | Uso sin base jurídica | `personal_data=true` bloquea transforms sin base válida; auditoría de cada ejecución |
+| worker → descargas de conjuntos de datos (F6b-1, ADR 0015) | SSRF, ficheros enormes o comprimidos hostiles, redirecciones a `http` o a la red interna, XML con entidades, analizador que se come la memoria o no termina, carga a medias | Solo `SafeClient`; host inicial de la lista `hosts` del manifiesto; solo `https`, también en las redirecciones (5 como mucho); tope de bytes por conjunto (≤ `RASTRO_DATASET_MAX_BYTES`, 64 MiB) contado al leer y descomprimir; plazo total de 10 min; temporal borrado siempre. El analizador corre en un **proceso hijo** con `RLIMIT_AS` (`RASTRO_DATASET_PARSE_MEM_MB`), `RLIMIT_CPU` y plazo, lee con `safe_io` (defusedxml, CSV y JSON con topes) y solo devuelve JSON Lines; el padre valida cada registro (`key` ≤ 256, `name` ≤ 512, 50 alias, `data` ≤ 16 KiB, `max_records`) antes de cargarlo. Generación nueva aparte y cambio atómico: un fallo nunca deja el conjunto vacío ni a medias. Una actualización a la vez. Solo paquetes de `plugins/` declaran conjuntos |
+| Transforms → conjuntos de datos (F6b-1) | Un paquete que lee datos de otro, escrituras desde un transform | `ctx.datasets` es de solo lectura y solo da los conjuntos que el transform declara, de su paquete o de sus dependencias |
+| worker → fuentes con contacto o cuota (F6b-1) | Bloqueo por User-Agent genérico, fuga del correo de contacto, agotar la cuota de la instalación | `RASTRO_CONTACT_EMAIL` solo en las fuentes con `user_agent: contact` (sin él, 0 peticiones); límite, cuota diaria y concurrencia por fuente; 429/402 respetados sin reintentos que gasten cuota |
+| Administración de conjuntos (F6b-1) | Cambios sin permiso, abuso de «Actualizar ahora» | Solo `admin` con CSRF; una actualización por minuto y conjunto (409 si corre); auditoría `dataset.*` sin valores de registros |
 | Machines → núcleo (F5) | YAML o expresiones hostiles (ejecución de código, ReDoS, bombas de alias, anidamiento), una machine de paquete que esconda código | YAML sin alias, ≤ 64 KiB y anidamiento acotado; evaluador propio con gramática cerrada, topes de longitud, tokens, profundidad y coste, y `matches` solo con literales en RE2; nunca `eval`, `exec`, `ast` ni plantillas. Las machines de paquetes instalables pasan el mismo validador y solo son YAML |
 | Automatización desatendida (F5) | Gasto de cuota o tratamiento de datos personales que nadie decidió, bucles, ejecuciones eternas, escalada a través de la machine de otro | Corre como su autor, con usuario activo, escritura en el caso y base jurídica comprobados **en el worker antes de cada paso**; confirmación explícita o implícita antes de gastar cuota de una clave o tratar datos personales; topes de pasos, entidades, jobs y duración; memoria del worker acotada al leer propiedades y operaciones (tandas de 4 MiB, 128 MiB por paso o barrido, `props_too_large`); una ejecución activa por grafo y usuario; triggers con profundidad 3, sin auto-disparo, tope por hora e interruptor global; `delete_unselected` solo sobre lo creado por la propia ejecución. Todo auditado |
 | worker → webhooks (F5) | SSRF, fuga de datos personales, falsificación de avisos | URL solo del `admin`; `POST` por `SafeClient` (redes privadas solo con `RASTRO_EGRESS_ALLOW`); cuerpo con ids, recuentos y enlaces, sin valores ni nombres; HMAC-SHA256 con marca de tiempo; secreto generado por el servidor, cifrado con la clave maestra y mostrado una vez |

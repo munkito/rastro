@@ -111,7 +111,8 @@ async def test_f6sec_f12_gzip_still_decoded_and_stacked_bounded() -> None:
         base = f"http://127.0.0.1:{srv.port}"
         assert (await c.get(f"{base}/ok")).content == b"hola" * 1000
         assert (await c.get(f"{base}/raw")).content == b"hola" * 1000
-        with pytest.raises(ResponseTooLarge):
+        # Auditoría 22/12 F1: las capas apiladas ya no se admiten (antes se cortaban por tamaño).
+        with pytest.raises(httpx.DecodingError):
             await c.get(f"{base}/st")
 
 

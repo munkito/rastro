@@ -1,0 +1,40 @@
+{
+  "_nota": "SEC EDGAR: submissions de una empresa ficticia (CIK 0000999999).",
+  "submissions/CIK0000999999.json": {
+    "cik": "0000999999",
+    "name": "Ejemplo E2E Corp",
+    "tickers": [
+      "EJE2E"
+    ],
+    "exchanges": [
+      "Nasdaq"
+    ],
+    "sic": "7372",
+    "sicDescription": "Services-Prepackaged Software",
+    "stateOfIncorporation": "DE",
+    "fiscalYearEnd": "1231",
+    "filings": {
+      "recent": {
+        "accessionNumber": [
+          "0000999999-24-000001"
+        ],
+        "filingDate": [
+          "2024-02-01"
+        ],
+        "form": [
+          "10-K"
+        ],
+        "primaryDocument": [
+          "eje2e-10k.htm"
+        ]
+      }
+    }
+  },
+  "company_tickers": {
+    "0": {
+      "cik_str": 999999,
+      "ticker": "EJE2E",
+      "title": "Ejemplo E2E Corp"
+    }
+  }
+}

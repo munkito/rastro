@@ -1,5 +1,4 @@
-# Paquete de F6b-1 (plan en docs/F6b-1-PLAN.md, D1). Esqueleto de E1a: E4 añade sus
-# fuentes, transforms, conjuntos de datos y pruebas.
+# Paquete de F6b-1 (plan en docs/F6b-1-PLAN.md, D1 y E4): registros de empresas sin clave.
 id: registries
 version: 0.1.0
 contract: 1
@@ -7,7 +6,72 @@ name: Registros de empresas sin clave (GLEIF, SEC, Wikidata, BORME)
 author: Rastro
 license: MIT
 depends: [{id: core, version: ">=1.0.0"}]
-sources: []
-transforms: []
-datasets: []
+sources:
+  - id: gleif
+    auth: none
+    docs_url: https://www.gleif.org/en/lei-data/gleif-lei-look-up-api
+    license: CC0 1.0 (datos abiertos de GLEIF)
+    quota: Sin cifra publicada; Rastro usa 1 petición por segundo
+    rate_limits: ["1/s"]
+    test_call: registries.gleif.organization
+  - id: sec
+    auth: none
+    docs_url: https://www.sec.gov/search-filings/edgar-application-programming-interfaces
+    license: Datos públicos de EDGAR, sin términos adicionales
+    quota: 10 peticiones por segundo; exige User-Agent con contacto real (si no, 403)
+    user_agent: contact
+    rate_limits: ["10/s"]
+    test_call: registries.sec.organization
+  - id: wikidata
+    auth: none
+    docs_url: https://www.mediawiki.org/wiki/Wikidata_Query_Service/User_Manual
+    license: CC0 1.0 (Wikidata)
+    quota: 60 s de cómputo por minuto y 5 consultas en paralelo por IP; exige User-Agent con contacto
+    user_agent: contact
+    rate_limits: ["5/s"]
+    concurrency: 5
+    test_call: registries.wikidata.organization
+  - id: boe
+    auth: none
+    docs_url: https://www.boe.es/datosabiertos/documentos/APIsumarioBORME.pdf
+    license: Reutilización con atribución (aviso legal del BOE); los nombres de administradores son datos personales (RGPD)
+    quota: Sin límites publicados; el BOE puede cortar a quien incumpla
+    attribution: "Fuente de los datos: Agencia Estatal Boletín Oficial del Estado"
+    attribution_required: true
+    test_call: registries.borme.company
+transforms:
+  - transforms/gleif.py
+  - transforms/sec.py
+  - transforms/wikidata.py
+  - transforms/borme.py
+datasets:
+  - id: sec_tickers
+    display_name: Empresas cotizadas de la SEC
+    display_name_en: SEC listed companies
+    description: Lista de empresas con ticker de la SEC (company_tickers.json). La usa registries.sec.organization para pasar de un nombre a su CIK sin descargarla en cada consulta.
+    source: sec
+    mode: snapshot
+    urls: [https://www.sec.gov/files/company_tickers.json]
+    hosts: [www.sec.gov]
+    refresh: 1d
+    max_bytes: 8388608
+    max_records: 50000
+    parser: datasets/sec_tickers.py:parse
+    enabled_by_default: true
+  - id: borme
+    display_name: BORME, actos inscritos (sección A)
+    display_name_en: BORME, registered acts (section A)
+    description: Actos del Registro Mercantil publicados en el BORME (constitución, nombramientos, ceses, reelecciones, revocaciones y otros), un registro por anuncio. Guarda los nombres de administradores de todas las sociedades publicadas, no solo de las investigadas (datos personales, RGPD). El resultado no es oficial; solo lo es el PDF del BOE.
+    source: boe
+    mode: daily
+    day_urls: datasets/borme_urls.py:urls_for_day
+    hosts: [www.boe.es]
+    refresh: 1d
+    max_bytes: 16777216
+    max_records: 1000000
+    parser: datasets/borme_acts.py:parse
+    settings:
+      backfill_days: {type: integer, default: 90, admin_only: true}
+    enabled_by_default: false
+disclaimer: null
 enabled_by_default: true

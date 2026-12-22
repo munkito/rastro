@@ -278,7 +278,9 @@ def test_disabled_package_blocks_all_its_transforms(tg, admin):
         assert admin.put("/api/admin/packages/core", json={"enabled": False}).status_code == 200
         r = tg.launch(DNS_T)
         assert r.status_code == 404 and detail(r) == "transform_not_found", r.text
-        assert tg.g.api.get("/api/transforms").json() == []
+        # Desde F6b-1 hay más paquetes: sus transforms siguen; ninguno de «core» debe quedar a la vista.
+        visible = [t["id"] for t in tg.g.api.get("/api/transforms").json()]
+        assert not [i for i in visible if i.startswith("core.")], visible
         listed = admin.get("/api/admin/transforms").json()["transforms"]
         assert all(t["enabled"] is False for t in listed if t["package"] == "core")
     finally:

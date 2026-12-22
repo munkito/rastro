@@ -2,6 +2,72 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 
+## [F7] — terminada (22/12/2026): servidor MCP
+
+- **Plan y decisiones:** el plan interno de F7 y ADR 0014. Respuestas a Q1–Q3: Q1 sí; Q2 el acceso del
+  agente está **desactivado por defecto en cada caso** y solo lo activa el dueño (o un admin); Q3 no.
+- **Etapas:** núcleo de agentes con tokens personales `rst_pat_`, contexto de auditoría «agente», topes y migración
+  0015 (E1, `7788514`); servicios de búsqueda, transforms, exportación y casos reutilizables (E2, `dc945da`);
+  solicitudes del agente con aprobación humana, rutas de tokens y aprobaciones, `agent_tick` y acceso por caso
+  (migración 0016) (E3, `6278581`); servidor MCP con autenticación, envoltorio y herramientas de lectura (E4,
+  `9b90af7`); herramientas que escriben, proponen y exportan (E5, `601ed0e`, `2d97c64`); interfaz de tokens,
+  solicitudes y «Acceso del agente» (E6, `6eded01`, `99fa1b9`); pruebas de contrato del MCP y E2E desde un cliente MCP
+  real (E7, `67e20dc`), que encontró y corrigió que el enlace de aprobación no abría la solicitud.
+- **Pruebas adversariales a ciegas:** 386 (`fdc62e6`). De 8 fallos, 4 eran del código (re-autenticación en serie,
+  tipos estrictos en la entrada del MCP, cursor vacío; `7bf879a`) y 4 de pruebas que contradecían el contrato
+  (`4b77c9f`, con el motivo en el commit).
+- **Inyección de instrucciones** (`mcp/tests/test_injection.py`): el texto hostil de las fuentes vuelve siempre dentro
+  de `untrusted`, tras el aviso fijo, sin caracteres de control ni invisibles, recortado y con su procedencia (ahora
+  también `executed_by`); un agente que insiste por cualquier vía nunca consigue una ejecución sin la aprobación de una
+  persona por la web.
+- **Revisión de frontend** (`90ee0a2`, `70ecdcc`), con sus correcciones.
+- **Seguridad:** ver «[Seguridad] — 22/12/2026».
+- **`check_full.sh`:** ahora sincroniza el entorno antes de mypy (`34022be`), activa MCP en las adversariales
+  (`a303d29`) y vacía la BD 2 de Redis de prueba antes de ellas (`b690013`). Ojo: su paso E2E no reconstruye las
+  imágenes; hay que hacer `docker compose build api worker web` antes.
+- **Validación local:** `check_push.sh` en verde en `f1ab969` (2.910 + 6.386 pruebas Python, 1.672 web y 13 de
+  rendimiento, gitleaks sin fugas); `check_full.sh` con 2.821 adversariales en verde y el E2E 39 de 39 con las imágenes
+  reconstruidas desde `main` (banco de 100.000 entidades a 48 fps). Capturas en `docs/capturas/F7/`
+  (`e2e/capturas-f7.mjs`).
+
+## [Seguridad] — 22/12/2026: escaneo de código de F7
+
+Escaneo de las carpetas de F7 (`CLAUDE-SECURITY-20261222-003033/`): 14 hallazgos verificados (5 medios, 9 bajos),
+todos corregidos con TDD.
+
+- F1 (medio): el diálogo de aprobación de una machine no enseñaba sus entidades. Ahora las lista con su número, y
+  «Aprobar» no se activa hasta tenerlas todas, ni si has perdido el acceso al caso (`68fee82`, `70ecdcc`).
+- F2 (medio): los nombres de herramienta desconocidos no contaban para el límite por token y llenaban la auditoría.
+  Ahora cuentan, los de más de 128 caracteres se rechazan y la auditoría guarda «unknown» (`198e8f3`).
+- F3 y F4 (medios): un inicio de sesión o un alta de token en plena carrera con un cambio de contraseña, la activación
+  de MFA o la desactivación del usuario sobrevivía al cambio. Ahora sesiones y tokens van ligados a una versión de
+  credenciales (migración 0017) (`415b4de`).
+- F5 (medio): la lista de tokens no tenía tope. Ahora da los activos y los revocados o caducados de los últimos 30
+  días, como mucho 50 (`415b4de`).
+- F6 y F7 (bajos): `truncated` de la búsqueda y la paginación de casos dejaban deducir casos ocultos al agente. El
+  filtro va ahora en la consulta (`198e8f3`).
+- F8 (bajo): el detalle de una solicitud no volvía a comprobar el acceso al caso. Sin acceso, se devuelve sin valores
+  ni nombre de grafo (`f6b032c`).
+- F9 (bajo): `add_entities` podía sobrescribir propiedades y tipo de entidades existentes. Ahora solo añade
+  (`198e8f3`).
+- F10 (bajo): las entidades del agente disparaban triggers. Ya no; lo que produce una ejecución aprobada por una
+  persona sí los dispara (`f6b032c`).
+- F11 y F14 (bajos): valores y ajustes del agente con caracteres bidi o invisibles. Se muestran escapados y marcados
+  con «contiene caracteres ocultos» (`68fee82`, `70ecdcc`).
+- F12 (bajo): el `op_id` del agente podía coincidir con el de un paso de machine. Ahora se deriva por token
+  (`198e8f3`).
+- F13 (bajo): crear un token pedía solo la contraseña. Con MFA activado pide también el código (`415b4de`,
+  `e2c063c`).
+
+## [F5] — 22/12/2026: defectos de pantalla de las machines
+
+Vistos en las capturas de F5 y corregidos con pruebas (`4849187`, revisión `70ecdcc`): lo que añade un paso se coloca
+junto a su origen y la vista se reencuadra (o se ofrece «Ajustar a la vista» si la has movido); las etiquetas del
+lienzo no quedan tachadas por los enlaces; los pasos dicen qué seleccionan («Seleccionar nombres DNS»); «Cancelar
+machine» es un botón; y la pregunta dice «Se cancelará a las HH:MM (en N min)» junto a «Transcurrido». El plazo por
+defecto de una pregunta es de 1 hora (`DEFAULT_PROMPT_TIMEOUT`); no se ha cambiado. Capturas rehechas en
+`docs/capturas/F5/`.
+
 ## [F5] — terminada (21/12/2026): machines, triggers y programación
 
 - **Plan y decisiones:** el plan interno de F5 y ADR 0013; decisiones de Claude,

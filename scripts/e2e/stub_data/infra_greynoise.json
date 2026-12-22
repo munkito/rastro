@@ -1,0 +1,6 @@
+{
+  "_nota": "GreyNoise Community /v3/community/<ip>. Lo que no está responde 404 con noise y riot a false.",
+  "ips": {
+    "198.51.100.7": {"ip": "198.51.100.7", "noise": true, "riot": false, "classification": "malicious", "name": "unknown", "last_seen": "2026-12-20", "message": "Success"}
+  }
+}

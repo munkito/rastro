@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Footprints, Lock, ShieldAlert } from 'lucide-react'
+import { Footprints, Lock, Mail, ShieldAlert } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Alert } from '@/ui/Alert'
 import { Button } from '@/ui/Button'
@@ -197,6 +197,13 @@ function TransformRow(p: { tr: AdminTransform; open: boolean; busy: boolean; onT
                     source: tr.requires_api_key,
                   })}
                 </span>
+              </span>
+            )}
+            {tr.contact_email_required && tr.contact_email_missing && (
+              <span className={chip}>
+                <Mail size={16} strokeWidth={1.75} className="text-warn" aria-hidden />
+                <span aria-hidden>{t('admin.transforms.chip_contact')}</span>
+                <span className="sr-only">{t('transforms.contact_email_missing')}</span>
               </span>
             )}
             {tr.active && (

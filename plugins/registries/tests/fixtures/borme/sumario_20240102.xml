@@ -1,0 +1,85 @@
+<?xml version="1.0" encoding="utf-8"?>
+<response>
+  <status>
+    <code>200</code>
+    <text>ok</text>
+  </status>
+  <data>
+    <sumario>
+      <metadatos>
+        <publicacion>BORME</publicacion>
+        <fecha_publicacion>20240102</fecha_publicacion>
+      </metadatos>
+      <diario numero="1">
+        <sumario_diario>
+          <identificador>BORME-S-2024-1</identificador>
+          <url_pdf szBytes="177864" szKBytes="174">https://www.boe.es/borme/dias/2024/01/02/pdfs/BORME-S-2024-1.pdf</url_pdf>
+        </sumario_diario>
+        <seccion codigo="A" nombre="SECCIÓN PRIMERA. Empresarios. Actos inscritos">
+          <item>
+            <identificador>BORME-A-2024-1-01</identificador>
+            <titulo>ARABA/ÁLAVA</titulo>
+            <url_pdf szBytes="179091" szKBytes="175" pagina_inicial="1" pagina_final="6">https://www.boe.es/borme/dias/2024/01/02/pdfs/BORME-A-2024-1-01.pdf</url_pdf>
+            <url_html>https://www.boe.es/diario_borme/txt.php?id=BORME-A-2024-1-01</url_html>
+            <url_xml>https://www.boe.es/diario_borme/xml.php?id=BORME-A-2024-1-01</url_xml>
+          </item>
+          <item>
+            <identificador>BORME-A-2024-1-28</identificador>
+            <titulo>MADRID</titulo>
+            <url_pdf szBytes="675423" szKBytes="660" pagina_inicial="67" pagina_final="124">https://www.boe.es/borme/dias/2024/01/02/pdfs/BORME-A-2024-1-28.pdf</url_pdf>
+            <url_html>https://www.boe.es/diario_borme/txt.php?id=BORME-A-2024-1-28</url_html>
+            <url_xml>https://www.boe.es/diario_borme/xml.php?id=BORME-A-2024-1-28</url_xml>
+          </item>
+          <item>
+            <identificador>BORME-A-2024-1-41</identificador>
+            <titulo>SEVILLA</titulo>
+            <url_pdf szBytes="397245" szKBytes="388" pagina_inicial="177" pagina_final="206">https://www.boe.es/borme/dias/2024/01/02/pdfs/BORME-A-2024-1-41.pdf</url_pdf>
+            <url_html>https://www.boe.es/diario_borme/txt.php?id=BORME-A-2024-1-41</url_html>
+            <url_xml>https://www.boe.es/diario_borme/xml.php?id=BORME-A-2024-1-41</url_xml>
+          </item>
+          <item>
+            <identificador>BORME-A-2024-1-46</identificador>
+            <titulo>VALENCIA/VALÈNCIA</titulo>
+            <url_pdf szBytes="227688" szKBytes="222" pagina_inicial="207" pagina_final="218">https://www.boe.es/borme/dias/2024/01/02/pdfs/BORME-A-2024-1-46.pdf</url_pdf>
+            <url_html>https://www.boe.es/diario_borme/txt.php?id=BORME-A-2024-1-46</url_html>
+            <url_xml>https://www.boe.es/diario_borme/xml.php?id=BORME-A-2024-1-46</url_xml>
+          </item>
+        </seccion>
+        <seccion codigo="B" nombre="SECCIÓN PRIMERA. Empresarios. Otros actos publicados en el Registro Mercantil">
+          <item>
+            <identificador>BORME-B-2024-1-35</identificador>
+            <titulo>LAS PALMAS</titulo>
+            <url_pdf szBytes="138762" szKBytes="136" pagina_inicial="284" pagina_final="284">https://www.boe.es/borme/dias/2024/01/02/pdfs/BORME-B-2024-1-35.pdf</url_pdf>
+            <url_html>https://www.boe.es/diario_borme/txt.php?id=BORME-B-2024-1-35</url_html>
+            <url_xml>https://www.boe.es/diario_borme/xml.php?id=BORME-B-2024-1-35</url_xml>
+          </item>
+          <item>
+            <identificador>BORME-B-2024-1-41</identificador>
+            <titulo>SEVILLA</titulo>
+            <url_pdf szBytes="143095" szKBytes="140" pagina_inicial="285" pagina_final="285">https://www.boe.es/borme/dias/2024/01/02/pdfs/BORME-B-2024-1-41.pdf</url_pdf>
+            <url_html>https://www.boe.es/diario_borme/txt.php?id=BORME-B-2024-1-41</url_html>
+            <url_xml>https://www.boe.es/diario_borme/xml.php?id=BORME-B-2024-1-41</url_xml>
+          </item>
+        </seccion>
+        <seccion codigo="C" nombre="SECCIÓN SEGUNDA. Anuncios y avisos legales">
+          <apartado codigo="002" nombre="CONVOCATORIAS DE JUNTAS">
+            <item>
+              <identificador>BORME-C-2024-1</identificador>
+              <titulo>CONTREBIA, S.A.</titulo>
+              <url_pdf szBytes="134135" szKBytes="131" pagina_inicial="1" pagina_final="1">https://www.boe.es/borme/dias/2024/01/02/pdfs/BORME-C-2024-1.pdf</url_pdf>
+              <url_html>https://www.boe.es/diario_borme/txt.php?id=BORME-C-2024-1</url_html>
+              <url_xml>https://www.boe.es/diario_borme/xml.php?id=BORME-C-2024-1</url_xml>
+            </item>
+            <item>
+              <identificador>BORME-C-2024-2</identificador>
+              <titulo>ERAIN, SOCIEDAD ANÓNIMA</titulo>
+              <url_pdf szBytes="132431" szKBytes="129" pagina_inicial="2" pagina_final="2">https://www.boe.es/borme/dias/2024/01/02/pdfs/BORME-C-2024-2.pdf</url_pdf>
+              <url_html>https://www.boe.es/diario_borme/txt.php?id=BORME-C-2024-2</url_html>
+              <url_xml>https://www.boe.es/diario_borme/xml.php?id=BORME-C-2024-2</url_xml>
+            </item>
+          </apartado>
+        </seccion>
+      </diario>
+    </sumario>
+  </data>
+</response>

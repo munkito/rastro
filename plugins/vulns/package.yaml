@@ -1,13 +1,61 @@
-# Paquete de F6b-1 (plan en docs/F6b-1-PLAN.md, D1). Esqueleto de E1a: E3 añade sus
-# fuentes, transforms, conjuntos de datos y pruebas.
+# Paquete de F6b-1 (plan en docs/F6b-1-PLAN.md, D1): vulnerabilidades sin clave.
 id: vulns
-version: 0.1.0
+version: 1.0.0
 contract: 1
 name: Vulnerabilidades sin clave (CISA KEV, EPSS, OSV, CIRCL hashlookup)
 author: Rastro
 license: MIT
 depends: [{id: core, version: ">=1.0.0"}]
-sources: []
-transforms: []
-datasets: []
+sources:
+  - id: kev
+    auth: none
+    docs_url: https://www.cisa.gov/known-exploited-vulnerabilities-catalog
+    license: CC0 1.0
+    quota: Sin límite; el catálogo se actualiza varias veces al día
+    test_call: vulns.kev.cve
+  - id: epss
+    auth: none
+    docs_url: https://www.first.org/epss/api
+    license: Datos públicos y gratuitos de FIRST (licencia sin verificar)
+    quota: Sin límite declarado; datos diarios; endpoint en beta
+    attribution_required: true
+    attribution: "EPSS: Exploit Prediction Scoring System, FIRST (first.org/epss)"
+    rate_limits: ["5/s"]
+    test_call: vulns.epss.cve
+  - id: osv
+    auth: none
+    docs_url: https://google.github.io/osv.dev/api/
+    license: Por base de datos, de CC0 a CC-BY-SA 4.0 y CC-BY-NC-ND 4.0
+    quota: Sin límites declarados
+    attribution_required: true
+    attribution: "OSV.dev (osv.dev); cada registro conserva la licencia de su base de datos"
+    rate_limits: ["5/s"]
+    test_call: vulns.osv.cve
+  - id: hashlookup
+    auth: none
+    docs_url: https://www.circl.lu/services/hashlookup/
+    license: CC-BY
+    quota: Sin límites; servicio best-effort
+    attribution_required: true
+    attribution: "CIRCL hashlookup, Computer Incident Response Center Luxembourg (circl.lu), CC-BY"
+    rate_limits: ["5/s"]
+    test_call: vulns.hashlookup.hash
+transforms:
+  - transforms/kev.py
+  - transforms/epss.py
+  - transforms/osv.py
+  - transforms/hashlookup.py
+datasets:
+  - id: kev
+    display_name: Catálogo de vulnerabilidades explotadas (CISA KEV)
+    display_name_en: Known Exploited Vulnerabilities (CISA KEV)
+    description: CVE que CISA ha visto explotadas, con fecha de alta, plazo y uso en ransomware.
+    source: kev
+    mode: snapshot
+    urls: [https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json]
+    hosts: [www.cisa.gov]
+    refresh: 6h
+    max_bytes: 8388608
+    max_records: 10000
+    parser: datasets/kev.py:parse
 enabled_by_default: true

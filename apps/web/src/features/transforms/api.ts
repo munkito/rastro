@@ -30,6 +30,9 @@ export interface TransformInfo {
   disclaimer_accepted: boolean
   requires_api_key: string | null
   applies_to: string[]
+  /** La fuente exige `RASTRO_CONTACT_EMAIL` (F6b-1); `missing` si no está puesto o es inválido. */
+  contact_email_required?: boolean
+  contact_email_missing?: boolean
   quota: { daily: number | null; monthly: number | null; used: { day: number; month: number } }
 }
 
@@ -42,6 +45,10 @@ export interface JobInfo {
   cached: boolean
   results: number
   error: string | null
+  /** `source_quota`: la fuente agotó su cuota (docs/api/F6b-1.md §4). */
+  error_code?: string | null
+  /** Segundos de espera hasta poder reintentar, o `null` si no se sabe. */
+  retry_after?: number | null
 }
 
 export interface RunInfo {
@@ -75,7 +82,7 @@ export const cancelRun = (runId: string) => api<{ status: RunStatus }>(`/runs/${
 /** Eventos del WebSocket `/api/ws/runs/{id}`. */
 export type RunEvent =
   | { type: 'snapshot'; run: RunInfo }
-  | { type: 'job'; job_id: string; status: RunStatus; cached?: boolean; results?: number; error?: string | null }
+  | { type: 'job'; job_id: string; status: RunStatus; cached?: boolean; results?: number; error?: string | null; error_code?: string | null; retry_after?: number | null }
   | { type: 'log'; job_id: string; level: 'debug' | 'info' | 'warning' | 'error'; message: string }
   | { type: 'progress'; job_id: string; done: number; total: number }
   | { type: 'ops'; job_id: string; version: number }

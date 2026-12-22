@@ -1,0 +1,42 @@
+{
+  "_nota": "GLEIF API v1. Entidades de ejemplo (LEI y nombres ficticios) para el stub E2E.",
+  "lei-records": {
+    "data": [
+      {
+        "type": "lei-records",
+        "id": "5299000EJEMPLOE2E0X1",
+        "attributes": {
+          "lei": "5299000EJEMPLOE2E0X1",
+          "entity": {
+            "legalName": {
+              "name": "EJEMPLO E2E HOLDING SL"
+            },
+            "legalAddress": {
+              "addressLines": [
+                "C/ DE EJEMPLO 1"
+              ],
+              "city": "MADRID",
+              "country": "ES",
+              "postalCode": "28001"
+            },
+            "headquartersAddress": {
+              "addressLines": [
+                "C/ DE EJEMPLO 1"
+              ],
+              "city": "MADRID",
+              "country": "ES",
+              "postalCode": "28001"
+            },
+            "jurisdiction": "ES",
+            "category": "GENERAL",
+            "status": "ACTIVE"
+          },
+          "registration": {
+            "status": "ISSUED"
+          }
+        },
+        "relationships": {}
+      }
+    ]
+  }
+}

@@ -1,0 +1,109 @@
+{
+ "head": {
+  "vars": [
+   "item",
+   "itemLabel",
+   "lei",
+   "cik",
+   "website",
+   "parent",
+   "parentLabel",
+   "sub",
+   "subLabel"
+  ]
+ },
+ "results": {
+  "bindings": [
+   {
+    "item": {
+     "type": "uri",
+     "value": "http://www.wikidata.org/entity/Q312"
+    },
+    "itemLabel": {
+     "type": "literal",
+     "value": "Apple Inc."
+    },
+    "lei": {
+     "type": "literal",
+     "value": "HWUPKR0MPOU8FGXBT394"
+    },
+    "cik": {
+     "type": "literal",
+     "value": "0000320193"
+    },
+    "website": {
+     "type": "literal",
+     "value": "https://www.apple.com/"
+    },
+    "sub": {
+     "type": "uri",
+     "value": "http://www.wikidata.org/entity/Q900001"
+    },
+    "subLabel": {
+     "type": "literal",
+     "value": "Beats Electronics"
+    }
+   },
+   {
+    "item": {
+     "type": "uri",
+     "value": "http://www.wikidata.org/entity/Q312"
+    },
+    "itemLabel": {
+     "type": "literal",
+     "value": "Apple Inc."
+    },
+    "lei": {
+     "type": "literal",
+     "value": "HWUPKR0MPOU8FGXBT394"
+    },
+    "cik": {
+     "type": "literal",
+     "value": "0000320193"
+    },
+    "website": {
+     "type": "literal",
+     "value": "https://www.apple.com/"
+    },
+    "sub": {
+     "type": "uri",
+     "value": "http://www.wikidata.org/entity/Q900002"
+    },
+    "subLabel": {
+     "type": "literal",
+     "value": "Shazam Entertainment"
+    }
+   },
+   {
+    "item": {
+     "type": "uri",
+     "value": "http://www.wikidata.org/entity/Q312"
+    },
+    "itemLabel": {
+     "type": "literal",
+     "value": "Apple Inc."
+    },
+    "lei": {
+     "type": "literal",
+     "value": "HWUPKR0MPOU8FGXBT394"
+    },
+    "cik": {
+     "type": "literal",
+     "value": "0000320193"
+    },
+    "website": {
+     "type": "literal",
+     "value": "https://www.apple.com/"
+    },
+    "sub": {
+     "type": "uri",
+     "value": "http://www.wikidata.org/entity/Q900003"
+    },
+    "subLabel": {
+     "type": "literal",
+     "value": "Q900003"
+    }
+   }
+  ]
+ }
+}

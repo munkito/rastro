@@ -1,0 +1,26 @@
+{
+  "_nota": "Respuestas Esplora (mempool.space y Blockstream) de la dirección de ejemplo de BIP 13; valores inventados. Aún sin servir desde sources_stub.py.",
+  "address": "1BvBMSEYstWetqTFn5Au4m4GFg7xJaNVN2",
+  "stats": {
+    "address": "1BvBMSEYstWetqTFn5Au4m4GFg7xJaNVN2",
+    "chain_stats": {"funded_txo_sum": 150000, "spent_txo_sum": 50000, "tx_count": 2},
+    "mempool_stats": {"funded_txo_sum": 0, "spent_txo_sum": 0, "tx_count": 0}
+  },
+  "txs": [
+    {
+      "txid": "0000000000000000000000000000000000000000000000000000000000000001",
+      "vin": [{"prevout": {"scriptpubkey_address": "1111111111111111111114oLvT2", "value": 130000}}],
+      "vout": [
+        {"scriptpubkey_address": "1BvBMSEYstWetqTFn5Au4m4GFg7xJaNVN2", "value": 100000},
+        {"scriptpubkey_address": "1111111111111111111114oLvT2", "value": 20000}
+      ],
+      "status": {"confirmed": true, "block_time": 1700000001}
+    },
+    {
+      "txid": "0000000000000000000000000000000000000000000000000000000000000002",
+      "vin": [{"prevout": {"scriptpubkey_address": "1BvBMSEYstWetqTFn5Au4m4GFg7xJaNVN2", "value": 50000}}],
+      "vout": [{"scriptpubkey_address": "3J98t1WpEZ73CNmQviecrnyiWrnqRhWNLy", "value": 40000}],
+      "status": {"confirmed": true, "block_time": 1700000002}
+    }
+  ]
+}

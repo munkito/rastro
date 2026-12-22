@@ -1,0 +1,21 @@
+{
+  "_nota": "Respuesta de XposedOrNot check-email para un correo *.example; filtraciones inventadas. Lleva a propósito campos que Rastro debe descartar. Aún sin servir desde sources_stub.py.",
+  "emails": {
+    "ana@example.example": {
+      "status": "success",
+      "email": "ana@example.example",
+      "breaches": [
+        [
+          {
+            "breach": "Ejemplo Foro",
+            "xposed_date": "2021-03-02",
+            "xposed_data": "Email addresses;Passwords",
+            "xposed_records": 1000,
+            "domain": "foro.example",
+            "password_risk": "hardtocrack"
+          }
+        ]
+      ]
+    }
+  }
+}

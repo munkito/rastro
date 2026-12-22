@@ -1,0 +1,20 @@
+{
+  "_nota": "mnemonic PassiveDNS v3 por consulta (nombre o IP): cuerpo de la respuesta 200. Solo rangos de documentación y dominios .example.",
+  "queries": {
+    "demo.example": {
+      "responseCode": 200,
+      "count": 2,
+      "data": [
+        {"query": "demo.example", "answer": "203.0.113.10", "rrtype": "a", "firstSeenTimestamp": 1389113520000, "lastSeenTimestamp": 1659945600000, "times": 12, "tlp": "white"},
+        {"query": "demo.example", "answer": "198.51.100.7", "rrtype": "a", "firstSeenTimestamp": 1600000000000, "lastSeenTimestamp": 1700000000000, "times": 4, "tlp": "white"}
+      ]
+    },
+    "203.0.113.10": {
+      "responseCode": 200,
+      "count": 1,
+      "data": [
+        {"query": "www.demo.example", "answer": "203.0.113.10", "rrtype": "a", "firstSeenTimestamp": 1389113520000, "lastSeenTimestamp": 1659945600000, "times": 12, "tlp": "white"}
+      ]
+    }
+  }
+}

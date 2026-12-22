@@ -1,0 +1,4 @@
+{
+  "_nota": "Contenido de check.torproject.org/torbulkexitlist: una IPv4 por línea. Solo rangos de documentación.",
+  "exit_ips": ["198.51.100.7", "203.0.113.200"]
+}

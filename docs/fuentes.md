@@ -43,8 +43,8 @@ leer en una fuente oficial. Ninguna ha cerrado; las que han cambiado respecto a 
 | 18 | Nodos de salida Tor (`check.torproject.org/torbulkexitlist`) | Sin clave | Sin límites; se actualiza continuamente | Datos de Tor Metrics CC0; licencia de la lista sin indicar | Sin cambios. Solo IPv4 |
 | 19 | Permutaciones de dominio (cálculo local) + DNS | Local | Las del DNS (1.1.1.1) | Código propio (dnstwist es Apache-2.0, pero lanza hilos y sus extras traen dependencias) | Sin cambios |
 | 20 | GLEIF API v1 (`api.gleif.org/api/v1`) | Sin clave | Cifra sin publicar; se usa 1 petición/s | CC0 | Sin cambios |
-| 21 | BOE · BORME (`boe.es/datosabiertos/api/borme/sumario/AAAAMMDD` y XML de la sección A por provincia) | Sin clave | Sin límites publicados; el BOE puede cortar a quien incumpla | Reutilización comercial y no comercial **con atribución** («Fuente de los datos: Agencia Estatal Boletín Oficial del Estado»); los nombres de administradores son datos personales (RGPD) | Datos desde 2009. Los actos vienen como texto semiestructurado: hace falta un analizador, y el resultado no es oficial (solo el PDF lo es) |
-| 22a | SEC EDGAR (`data.sec.gov/submissions/`, `company_tickers.json`) | Sin clave | 10 peticiones/s | Sin términos adicionales | **Exige un User-Agent con contacto real** (si no, 403). La búsqueda de texto completo no es una API documentada: no se usa |
+| 21 | BOE · BORME (`boe.es/datosabiertos/api/borme/sumario/AAAAMMDD` y XML de la sección A por provincia) | Sin clave | Sin límites publicados; el BOE puede cortar a quien incumpla | Reutilización comercial y no comercial **con atribución** («Fuente de los datos: Agencia Estatal Boletín Oficial del Estado»); los nombres de administradores son datos personales (RGPD) | Datos desde 2009. Los actos vienen como texto semiestructurado: hace falta un analizador, y el resultado no es oficial (solo el PDF lo es). **La API contesta 400 si `Accept` no pide `application/xml` o `application/json`** (con `*/*` falla) y 404 el día sin publicación; el sumario trae `url_xml` por provincia en la sección `A` (`/diario_borme/xml.php?id=BORME-A-AAAA-N-PP`), con `<p class="articulo">N - SOCIEDAD.</p>` y su `<p class="parrafo">` |
+| 22a | SEC EDGAR (`data.sec.gov/submissions/CIK##########.json`; la lista de empresas, `www.sec.gov/files/company_tickers.json`) | Sin clave | 10 peticiones/s | Sin términos adicionales | **Exige un User-Agent con contacto real** (si no, 403). La búsqueda de texto completo no es una API documentada: no se usa |
 | 22b | Wikidata SPARQL (`query.wikidata.org/sparql`) | Sin clave | 60 s de cómputo por minuto, 5 consultas en paralelo por IP | CC0 | **Exige un User-Agent con contacto** |
 | 23a | Sanciones UE (lista consolidada FSF, XML y CSV, ~33 MB) | **Token público en la URL**, no documentado oficialmente (sin él, 403) | Sin límite publicado | Sin licencia expresa; solo el DOUE es auténtico | **Frágil:** si la UE cambia el token, la descarga falla y se avisa en la administración. Alternativa: OpenSanctions (solo no comercial) |
 | 23b | OFAC SDN y consolidada (`sanctionslistservice.ofac.treas.gov/api/PublicationPreview/exports/`) | Sin clave | Sin límite publicado | Sin términos publicados (dominio público de EE. UU.) | Redirige a una URL firmada de 1 h: se descarga siguiendo la redirección |
@@ -57,6 +57,13 @@ leer en una fuente oficial. Ninguna ha cerrado; las que han cambiado respecto a 
 **Requisito común nuevo:** SEC, Wikidata y Nominatim piden un User-Agent con un contacto real. Rastro lo construye con
 `RASTRO_CONTACT_EMAIL` (configuración del administrador); sin él, esos transforms fallan con un mensaje claro en vez de
 enviar un User-Agent genérico.
+
+**Notas de E6 (paquetes `crypto`, `geo` y `breaches`):** XposedOrNot: la doc oficial de `check-email` solo muestra
+nombres de filtraciones (`{"breaches": [["Tesco", …]]}`) y un parámetro `details` sin respuesta de ejemplo; Rastro lo
+pide con `details=true` y lee con tolerancia tanto nombres como objetos (`breach`, `xposed_date`, `xposed_data`), sin
+verificar la forma real. Solo guarda nombre, fecha y clases de datos. Nominatim y XposedOrNot repiten dentro del
+transform lo que el núcleo debe aplicar (espaciado de 1 s, cuota diaria de 100, contacto), como defensa en
+profundidad; el contacto se lee de `ctx.contact_email` si el contexto lo expone.
 
 **Uso comercial:** varias fuentes son gratuitas solo para uso no comercial o sin ingresos (XposedOrNot, LeakIX,
 probablemente GreyNoise, mnemonic y PeeringDB). Rastro es una herramienta autoalojada: cada paquete muestra su licencia

@@ -1,0 +1,15 @@
+{
+  "_nota": "PeeringDB /api/net?asn=N&depth=2 por número de AS. Datos inventados, AS de documentación.",
+  "nets": {
+    "64496": {
+      "data": [
+        {
+          "id": 1, "asn": 64496, "name": "Example AS", "org_id": 1,
+          "org": {"id": 1, "name": "Example Networks SL"},
+          "netixlan_set": [{"name": "Demo-IX Madrid", "speed": 10000}, {"name": "Demo-IX Barcelona", "speed": 1000}]
+        }
+      ],
+      "meta": {}
+    }
+  }
+}

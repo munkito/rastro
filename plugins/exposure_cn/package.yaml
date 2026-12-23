@@ -1,0 +1,51 @@
+# Paquete de F6b-2 (plan en docs/F6b-2-PLAN.md, D1 y E4): exposición con proveedores bajo jurisdicción china.
+id: exposure_cn
+version: 0.1.0
+contract: 1
+name: Exposición de servicios, jurisdicción china (FOFA, ZoomEye)
+author: Rastro
+license: MIT
+depends: [{id: core, version: ">=1.0.0"}]
+sources:
+  - id: fofa
+    auth: api_key
+    docs_url: https://en.fofa.info/api
+    license: Gratis solo para uso no comercial. Proveedor bajo jurisdicción china
+    quota: Según el plan de la cuenta (F-coins); cifras sin verificar
+    rate_limits: ["1/s"]
+    test_call: exposure_cn.fofa.host
+    key_url: https://fofa.info/userInfo
+    key_check:
+      method: GET
+      url: https://fofa.info/api/v1/info/my
+      auth: {in: query, name: key}
+      ok: [200]
+      rejected: [401, 403]
+      json_error: {path: error, value: true}
+      cost: none
+  - id: zoomeye
+    auth: api_key
+    docs_url: https://www.zoomeye.ai/doc
+    license: Términos sin verificar. Proveedor bajo jurisdicción china
+    quota: Puntos de la cuenta según el plan; cada búsqueda gasta puntos
+    rate_limits: ["1/s"]
+    test_call: exposure_cn.zoomeye.host
+    key_url: https://www.zoomeye.ai/profile
+    key_check:
+      method: POST
+      url: https://api.zoomeye.ai/v2/userinfo
+      auth: {in: header, name: API-KEY}
+      ok: [200]
+      rejected: [401, 403]
+      cost: none
+transforms:
+  - transforms/fofa.py
+  - transforms/zoomeye.py
+disclaimer: >-
+  AVISO: FOFA y ZoomEye están bajo jurisdicción china. Al consultarlos, la IP o el dominio de tu
+  investigación y la IP de este servidor quedan registrados en proveedores sometidos a las leyes
+  de datos y de inteligencia de la República Popular China, que pueden obligarlos a entregar esa
+  información a las autoridades. No uses estas fuentes con indicadores sensibles, de clientes o
+  de investigaciones confidenciales. Las licencias gratuitas son solo no comerciales y las
+  cuotas se gastan con cada consulta. Al activarlo aceptas estas condiciones.
+enabled_by_default: false

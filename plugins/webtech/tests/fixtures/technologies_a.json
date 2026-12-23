@@ -1,0 +1,86 @@
+{
+ "AcmeCMS": {
+  "cats": [
+   1
+  ],
+  "website": "https://acmecms.example",
+  "description": "CMS inventado para las pruebas",
+  "meta": {
+   "generator": "^AcmeCMS(?: ([\\d.]+))?\\;version:\\1"
+  },
+  "headers": {
+   "X-Acme-Cache": ""
+  },
+  "cookies": {
+   "acme_session": ""
+  },
+  "implies": [
+   "PhpLike",
+   "SqlLike\\;confidence:50"
+  ],
+  "js": {
+   "acme.version": ""
+  },
+  "dom": [
+   "div.acme"
+  ]
+ },
+ "AcmeShop": {
+  "cats": [
+   1
+  ],
+  "html": [
+   "<div class=\"acme-shop\""
+  ],
+  "requires": "AcmeCMS"
+ },
+ "AcmeOrphanAddon": {
+  "cats": [
+   1
+  ],
+  "html": [
+   "acme-orphan-addon"
+  ],
+  "requires": [
+   "NoEstaEnLaPagina"
+  ]
+ },
+ "AngularLike": {
+  "cats": [
+   59
+  ],
+  "scriptSrc": [
+   "angularlike(?:\\.min)?\\.js(?:\\?v=([\\d.]+))?\\;version:\\1\\;confidence:60"
+  ],
+  "url": [
+   "^https?://[^/]+/app/\\;confidence:40"
+  ]
+ },
+ "BackrefTech": {
+  "cats": [
+   59
+  ],
+  "html": [
+   "(a)\\1",
+   "(?!x)lookahead",
+   "<meta name=\"backref-ok\""
+  ]
+ },
+ "TernaryTech": {
+  "cats": [
+   59
+  ],
+  "headers": {
+   "X-Ternary": "^(beta)?\\;version:\\1?beta:stable"
+  }
+ },
+ "ProdServer": {
+  "cats": [
+   22
+  ],
+  "headers": {
+   "Server": "prodserver(?:/([\\d.]+))?\\;version:\\1"
+  },
+  "website": "javascript:alert(1)"
+ }
+}

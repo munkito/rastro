@@ -1,0 +1,33 @@
+{
+ "PhpLike": {
+  "cats": [
+   27
+  ],
+  "headers": {
+   "X-Powered-By": "^phplike(?:/([\\d.]+))?\\;version:\\1"
+  },
+  "implies": "SqlLike"
+ },
+ "SqlLike": {
+  "cats": [
+   34
+  ]
+ },
+ "CookieGlob": {
+  "cats": [
+   59
+  ],
+  "cookies": {
+   "_glob_*": ""
+  }
+ },
+ "NotADict": 7,
+ "": {
+  "cats": [
+   1
+  ],
+  "html": [
+   "vacio"
+  ]
+ }
+}

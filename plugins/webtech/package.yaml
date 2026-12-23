@@ -1,0 +1,93 @@
+# Paquete de F6b-2 (plan en docs/F6b-2-PLAN.md, D1, D5 y E5): tecnologías de un sitio web.
+id: webtech
+version: 0.1.0
+contract: 1
+name: Tecnologías web (huellas abiertas de Wappalyzer, BuiltWith)
+author: Rastro
+license: MIT
+depends: [{id: core, version: ">=1.0.0"}]
+sources:
+  - id: wappalyzer
+    auth: none
+    docs_url: https://github.com/enthec/webappanalyzer
+    license: "Huellas de enthec/webappanalyzer bajo GPL-3.0: se descargan como conjunto de datos y no se copian al repositorio (MIT); el código de Rastro no deriva de ellas"
+    quota: Sin cuota; la descarga de las huellas (28 ficheros JSON de GitHub en dos conjuntos, unos 3,5 MB) se repite cada 7 días y la comparación es local
+    attribution: "Huellas de tecnologías de enthec/webappanalyzer (continuación abierta de Wappalyzer), GPL-3.0"
+    attribution_required: true
+    test_call: webtech.wappalyzer.website
+  - id: builtwith
+    auth: api_key
+    docs_url: https://api.builtwith.com/domain-api
+    signup_url: https://builtwith.com/signup
+    license: "Términos de BuiltWith: se pueden usar los datos en un producto propio; prohibido revenderlos como conjunto o rehacer su base de datos (sin verificar más allá de api.builtwith.com/llms.txt)"
+    quota: De pago, 1 crédito por consulta de la Domain API (sin plan gratuito con nombres de tecnologías); 10 peticiones/s y 8 a la vez
+    rate_limits: ["1/s"]
+    test_call: webtech.builtwith.domain
+    key_url: https://api.builtwith.com/
+    key_check:
+      method: GET
+      url: https://api.builtwith.com/usagev2/api.json
+      auth: {in: query, name: KEY}
+      ok: [200]
+      rejected: [401, 403]
+      cost: none
+transforms:
+  - transforms/wappalyzer.py
+  - transforms/builtwith.py
+datasets:
+  - id: fingerprints
+    display_name: Huellas de tecnologías web (webappanalyzer, _ a q)
+    display_name_en: Web technology fingerprints (webappanalyzer, _ to q)
+    description: "Huellas abiertas de enthec/webappanalyzer (GPL-3.0), la continuación de las de Wappalyzer: tecnologías de _ a q y las categorías. Se reducen a lo que se compara sin JavaScript y se descartan las expresiones que RE2 no admite. Va en dos conjuntos porque un conjunto admite como mucho 20 URL."
+    source: wappalyzer
+    mode: snapshot
+    urls:
+      - https://raw.githubusercontent.com/enthec/webappanalyzer/main/src/technologies/_.json
+      - https://raw.githubusercontent.com/enthec/webappanalyzer/main/src/technologies/a.json
+      - https://raw.githubusercontent.com/enthec/webappanalyzer/main/src/technologies/b.json
+      - https://raw.githubusercontent.com/enthec/webappanalyzer/main/src/technologies/c.json
+      - https://raw.githubusercontent.com/enthec/webappanalyzer/main/src/technologies/d.json
+      - https://raw.githubusercontent.com/enthec/webappanalyzer/main/src/technologies/e.json
+      - https://raw.githubusercontent.com/enthec/webappanalyzer/main/src/technologies/f.json
+      - https://raw.githubusercontent.com/enthec/webappanalyzer/main/src/technologies/g.json
+      - https://raw.githubusercontent.com/enthec/webappanalyzer/main/src/technologies/h.json
+      - https://raw.githubusercontent.com/enthec/webappanalyzer/main/src/technologies/i.json
+      - https://raw.githubusercontent.com/enthec/webappanalyzer/main/src/technologies/j.json
+      - https://raw.githubusercontent.com/enthec/webappanalyzer/main/src/technologies/k.json
+      - https://raw.githubusercontent.com/enthec/webappanalyzer/main/src/technologies/l.json
+      - https://raw.githubusercontent.com/enthec/webappanalyzer/main/src/technologies/m.json
+      - https://raw.githubusercontent.com/enthec/webappanalyzer/main/src/technologies/n.json
+      - https://raw.githubusercontent.com/enthec/webappanalyzer/main/src/technologies/o.json
+      - https://raw.githubusercontent.com/enthec/webappanalyzer/main/src/technologies/p.json
+      - https://raw.githubusercontent.com/enthec/webappanalyzer/main/src/technologies/q.json
+      - https://raw.githubusercontent.com/enthec/webappanalyzer/main/src/categories.json
+    hosts: [raw.githubusercontent.com]
+    refresh: 7d
+    max_bytes: 4194304
+    max_records: 1000
+    parser: datasets/fingerprints.py:parse
+    enabled_by_default: true
+  - id: fingerprints_rz
+    display_name: Huellas de tecnologías web (webappanalyzer, r a z)
+    display_name_en: Web technology fingerprints (webappanalyzer, r to z)
+    description: "Huellas abiertas de enthec/webappanalyzer (GPL-3.0): tecnologías de r a z. Se reducen a lo que se compara sin JavaScript y se descartan las expresiones que RE2 no admite. Va en dos conjuntos porque un conjunto admite como mucho 20 URL."
+    source: wappalyzer
+    mode: snapshot
+    urls:
+      - https://raw.githubusercontent.com/enthec/webappanalyzer/main/src/technologies/r.json
+      - https://raw.githubusercontent.com/enthec/webappanalyzer/main/src/technologies/s.json
+      - https://raw.githubusercontent.com/enthec/webappanalyzer/main/src/technologies/t.json
+      - https://raw.githubusercontent.com/enthec/webappanalyzer/main/src/technologies/u.json
+      - https://raw.githubusercontent.com/enthec/webappanalyzer/main/src/technologies/v.json
+      - https://raw.githubusercontent.com/enthec/webappanalyzer/main/src/technologies/w.json
+      - https://raw.githubusercontent.com/enthec/webappanalyzer/main/src/technologies/x.json
+      - https://raw.githubusercontent.com/enthec/webappanalyzer/main/src/technologies/y.json
+      - https://raw.githubusercontent.com/enthec/webappanalyzer/main/src/technologies/z.json
+    hosts: [raw.githubusercontent.com]
+    refresh: 7d
+    max_bytes: 4194304
+    max_records: 1000
+    parser: datasets/fingerprints.py:parse
+    enabled_by_default: true
+disclaimer: null
+enabled_by_default: true

@@ -1,0 +1,99 @@
+# Paquete de F6b-2 (plan en docs/F6b-2-PLAN.md, D1, D3 y E4): exposición de servicios con clave.
+id: exposure
+version: 0.1.0
+contract: 1
+name: Exposición de servicios (Shodan, Censys, SecurityTrails, Netlas, Criminal IP)
+author: Rastro
+license: MIT
+depends: [{id: core, version: ">=1.0.0"}]
+sources:
+  - id: shodan
+    auth: api_key
+    docs_url: https://developer.shodan.io/api
+    license: Términos de Shodan sin verificar; 1 petición por segundo
+    quota: 1 petición por segundo; las consultas por IP gastan créditos según el plan
+    rate_limits: ["1/s"]
+    test_call: exposure.shodan.host
+    key_url: https://account.shodan.io/
+    key_check:
+      method: GET
+      url: https://api.shodan.io/api-info
+      auth: {in: query, name: key}
+      ok: [200]
+      rejected: [401, 403]
+      cost: none
+  - id: censys
+    auth: api_key
+    docs_url: https://docs.censys.com/reference/get-started
+    license: Plan Free con funciones limitadas; uso comercial solo con plan de pago (sin verificar al detalle). Solo Platform API v3
+    quota: Cuota según el plan; el plan Free es limitado (sin verificar la cifra)
+    rate_limits: ["1/s"]
+    test_call: exposure.censys.host
+    key_url: https://platform.censys.io/account/api
+    key_check:
+      method: GET
+      url: https://api.platform.censys.io/v3/global/asset/host/8.8.8.8
+      auth: {in: bearer}
+      ok: [200]
+      rejected: [401, 403]
+      cost: none
+  - id: securitytrails
+    auth: api_key
+    docs_url: https://docs.securitytrails.com/reference/ping
+    license: Términos de SecurityTrails sin verificar
+    quota: Cupo mensual gratuito sin verificar; cada consulta cuenta
+    rate_limits: ["1/s"]
+    test_call: exposure.securitytrails.subdomains
+    key_url: https://securitytrails.com/app/account/credentials
+    key_check:
+      method: GET
+      url: https://api.securitytrails.com/v1/ping
+      auth: {in: header, name: APIKEY}
+      ok: [200]
+      rejected: [401, 403]
+      cost: none
+  - id: netlas
+    auth: api_key
+    docs_url: https://docs.netlas.io/automation/api_documentation/
+    license: Plan gratuito solo para uso personal no comercial. Restringida
+    quota: Cuota diaria de peticiones según el plan (sin verificar la cifra)
+    rate_limits: ["1/s"]
+    test_call: exposure.netlas.host
+    key_url: https://app.netlas.io/profile/
+    key_check:
+      method: GET
+      url: https://app.netlas.io/api/users/current/
+      auth: {in: bearer}
+      ok: [200]
+      rejected: [401, 403]
+      cost: none
+  - id: criminalip
+    auth: api_key
+    docs_url: https://api.criminalip.io/
+    license: Términos sin verificar; se trata como restringida hasta leerlos
+    quota: Créditos según el plan (sin verificar)
+    rate_limits: ["1/s"]
+    test_call: exposure.criminalip.ip
+    key_url: https://www.criminalip.io/mypage/information
+    key_check:
+      method: POST
+      url: https://api.criminalip.io/v1/user/me
+      auth: {in: header, name: x-api-key}
+      ok: [200]
+      rejected: [401, 403]
+      cost: none
+transforms:
+  - transforms/shodan.py
+  - transforms/censys.py
+  - transforms/securitytrails.py
+  - transforms/netlas.py
+  - transforms/criminalip.py
+disclaimer: >-
+  Este paquete consulta la exposición de servicios de terceros (puertos, banners, certificados,
+  vulnerabilidades y DNS) en cinco proveedores externos. Cada consulta sale al proveedor con la
+  IP o el dominio de tu investigación y puede quedar registrada allí. Las licencias del plan
+  gratuito de Netlas y Criminal IP son restringidas o no están verificadas (solo uso personal no
+  comercial) y las demás fuentes tienen términos que debes leer; las cuotas son de pago y se
+  gastan con cada consulta. Al activarlo aceptas usar solo claves propias y respetar esas
+  condiciones.
+enabled_by_default: false

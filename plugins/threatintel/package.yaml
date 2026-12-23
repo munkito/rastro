@@ -1,0 +1,106 @@
+# Paquete de F6b-2 (plan en docs/F6b-2-PLAN.md, D1 y D6; etapa E3): inteligencia de amenazas con clave.
+# Fuentes verificadas en su documentación oficial el 23/12/2026; ninguna se probó en real (sin claves).
+id: threatintel
+version: 0.1.0
+contract: 1
+name: Inteligencia de amenazas (abuse.ch, AlienVault OTX, urlscan.io, Hybrid Analysis, Pulsedive)
+author: Rastro
+license: MIT
+depends: [{id: core, version: ">=1.0.0"}]
+disclaimer: >-
+  Este paquete consulta cinco proveedores de inteligencia de amenazas con clave propia: abuse.ch
+  (URLhaus, ThreatFox y MalwareBazaar), AlienVault OTX, urlscan.io, Hybrid Analysis y Pulsedive.
+  Sus licencias son no comerciales o de uso razonable y, en algunos casos, restringidas o sin
+  verificar: no puedes usar sus datos en productos o servicios comerciales ni redistribuirlos.
+  Cada consulta sale a su proveedor, con tu clave, y puede quedar registrada allí. Solo se
+  buscan datos que ya existen (nunca se envían escaneos a urlscan.io ni muestras a Hybrid
+  Analysis). Eres responsable de cumplir los términos de cada proveedor.
+sources:
+  - id: abusech
+    auth: api_key
+    docs_url: https://abuse.ch/api/
+    license: Gratis solo sin ánimo de lucro y con uso razonable; sin recolección masiva (restringida)
+    quota: Sin cifras publicadas (uso razonable); una sola clave Auth-Key vale para URLhaus, ThreatFox y MalwareBazaar
+    rate_limits: ["2/s"]
+    test_call: threatintel.malwarebazaar.hash
+    key_url: https://auth.abuse.ch/
+    key_check:
+      method: POST
+      url: https://mb-api.abuse.ch/api/v1/
+      auth: {in: header, name: Auth-Key}
+      form: {query: get_info, hash: "0000000000000000000000000000000000000000000000000000000000000000"}
+      ok: [200]
+      rejected: [401, 403]
+      cost: none
+  - id: otx
+    auth: api_key
+    docs_url: https://otx.alienvault.com/api
+    license: EULA no comercial y sin redistribución (restringida)
+    quota: Cifras de cuota sin verificar; 429 al agotarla
+    rate_limits: ["5/s"]
+    test_call: threatintel.otx.indicator
+    key_url: https://otx.alienvault.com/settings
+    key_check:
+      method: GET
+      url: https://otx.alienvault.com/api/v1/users/me
+      auth: {in: header, name: X-OTX-API-KEY}
+      ok: [200]
+      rejected: [401, 403]
+      cost: none
+  - id: urlscan
+    auth: api_key
+    docs_url: https://urlscan.io/docs/api/
+    license: Clave gratuita quizá no comercial (sin verificar); los escaneos públicos los ve todo el mundo (restringida)
+    quota: Cupos de búsqueda por cuenta; se consultan en /api/v1/quotas (cifras sin verificar)
+    rate_limits: ["1/s"]
+    test_call: threatintel.urlscan.search
+    key_url: https://urlscan.io/user/profile/
+    key_check:
+      method: GET
+      url: https://urlscan.io/api/v1/quotas
+      auth: {in: header, name: API-Key}
+      ok: [200]
+      rejected: [401, 403]
+      cost: none
+  - id: hybrid
+    auth: api_key
+    docs_url: https://www.hybrid-analysis.com/docs/api/v2
+    license: Términos sin leer enteros (sin verificar); clave gratuita pensada para uso no comercial (restringida)
+    quota: Cuotas por minuto y por hora según el nivel de la clave (cifras sin verificar)
+    rate_limits: ["3/s"]
+    test_call: threatintel.hybrid.hash
+    key_url: https://www.hybrid-analysis.com/my-account
+    key_check:
+      method: GET
+      url: https://hybrid-analysis.com/api/v2/key/current
+      auth: {in: header, name: api-key}
+      headers: {User-Agent: Falcon Sandbox}
+      ok: [200]
+      rejected: [401, 403]
+      cost: none
+  - id: pulsedive
+    auth: api_key
+    docs_url: https://pulsedive.com/api/
+    license: Términos sin verificar (restringida)
+    quota: Límites por minuto y por día según el plan (cifras sin verificar)
+    rate_limits: ["20/m"]
+    test_call: threatintel.pulsedive.indicator
+    key_url: https://pulsedive.com/account
+    key_check:
+      method: GET
+      url: https://pulsedive.com/api/info.php
+      auth: {in: query, name: key}
+      params: {indicator: 8.8.8.8}
+      ok: [200]
+      rejected: [401, 403]
+      cost: quota
+transforms:
+  - transforms/urlhaus.py
+  - transforms/threatfox.py
+  - transforms/malwarebazaar.py
+  - transforms/otx.py
+  - transforms/urlscan.py
+  - transforms/hybrid.py
+  - transforms/pulsedive.py
+datasets: []
+enabled_by_default: false

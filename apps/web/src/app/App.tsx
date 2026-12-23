@@ -6,10 +6,6 @@ import { Navigate, Outlet, Route, Routes, useLocation } from 'react-router-dom'
 import { AccountPage } from '@/features/auth/AccountPage'
 import { LoginPage } from '@/features/auth/LoginPage'
 import { canSeeAudit, canSeeUsers, ME_KEY, useMe } from '@/features/auth/useAuth'
-import { AuditPage } from '@/features/admin/AuditPage'
-import { UsersPage } from '@/features/admin/UsersPage'
-import { ExtensionsPage } from '@/features/admin/ExtensionsPage'
-import { TransformsAdminPage } from '@/features/admin/TransformsAdminPage'
 import { CaseDetailPage } from '@/features/cases/CaseDetailPage'
 import { CaseFormPage } from '@/features/cases/CaseFormPage'
 import { CasesListPage } from '@/features/cases/CasesListPage'
@@ -25,6 +21,11 @@ const MachinesPage = lazy(() => import('@/features/machines/MachinesPage').then(
 // administración de la automatización (F5 · E8): solo la pide un administrador
 const AutomationPage = lazy(() => import('@/features/admin/automation/AutomationPage').then((m) => ({ default: m.AutomationPage })))
 // conjuntos de datos (F6b-1 · E7): solo la pide un administrador
+// las páginas de administración, fuera del bundle inicial (presupuesto de check_bundle, F6b-2)
+const UsersPage = lazy(() => import('@/features/admin/UsersPage').then((m) => ({ default: m.UsersPage })))
+const AuditPage = lazy(() => import('@/features/admin/AuditPage').then((m) => ({ default: m.AuditPage })))
+const ExtensionsPage = lazy(() => import('@/features/admin/ExtensionsPage').then((m) => ({ default: m.ExtensionsPage })))
+const TransformsAdminPage = lazy(() => import('@/features/admin/TransformsAdminPage').then((m) => ({ default: m.TransformsAdminPage })))
 const DatasetsPage = lazy(() => import('@/features/admin/datasets/DatasetsPage').then((m) => ({ default: m.DatasetsPage })))
 // solicitudes del agente (F7 · E6): su página y su diálogo van en su propio trozo
 const AgentRequestsPage = lazy(() => import('@/features/agents/AgentRequestsPage').then((m) => ({ default: m.AgentRequestsPage })))
@@ -105,12 +106,12 @@ export function App() {
         />
         <Route path="/machines" element={<Suspense fallback={<Loading />}><MachinesPage /></Suspense>} />
         <Route path="/machines/:ref" element={<Suspense fallback={<Loading />}><MachineEditor /></Suspense>} />
-        <Route path="/users" element={<Guard allow={canSeeUsers}><UsersPage /></Guard>} />
-        <Route path="/admin/transforms" element={<Guard allow={canSeeUsers}><TransformsAdminPage /></Guard>} />
-        <Route path="/admin/extensions" element={<Guard allow={canSeeUsers}><ExtensionsPage /></Guard>} />
+        <Route path="/users" element={<Guard allow={canSeeUsers}><Suspense fallback={<Loading />}><UsersPage /></Suspense></Guard>} />
+        <Route path="/admin/transforms" element={<Guard allow={canSeeUsers}><Suspense fallback={<Loading />}><TransformsAdminPage /></Suspense></Guard>} />
+        <Route path="/admin/extensions" element={<Guard allow={canSeeUsers}><Suspense fallback={<Loading />}><ExtensionsPage /></Suspense></Guard>} />
         <Route path="/admin/datasets" element={<Guard allow={canSeeUsers}><Suspense fallback={<Loading />}><DatasetsPage /></Suspense></Guard>} />
         <Route path="/admin/automation" element={<Guard allow={canSeeUsers}><Suspense fallback={<Loading />}><AutomationPage /></Suspense></Guard>} />
-        <Route path="/audit" element={<Guard allow={canSeeAudit}><AuditPage /></Guard>} />
+        <Route path="/audit" element={<Guard allow={canSeeAudit}><Suspense fallback={<Loading />}><AuditPage /></Suspense></Guard>} />
         <Route path="/search" element={<SearchPage />} />
         <Route path="/agent-requests" element={<Suspense fallback={<Loading />}><AgentRequestsPage /></Suspense>} />
         <Route path="/account" element={<AccountPage />} />

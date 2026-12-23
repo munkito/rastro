@@ -21,7 +21,7 @@ todos bajos, corregidos con TDD. Informe en `CLAUDE-SECURITY-20261223-082918/` (
   sin credenciales, `_robots` limita su coste, y el resto (SafeClient, Dockerfile, diálogo de instalar paquetes) es
   anterior a F6b-2 y ya se escaneó en F6.
 
-## [F6b-2] — en curso (23/12/2026): fuentes con clave y asistente de credenciales
+## [F6b-2] — 23/12/2026 (23/12/2026): fuentes con clave y asistente de credenciales
 
 Plan interno de F6b-2, [ADR 0016](adr/0016-validacion-de-claves.md); condiciones de cada fuente en
 [fuentes.md](fuentes.md). Ninguna clave se ha probado en real: todo va con respuestas grabadas.
@@ -48,6 +48,11 @@ Plan interno de F6b-2, [ADR 0016](adr/0016-validacion-de-claves.md); condiciones
   comprobar. Sus respuestas enormes bajan de 100 000 a 5 000 elementos: con 100 000 el proceso llegó a 12 GB y el
   sistema lo mató.
 - **Abierto:** GeoLite2 (F6b-3) y la cuota propia de GreyNoise y mnemonic con clave.
+
+- Cierre (check_full): faltaba el plural de `rastro.Technology` en las machines; la prueba de pausar una programación
+  tenía una carrera de tiempo (respuesta con 50 ms fijos) y ahora la respuesta la suelta la prueba; y el bundle inicial
+  pasaba en 7,8 KiB el presupuesto de 5 KiB (ya antes de F6b-2): las páginas de administración (transforms, usuarios,
+  auditoría y extensiones) se cargan aparte y el bundle queda 0,9 KiB por debajo de la línea base.
 
 ## [F6b-1] — terminada (22/12/2026): fuentes sin clave
 

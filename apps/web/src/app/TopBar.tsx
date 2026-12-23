@@ -17,7 +17,7 @@ const NotificationsBell = lazy(() => import('@/features/notifications/Notificati
 
 const link = ({ isActive }: { isActive: boolean }) =>
   cn(
-    'inline-flex h-full items-center whitespace-nowrap border-b-2 px-s2 text-14 hover:bg-panel-2',
+    'inline-flex h-full items-center whitespace-nowrap border-b-2 px-s2 text-14 hover:bg-panel-2 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-accent',
     isActive ? 'border-accent text-ink' : 'border-transparent text-ink-2',
   )
 const iconBtn =

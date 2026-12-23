@@ -155,9 +155,16 @@ def test_size_cap_edges() -> None:
 
 
 def test_size_cap_huge_is_fast() -> None:
+    huge = b"a: " + b"x" * (50 * 1024 * 1024)
+    # referencia de la misma ejecución (sin umbrales absolutos): copiar los 50 MiB una vez
     t0 = time.perf_counter()
-    _only(b"a: " + b"x" * (50 * 1024 * 1024), "too_large")
-    assert time.perf_counter() - t0 < 0.2
+    bytearray(huge)
+    ref = time.perf_counter() - t0
+    t0 = time.perf_counter()
+    _only(huge, "too_large")
+    elapsed = time.perf_counter() - t0
+    # rechazar por tamaño no analiza el YAML: del orden de unas pocas copias, no de segundos
+    assert elapsed < 5 * ref + 0.05, (elapsed, ref)
 
 
 def test_size_counts_bytes_not_chars() -> None:

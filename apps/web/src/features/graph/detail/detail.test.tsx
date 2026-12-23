@@ -56,7 +56,7 @@ describe('panel de detalle', () => {
     await u.type(age, '42{Enter}')
     await act(() => st().engine!.drain())
     expect(server.entities.get('p')!.properties).toMatchObject({ age: 42, email: 'a@b.co' })
-    const mail = screen.getByLabelText('Correo *')
+    const mail = screen.getByLabelText('Correo electrónico *')
     await u.clear(mail)
     await u.tab()
     expect(screen.getByText('Este campo es obligatorio.')).toBeInTheDocument()

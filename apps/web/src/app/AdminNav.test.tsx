@@ -44,4 +44,23 @@ describe('navegación de administración (F6b-2: la barra se cortaba a 1360 px)'
     fireEvent.pointerDown(document.body)
     expect(btn).toHaveAttribute('aria-expanded', 'false')
   })
+
+  it('se cierra cuando el foco sale del grupo o la barra se desplaza', async () => {
+    renderAt('/cases')
+    const btn = screen.getByRole('button', { name: 'Administración' })
+    await userEvent.click(btn)
+    fireEvent.focusOut(btn, { relatedTarget: document.body })
+    expect(btn).toHaveAttribute('aria-expanded', 'false')
+    await userEvent.click(btn)
+    fireEvent.scroll(window)
+    expect(btn).toHaveAttribute('aria-expanded', 'false')
+  })
+
+  it('elegir la página en la que ya estás también lo cierra', async () => {
+    renderAt('/users')
+    const btn = screen.getByRole('button', { name: 'Administración' })
+    await userEvent.click(btn)
+    await userEvent.click(screen.getByRole('link', { name: 'Usuarios' }))
+    expect(btn).toHaveAttribute('aria-expanded', 'false')
+  })
 })

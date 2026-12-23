@@ -5,8 +5,8 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 ## [F6b-1] — terminada (22/12/2026): fuentes sin clave
 
 - **Plan y decisiones:** el plan interno de F6b-1 y ADR 0015 (servicio de conjuntos de datos); fuentes verificadas en su
-  documentación oficial (`docs/fuentes.md`, ninguna cerrada). Decisiones de Claude, revisables: índice del BORME
-  apagado por defecto; token público de la UE en la URL del manifiesto de
+  documentación oficial (`docs/fuentes.md`, ninguna cerrada). Índice del BORME
+  apagado por defecto. Decisiones de Claude, revisables: token público de la UE en la URL del manifiesto de
   `sanctions`; aviso legal en «Persona en Wikidata», como en Nominatim; Nominatim solo bajo demanda (regla
   `source_on_demand_only` en machines y triggers).
 - **Núcleo:** contratos, tipos `rastro.Package`, `rastro.SanctionsEntry` y `rastro.Breach`, migración 0018 (E1a,

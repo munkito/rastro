@@ -16,6 +16,11 @@ los dos bajos, corregidos con TDD. Informe en `CLAUDE-SECURITY-20261223-155230/`
 - Pasada dirigida a las 5 pistas sin seguimiento (informes, carga de conjuntos, TRX, servidores remotos y límites por
   fuente): ninguna era un fallo.
 
+## [F6c] — en curso: detalle por tipo de entidad y consulta manual
+
+- **E2E de F6b-1:** la prueba y el guion de capturas encendían el índice del BORME y no lo volvían a apagar (por eso salía
+  «Encendido» en las capturas de F6b-3, aunque va apagado por defecto, Q1). Ahora apagan lo que encendieron.
+
 ## [F6b-3] — 23/12/2026: personas y organizaciones con datos personales
 
 - **Comprobación (`check_full`):** calidad, secretos y 7.740 + 12.146 pruebas; web 1.709; adversariales 2.821, todo en

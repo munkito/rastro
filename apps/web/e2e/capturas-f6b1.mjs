@@ -42,8 +42,11 @@ const removeCase = async () => {
   for (const c of await ok(await req.get('/api/cases', { params: { limit: '500' } }), 'casos'))
     if (c.name === NAME) await req.delete(`/api/cases/${c.id}`, { headers: CSRF, params: { confirm: c.name } })
 }
+const switchedOn = new Set() // los que encendió este guion: vuelven apagados al acabar (BORME, Q1)
 const download = async (id, enable = false) => {
-  if (enable) await ok(await req.patch(`/api/admin/datasets/${id}`, { headers: CSRF, data: { enabled: true } }), `encender ${id}`)
+  const was = (await ok(await req.get(`/api/admin/datasets/${id}`), id)).enabled
+  if (enable && !was) switchedOn.add(id)
+  if (enable && !was) await ok(await req.patch(`/api/admin/datasets/${id}`, { headers: CSRF, data: { enabled: true } }), `encender ${id}`)
   const before = (await ok(await req.get(`/api/admin/datasets/${id}`), id)).last_success_at
   for (let i = 0; i < 12; i++) {
     const r = await req.post(`/api/admin/datasets/${id}/refresh`, { headers: CSRF })
@@ -140,6 +143,8 @@ try {
   await page.getByRole('region', { name: 'Salida de transforms' }).locator('[data-retry-after]').waitFor()
   await shot('cuota-agotada.png')
 } finally {
+  for (const id of switchedOn)
+    await req.patch(`/api/admin/datasets/${id}`, { headers: CSRF, data: { enabled: false } }).catch(() => {})
   await removeCase().catch((e) => console.log('limpieza del caso:', String(e)))
   await browser.close()
 }

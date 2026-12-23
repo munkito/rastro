@@ -91,9 +91,13 @@ async function waitDownloaded(api: Api, id: string, before: string | null): Prom
   throw new Error(`el conjunto ${id} no se descargó: estado ${d.state}, ${d.last_error ?? 'sin error'}`)
 }
 
+/** Conjuntos que esta prueba encendió: se vuelven a apagar al terminar (el BORME va apagado por defecto, Q1). */
+const switchedOn = new Set<string>()
+
 /** «Actualizar ahora» por la API (el de Tor se prueba por la interfaz). `enable` enciende los que vienen apagados. */
 async function download(api: Api, id: string, enable = false): Promise<Dataset> {
-  if (enable) {
+  if (enable && !(await dataset(api, id)).enabled) {
+    switchedOn.add(id)
     const r = await api.req.patch(`/api/admin/datasets/${id}`, { headers: CSRF, data: { enabled: true } })
     expect(r.ok(), `encender ${id}`).toBeTruthy()
   }
@@ -122,6 +126,11 @@ test.describe('F6b-1 · paquetes nuevos', () => {
   })
   test.afterEach(async ({ api }) => {
     await api.deleteCase(caseId, name)
+    for (const id of switchedOn) {
+      const r = await api.req.patch(`/api/admin/datasets/${id}`, { headers: CSRF, data: { enabled: false } })
+      expect(r.ok(), `apagar ${id}`).toBeTruthy()
+      switchedOn.delete(id)
+    }
   })
 
   test('infra: «Actualizar ahora» de Nodos de salida de Tor y la IP marcada como nodo de salida', async ({ page, api }) => {

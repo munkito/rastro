@@ -89,4 +89,4 @@ async def ip(entity: Any, ctx: Any) -> list[Any]:
     if props:
         out.append(ctx.entity(entity.type_id, entity.value, properties=props))
     out += service_entities(ctx, found)
-    return out[: min(ctx.limit, MAX_OUT)]
+    return out[: max(0, min(int(ctx.limit), MAX_OUT))]

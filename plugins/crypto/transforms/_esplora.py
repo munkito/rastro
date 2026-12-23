@@ -74,7 +74,7 @@ async def _get(ctx: Any, host: str, url: str) -> Any:
         raise SourceError(f"{host} devolvió una respuesta demasiado grande")
     try:
         return json.loads(resp.content)
-    except ValueError:
+    except (ValueError, RecursionError):
         raise _Retry(f"{host} no devolvió JSON válido") from None
 
 

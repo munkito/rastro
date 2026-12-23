@@ -84,6 +84,42 @@ webgate.ec.europa.eu/fsd/fsf, ofac.treasury.gov (Sanctions List Service), scsanc
 mempool.space/docs/api, github.com/Blockstream/esplora (API.md), operations.osmfoundation.org/policies/nominatim,
 leakix.net (API y planes), xposedornot.com (API y términos).
 
+## Fuentes con clave (F6b-2): condiciones comprobadas el 23/12/2026
+
+Leídas en la documentación oficial; **sin probar con claves reales** (el propietario las mete con
+`scripts/credenciales.py asistente <fuente>` o en Administración → Transforms → «Asistente de claves»). La clave se
+comprueba con el `key_check` del manifiesto; «gasta cuota» = la comprobación cuenta como una consulta. Lo marcado
+«sin verificar» también lo dice el `license` o el `quota` del `package.yaml`. Rastro nunca crea cuentas ni paga.
+
+| Fuente (paquete) | Clave | Dónde se consigue | Licencia y uso | Cuota | Comprobación |
+|---|---|---|---|---|---|
+| abuse.ch: URLhaus, ThreatFox, MalwareBazaar (`threatintel`) | cabecera `Auth-Key`, una para las tres | auth.abuse.ch | gratis sin ánimo de lucro, uso razonable, sin recolección masiva | sin cifras | `POST mb-api.abuse.ch/api/v1/` `get_info` con hash inexistente, sin coste |
+| AlienVault OTX (`threatintel`) | `X-OTX-API-KEY` | otx.alienvault.com/settings | EULA no comercial, sin redistribución | sin verificar (429) | `GET /api/v1/users/me`, sin coste |
+| urlscan.io (`threatintel`) | `API-Key` | urlscan.io/user/profile | clave gratuita quizá no comercial (sin verificar); solo se buscan escaneos existentes, nunca se envían | por cuenta | `GET /api/v1/quotas`, sin coste |
+| Hybrid Analysis (`threatintel`) | `api-key` + `User-Agent: Falcon Sandbox` | hybrid-analysis.com/my-account | no comercial; solo consulta por SHA-256, nunca se suben muestras | sin verificar | `GET /api/v2/key/current` (sin verificar) |
+| Pulsedive (`threatintel`) | parámetro `key` (no se guarda en la procedencia) | pulsedive.com/account | términos sin verificar | por plan, sin verificar | `GET /api/info.php?indicator=8.8.8.8`, gasta cuota |
+| Shodan (`exposure`) | parámetro `key` | account.shodan.io | sin verificar | créditos por plan, 1/s | `GET /api-info`, sin coste |
+| Censys Platform API v3 (`exposure`) | `Authorization: Bearer` (token personal) | platform.censys.io | Free limitado; comercial de pago | sin verificar | `GET /v3/global/asset/host/8.8.8.8` |
+| SecurityTrails (`exposure`) | `APIKEY` | securitytrails.com (credenciales) | sin verificar | cupo mensual, sin verificar | `GET /v1/ping`, sin coste |
+| Netlas (`exposure`) | `Authorization: Bearer` | app.netlas.io/profile | gratis solo personal no comercial | diaria por plan | `GET /api/users/current/` |
+| Criminal IP (`exposure`) | `x-api-key` (sin verificar) | criminalip.io | sin verificar: tratada como restringida | sin verificar | `POST /v1/user/me` (sin verificar) |
+| FOFA (`exposure_cn`) | parámetro `key` (o `email:clave`) | fofa.info | no comercial; **jurisdicción china** | por cuenta | `GET /api/v1/info/my` (200 con `error: true` si es mala) |
+| ZoomEye (`exposure_cn`) | `API-KEY` | zoomeye.ai | sin verificar; **jurisdicción china** | puntos por búsqueda | `POST /v2/userinfo` |
+| BuiltWith (`webtech`) | `Authorization: API <clave>` | api.builtwith.com | de pago (1 crédito por consulta); sin revender los datos | 10/s | `GET /usagev2/api.json`, sin coste |
+| Etherscan V2 (`crypto`) | parámetro `apikey` (no se guarda en la procedencia) | etherscan.io/myapikey | términos de Etherscan; cadenas de pago excluidas | 3/s y 100 000/día | `stats/ethprice` (`status "0"` = mala) |
+| IPinfo Lite (`geo`) | parámetro `token` (no se guarda en la procedencia) | ipinfo.io/signup | CC BY-SA 4.0, atribución obligatoria en cada procedencia | sin límite | `GET api.ipinfo.io/lite/8.8.8.8`, sin coste |
+| Companies House (`registries`) | Basic, la clave como usuario | developer.company-information.service.gov.uk | OGL v3 (sin verificar); datos personales bajo UK GDPR | 600 cada 5 min | `GET /company/00000006`, sin coste |
+| GreyNoise, LeakIX, mnemonic, PeeringDB (`infra`, opcionales) | `key`, `api-key`, `Argus-API-Key`, `Authorization: Api-Key` | viz.greynoise.io/account, leakix.net/settings/api, por correo a mnemonic, peeringdb.com/profile | como en F6b-1 | con clave, la de la cuenta (abierto: la cuota propia de GreyNoise y mnemonic sigue) | gastan cuota salvo PeeringDB |
+| NVD y VirusTotal (`core`) | `apiKey`, `x-apikey` | nvd.nist.gov/developers/request-an-api-key, virustotal.com/gui/my-apikey | NVD dominio público | NVD 50/30 s con clave; VirusTotal 500/día | NVD con un CVE conocido (débil); VirusTotal gasta cuota |
+
+**Wappalyzer con huellas abiertas (`webtech`, sin clave, encendido):** 28 ficheros JSON (~3,5 MB) de
+`raw.githubusercontent.com/enthec/webappanalyzer/main/src/`, cada 7 días, en dos conjuntos (`webtech.fingerprints` y
+`webtech.fingerprints_rz`, porque un conjunto admite 20 URL). GPL-3.0: no se copian al repositorio y la atribución va
+en la procedencia. El transform es activo: pide la portada del sitio y respeta su `robots.txt`.
+
+**BinaryEdge:** cerró en marzo de 2025; no se implementa. **GeoLite2 (MaxMind):** abierto, necesita conjuntos de
+datos descargados con clave, que el núcleo aún no tiene (F6b-3).
+
 ## Previstas: correo → filtraciones (F6b, aprobado el 19/12/2026)
 
 | Fuente | Acceso | Licencia y uso | Estado | Situación |

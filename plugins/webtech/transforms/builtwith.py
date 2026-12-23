@@ -57,7 +57,7 @@ def _retry_after(resp: Any) -> float | None:
 def _decode(resp: Any) -> dict[str, Any]:
     try:
         data = json.loads(resp.content)
-    except ValueError:
+    except (ValueError, RecursionError):
         raise SourceError("BuiltWith no devolvió JSON válido") from None
     if not isinstance(data, dict):
         raise SourceError("BuiltWith devolvió una respuesta inesperada")
@@ -144,7 +144,7 @@ def _technologies(data: dict[str, Any]) -> list[dict[str, Any]]:
     transform_set="webtech.builtwith",
 )
 async def domain(entity: Any, ctx: Any) -> list[Any]:
-    key = ctx.api_key
+    key = str(ctx.api_key or "").strip()  # una clave en blanco es como no tenerla
     if not key:
         raise SourceError("falta la clave de BuiltWith: añádela en los ajustes de credenciales")
     lookup = _domain(str(entity.value))

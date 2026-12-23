@@ -58,4 +58,4 @@ async def host(entity: Any, ctx: Any) -> list[Any]:
         {"port": r.get("port"), "proto": "tcp", "product": name(r.get("service"))}
         for r in rows(data.get("data"), 200)
     ]
-    return service_entities(ctx, found)[: min(ctx.limit, MAX_OUT)]
+    return service_entities(ctx, found)[: max(0, min(int(ctx.limit), MAX_OUT))]

@@ -21,14 +21,14 @@ from typing import Any, Literal
 import httpx
 
 from rastro_api.core.transforms.http import SafeClient
-from rastro_api.core.transforms.http_ssrf import BlockedAddress, Resolver
+from rastro_api.core.transforms.http_ssrf import Resolver
 from rastro_sdk.verify_keys import url_problem
 
 Result = Literal["valid", "rejected", "quota", "unreachable", "unknown"]
 RESULTS: tuple[Result, ...] = ("valid", "rejected", "quota", "unreachable", "unknown")
 TIMEOUT_S = 10.0
 MAX_BODY = 64 * 1024
-MAX_KEY = 512
+MAX_KEY = 4096  # el mismo tope que al guardar una clave (MAX_SECRET)
 
 
 class KeyCheckError(ValueError):
@@ -109,7 +109,7 @@ def _request_parts(check: KeyCheck, secret: str) -> tuple[dict[str, str], dict[s
 def _json_path(body: bytes, path: str) -> Any:
     try:
         node: Any = json.loads(body)
-    except ValueError:
+    except (ValueError, RecursionError):
         return None
     for part in path.split("."):
         if not isinstance(node, dict) or part not in node:
@@ -157,8 +157,8 @@ async def check_key(check: KeyCheck, secret: str, *, resolver: Resolver | None =
                 resp = await client.get(
                     url, headers=headers, follow_redirects=False, read_at_most=MAX_BODY
                 )
-    except (httpx.HTTPError, BlockedAddress, OSError):
+    except (
+        Exception
+    ):  # sin respuesta de la fuente (red, SSRF, plazo o fallo del cliente): nunca el mensaje
         return "unreachable"
-    except Exception:
-        return "unknown"
     return classify(check, resp.status_code, resp.content[:MAX_BODY])

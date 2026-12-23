@@ -55,4 +55,4 @@ async def host(entity: Any, ctx: Any) -> list[Any]:
                 "product": name(d.get("protocol") or d.get("prot7")),
             }
         )
-    return service_entities(ctx, found)[: min(ctx.limit, MAX_OUT)]
+    return service_entities(ctx, found)[: max(0, min(int(ctx.limit), MAX_OUT))]

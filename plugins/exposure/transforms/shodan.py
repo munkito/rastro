@@ -97,4 +97,4 @@ async def host(entity: Any, ctx: Any) -> list[Any]:
         ctx.entity("rastro.CVE", c, link_label="vulnerable", properties={"id": c})
         for c in sorted(cves)[:MAX_CVES]
     ]
-    return out[: min(ctx.limit, MAX_OUT)]
+    return out[: max(0, min(int(ctx.limit), MAX_OUT))]

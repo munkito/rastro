@@ -31,10 +31,10 @@ class SourceError(Exception):
 
 
 def require_key(ctx: Any, source: str) -> str:
-    key = ctx.api_key
+    key = str(ctx.api_key or "").strip()  # una clave en blanco es como no tenerla
     if not key:
         raise SourceError(f"falta la clave de {source}: añádela en los ajustes de credenciales")
-    return str(key)
+    return key
 
 
 def _host(url: str) -> str:
@@ -97,7 +97,7 @@ async def call(
         raise SourceError(f"{_host(url)} respondió {code}")
     try:
         data = json.loads(resp.content)
-    except ValueError:
+    except (ValueError, RecursionError):
         raise SourceError(f"{label} no devolvió JSON válido") from None
     if not isinstance(data, dict):
         raise SourceError(f"{label} devolvió una respuesta inesperada")
@@ -145,9 +145,16 @@ def port_number(value: Any) -> int | None:
     return number if 0 < number < 65536 else None
 
 
+_IP_CHARS = re.compile(r"[0-9A-Fa-f:.]{2,45}")
+
+
 def ip_target(entity: Any) -> str:
+    text_ = str(entity.value).strip(" ")
+    # sin zona («%eth0»), saltos de línea ni otros caracteres: solo la dirección
+    if not _IP_CHARS.fullmatch(text_):
+        raise SourceError(f"{entity.value!r} no es una dirección IP")
     try:
-        return str(ipaddress.ip_address(entity.value.strip()))
+        return str(ipaddress.ip_address(text_))
     except ValueError:
         raise SourceError(f"{entity.value!r} no es una dirección IP") from None
 

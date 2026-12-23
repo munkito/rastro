@@ -79,4 +79,4 @@ async def host(entity: Any, ctx: Any) -> list[Any]:
         if not isinstance(row, list) or len(row) < 3:
             continue
         found.append({"port": row[1], "proto": "tcp", "product": name(row[2])})
-    return service_entities(ctx, found)[: min(ctx.limit, MAX_OUT)]
+    return service_entities(ctx, found)[: max(0, min(int(ctx.limit), MAX_OUT))]

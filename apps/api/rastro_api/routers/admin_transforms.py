@@ -11,7 +11,8 @@ from datetime import UTC, datetime
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, HTTPException, Path, Request
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from fastapi.responses import JSONResponse
+from pydantic import BaseModel, ConfigDict, Field, StrictBool, field_validator
 from sqlalchemy import select
 
 from rastro_api.core.audit.log import record
@@ -38,7 +39,7 @@ Quota = Annotated[int | None, Field(ge=1, le=MAX_QUOTA)]
 class PackageIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
     enabled: bool
-    accept_terms: bool = False  # F6b-2 (D2): condiciones de un paquete apagado por defecto
+    accept_terms: StrictBool = False  # F6b-2 (D2): condiciones de un paquete apagado por defecto
 
 
 class TransformIn(BaseModel):
@@ -154,17 +155,20 @@ async def list_admin(request: Request, _: Admin, db: DB) -> dict[str, Any]:
     return {"packages": packages, "transforms": transforms}
 
 
-@router.put("/api/admin/packages/{package_id}")
+@router.put("/api/admin/packages/{package_id}", response_model=None)
 async def set_package(
     package_id: str, body: PackageIn, request: Request, admin: Admin, db: DB
-) -> dict[str, Any]:
+) -> dict[str, Any] | JSONResponse:
     reg = registry(request)
     if package_id not in reg.package_defaults:
         raise HTTPException(404, "not_found")
     terms = reg.package_info.get(package_id, {}).get("disclaimer")
     needs_terms = body.enabled and terms and not reg.package_defaults[package_id]
+    # el 422 lleva el texto de las condiciones, para mostrarlo (F6b2-02)
     if needs_terms and not body.accept_terms:
-        raise HTTPException(422, "terms_not_accepted")
+        return JSONResponse(
+            status_code=422, content={"detail": "terms_not_accepted", "terms": terms}
+        )
     row = await db.get(PackageState, package_id)
     if row is None:
         row = PackageState(id=package_id, enabled=body.enabled)

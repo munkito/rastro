@@ -53,7 +53,7 @@ async def get_json(
         raise SourceError((errors or {}).get(code) or f"{source} respondió {code}")
     try:
         return json.loads(resp.content)
-    except ValueError:
+    except (ValueError, RecursionError):
         raise SourceError(f"{source} no devolvió JSON válido") from None
 
 

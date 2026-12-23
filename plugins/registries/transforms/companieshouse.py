@@ -78,7 +78,7 @@ def _number_of(entity: Any) -> str:
 
 
 async def _get(ctx: Any, path: str, params: dict[str, str] | None = None) -> Any:
-    key = ctx.api_key
+    key = str(ctx.api_key or "").strip()  # una clave en blanco es como no tenerla
     if not key:
         raise SourceError("falta la clave de Companies House: añádela en los ajustes")
     auth = base64.b64encode(f"{key}:".encode()).decode()
@@ -105,7 +105,7 @@ async def _get(ctx: Any, path: str, params: dict[str, str] | None = None) -> Any
         raise SourceError("Companies House devolvió una respuesta demasiado grande")
     try:
         data = json.loads(resp.content)
-    except ValueError:
+    except (ValueError, RecursionError):
         raise SourceError("Companies House no devolvió JSON válido") from None
     if not isinstance(data, dict):
         raise SourceError("Companies House devolvió una respuesta inesperada")

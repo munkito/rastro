@@ -36,7 +36,7 @@ async def keyed_get(
         raise SourceError(f"{source} respondió {code}")
     try:
         data = json.loads(resp.content)
-    except ValueError:
+    except (ValueError, RecursionError):
         raise SourceError(f"{source} no devolvió JSON válido") from None
     if not isinstance(data, dict):
         raise SourceError(f"{source} devolvió una respuesta inesperada")
@@ -44,10 +44,10 @@ async def keyed_get(
 
 
 def require_key(ctx: Any, source: str) -> str:
-    key = ctx.api_key
+    key = str(ctx.api_key or "").strip()  # una clave en blanco es como no tenerla
     if not key:
         raise SourceError(f"falta la clave de {source}: añádela en los ajustes de credenciales")
-    return str(key)
+    return key
 
 
 def iso(ts: Any) -> str | None:

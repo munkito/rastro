@@ -98,5 +98,5 @@ async def dns_history(entity: Any, ctx: Any) -> list[Any]:
             found.setdefault(ip, f"A {first or '?'} → {last or '?'}")
     return [
         ctx.entity("rastro.IPv4Address", ip, link_label=lbl)
-        for ip, lbl in sorted(found.items())[: min(ctx.limit, MAX_OUT)]
+        for ip, lbl in sorted(found.items())[: max(0, min(int(ctx.limit), MAX_OUT))]
     ]

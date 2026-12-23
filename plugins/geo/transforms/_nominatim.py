@@ -91,5 +91,5 @@ async def get(ctx: Any, path: str, params: dict[str, str]) -> Any:
         raise SourceError(f"Nominatim respondió {resp.status_code}")
     try:
         return json.loads(resp.content)
-    except ValueError:
+    except (ValueError, RecursionError):
         raise SourceError("Nominatim no devolvió JSON válido") from None

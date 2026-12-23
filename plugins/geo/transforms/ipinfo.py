@@ -59,12 +59,15 @@ def _clean(props: dict[str, Any]) -> dict[str, Any]:
 )
 async def ipinfo_ip(entity: Any, ctx: Any) -> list[Any]:
     try:
-        ip = ipaddress.ip_address(entity.value.strip())
+        raw = str(entity.value).strip(" ")
+        if not re.fullmatch(r"[0-9A-Fa-f:.]{2,45}", raw):  # sin zona ni saltos de línea
+            raise ValueError(raw)
+        ip = ipaddress.ip_address(raw)
     except ValueError:
         raise SourceError(f"{entity.value!r} no es una IP") from None
     if not ip.is_global:
         raise SourceError(f"{ip} no es una IP pública: IPinfo no la geolocaliza")
-    token = ctx.api_key
+    token = str(ctx.api_key or "").strip()  # una clave en blanco es como no tenerla
     if not token:
         raise SourceError("falta la clave de IPinfo: añádela en los ajustes de credenciales")
     url = f"{BASE}/{ip}"
@@ -87,7 +90,7 @@ async def ipinfo_ip(entity: Any, ctx: Any) -> list[Any]:
         raise SourceError("IPinfo devolvió una respuesta demasiado grande")
     try:
         data = json.loads(resp.content)
-    except ValueError:
+    except (ValueError, RecursionError):
         raise SourceError("IPinfo no devolvió JSON válido") from None
     if not isinstance(data, dict):
         raise SourceError("IPinfo devolvió una respuesta inesperada")

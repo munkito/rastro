@@ -40,10 +40,10 @@ def cap(ctx: Any) -> int:
 
 
 def require_key(ctx: Any, source: str) -> str:
-    key = ctx.api_key
+    key = str(ctx.api_key or "").strip()  # una clave en blanco es como no tenerla
     if not key:
         raise SourceError(f"falta la clave de {source}: añádela en los ajustes de credenciales")
-    return str(key)
+    return key
 
 
 def origin(url: str) -> str:
@@ -110,7 +110,7 @@ async def request(
         raise SourceError(f"{_host(url)} respondió {code}")
     try:
         data = json.loads(resp.content)
-    except ValueError:
+    except (ValueError, RecursionError):
         raise SourceError(f"{label} no devolvió JSON válido") from None
     if not isinstance(data, dict):  # todas las API de este paquete responden con un objeto
         raise SourceError(f"{label} devolvió una respuesta inesperada")
@@ -187,9 +187,16 @@ def dedupe(items: list[Any], key: Any = None) -> list[Any]:
     return out
 
 
+def _clean(value: str, what: str) -> str:
+    """Sin espacios alrededor; un salto de línea u otro carácter de control no se acepta."""
+    if not isinstance(value, str) or _CTRL.search(value):
+        raise SourceError(f"{value!r} no es {what}")
+    return value.strip()
+
+
 def dns_name(value: str, what: str = "un nombre DNS") -> str:
     """Nombre DNS válido en minúsculas, sin punto final y en punycode; `SourceError` si no lo es."""
-    raw = value.strip().rstrip(".").lower()
+    raw = _clean(value, what).rstrip(".").lower()
     try:
         name = raw if raw.isascii() else raw.encode("idna").decode("ascii")
     except UnicodeError:
@@ -202,7 +209,7 @@ def dns_name(value: str, what: str = "un nombre DNS") -> str:
 def ip_text(value: str) -> str:
     """IP normalizada; `SourceError` si no es una IP (o lleva identificador de ámbito)."""
     try:
-        ip = ipaddress.ip_address(value.strip())
+        ip = ipaddress.ip_address(_clean(value, "una IP"))
     except ValueError:
         raise SourceError(f"{value!r} no es una IP") from None
     if getattr(ip, "scope_id", None):
@@ -212,9 +219,13 @@ def ip_text(value: str) -> str:
 
 def url_text(value: str) -> str:
     """URL http, https o ftp sin espacios ni caracteres de control; `SourceError` si no lo es."""
-    url = value.strip()
-    if len(url) > 2048 or _CTRL.search(url) or not _URL.match(url):
-        raise SourceError(f"{value!r} no es una URL http, https o ftp válida")
+    what = "una URL http, https o ftp válida"
+    url = _clean(value, what)
+    if len(url) > 2048 or not _URL.match(url):
+        raise SourceError(f"{value!r} no es {what}")
+    parts = urlsplit(url)
+    if "@" in parts.netloc:  # usuario y contraseña de la URL: nunca se envían a la fuente
+        url = parts._replace(netloc=parts.netloc.rsplit("@", 1)[1]).geturl()
     return url
 
 
@@ -224,7 +235,7 @@ def is_url(value: Any) -> bool:
 
 def hash_text(value: str) -> tuple[str, str]:
     """`(hash en minúsculas, algoritmo)`; `SourceError` si no es MD5, SHA-1 o SHA-256."""
-    h = value.strip().lower()
+    h = _clean(value, "un hash MD5, SHA-1 o SHA-256").lower()
     algo = HEX_LENGTHS.get(len(h))
     if algo is None or not _HEX.match(h):
         raise SourceError(f"{value!r} no es un hash MD5, SHA-1 o SHA-256")

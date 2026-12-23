@@ -92,4 +92,4 @@ async def host(entity: Any, ctx: Any) -> list[Any]:
         if (cert := _certificate(ctx, svc)) is not None and len(certs) < MAX_CERTS:
             certs.setdefault(cert.value, cert)
     out = service_entities(ctx, found) + list(certs.values())
-    return out[: min(ctx.limit, MAX_OUT)]
+    return out[: max(0, min(int(ctx.limit), MAX_OUT))]

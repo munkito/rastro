@@ -38,7 +38,8 @@ SHA256_LEN = 64
 
 @transform(
     id="threatintel.hybrid.hash",
-    input=HASH_TYPES,
+    # solo SHA-256: un MD5Hash o un SHA1Hash no se ofrecen (siempre fallarían)
+    input=["rastro.Hash", "rastro.SHA256Hash"],
     outputs=[*HASH_TYPES, "rastro.Malware"],
     display_name="Veredicto del hash (Hybrid Analysis)",
     description=(

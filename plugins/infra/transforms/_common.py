@@ -100,13 +100,13 @@ async def fetch(
 def optional_key(ctx: Any, header: str, prefix: str = "") -> dict[str, str]:
     """Cabecera con la clave opcional del usuario; vacía si no hay (nunca va en la URL)."""
     key = getattr(ctx, "api_key", None)
-    return {header: f"{prefix}{key}"} if isinstance(key, str) and key.strip() else {}
+    return {header: f"{prefix}{key.strip()}"} if isinstance(key, str) and key.strip() else {}
 
 
 def decode_json(resp: Any, url: str) -> Any:
     try:
         return json.loads(resp.content)
-    except ValueError:
+    except (ValueError, RecursionError):
         raise SourceError(f"{_host(url)} no devolvió JSON válido") from None
 
 

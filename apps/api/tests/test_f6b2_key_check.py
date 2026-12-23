@@ -134,7 +134,7 @@ async def test_error_en_el_json_con_200_es_rechazada() -> None:
         assert await run(raw) == "valid"
 
 
-@pytest.mark.parametrize("bad", ["", "a\nb", "a\rb", "x" * 513, "con espacio\t", "ñ" * 3])
+@pytest.mark.parametrize("bad", ["", "a\nb", "a\rb", "x" * 4097, "con espacio\t", "ñ" * 3])
 async def test_clave_mal_formada_no_sale(bad: str) -> None:
     with respx.mock(assert_all_called=False) as mock:
         route = mock.get(VT["url"]).mock(return_value=httpx.Response(200))

@@ -24,9 +24,9 @@ SOURCE = "crypto.etherscan"
 MAX_TXS = 25
 MAX_BYTES = 4 * 1024 * 1024
 WEI = 10**18
-ADDR_RE = re.compile(r"^0x[0-9a-fA-F]{40}$")
-TXID_RE = re.compile(r"^0x[0-9a-fA-F]{64}$")
-DIGITS_RE = re.compile(r"^[0-9]{1,80}$")
+ADDR_RE = re.compile(r"^0x[0-9a-fA-F]{40}\Z")
+TXID_RE = re.compile(r"^0x[0-9a-fA-F]{64}\Z")
+DIGITS_RE = re.compile(r"^[0-9]{1,80}\Z")
 # Cadenas del plan gratuito de Etherscan V2 (sin verificar la lista completa, 23/12/2026).
 # Las de pago (Base, BNB, OP, Avalanche…) quedan fuera: Etherscan las rechaza con la clave gratuita.
 CHAINS = {"ethereum": 1, "polygon": 137, "arbitrum": 42161, "linea": 59144, "scroll": 534352}
@@ -68,7 +68,7 @@ async def _call(ctx: Any, params: dict[str, str]) -> Any:
         raise SourceError("Etherscan devolvió una respuesta demasiado grande")
     try:
         data = json.loads(resp.content)
-    except ValueError:
+    except (ValueError, RecursionError):
         raise SourceError("Etherscan no devolvió JSON válido") from None
     if not isinstance(data, dict):
         raise SourceError("Etherscan devolvió una respuesta inesperada")
@@ -130,10 +130,13 @@ def _wallet(ctx: Any, addr: str, chain: str) -> Any:
     transform_set="crypto.etherscan",
 )
 async def etherscan_address(entity: Any, ctx: Any) -> list[Any]:
-    raw = entity.value.strip()
+    raw = str(entity.value)
+    if "\n" in raw or "\r" in raw:
+        raise SourceError("no es una dirección Ethereum (0x y 40 hexadecimales)")
+    raw = raw.strip()
     if not ADDR_RE.match(raw):
         raise SourceError("no es una dirección Ethereum (0x y 40 hexadecimales)")
-    key = ctx.api_key
+    key = str(ctx.api_key or "").strip()  # una clave en blanco es como no tenerla
     if not key:
         raise SourceError("falta la clave de Etherscan: añádela en los ajustes de credenciales")
     chain = str(ctx.settings.get("chain", "ethereum")).strip().lower()

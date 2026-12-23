@@ -521,13 +521,15 @@ Decisiones de Claude; revisables.
    (en la terminal, el script del host la abre antes de entrar en el contenedor). Rastro nunca crea cuentas ni paga.
 2. **Comprobarla.** `POST /api/admin/api-keys/{fuente}/check` hace la petición del `key_check` del manifiesto con la
    clave enviada (sin guardarla) o con la de la organización. Resultado: `valid`, `rejected` (código de `rejected` o
-   `json_error` con 2xx), `quota` (429), `unreachable` (red, IP bloqueada o 5xx) o `unknown` (lo demás, también las
-   3xx). 10 comprobaciones por minuto y administrador; auditado como `api_key.checked` con el resultado y el coste,
+   `json_error` con 2xx), `quota` (429), `unreachable` (red, IP bloqueada, 5xx o cualquier fallo del cliente) o
+   `unknown` (lo demás, también las 3xx). La clave admite hasta 4096 caracteres ASCII imprimibles, sin espacios (el
+   mismo tope que al guardarla). 10 comprobaciones por minuto y administrador; auditado como `api_key.checked` con el resultado y el coste,
    nunca la clave. No se guarda el último resultado en la BD (desviación del plan: sin migración; la auditoría basta).
 3. **Guardarla.** La interfaz y la terminal no guardan una clave `rejected`; con `quota`, `unreachable` o `unknown`
    la guardan solo si se confirma. Una fuente sin `key_check` se guarda sin comprobar, avisando.
 4. **Activar un paquete con condiciones.** `PUT /api/admin/packages/{id}` con `enabled: true` en un paquete
-   `enabled_by_default: false` con `disclaimer` exige `accept_terms: true` (422 `terms_not_accepted`) y audita
+   `enabled_by_default: false` con `disclaimer` exige `accept_terms: true`, booleano estricto (si no, 422
+   `terms_not_accepted` con el texto en `terms`), y audita
    `package.terms_accepted` con el SHA-256 del texto aceptado. Apagarlo no pide nada.
 5. **Claves opcionales.** GreyNoise, LeakIX, mnemonic y PeeringDB funcionan sin clave como en F6b-1; con clave, la
    envían en su cabecera. Abierto: la `daily_quota` propia de GreyNoise (10) y mnemonic (1000) sigue aplicándose con

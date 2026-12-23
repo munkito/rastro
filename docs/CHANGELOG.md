@@ -2,6 +2,34 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 
+## [F6b-2] — en curso (23/12/2026): fuentes con clave y asistente de credenciales
+
+Plan interno de F6b-2, [ADR 0016](adr/0016-fuentes-con-clave.md); condiciones de cada fuente en
+[fuentes.md](fuentes.md). Ninguna clave se ha probado en real: todo va con respuestas grabadas.
+
+- **Pendientes de F6b-1:** propiedades traducidas («Fecha de nacimiento», «Nacionalidad»…), etiqueta de sanciones
+  visible, menú superior agrupado en «Administración» (no se corta a 1360 px) y la prueba de F3a contra una
+  referencia de la misma ejecución. 17 ficheros de pruebas de tiempo pasan a referencias relativas.
+- **SDK:** `key_url` y `key_check` en `sources` del manifiesto, con su verificador (https, sin IP ni nombres
+  locales ni credenciales en la URL); tipo `rastro.Technology`.
+- **Comprobar una clave:** `POST /api/admin/api-keys/{fuente}/check` (valid, rejected, quota, unreachable, unknown),
+  10 por minuto, auditado sin la clave; `GET /api/admin/key-sources`.
+- **Condiciones al activar:** un paquete apagado por defecto con aviso pide `accept_terms: true` (422 con el texto)
+  y audita `package.terms_accepted` con el SHA-256.
+- **Asistente:** `scripts/credenciales.py asistente [fuente]` (abre la URL, pide la clave oculta, la comprueba y la
+  guarda) y la sección «Asistente de claves» en Administración → Transforms, con su diálogo y el de condiciones.
+- **Paquetes nuevos:** `threatintel` (abuse.ch, OTX, urlscan, Hybrid Analysis, Pulsedive), `exposure` (Shodan,
+  Censys, SecurityTrails, Netlas, Criminal IP), `exposure_cn` (FOFA, ZoomEye; jurisdicción china) —los tres
+  apagados con aviso— y `webtech` (Wappalyzer con huellas abiertas, encendido; BuiltWith con clave).
+- **Más fuentes:** Etherscan (`crypto`), IPinfo Lite (`geo`), Companies House (`registries`), NVD con clave y
+  VirusTotal comprobable (`core`); claves opcionales para GreyNoise, LeakIX, mnemonic y PeeringDB (`infra`).
+- **Pruebas a ciegas** (dos agentes, 2127 pruebas): corregidos clave en blanco aceptada, JSON muy anidado sin
+  controlar, límite negativo, valores con salto de línea o zona IPv6, credenciales de URL reenviadas, Hybrid
+  Analysis con MD5/SHA-1, `accept_terms` no estricto, 422 sin el texto y tope de clave distinto al guardar y al
+  comprobar. Sus respuestas enormes bajan de 100 000 a 5 000 elementos: con 100 000 el proceso llegó a 12 GB y el
+  sistema lo mató.
+- **Abierto:** GeoLite2 (F6b-3) y la cuota propia de GreyNoise y mnemonic con clave.
+
 ## [F6b-1] — terminada (22/12/2026): fuentes sin clave
 
 - **Plan y decisiones:** el plan interno de F6b-1 y ADR 0015 (servicio de conjuntos de datos); fuentes verificadas en su

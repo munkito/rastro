@@ -36,3 +36,14 @@ físicas están sustituidos por inventados).
 uv run rastro-sdk verify plugins/registries
 uv run pytest plugins/registries -q
 ```
+
+## Companies House (Reino Unido, clave gratuita, F6b-2)
+
+| Transform | Entrada | Salida |
+|---|---|---|
+| `registries.companieshouse.company` | empresa (número o nombre) | por número: estado, tipo, fecha y `rastro.Address` del domicilio social; por nombre: hasta 50 candidatas con su número |
+| `registries.companieshouse.officers` | empresa (número, o propiedad `company_number`) | `rastro.Person` / `rastro.Organization` con el cargo y las fechas (`personal_data`) |
+| `registries.companieshouse.psc` | ídem | titulares reales (PSC) como `rastro.Person` / `rastro.Organization` (`personal_data`) |
+
+- Basic con la clave como usuario, en cabecera. Una petición por transform. Nunca se guardan las direcciones de las
+  personas, solo nombre, nacionalidad, país de residencia y mes y año de nacimiento.

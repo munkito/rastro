@@ -24,3 +24,9 @@ Notas:
 - `datasets/tor.py` es el analizador de `torbulkexitlist` (función pura, solo IPv4).
 - LeakIX nunca guarda el contenido de una fuga: solo el tipo y la fecha.
 - Pruebas (respx, sin red): `plugins/infra/tests`. Respuestas del E2E: `scripts/e2e/stub_data/infra_*.json`.
+
+## Claves opcionales (F6b-2)
+
+GreyNoise (`key`), LeakIX (`api-key`), mnemonic (`Argus-API-Key`) y PeeringDB (`Authorization: Api-Key …`) admiten una
+clave opcional (`optional_api_key`): con ella se manda la cabecera y un 401/403 es «clave rechazada»; sin ella todo
+sigue como antes. Sus fuentes declaran `key_url` y `key_check`.

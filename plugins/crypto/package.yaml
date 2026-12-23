@@ -2,7 +2,7 @@
 id: crypto
 version: 0.1.0
 contract: 1
-name: Bitcoin sin clave (mempool.space, Blockstream)
+name: Criptoactivos (Bitcoin sin clave con mempool.space y Blockstream; Ethereum con clave de Etherscan)
 author: Rastro
 license: MIT
 depends: [{id: core, version: ">=1.0.0"}]
@@ -21,7 +21,26 @@ sources:
     quota: Sin cifras publicadas; comparte el cubo de mempool.space
     rate_limits: ["2/s"]
     test_call: crypto.btc.address
+  - id: etherscan
+    auth: api_key
+    docs_url: https://docs.etherscan.io/
+    license: Términos de Etherscan; clave gratuita (plan Free), sin verificar el uso comercial; las cadenas de pago quedan fuera
+    quota: 3 peticiones por segundo y 100.000 al día gratis (la cuenta Free); cada consulta hace 2 peticiones
+    rate_limits: ["3/s"]
+    daily_quota: 100000
+    key_url: https://etherscan.io/myapikey
+    key_check:
+      method: GET
+      url: https://api.etherscan.io/v2/api
+      auth: {in: query, name: apikey}
+      params: {chainid: "1", module: stats, action: ethprice}
+      json_error: {path: status, value: "0"}
+      ok: [200]
+      rejected: [401, 403]
+      cost: quota
+    test_call: crypto.etherscan.address
 transforms:
   - transforms/btc.py
+  - transforms/etherscan.py
 datasets: []
 enabled_by_default: true

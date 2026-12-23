@@ -11,21 +11,23 @@ from urllib.parse import quote
 
 from rastro_sdk import transform
 
-from ._common import SourceError, day, dns_name, get_json
+from ._common import SourceError, day, dns_name, get_json, optional_key
 
 BASE = "https://leakix.net"
 MAX_LEAKS = 50
 SERVICE_RE = re.compile(r"^[a-z0-9._+-]{1,40}$", re.IGNORECASE)
 LEAK_TYPE_RE = re.compile(r"[^A-Za-z0-9._ -]")
 DISCLAIMER = (
-    "Sin clave, LeakIX da los datos con 30 días de retraso y pocos resultados. Solo se guarda el "
-    "tipo de fuga y su fecha. Uso comercial solo con el plan Enterprise."
+    "Sin clave, LeakIX da los datos con 30 días de retraso y pocos resultados; con la clave "
+    "(opcional) se usa su cupo. Solo se guarda el tipo de fuga y su fecha. Uso comercial solo "
+    "con el plan Enterprise."
 )
 COMMON: dict[str, Any] = {
     "version": "1.0.0",
     "active": False,
     "source": "LeakIX",
     "source_id": "leakix",
+    "optional_api_key": "leakix",
     "rate_limit": "1/s",
     "cache_ttl": 86400,
     "disclaimer": DISCLAIMER,
@@ -79,18 +81,21 @@ def _leaks(data: Any) -> list[dict[str, str]]:
 
 
 async def _lookup(ctx: Any, path: str, own_type: str, own_value: str) -> list[Any]:
+    key_headers = optional_key(ctx, "api-key")
     data = await get_json(
         ctx,
         f"{BASE}/{path}",
         source="leakix",
-        headers={"Accept": "application/json"},
+        headers={"Accept": "application/json", **key_headers},
         missing_ok=True,
         quota_codes=(402, 429),
+        key_name="LeakIX" if key_headers else None,
     )
     if not isinstance(data, dict):
         ctx.log("info", f"LeakIX no tiene datos de {own_value}")
         return []
-    ctx.log("info", "LeakIX anónimo: datos con 30 días de retraso y pocos resultados")
+    if not key_headers:
+        ctx.log("info", "LeakIX anónimo: datos con 30 días de retraso y pocos resultados")
     out = _services(ctx, data)
     leaks = _leaks(data)
     if leaks:
@@ -105,7 +110,7 @@ async def _lookup(ctx: Any, path: str, own_type: str, own_value: str) -> list[An
     display_name="Servicios y fugas de la IP (LeakIX)",
     description=(
         "Servicios expuestos (Port) y fugas de configuración de la IP; de cada fuga solo el tipo "
-        "y la fecha. Anónimo: datos con 30 días de retraso y pocos resultados."
+        "y la fecha. Sin clave: datos con 30 días de retraso y pocos resultados."
     ),
     **COMMON,
 )
@@ -124,7 +129,7 @@ async def host(entity: Any, ctx: Any) -> list[Any]:
     display_name="Servicios y fugas del dominio (LeakIX)",
     description=(
         "Servicios expuestos (Port) y fugas de configuración del dominio; de cada fuga solo el "
-        "tipo y la fecha. Anónimo: datos con 30 días de retraso y pocos resultados."
+        "tipo y la fecha. Sin clave: datos con 30 días de retraso y pocos resultados."
     ),
     **COMMON,
 )

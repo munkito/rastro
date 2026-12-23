@@ -80,14 +80,27 @@ async def fetch(
     body_hint: BodyHint | None = None,
     record: bool = True,
     raw_url: str | None = None,
+    key_name: str | None = None,
 ) -> Any:
-    """GET que registra la respuesta en bruto y da `QuotaExhausted` si la fuente limita."""
+    """GET que registra la respuesta en bruto y da `QuotaExhausted` si la fuente limita.
+
+    Con `key_name` (se envió una clave opcional), un 401 o 403 es «clave rechazada» con un texto
+    propio: el de la fuente podría repetir la clave.
+    """
     resp = await ctx.http.get(url, params=params, headers=headers)
     if record:
         ctx.raw(resp.content, raw_url or str(resp.url))
     if resp.status_code in quota_codes:
         raise QuotaExhausted(f"{PACKAGE}.{source}", retry_after(resp, body_hint))
+    if key_name and resp.status_code in (401, 403):
+        raise SourceError(f"clave de {key_name} rechazada: revísala en los ajustes de credenciales")
     return resp
+
+
+def optional_key(ctx: Any, header: str, prefix: str = "") -> dict[str, str]:
+    """Cabecera con la clave opcional del usuario; vacía si no hay (nunca va en la URL)."""
+    key = getattr(ctx, "api_key", None)
+    return {header: f"{prefix}{key}"} if isinstance(key, str) and key.strip() else {}
 
 
 def decode_json(resp: Any, url: str) -> Any:
@@ -109,6 +122,7 @@ async def get_json(
     body_hint: BodyHint | None = None,
     record: bool = True,
     raw_url: str | None = None,
+    key_name: str | None = None,
 ) -> Any:
     """GET que devuelve el JSON. Con `missing_ok`, un 404 devuelve `None` (sin datos)."""
     resp = await fetch(
@@ -121,6 +135,7 @@ async def get_json(
         body_hint=body_hint,
         record=record,
         raw_url=raw_url,
+        key_name=key_name,
     )
     if missing_ok and resp.status_code == 404:
         return None

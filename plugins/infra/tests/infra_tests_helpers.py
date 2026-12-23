@@ -45,12 +45,18 @@ async def run_raw(
     *,
     limit: int = 12,
     tor: Iterable[str] | None = None,
+    api_key: str | None = None,
     **settings: Any,
 ) -> tuple[list[OutEntity], FakeContext]:
     """Ejecuta el transform; `tor` carga el conjunto `infra.tor_exits` con esas IP."""
     s = spec(tid)
     async with httpx.AsyncClient(follow_redirects=True) as http:
-        ctx = FakeContext(limit=limit, settings={**s.settings_defaults(), **settings}, http=http)
+        ctx = FakeContext(
+            limit=limit,
+            settings={**s.settings_defaults(), **settings},
+            api_key=api_key,
+            http=http,
+        )
         ctx.datasets.allowed = set(s.datasets)
         if tor is not None:
             ctx.datasets.load("infra.tor_exits", [DatasetRecordIn(key=ip, name=ip) for ip in tor])

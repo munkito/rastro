@@ -24,8 +24,10 @@ uv run mypy apps/api/rastro_api apps/worker/rastro_worker packages/sdk-python/ra
 uv run lint-imports
 uv run python scripts/check_file_size.py
 # secretos en todo el historial (antes lo hacía la CI de GitHub)
-docker run --rm -v "$PWD:/repo:ro" zricethezav/gitleaks:latest git /repo \
-  --config /repo/.gitleaks.toml --redact --no-banner
+# en un worktree se monta también el `.git` principal en su ruta (ver check_push.sh)
+GIT_COMMON="$(cd "$(git rev-parse --git-common-dir)" && pwd)"
+docker run --rm -v "$PWD:$PWD:ro" -v "$GIT_COMMON:$GIT_COMMON:ro" -w "$PWD" zricethezav/gitleaks:latest git "$PWD" \
+  --config "$PWD/.gitleaks.toml" --redact --no-banner
 uv run rastro-sdk verify plugins/core
 uv run python packages/schema/gen_ts.py --check
 uv run pytest -q packages plugins

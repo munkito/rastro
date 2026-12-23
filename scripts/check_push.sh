@@ -26,8 +26,11 @@ ci() { env -i PATH="$PATH" HOME="$HOME" TEST_DATABASE_URL="$DB_URL" TEST_REDIS_U
 
 step "1. Repositorio"
 ci python3 scripts/check_file_size.py
-docker run --rm -v "$PWD:/repo:ro" zricethezav/gitleaks:latest git /repo \
-  --config /repo/.gitleaks.toml --redact --no-banner --log-opts="$BASE..HEAD"
+# en un worktree, `.git` es un fichero que apunta al repositorio principal: se monta también ese `.git`, en su ruta,
+# o gitleaks no encuentra el historial y no revisa nada (pasaba hasta F6c)
+GIT_COMMON="$(cd "$(git rev-parse --git-common-dir)" && pwd)"
+docker run --rm -v "$PWD:$PWD:ro" -v "$GIT_COMMON:$GIT_COMMON:ro" -w "$PWD" zricethezav/gitleaks:latest git "$PWD" \
+  --config "$PWD/.gitleaks.toml" --redact --no-banner --log-opts="$BASE..HEAD"
 ci env POSTGRES_PASSWORD=x RASTRO_MASTER_KEY=x REDIS_PASSWORD=x docker compose config -q
 
 step "2. Python"

@@ -11,7 +11,7 @@ from urllib.parse import quote
 
 from rastro_sdk import transform
 
-from ._common import SourceError, clean_name, dns_name, get_json, ms_day
+from ._common import SourceError, clean_name, dns_name, get_json, ms_day, optional_key
 
 BASE = "https://api.mnemonic.no/pdns/v3/{query}"
 FETCH_LIMIT = "500"
@@ -20,6 +20,7 @@ COMMON: dict[str, Any] = {
     "active": False,
     "source": "mnemonic PassiveDNS",
     "source_id": "mnemonic",
+    "optional_api_key": "mnemonic",
     "rate_limit": "10/m",
     "cache_ttl": 86400,
     "transform_set": "infra.mnemonic",
@@ -47,12 +48,14 @@ def _wait_ms(resp: Any) -> float | None:
 
 
 async def _records(ctx: Any, query: str) -> list[dict[str, Any]]:
+    key_headers = optional_key(ctx, "Argus-API-Key")
     data = await get_json(
         ctx,
         BASE.format(query=quote(query, safe="")),
         source="mnemonic",
         params={"limit": FETCH_LIMIT},
-        headers={"Accept": "application/json"},
+        headers={"Accept": "application/json", **key_headers},
+        key_name="mnemonic" if key_headers else None,
         missing_ok=True,
         quota_codes=(402, 429),
         body_hint=_wait_ms,
@@ -63,7 +66,8 @@ async def _records(ctx: Any, query: str) -> list[dict[str, Any]]:
     meta = data.get("metaData")
     partial = data.get("partialResult") or (isinstance(meta, dict) and meta.get("partialResult"))
     if partial:
-        ctx.log("warning", "mnemonic dio un resultado parcial (sin clave); faltan fechas y datos")
+        why = "" if key_headers else " (sin clave)"
+        ctx.log("warning", f"mnemonic dio un resultado parcial{why}; faltan fechas y datos")
     rows = data.get("data")
     return [r for r in rows if isinstance(r, dict)] if isinstance(rows, list) else []
 

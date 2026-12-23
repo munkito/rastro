@@ -10,7 +10,7 @@ from typing import Any
 
 from rastro_sdk import transform
 
-from ._common import SourceError, decode_json, dedupe, fetch, get_json
+from ._common import SourceError, decode_json, dedupe, fetch, get_json, optional_key
 
 BASE = "https://www.peeringdb.com/api"
 MAX_ASN = 4294967295
@@ -39,8 +39,15 @@ async def _org_name(ctx: Any, net: dict[str, Any]) -> str:
         return _text(org.get("name"))
     org_id = net.get("org_id")
     if isinstance(org_id, int) and not isinstance(org_id, bool):
+        key_headers = optional_key(ctx, "Authorization", "Api-Key ")
         resp = await fetch(
-            ctx, f"{BASE}/org/{org_id}", source="peeringdb", quota_codes=(402, 429), body_hint=_wait
+            ctx,
+            f"{BASE}/org/{org_id}",
+            source="peeringdb",
+            headers=key_headers or None,
+            quota_codes=(402, 429),
+            body_hint=_wait,
+            key_name="PeeringDB" if key_headers else None,
         )
         if resp.status_code == 200:
             found = _rows(decode_json(resp, BASE))
@@ -58,10 +65,11 @@ async def _org_name(ctx: Any, net: dict[str, Any]) -> str:
     display_name="Organización y puntos de intercambio (PeeringDB)",
     description=(
         "Organización titular de la red del AS y los puntos de intercambio (IX) donde está "
-        "presente. Anónimo: 20 consultas por minuto, de una en una y con caché de 7 días."
+        "presente. Sin clave: 20 consultas por minuto, de una en una y con caché de 7 días."
     ),
     source="PeeringDB",
     source_id="peeringdb",
+    optional_api_key="peeringdb",
     rate_limit="20/m",
     cache_ttl=604800,
     transform_set="infra.peeringdb",
@@ -73,14 +81,16 @@ async def as_network(entity: Any, ctx: Any) -> list[Any]:
     asn = int(m.group(1))
     if asn > MAX_ASN:
         raise SourceError(f"{entity.value!r} no es un número de AS")
+    key_headers = optional_key(ctx, "Authorization", "Api-Key ")
     data = await get_json(
         ctx,
         f"{BASE}/net",
         source="peeringdb",
         params={"asn": str(asn), "depth": "2"},
-        headers={"Accept": "application/json"},
+        headers={"Accept": "application/json", **key_headers},
         quota_codes=(402, 429),
         body_hint=_wait,
+        key_name="PeeringDB" if key_headers else None,
     )
     nets = _rows(data)
     if not nets:

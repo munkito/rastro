@@ -23,7 +23,7 @@ TRANSFORMS = {
 def test_contract_verifier_passes() -> None:
     report = verify_package(PKG, [CORE])
     assert report.ok, report.problems
-    assert report.transforms == 5 and report.datasets == 2
+    assert report.transforms == 8 and report.datasets == 2
 
 
 def test_verifier_finds_core_without_with() -> None:
@@ -71,6 +71,6 @@ def test_las_fuentes_con_contacto_y_limites() -> None:
     }
     assert sources["gleif"]["rate_limits"] == ["1/s"] and sources["sec"]["rate_limits"] == ["10/s"]
     assert sources["wikidata"]["rate_limits"] == ["5/s"] and sources["wikidata"]["concurrency"] == 5
-    assert all(s["auth"] == "none" for s in sources.values())
+    assert all(s["auth"] == "none" for k, s in sources.items() if k != "companieshouse")
     for s in sources.values():
         assert spec(s["test_call"])  # la llamada de prueba existe

@@ -2,7 +2,7 @@
 id: registries
 version: 0.1.0
 contract: 1
-name: Registros de empresas sin clave (GLEIF, SEC, Wikidata, BORME)
+name: Registros de empresas (GLEIF, SEC, Wikidata, BORME sin clave; Companies House con clave)
 author: Rastro
 license: MIT
 depends: [{id: core, version: ">=1.0.0"}]
@@ -39,11 +39,27 @@ sources:
     attribution: "Fuente de los datos: Agencia Estatal Boletín Oficial del Estado"
     attribution_required: true
     test_call: registries.borme.company
+  - id: companieshouse
+    auth: api_key
+    docs_url: https://developer-specs.company-information.service.gov.uk/companies-house-public-data-api/reference
+    license: Términos de la API de Companies House (datos bajo Open Government Licence v3.0, sin verificar); los administradores y titulares reales son datos personales (UK GDPR)
+    quota: 600 peticiones cada 5 minutos por clave (429 al pasarse)
+    rate_limits: ["120/m"]
+    key_url: https://developer.company-information.service.gov.uk/manage-applications
+    key_check:
+      method: GET
+      url: https://api.company-information.service.gov.uk/company/00000006
+      auth: {in: basic}
+      ok: [200]
+      rejected: [401, 403]
+      cost: none
+    test_call: registries.companieshouse.company
 transforms:
   - transforms/gleif.py
   - transforms/sec.py
   - transforms/wikidata.py
   - transforms/borme.py
+  - transforms/companieshouse.py
 datasets:
   - id: sec_tickers
     display_name: Empresas cotizadas de la SEC

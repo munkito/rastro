@@ -37,7 +37,30 @@ sources:
     docs_url: https://docs.virustotal.com/reference/overview
     license: API pública solo para uso no comercial; sin uso en productos o servicios comerciales
     quota: 4 peticiones por minuto y 500 al día (429 al agotarla; se reinicia a las 00:00 UTC)
+    key_url: https://www.virustotal.com/gui/my-apikey
+    key_check:
+      method: GET
+      url: https://www.virustotal.com/api/v3/ip_addresses/8.8.8.8
+      auth: {in: header, name: x-apikey}
+      ok: [200]
+      rejected: [401, 403]
+      cost: quota
     test_call: core.virustotal.ip
+  - id: nvd
+    auth: api_key
+    docs_url: https://nvd.nist.gov/developers/vulnerabilities
+    license: Datos del NVD (NIST), dominio público; la clave es opcional y solo sube el límite de peticiones
+    quota: Sin clave 5 peticiones cada 30 s; con clave 50 cada 30 s
+    key_url: https://nvd.nist.gov/developers/request-an-api-key
+    key_check:
+      method: GET
+      url: https://services.nvd.nist.gov/rest/json/cves/2.0
+      auth: {in: header, name: apiKey}
+      params: {cveId: CVE-2021-44228}
+      ok: [200]
+      rejected: [401, 403, 404]
+      cost: none
+    test_call: core.nvd.cve
   - id: abuseipdb
     auth: api_key
     docs_url: https://docs.abuseipdb.com/

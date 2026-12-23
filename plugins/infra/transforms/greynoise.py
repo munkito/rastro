@@ -9,12 +9,13 @@ from typing import Any
 
 from rastro_sdk import transform
 
-from ._common import SourceError, decode_json, fetch, seconds_to_utc_midnight
+from ._common import SourceError, decode_json, fetch, optional_key, seconds_to_utc_midnight
 
 URL = "https://api.greynoise.io/v3/community/{ip}"
 DISCLAIMER = (
     "Sin clave, GreyNoise Community permite unas pocas consultas al día (se cuentan 10): solo "
-    "sirve para probar. La clave gratuita llega con el asistente de credenciales."
+    "sirve para probar. Con la clave (opcional, del asistente de credenciales) se usa su cupo; la "
+    "consulta sale a GreyNoise en cualquier caso."
 )
 CLASSES = {"benign", "malicious", "unknown", "suspicious"}
 
@@ -36,6 +37,7 @@ def _text(value: Any, limit: int = 100) -> str | None:
     ),
     source="GreyNoise Community",
     source_id="greynoise",
+    optional_api_key="greynoise",
     rate_limit="1/s",
     cache_ttl=86400,
     disclaimer=DISCLAIMER,
@@ -46,11 +48,13 @@ async def ip(entity: Any, ctx: Any) -> list[Any]:
         addr = ipaddress.IPv4Address(entity.value.strip())
     except ValueError:
         raise SourceError(f"{entity.value!r} no es una IPv4") from None
+    key_headers = optional_key(ctx, "key")
     resp = await fetch(
         ctx,
         URL.format(ip=addr),
         source="greynoise",
-        headers={"Accept": "application/json"},
+        headers={"Accept": "application/json", **key_headers},
+        key_name="GreyNoise" if key_headers else None,
         quota_codes=(402, 429),
         body_hint=lambda _resp: seconds_to_utc_midnight(),  # cuota diaria: hasta el fin del día UTC
     )

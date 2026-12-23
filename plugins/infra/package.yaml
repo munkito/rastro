@@ -2,18 +2,27 @@
 id: infra
 version: 0.1.0
 contract: 1
-name: Infraestructura sin clave (mnemonic, Team Cymru, PeeringDB, Tor, typosquatting, LeakIX, GreyNoise)
+name: Infraestructura (mnemonic, Team Cymru, PeeringDB, Tor, typosquatting, LeakIX, GreyNoise)
 author: Rastro
 license: MIT
 depends: [{id: core, version: ">=1.0.0"}]
 sources:
   - id: mnemonic
-    auth: none
+    auth: api_key
     docs_url: https://docs.mnemonic.no/
-    license: Términos de la API de mnemonic (uso comercial sin verificar); sin clave solo datos TLP white
+    license: Términos de la API de mnemonic (uso comercial sin verificar); sin clave solo datos TLP white (la clave es opcional, se pide por correo a mnemonic)
     quota: 10 peticiones por minuto y 1.000 al día sin clave (402 con millisUntilResourcesAvailable)
     rate_limits: ["10/m"]
     daily_quota: 1000
+    key_url: https://docs.mnemonic.no/
+    key_check:
+      method: GET
+      url: https://api.mnemonic.no/pdns/v3/example.com
+      auth: {in: header, name: Argus-API-Key}
+      params: {limit: "1"}
+      ok: [200]
+      rejected: [401, 403]
+      cost: quota
     test_call: infra.mnemonic.dns_history
   - id: cymru
     auth: none
@@ -24,12 +33,21 @@ sources:
     concurrency: 10
     test_call: infra.cymru.ip_to_as
   - id: peeringdb
-    auth: none
+    auth: api_key
     docs_url: https://docs.peeringdb.com/
     license: Datos con copyright bajo la AUP de PeeringDB; sin marketing ni publicidad ni paso en bloque a terceros
-    quota: Anónimo 20 peticiones por minuto por IP; 2 por minuto si la petición es idéntica
+    quota: Anónimo 20 peticiones por minuto por IP; 2 por minuto si la petición es idéntica; clave opcional
     rate_limits: ["20/m"]
     concurrency: 1
+    key_url: https://www.peeringdb.com/profile
+    key_check:
+      method: GET
+      url: https://www.peeringdb.com/api/net
+      auth: {in: header, name: Authorization, prefix: "Api-Key "}
+      params: {limit: "1"}
+      ok: [200]
+      rejected: [401, 403]
+      cost: none
     test_call: infra.peeringdb.as_network
   - id: tor
     auth: none
@@ -46,19 +64,35 @@ sources:
     concurrency: 10
     test_call: infra.typosquat.domain
   - id: leakix
-    auth: none
+    auth: api_key
     docs_url: https://leakix.net/
     license: Uso comercial solo en el plan Enterprise de LeakIX
-    quota: Anónimo con 30 días de retraso y pocos resultados; 1 petición por segundo
+    quota: "Sin clave: 30 días de retraso y pocos resultados; clave opcional; 1 petición por segundo"
     rate_limits: ["1/s"]
+    key_url: https://leakix.net/settings/api
+    key_check:
+      method: GET
+      url: https://leakix.net/host/8.8.8.8
+      auth: {in: header, name: api-key}
+      ok: [200]
+      rejected: [401, 403]
+      cost: quota
     test_call: infra.leakix.host
   - id: greynoise
-    auth: none
+    auth: api_key
     docs_url: https://docs.greynoise.io/
     license: Uso comercial sin verificar
-    quota: Sin clave, unas pocas consultas al día (se cuentan 10)
+    quota: Sin clave, unas pocas consultas al día (se cuentan 10); clave opcional (cupo según la cuenta)
     rate_limits: ["1/s"]
     daily_quota: 10
+    key_url: https://viz.greynoise.io/account
+    key_check:
+      method: GET
+      url: https://api.greynoise.io/v3/community/8.8.8.8
+      auth: {in: header, name: key}
+      ok: [200]
+      rejected: [401, 403]
+      cost: quota
     test_call: infra.greynoise.ip
 transforms:
   - transforms/mnemonic.py

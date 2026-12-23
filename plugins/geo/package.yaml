@@ -2,7 +2,7 @@
 id: geo
 version: 0.1.0
 contract: 1
-name: Geocodificación con Nominatim (OpenStreetMap)
+name: Geolocalización (Nominatim de OpenStreetMap, sin clave; IPinfo Lite, con clave)
 author: Rastro
 license: MIT
 depends: [{id: core, version: ">=1.0.0"}]
@@ -18,7 +18,25 @@ sources:
     rate_limits: ["1/s"]
     concurrency: 1
     test_call: geo.nominatim.address_to_location
+  - id: ipinfo
+    auth: api_key
+    docs_url: https://ipinfo.io/developers/lite-api
+    license: CC BY-SA 4.0 (IPinfo Lite); atribución obligatoria a IPinfo.io
+    quota: Sin límite de consultas con la clave gratuita de IPinfo Lite
+    attribution: Datos de geolocalización por IP de IPinfo.io (IPinfo Lite, licencia CC BY-SA 4.0)
+    attribution_required: true
+    rate_limits: ["5/s"]
+    key_url: https://ipinfo.io/signup
+    key_check:
+      method: GET
+      url: https://api.ipinfo.io/lite/8.8.8.8
+      auth: {in: query, name: token}
+      ok: [200]
+      rejected: [401, 403]
+      cost: none
+    test_call: geo.ipinfo.ip
 transforms:
   - transforms/nominatim.py
+  - transforms/ipinfo.py
 datasets: []
 enabled_by_default: true

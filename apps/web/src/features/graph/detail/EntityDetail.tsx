@@ -5,6 +5,7 @@ import { Button } from '@/ui/Button'
 import { CATEGORY_COLORS, typeName, UNKNOWN_COLOR } from '../catalog'
 import { useGraphStore } from '../store'
 import type { Entity } from '../sync/types'
+import { ENTITY_TYPE_IDS } from '@/lib/catalog.generated'
 import { BookmarkPicker, WeightField } from './BookmarkWeight'
 import { CommitField, Section } from './fields'
 import { NoteEditor } from './NoteEditor'
@@ -23,6 +24,8 @@ export function EntityDetail({ entity: e }: { entity: Entity }) {
   const ty = types[e.type_id]
   const set = (p: Partial<Entity>) => patch([e.id], p)
   const valueProp = ty?.properties.find((p) => p.name === ty.value_property)
+  // tipos del catálogo propio (generado de plugins/core): sus expresiones de validación se aplican también aquí
+  const builtin = (ENTITY_TYPE_IDS as readonly string[]).includes(e.type_id)
   // `value` viene heredado de rastro.Unknown y no es de los subtipos: solo es el campo «Valor» si lo declara `value_property`
   const others = (ty?.properties ?? []).filter((p) => p.name !== ty?.value_property && (p.name !== 'value' || ty?.value_property === 'value'))
   const color = ty ? CATEGORY_COLORS[ty.category] : UNKNOWN_COLOR
@@ -40,7 +43,7 @@ export function EntityDetail({ entity: e }: { entity: Entity }) {
         mono
         disabled={readOnly}
         parse={(raw) =>
-          valueProp ? parseProp({ ...valueProp, required: true }, raw) : raw.trim() && raw.length <= 2048 ? { ok: true, value: raw.trim() } : { ok: false, error: raw.trim() ? 'long' : 'required' }
+          valueProp ? parseProp({ ...valueProp, required: true }, raw, builtin) : raw.trim() && raw.length <= 2048 ? { ok: true, value: raw.trim() } : { ok: false, error: raw.trim() ? 'long' : 'required' }
         }
         onCommit={(v) => set({ value: v as string })}
       />
@@ -60,7 +63,7 @@ export function EntityDetail({ entity: e }: { entity: Entity }) {
         {e.pinned ? t('graph.toolbar.unpin_one') : t('graph.toolbar.pin_one')}
       </Button>
       <Section title={t('graph.detail.properties')}>
-        <PropertiesForm props={others} values={e.properties} disabled={readOnly} onChange={(properties) => set({ properties })} />
+        <PropertiesForm props={others} values={e.properties} disabled={readOnly} builtin={builtin} onChange={(properties) => set({ properties })} />
       </Section>
       <Section title={t('graph.detail.marks')}>
         <BookmarkPicker value={e.bookmark} disabled={readOnly} onChange={(bookmark) => set({ bookmark })} />

@@ -7,8 +7,13 @@
 const MAX_LEN = 200
 const MAX_VARIABLE = 3
 
-export function isSafePattern(src: string): boolean {
-  if (src.length > MAX_LEN) return false
+export interface SafeLimits {
+  maxLen?: number
+  maxVariable?: number
+}
+
+export function isSafePattern(src: string, { maxLen = MAX_LEN, maxVariable = MAX_VARIABLE }: SafeLimits = {}): boolean {
+  if (src.length > maxLen) return false
   if (/\\[1-9k]|\(\?[^:]/.test(src)) return false // \1, \k<n>, (?=, (?!, (?<, (?P, (?i…
   const stack: { inner: boolean }[] = []
   let variable = 0
@@ -51,7 +56,7 @@ export function isSafePattern(src: string): boolean {
         i += m[0].length - 1
       }
       if (lastGroupInner && (variableHere || c === '?')) return false // grupo con repetición o alternativa, repetido
-      if (variableHere && ++variable > MAX_VARIABLE) return false
+      if (variableHere && ++variable > maxVariable) return false
       if (src[i + 1] === '?') i++ // perezoso
       lastGroupInner = null
       continue

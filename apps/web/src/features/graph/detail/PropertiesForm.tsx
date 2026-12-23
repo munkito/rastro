@@ -18,11 +18,14 @@ export function PropertiesForm({
   props,
   values,
   disabled,
+  builtin = false,
   onChange,
 }: {
   props: EntityProperty[]
   values: Record<string, unknown>
   disabled: boolean
+  /** El tipo es del catálogo propio: sus `validation` se aplican también aquí (ver `parseProp`). */
+  builtin?: boolean
   onChange: (next: Record<string, unknown>) => void
 }) {
   const { t, i18n } = useTranslation()
@@ -45,7 +48,7 @@ export function PropertiesForm({
             key={p.name}
             label={p.required ? `${label(p.name)} *` : label(p.name)}
             value={propText(values[p.name])}
-            parse={(raw) => parseProp(p, raw)}
+            parse={(raw) => parseProp(p, raw, builtin)}
             onCommit={(v) => set(p.name, v)}
             disabled={disabled}
             mono={p.type !== 'string' || /id|hash|ip|fqdn|url|email/i.test(p.name)}

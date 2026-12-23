@@ -20,12 +20,12 @@ const GraphPage = lazy(() => import('@/features/graph/GraphPage').then((m) => ({
 const MachinesPage = lazy(() => import('@/features/machines/MachinesPage').then((m) => ({ default: m.MachinesPage })))
 // administración de la automatización (F5 · E8): solo la pide un administrador
 const AutomationPage = lazy(() => import('@/features/admin/automation/AutomationPage').then((m) => ({ default: m.AutomationPage })))
-// conjuntos de datos (F6b-1 · E7): solo la pide un administrador
 // las páginas de administración, fuera del bundle inicial (presupuesto de check_bundle, F6b-2)
 const UsersPage = lazy(() => import('@/features/admin/UsersPage').then((m) => ({ default: m.UsersPage })))
 const AuditPage = lazy(() => import('@/features/admin/AuditPage').then((m) => ({ default: m.AuditPage })))
 const ExtensionsPage = lazy(() => import('@/features/admin/ExtensionsPage').then((m) => ({ default: m.ExtensionsPage })))
 const TransformsAdminPage = lazy(() => import('@/features/admin/TransformsAdminPage').then((m) => ({ default: m.TransformsAdminPage })))
+// conjuntos de datos (F6b-1 · E7): solo la pide un administrador
 const DatasetsPage = lazy(() => import('@/features/admin/datasets/DatasetsPage').then((m) => ({ default: m.DatasetsPage })))
 // solicitudes del agente (F7 · E6): su página y su diálogo van en su propio trozo
 const AgentRequestsPage = lazy(() => import('@/features/agents/AgentRequestsPage').then((m) => ({ default: m.AgentRequestsPage })))

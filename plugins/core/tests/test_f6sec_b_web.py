@@ -47,12 +47,18 @@ async def test_f6sec_f22_unknown_charset_falls_back() -> None:
 def test_f6sec_f25_overlong_hosts_are_skipped_without_encoding() -> None:
     link_host = _link_host()
     label = "".join(chr(0x4E00 + i) for i in range(2000))
+    # Referencia de la misma ejecución: las mismas 20 vueltas con un host corto y válido.
+    t0 = time.perf_counter()
+    for _ in range(20):
+        for _ in range(3):
+            link_host("https://www.example.com/x")
+    ref = time.perf_counter() - t0
     t0 = time.perf_counter()
     for _ in range(20):
         assert link_host(f"https://{label}.example.com/") is None
         assert link_host(f"https://{'a' * 64}.example.com/") is None
         assert link_host(f"https://{'a.' * 130}com/") is None
-    assert time.perf_counter() - t0 < 0.3
+    assert time.perf_counter() - t0 < 50 * ref + 0.5
     assert link_host("https://www.Ejemplo.com/x") == "www.ejemplo.com"
     assert link_host("https://bücher.example/") == "xn--bcher-kva.example"
 

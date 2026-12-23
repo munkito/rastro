@@ -176,17 +176,26 @@ def test_machine_exactly_64kib_not_too_large() -> None:
 
 def test_many_machines_one_package() -> None:
     extra = {f"machines/m{i}.yaml": M.replace("acme.m1", f"acme.m{i}").encode() for i in range(150)}
+    # Referencia de la misma ejecución: un paquete con una sola máquina (también calienta).
+    one = {"machines/m0.yaml": M.replace("acme.m1", "acme.m0").encode()}
+    t0 = time.perf_counter()
+    read_package(pkg(one))
+    ref = time.perf_counter() - t0
     t0 = time.perf_counter()
     read_package(pkg(extra))
-    assert time.perf_counter() - t0 < 5
+    assert time.perf_counter() - t0 < 4 * 150 * ref + 0.5  # lineal en el nº de máquinas
 
 
 def test_zip_bomb_machine_rejected_fast() -> None:
     bomb = b"a: " + b"x" * (60 * 1024 * 1024) + b"\n"
+    # Referencia de la misma ejecución: copiar la bomba una vez (rechazar por tamaño no la analiza).
+    t0 = time.perf_counter()
+    bytearray(bomb)
+    ref = time.perf_counter() - t0
     t0 = time.perf_counter()
     with pytest.raises(PackageError):
         read_package(pkg({"machines/z.yaml": bomb}))
-    assert time.perf_counter() - t0 < 5
+    assert time.perf_counter() - t0 < 20 * ref + 0.5
 
 
 @pytest.mark.filterwarnings("ignore:Duplicate name")

@@ -114,9 +114,14 @@ def test_nesting_at_limit_not_depth_error(n: int) -> None:
 
 @pytest.mark.parametrize("n", [64, 65, 100, 5000, 30000])
 def test_nesting_over_limit(n: int) -> None:
+    # Referencia de la misma ejecución: el mismo análisis con un anidamiento legal y pequeño.
+    codes(BASE + _nest(8))
+    t0 = time.perf_counter()
+    codes(BASE + _nest(8))
+    ref = time.perf_counter() - t0
     t0 = time.perf_counter()
     _only(BASE + _nest(n), "yaml_depth")
-    assert time.perf_counter() - t0 < 2
+    assert time.perf_counter() - t0 < 1000 * ref + 0.5
 
 
 def test_nesting_block_style_deep() -> None:

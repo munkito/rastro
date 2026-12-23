@@ -21,10 +21,15 @@ HOSTILE_VALUE = "a" * 2047 + "!"
 
 def test_nested_quantifier_is_linear() -> None:
     rx = compile_catalog_regex(HOSTILE)
+    # Referencia de la misma ejecución: un patrón lineal y benigno sobre el mismo texto.
+    benign = compile_catalog_regex("^a+$")
+    start = time.perf_counter()
+    benign.search(HOSTILE_VALUE)
+    ref = time.perf_counter() - start
     start = time.perf_counter()
     assert not rx.search(HOSTILE_VALUE)
     assert rx.search("a" * 2048)
-    assert time.perf_counter() - start < 1
+    assert time.perf_counter() - start < 20 * ref + 0.5
 
 
 @pytest.mark.parametrize(
@@ -78,18 +83,29 @@ def test_build_rejects_unsupported_and_keeps_hostile_harmless(tmp_path: Path) ->
     assert "rastro.Z.regex_detect" in out and "RE2" in out
     hostile = tp("rastro.H", regex_detect=HOSTILE, detect_priority=9, sample_value="a" * 2048)
     hostile["properties"][0]["validation"] = HOSTILE
+    # Referencia de la misma ejecución: el mismo catálogo con un patrón lineal y benigno.
+    good = tp("rastro.H", regex_detect="^a+$", detect_priority=9, sample_value="a" * 2048)
+    good["properties"][0]["validation"] = "^a+$"
+    start = time.perf_counter()
+    ref_cat = load_catalog([make_pkg(tmp_path / "g", [*base_types(), good])])
+    ref_cat.detect(HOSTILE_VALUE)
+    ref = time.perf_counter() - start
     start = time.perf_counter()
     cat = load_catalog([make_pkg(tmp_path / "h", [*base_types(), hostile])])
     assert cat.detect(HOSTILE_VALUE) is None
     assert cat.detect("aaaa") == "rastro.H"
-    assert time.perf_counter() - start < 1
+    assert time.perf_counter() - start < 10 * ref + 0.5
 
 
 def test_hostile_sample_value_cannot_hang_the_build(tmp_path: Path) -> None:
     hostile = tp("rastro.H", regex_detect=HOSTILE, detect_priority=9, sample_value=HOSTILE_VALUE)
+    good = tp("rastro.H", regex_detect="^a+$", detect_priority=9, sample_value="a" * 2048)
+    start = time.perf_counter()
+    load_catalog([make_pkg(tmp_path / "g", [*base_types(), good])])
+    ref = time.perf_counter() - start
     start = time.perf_counter()
     out = problems_of(tmp_path, [*base_types(), hostile])
-    assert time.perf_counter() - start < 1
+    assert time.perf_counter() - start < 10 * ref + 0.5
     assert "sample_value no cumple regex_detect" in out
 
 

@@ -106,10 +106,15 @@ async def test_correo_sin_dominio_valido_falla_con_mensaje_dominio(run: Run, bad
 
 
 async def test_correo_enorme_no_cuelga(run: Run) -> None:
+    # Referencia de la misma ejecución: el mismo tamaño con un texto benigno (sin dominio).
+    t0 = time.perf_counter()
+    with pytest.raises(Exception, match=r"(?i)dominio"):
+        await run(TO_DOMAIN, "rastro.EmailAddress", "a" * 1_000_002)
+    ref = time.perf_counter() - t0
     t0 = time.perf_counter()
     with pytest.raises(Exception, match=r"(?i)dominio"):
         await run(TO_DOMAIN, "rastro.EmailAddress", "a@" + "b." * 500_000)
-    assert time.perf_counter() - t0 < 2
+    assert time.perf_counter() - t0 < 20 * ref + 0.5
 
 
 async def test_correo_dominio_largo_valido_no_revienta(run: Run) -> None:
@@ -295,9 +300,15 @@ async def test_frase_solo_analiza_el_primer_millon_de_caracteres(run: Run) -> No
 
 async def test_frase_un_millon_de_caracteres_acotado_en_tiempo(run: Run) -> None:
     text = ("lorem 192.0.2.1 ana@example.org ejemplo.com hxxp://a[.]b/c " * 20_000)[:1_000_000]
+    # Referencia de la misma ejecución: 1 M de caracteres benignos (también calienta).
+    benign = "lorem ipsum " * 83_334
+    await phrase(run, benign)
+    t0 = time.perf_counter()
+    await phrase(run, benign)
+    ref = time.perf_counter() - t0
     t0 = time.perf_counter()
     out = await phrase(run, text)
-    assert time.perf_counter() - t0 < 2
+    assert time.perf_counter() - t0 < 20 * ref + 0.5
     assert len(out) <= BIG
 
 
@@ -322,10 +333,16 @@ async def test_frase_un_millon_de_caracteres_acotado_en_tiempo(run: Run) -> None
     ],
     ids=lambda s: f"{s[:12]}…{len(s)}",
 )
-async def test_frase_patrones_patologicos_acabados_en_menos_de_2s(run: Run, evil: str) -> None:
+async def test_frase_patrones_patologicos_acabados_en_tiempo_acotado(run: Run, evil: str) -> None:
+    # Referencia de la misma ejecución: texto benigno del mismo tamaño (también calienta).
+    benign = "lorem ipsum " * (len(evil) // 12 + 1)
+    await phrase(run, benign)
+    t0 = time.perf_counter()
+    await phrase(run, benign)
+    ref = time.perf_counter() - t0
     t0 = time.perf_counter()
     out = await phrase(run, evil)
-    assert time.perf_counter() - t0 < 2
+    assert time.perf_counter() - t0 < 20 * ref + 0.5
     assert len(out) <= BIG
 
 
@@ -450,10 +467,15 @@ async def test_telefono_con_extension_no_rompe() -> None:
 
 
 async def test_telefono_valor_enorme_acotado_en_tiempo() -> None:
+    # Referencia de la misma ejecución: mismo tamaño con texto benigno (sin dígitos de teléfono).
+    t0 = time.perf_counter()
+    with pytest.raises(Exception, match=r"(?i)tel[eé]fono"):
+        await phone("x" * 1_000_001)
+    ref = time.perf_counter() - t0
     t0 = time.perf_counter()
     with pytest.raises(Exception, match=r"(?i)tel[eé]fono"):
         await phone("+" + "3" * 1_000_000)
-    assert time.perf_counter() - t0 < 2
+    assert time.perf_counter() - t0 < 20 * ref + 0.5
 
 
 async def test_telefono_posible_pero_no_valido_marca_valid_false_o_falla() -> None:

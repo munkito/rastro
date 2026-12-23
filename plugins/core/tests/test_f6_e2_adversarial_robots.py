@@ -169,10 +169,15 @@ async def test_niveles_de_registro_son_los_del_contrato() -> None:
 )
 async def test_robots_basura_no_rompe_ni_bloquea(garbage: bytes) -> None:
     """Un robots.txt binario, enorme o malformado no rompe el transform ni prohíbe la raíz."""
+    # Referencia de la misma ejecución (también calienta): la misma página con un robots.txt normal.
+    site(html("ok"), robots=b"User-agent: *\nDisallow: /privado\n")
+    t0 = time.perf_counter()
+    await invoke(PAGE, "rastro.URL", "https://example.com/")
+    ref = time.perf_counter() - t0
     site(html("ok"), robots=garbage)
     t0 = time.perf_counter()
     out, _, exc = await invoke(PAGE, "rastro.URL", "https://example.com/")
-    assert time.perf_counter() - t0 < 5
+    assert time.perf_counter() - t0 < 20 * ref + 0.5
     assert exc is None and out
 
 
@@ -180,10 +185,15 @@ async def test_robots_basura_no_rompe_ni_bloquea(garbage: bytes) -> None:
 async def test_robots_enorme_se_limita() -> None:
     """Un robots.txt de decenas de MiB no se lee entero (límite de memoria)."""
     big = b"User-agent: *\n" + b"Disallow: /zzz\n" * 3_000_000 + b"Disallow: /\n"
+    # Referencia de la misma ejecución (también calienta): la misma página con un robots.txt normal.
+    site(html("ok"), robots=b"User-agent: *\nDisallow: /privado\n")
+    t0 = time.perf_counter()
+    await invoke(PAGE, "rastro.URL", "https://example.com/")
+    ref = time.perf_counter() - t0
     site(html("ok"), robots=big)
     t0 = time.perf_counter()
     await invoke(PAGE, "rastro.URL", "https://example.com/")
-    assert time.perf_counter() - t0 < 5
+    assert time.perf_counter() - t0 < 20 * ref + 0.5
 
 
 @respx.mock
@@ -225,13 +235,19 @@ async def test_redireccion_permitida_devuelve_url_final() -> None:
 
 @respx.mock
 async def test_bucle_de_redirecciones_no_cuelga() -> None:
+    # Referencia de la misma ejecución (también calienta): la misma llamada sin bucle.
+    site(html("ok"))
+    t0 = time.perf_counter()
+    await invoke(PAGE, "rastro.URL", "https://example.com/")
+    ref = time.perf_counter() - t0
+    respx.clear()
     respx.route(host="example.com", path="/robots.txt").mock(return_value=httpx.Response(404))
     respx.route(host="example.com", path="/").mock(
         return_value=httpx.Response(302, headers={"location": "https://example.com/"})
     )
     t0 = time.perf_counter()
     out, _, exc = await invoke(PAGE, "rastro.URL", "https://example.com/")
-    assert time.perf_counter() - t0 < 5
+    assert time.perf_counter() - t0 < 20 * ref + 0.5
     assert exc is not None or out is not None
 
 

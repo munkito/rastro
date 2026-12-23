@@ -152,10 +152,15 @@ async def test_page_cabeceras_generador_y_estado() -> None:
 @pytest.mark.parametrize("status", [404, 500, 503])
 async def test_page_con_error_http_no_revienta(status: int) -> None:
     """Un 4xx/5xx no rompe; si devuelve resultado, registra el estado."""
+    # Referencia de la misma ejecución (también calienta): la misma página con estado 200.
+    site(html("x", "<title>Roto</title>"))
+    t0 = time.perf_counter()
+    await invoke(PAGE, "rastro.URL", "https://example.com/")
+    ref = time.perf_counter() - t0
     site(html("x", "<title>Roto</title>"), status=status)
     t0 = time.perf_counter()
     out, _, exc = await invoke(PAGE, "rastro.URL", "https://example.com/")
-    assert time.perf_counter() - t0 < 5
+    assert time.perf_counter() - t0 < 20 * ref + 0.5
     if exc is None and out:
         props = [v for o in out for v in flat(o.properties)]
         assert status in props or str(status) in props
@@ -165,10 +170,15 @@ async def test_page_con_error_http_no_revienta(status: int) -> None:
 @pytest.mark.parametrize("ctype", ["application/pdf", "image/png", "application/json", ""])
 @pytest.mark.parametrize("tid", [PAGE, CONTACTS])
 async def test_contenido_no_html_no_revienta(tid: str, ctype: str) -> None:
+    # Referencia de la misma ejecución (también calienta): una página HTML normal.
+    site(html("x", "<title>ok</title>"))
+    t0 = time.perf_counter()
+    await invoke(tid, "rastro.URL", "https://example.com/")
+    ref = time.perf_counter() - t0
     site(b"%PDF-1.4 \x00\xff mailto:x@example.com <a href='https://z.example'>", ctype=ctype)
     t0 = time.perf_counter()
     await invoke(tid, "rastro.URL", "https://example.com/")
-    assert time.perf_counter() - t0 < 5
+    assert time.perf_counter() - t0 < 20 * ref + 0.5
 
 
 @respx.mock

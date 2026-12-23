@@ -9,6 +9,7 @@ import { canSeeAudit, canSeeUsers, ME_KEY, useMe } from '@/features/auth/useAuth
 import { LOCALES, setLocale } from '@/i18n'
 import type { Locale } from '@/i18n'
 import { cn } from '@/ui/cn'
+import { AdminNav } from './AdminNav'
 import { useTheme } from './theme'
 
 // la campana (sondeo de avisos y su lista) va en su propio trozo: no pesa en el bundle inicial
@@ -51,31 +52,7 @@ export function TopBar() {
         <NavLink to="/machines" className={link}>
           {t('machines.nav')}
         </NavLink>
-        {canSeeUsers(me?.role) && (
-          <NavLink to="/users" className={link}>
-            {t('nav.users')}
-          </NavLink>
-        )}
-        {canSeeUsers(me?.role) && (
-          <NavLink to="/admin/transforms" className={link}>
-            {t('admin.transforms.nav')}
-          </NavLink>
-        )}
-        {canSeeUsers(me?.role) && (
-          <NavLink to="/admin/extensions" className={link}>
-            {t('remote.nav')}
-          </NavLink>
-        )}
-        {canSeeUsers(me?.role) && (
-          <NavLink to="/admin/datasets" className={link}>
-            {t('datasets.nav')}
-          </NavLink>
-        )}
-        {canSeeUsers(me?.role) && (
-          <NavLink to="/admin/automation" className={link}>
-            {t('automation.nav')}
-          </NavLink>
-        )}
+        {canSeeUsers(me?.role) && <AdminNav />}
         {canSeeAudit(me?.role) && (
           <NavLink to="/audit" className={link}>
             {t('nav.audit')}

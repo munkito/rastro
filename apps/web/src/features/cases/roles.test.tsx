@@ -1,4 +1,4 @@
-import { screen } from '@testing-library/react'
+import { screen, fireEvent } from '@testing-library/react'
 import { Route, Routes } from 'react-router-dom'
 import { describe, expect, it } from 'vitest'
 import { TopBar } from '@/app/TopBar'
@@ -55,11 +55,14 @@ describe('navegación de la barra superior según el rol', () => {
     backend(role)
     renderApp(<TopBar />)
     await screen.findByRole('link', { name: 'Mi cuenta' })
+    // las páginas de administración van tras el botón «Administración» (F6b-2), que solo ve un administrador
+    if (role === 'admin') fireEvent.click(await screen.findByRole('button', { name: 'Administración' }))
     for (const name of extra) expect(await screen.findByRole('link', { name })).toBeInTheDocument()
     await new Promise((r) => setTimeout(r, 30))
     for (const name of ['Usuarios', 'Auditoría']) {
       expect(Boolean(screen.queryByRole('link', { name }))).toBe((extra as readonly string[]).includes(name))
     }
+    expect(Boolean(screen.queryByRole('button', { name: 'Administración' }))).toBe(role === 'admin')
   })
 })
 

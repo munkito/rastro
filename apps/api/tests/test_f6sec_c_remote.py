@@ -118,7 +118,19 @@ def _reference(
     """La versión original (cuadrática): el resultado de la nueva debe ser idéntico."""
     import math
 
-    from rastro_api.core.transforms.apply import MIN_GAP, RADIUS, RING, RING_STEP
+    from rastro_api.core.transforms.apply import (
+        LABEL_BAND,
+        LABEL_WIDTH,
+        MIN_GAP,
+        RADIUS,
+        RING,
+        RING_STEP,
+    )
+
+    def clear(p: tuple[float, float], t: tuple[float, float]) -> bool:
+        if abs(p[1] - t[1]) < LABEL_BAND and abs(p[0] - t[0]) < LABEL_WIDTH:
+            return False
+        return math.dist(p, t) >= MIN_GAP
 
     taken, out, ring = list(occupied), [], 0
     while len(out) < n:
@@ -129,7 +141,7 @@ def _reference(
                 break
             a = 2 * math.pi * k / count - math.pi / 2
             p = (x + r * math.cos(a), y + r * math.sin(a))
-            if all(math.dist(p, t) >= MIN_GAP for t in taken):
+            if all(clear(p, t) for t in taken):
                 out.append(p)
                 taken.append(p)
         ring += 1

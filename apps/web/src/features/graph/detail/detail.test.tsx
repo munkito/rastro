@@ -56,7 +56,7 @@ describe('panel de detalle', () => {
     await u.type(age, '42{Enter}')
     await act(() => st().engine!.drain())
     expect(server.entities.get('p')!.properties).toMatchObject({ age: 42, email: 'a@b.co' })
-    const mail = screen.getByLabelText('Email *')
+    const mail = screen.getByLabelText('Correo *')
     await u.clear(mail)
     await u.tab()
     expect(screen.getByText('Este campo es obligatorio.')).toBeInTheDocument()
@@ -226,7 +226,7 @@ describe('validación de propiedades', () => {
     st().select(['p'])
     render(<DetailPanel />)
     expect(screen.queryByLabelText(/^Value/)).toBeNull()
-    expect(screen.getByLabelText('Whois info')).toBeInTheDocument()
+    expect(screen.getByLabelText('Datos WHOIS')).toBeInTheDocument()
     // y solo hay un campo «Valor»
     expect(screen.getAllByLabelText(/^Valor/)).toHaveLength(1)
   })

@@ -30,6 +30,10 @@ RING = 12  # resultados por anillo alrededor de la entrada
 RADIUS = 220.0
 RING_STEP = 160.0
 MIN_GAP = 110.0  # distancia mínima entre un resultado y cualquier otra entidad
+# La etiqueta va a la derecha del icono: dos entidades casi a la misma altura y a menos de un
+# ancho de etiqueta se pisan el texto y el lienzo oculta una (F6b-2, captura de sanciones).
+LABEL_BAND = 40.0
+LABEL_WIDTH = 260.0
 # Entidades vecinas que se tienen en cuenta al colocar los resultados (las más cercanas a la
 # entrada): un grafo de 100.000 entidades amontonadas no vuelve el cálculo caro (F27).
 MAX_NEAR_ENTITIES = 5000
@@ -68,9 +72,10 @@ def fan_positions(
 ) -> list[tuple[float, float]]:
     """Anillos alrededor de la entrada (12 huecos por anillo) que esquivan lo ya ocupado.
 
-    Un hueco a menos de `MIN_GAP` de una entidad existente o de otro resultado se salta; si el
-    anillo se llena, sigue en el siguiente. Sin nada alrededor, los n primeros huecos se reparten
-    por igual en el anillo (como antes).
+    Un hueco a menos de `MIN_GAP` de una entidad existente o de otro resultado se salta, igual que
+    uno cuya etiqueta pisaría la de otra (a menos de `LABEL_BAND` de altura y `LABEL_WIDTH` de
+    ancho); si el anillo se llena, sigue en el siguiente. Sin nada alrededor, los n primeros
+    huecos se reparten por igual en el anillo (como antes).
 
     Lo ocupado va en una rejilla de celdas de `MIN_GAP`: cada hueco solo mira las 9 celdas de
     alrededor, no todo lo ocupado (antes era cuadrático: auditoría F6, F14 y F27).
@@ -86,11 +91,18 @@ def fan_positions(
         cells.setdefault(cell(p), []).append(p)
         count_taken += 1
 
+    reach = math.ceil(LABEL_WIDTH / MIN_GAP)
+
+    def clear(p: tuple[float, float], t: tuple[float, float]) -> bool:
+        if abs(p[1] - t[1]) < LABEL_BAND and abs(p[0] - t[0]) < LABEL_WIDTH:
+            return False
+        return math.dist(p, t) >= MIN_GAP
+
     def free(p: tuple[float, float]) -> bool:
         cx, cy = cell(p)
         return all(
-            math.dist(p, t) >= MIN_GAP
-            for dx in (-1, 0, 1)
+            clear(p, t)
+            for dx in range(-reach, reach + 1)
             for dy in (-1, 0, 1)
             for t in cells.get((cx + dx, cy + dy), ())
         )

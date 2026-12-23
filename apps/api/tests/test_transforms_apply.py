@@ -68,8 +68,20 @@ async def apply(i: RunInfo, ent: dict[str, Any], results: list[OutEntity], raws=
 def test_posiciones_en_anillos() -> None:
     pos = fan_positions(100, 50, 13)
     assert len(pos) == 13
-    assert all(abs(math.dist(p, (100, 50)) - 220) < 1e-6 for p in pos[:12])
-    assert abs(math.dist(pos[12], (100, 50)) - 380) < 1e-6
+    first = [p for p in pos if abs(math.dist(p, (100, 50)) - 220) < 1e-6]
+    assert len(first) == 8  # los huecos cuya etiqueta pisaría la de otro se saltan
+    assert all(abs(math.dist(p, (100, 50)) - 380) < 1e-6 for p in pos if p not in first)
+
+
+def test_las_etiquetas_de_los_resultados_no_se_pisan() -> None:
+    """F6b-2: la etiqueta va a la derecha; dos resultados casi a la misma altura no la comparten."""
+    from rastro_api.core.transforms.apply import LABEL_BAND, LABEL_WIDTH
+
+    for n in (3, 12, 40):
+        pos = fan_positions(0, 0, n, occupied=[(0.0, 0.0)])
+        for i, p in enumerate(pos):
+            for q in pos[i + 1 :]:
+                assert abs(p[1] - q[1]) >= LABEL_BAND or abs(p[0] - q[0]) >= LABEL_WIDTH, (n, p, q)
 
 
 def test_las_posiciones_esquivan_lo_que_ya_hay() -> None:
@@ -80,7 +92,7 @@ def test_las_posiciones_esquivan_lo_que_ya_hay() -> None:
         assert all(math.dist(p, t) >= 110 for t in taken)
     assert math.dist(pos[0], pos[1]) >= 110
     # lleno el primer anillo: pasa al siguiente
-    ring = fan_positions(100, 50, 12)
+    ring = fan_positions(100, 50, 8)
     out = fan_positions(100, 50, 1, occupied=ring)
     assert abs(math.dist(out[0], (100, 50)) - 380) < 1e-6
 

@@ -12,7 +12,7 @@ todos bajos, corregidos con TDD. Informe en `CLAUDE-SECURITY-20261223-082918/` (
 - **F2** Wappalyzer comparaba las huellas y analizaba el HTML de una página hostil en el bucle de eventos del worker,
   parando los demás trabajos hasta 10 s: ahora va en un hilo (`asyncio.to_thread`).
 - **F3** Los textos de las fuentes de amenazas conservaban marcas bidi, de anchura cero y C1 (un fichero
-  «report‮fdp.exe» se veía «reportexe.pdf»): `text()` las quita.
+  «report + U+202E + fdp.exe» se veía «reportexe.pdf»): `text()` las quita.
 - **F4** «destino bloqueado: <host>» decía al analista qué nombres resuelven a direcciones internas: ahora es
   «no se pudo contactar con <host>», salvo en servidores remotos y TRX, que solo configura un administrador.
 - **F5** `is_url` aceptaba URL de las fuentes con salto de línea final o caracteres ocultos: ahora no.

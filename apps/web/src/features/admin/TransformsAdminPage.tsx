@@ -57,7 +57,7 @@ export function TransformsAdminPage() {
   useEffect(() => {
     if (toggleError) errRef.current?.focus()
   }, [toggleError])
-  const busyPkg = togglePkg.isPending ? togglePkg.variables?.id : undefined
+  const busyPkg = togglePkg.isPending ? togglePkg.variables?.id : acceptPkg.isPending ? acceptPkg.variables : undefined
   const busyTr = toggleTr.isPending ? toggleTr.variables?.id : undefined
 
   return (

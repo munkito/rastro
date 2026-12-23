@@ -80,14 +80,16 @@ def test_concurrent_cancels_are_safe(tg):
 
 
 def test_cancel_racing_with_completion(tg):
-    """F2-05: cancelar mientras el worker termina deja un estado coherente (finished+failed <= total)."""
+    """F2-05: cancelar mientras el worker termina deja un estado coherente (failed <= finished <= total)."""
     run = tg.ok(eids=[tg.dom, tg.dom2])
     with ThreadPoolExecutor(6) as ex:
         rs = list(ex.map(lambda _: cancel(tg.g.api, run["id"]), range(6)))
     for r in rs:
         no_server_error(r)
     b = wait_run(tg.g.api, run["id"])
-    assert b["finished"] + b["failed"] <= b["total"]
+    # `finished` cuenta todos los jobs cerrados, fallidos incluidos (worker/execute.py, finish): la suma
+    # solo cuadraba si no fallaba ninguno, y con el equipo cargado el DoH de pruebas a veces no llega.
+    assert b["failed"] <= b["finished"] <= b["total"]
     assert b["status"] in ENDED
 
 

@@ -16,7 +16,18 @@ los dos bajos, corregidos con TDD. Informe en `CLAUDE-SECURITY-20261223-155230/`
 - Pasada dirigida a las 5 pistas sin seguimiento (informes, carga de conjuntos, TRX, servidores remotos y límites por
   fuente): ninguna era un fallo.
 
-## [F6b-3] — en curso: personas y organizaciones con datos personales
+## [F6b-3] — 23/12/2026: personas y organizaciones con datos personales
+
+- **Comprobación (`check_full`):** calidad, secretos y 7.740 + 12.146 pruebas; web 1.709; adversariales 2.821, todo en
+  verde. E2E 47 de 48 en dos pasadas: cada vez falla una distinta (la pausa de «Huella de dominio», que seguía en cola;
+  el lazo del grafo), y las dos pasan solas. Banco de fps: 50.000 entidades a 51 fps; 100.000 a 25 (mínimo 30). El
+  equipo estaba a carga 15–26 por otro proyecto; F6b-3 no toca el grafo ni las machines. Hay que repetir los pasos 4 y 5
+  con el equipo en calma.
+- **Pruebas corregidas (no el código):** 24 adversariales de F7 elegían el primer transform con datos personales, que
+  ahora es uno con clave (Hunter, WhoisXML) y devuelve `api_key_required` antes de la aprobación; ahora eligen uno que se
+  pueda ejecutar. F2-05 comprobaba `finished + failed <= total`, pero `finished` ya incluye los fallidos: ahora
+  `failed <= finished <= total`.
+- **Capturas:** `docs/capturas/F6b-3/` (`apps/web/e2e/capturas-f6b3.mjs`).
 
 - **Núcleo (ADR 0017):** conjuntos `mode: file` (MMDB) y `auth: source_key` (clave de la fuente en Basic), con `HEAD`
   de `Last-Modified`, extractor en el proceso hijo, validación con `maxminddb`, ficheros por generación en el volumen

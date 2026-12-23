@@ -27,14 +27,23 @@ def prepare(env):
     if getattr(env, "dom", None):
         return env
     env.dom, env.mail = env.seed_rest(("domain", "example.com"), ("email", "ana@example.com"))
-    pd = pick_transform(env, "domain", lambda t: "personal_data" in t["approval_reasons"])
+
+    # Desde F6b-3 hay transforms de datos personales que necesitan clave (Hunter, WhoisXML…): sin
+    # ella el agente recibe api_key_required antes de llegar a la aprobación, que es lo que se prueba.
+    def runnable_pd(t):
+        usable = not t.get("needs_api_key") or t.get("has_api_key")
+        return "personal_data" in t["approval_reasons"] and usable
+
+    pd = pick_transform(env, "domain", runnable_pd)
     if pd is None:
-        pd = pick_transform(env, "email", lambda t: "personal_data" in t["approval_reasons"])
+        pd = pick_transform(env, "email", runnable_pd)
         env.pd_entity = env.mail
     else:
         env.pd_entity = env.dom
     env.pd = pd
-    env.auto = pick_transform(env, "domain", lambda t: not t["needs_approval"])
+    env.auto = pick_transform(
+        env, "domain", lambda t: not t["needs_approval"] and not t.get("needs_api_key")
+    )
     return env
 
 

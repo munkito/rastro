@@ -244,6 +244,7 @@
       "DNSName": "nombres DNS",
       "Domain": "dominios",
       "Website": "sitios web",
+      "Technology": "tecnologías",
       "MXRecord": "registros MX",
       "NSRecord": "registros NS",
       "IPv4Address": "direcciones IPv4",

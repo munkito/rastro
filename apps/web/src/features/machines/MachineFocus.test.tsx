@@ -134,10 +134,14 @@ describe('foco y avisos en triggers y programaciones', () => {
   })
 
   it('pausar bloquea el botón mientras se envía: un doble clic manda una sola petición', async () => {
+    // La respuesta espera a que la prueba la suelte: con un retardo fijo (50 ms), en una máquina cargada llegaba
+    // antes de comprobar el botón y la prueba fallaba sin que el componente hiciera nada mal (23/12/2026).
     let n = 0
+    let release: () => void = () => {}
+    const held = new Promise<void>((r) => (release = r))
     const srv = fakeServer({
       'GET /api/machine-runs/x': { body: baseRun() },
-      'PATCH /api/schedules/s1': async () => (n++, await new Promise((r) => setTimeout(r, 50)), { body: schedule({ enabled: false }) }),
+      'PATCH /api/schedules/s1': async () => (n++, await held, { body: schedule({ enabled: false }) }),
     })
     renderApp(<ul><ScheduleRow s={schedule()} canEdit /></ul>)
     const btn = screen.getByRole('button', { name: 'Pausar la programación de Superficie expuesta' })
@@ -146,6 +150,9 @@ describe('foco y avisos en triggers y programaciones', () => {
     expect(n).toBe(1)
     expect(btn).toBeDisabled()
     expect(btn).toHaveAttribute('aria-busy', 'true')
+    release()
+    await waitFor(() => expect(btn).not.toHaveAttribute('aria-busy', 'true'))
+    expect(n).toBe(1)
   })
 
   it('una programación detenida por motivos nuevos dice qué hacer', async () => {

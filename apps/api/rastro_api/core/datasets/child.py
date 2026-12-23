@@ -50,6 +50,7 @@ class ParseJob:
     mem_mb: int
     cpu_seconds: int
     max_output_bytes: int
+    kind: str = "records"  # records | file (modo file, F6b-3: el extractor escribe `out`)
 
 
 def _limit(job: ParseJob) -> None:
@@ -102,6 +103,8 @@ def run(job: ParseJob) -> int:
         sys.stderr.write("no se pudo cargar el analizador")
         return EXIT_LOAD
     files = {url: Path(p) for url, p in job.files.items()}
+    if job.kind == "file":
+        return _extract(func, files, job)
     count = 0
     with open(job.out, "w", encoding="utf-8") as out:
         try:
@@ -118,6 +121,24 @@ def run(job: ParseJob) -> int:
         except Exception as exc:  # el analizador es del paquete: cualquier fallo es suyo
             sys.stderr.write(f"el analizador lanzó {type(exc).__name__}")
             return EXIT_PARSER
+    return 0
+
+
+def _extract(func: Any, files: Mapping[str, Path], job: ParseJob) -> int:
+    """Modo file: el extractor del paquete escribe un único fichero en `out` (el padre lo valida
+    antes de usarlo). Lo que pase del tope de escritura lo corta `RLIMIT_FSIZE` (SIGXFSZ)."""
+    out = Path(job.out)
+    try:
+        func(files, dict(job.settings), out)
+    except MemoryError:
+        sys.stderr.write("el extractor pasó del tope de memoria")
+        return EXIT_PARSER
+    except Exception as exc:  # el extractor es del paquete: cualquier fallo es suyo
+        sys.stderr.write(f"el extractor lanzó {type(exc).__name__}")
+        return EXIT_PARSER
+    if not out.is_file() or out.is_symlink():
+        sys.stderr.write("el extractor no dejó el fichero")
+        return EXIT_PARSER
     return 0
 
 

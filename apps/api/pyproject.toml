@@ -24,6 +24,7 @@ dependencies = [
   "pillow>=11",
   "defusedxml>=0.7.1",  # respuestas TRX (F6 · E4): solo se leen con defusedxml
   "python-multipart>=0.0.20",
+  "maxminddb>=2.6",
 ]
 
 [tool.uv.sources]

@@ -17,8 +17,10 @@ from arq.cron import CronJob, cron
 from sqlalchemy import select, text, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from rastro_api.core.datasets import files
 from rastro_api.core.datasets.admin import job_id
 from rastro_api.core.datasets.base import FAILED_RETRY, TOTAL_TIMEOUT
+from rastro_api.core.datasets.file_expire import expire_files
 from rastro_api.core.datasets.registry import DatasetRegistry
 from rastro_api.core.datasets.state import off_reason
 from rastro_api.db.base import get_engine
@@ -102,6 +104,8 @@ async def datasets_tick(ctx: dict[str, Any]) -> int:
             queued = 0
             now = datetime.now(UTC)
             await fail_stuck(registry, now)
+            root = files.root_dir(get_settings().dataset_files_dir or None)
+            await expire_files(get_engine(), registry, root, now)  # F6b-3: EULA de GeoLite2
             for dataset_id in await due(registry, now):
                 job = await ctx["redis"].enqueue_job(
                     "refresh_dataset", dataset_id, False, _job_id=job_id(dataset_id)

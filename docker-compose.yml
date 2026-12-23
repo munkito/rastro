@@ -79,8 +79,11 @@ services:
       <<: *python-env
       # Descargas temporales de los conjuntos de datos en disco, no en /tmp (tmpfs en RAM, F6b-1).
       RASTRO_DATASET_TMP_DIR: /var/lib/rastro/tmp
+      # Conjuntos en modo file (GeoLite2, F6b-3, ADR 0017): solo la generación vigente.
+      RASTRO_DATASET_FILES_DIR: /var/lib/rastro/datasets
     volumes:
       - dataset_tmp:/var/lib/rastro/tmp
+      - dataset_files:/var/lib/rastro/datasets
     depends_on:
       api: { condition: service_healthy }
     healthcheck:
@@ -191,4 +194,5 @@ networks:
 volumes:
   pgdata:
   dataset_tmp:
+  dataset_files:
   caddy_data:

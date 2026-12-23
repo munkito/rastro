@@ -35,6 +35,7 @@ from rastro_api.core.datasets.base import (
     parse_and_write,
 )
 from rastro_api.core.datasets.daily import run_daily
+from rastro_api.core.datasets.file_refresh import run_file
 from rastro_api.core.datasets.registry import DatasetEntry
 from rastro_api.core.datasets.state import off_reason
 from rastro_api.core.transforms.source_limits import ContactEmailMissing
@@ -148,7 +149,7 @@ async def refresh(
                     redis=deps.redis,
                 )
                 async with client:
-                    run = _snapshot if entry.spec.mode == "snapshot" else run_daily
+                    run = {"snapshot": _snapshot, "file": run_file}.get(entry.spec.mode, run_daily)
                     out = await run(deps, entry, row, client, Path(tmp), now)
     except (fetch.FetchError, Fail, ContactEmailMissing, TimeoutError) as exc:
         msg = "la actualización pasó del plazo total" if isinstance(exc, TimeoutError) else str(exc)

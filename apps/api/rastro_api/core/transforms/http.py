@@ -228,6 +228,13 @@ class SafeClient:
             read_at_most=read_at_most,
         )
 
+    async def head(
+        self, url: str, *, headers: Mapping[str, str] | None = None, follow_redirects: bool = True
+    ) -> httpx.Response:
+        """`HEAD` con las mismas reglas que `get` (conjuntos con clave, F6b-3: GeoLite2 no
+        cuenta los `HEAD` en su límite diario). Sin seguir, devuelve la 3xx."""
+        return await self._request("HEAD", url, headers=headers, follow=follow_redirects)
+
     async def post(
         self,
         url: str,

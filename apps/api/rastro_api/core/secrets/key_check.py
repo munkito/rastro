@@ -60,7 +60,7 @@ def parse_key_check(raw: Mapping[str, Any]) -> KeyCheck:
         raise KeyCheckError(f"key_check.url: {why}")
     auth = raw.get("auth") or {}
     where = str(auth.get("in", ""))
-    if where not in {"header", "query", "basic", "bearer"}:
+    if where not in {"header", "query", "basic", "basic_pair", "bearer"}:
         raise KeyCheckError("key_check.auth.in no válido")
     if where in {"header", "query"} and not auth.get("name"):
         raise KeyCheckError("key_check.auth.name obligatorio")
@@ -99,6 +99,12 @@ def _request_parts(check: KeyCheck, secret: str) -> tuple[dict[str, str], dict[s
         params[str(check.auth_name)] = secret
     elif check.auth_in == "bearer":
         headers["Authorization"] = f"Bearer {secret}"
+    elif check.auth_in == "basic_pair":  # la clave ya es «usuario:contraseña» (F6b-3)
+        user, sep, pw = secret.partition(":")
+        if not sep or not user or not pw:
+            raise KeyCheckError("la clave debe tener la forma id_de_cuenta:clave")
+        token = base64.b64encode(f"{user}:{pw}".encode()).decode()
+        headers["Authorization"] = f"Basic {token}"
     else:
         user, pw = (check.username, secret) if check.username else (secret, "")
         token = base64.b64encode(f"{user}:{pw}".encode()).decode()
@@ -148,11 +154,13 @@ async def check_key(check: KeyCheck, secret: str, *, resolver: Resolver | None =
     )
     try:
         async with client:
-            url = str(httpx.URL(check.url, params=params or None))
+            url = str(httpx.URL(check.url).copy_merge_params(params))  # conserva la query de la URL
             if check.method == "POST":
                 resp = await client.post(
                     url, data=check.form, json=check.json_body, headers=headers
                 )
+            elif check.method == "HEAD":  # GeoLite2 (F6b-3): válida = 302 a su almacén
+                resp = await client.head(url, headers=headers, follow_redirects=False)
             else:
                 resp = await client.get(
                     url, headers=headers, follow_redirects=False, read_at_most=MAX_BODY

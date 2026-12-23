@@ -193,8 +193,10 @@
                       "header",
                       "query",
                       "basic",
-                      "bearer"
-                    ]
+                      "bearer",
+                      "basic_pair"
+                    ],
+                    "description": "basic_pair: la clave ya es «usuario:contraseña» (GeoLite2, F6b-3)"
                   },
                   "name": {
                     "type": "string",
@@ -245,13 +247,14 @@
                 "items": {
                   "type": "integer",
                   "minimum": 200,
-                  "maximum": 299
+                  "maximum": 399
                 },
                 "minItems": 1,
                 "maxItems": 5,
                 "default": [
                   200
-                ]
+                ],
+                "description": "Estados de «válida»; una 3xx solo tiene sentido sin seguir redirecciones (HEAD de GeoLite2)"
               },
               "rejected": {
                 "type": "array",
@@ -376,7 +379,8 @@
           "mode": {
             "enum": [
               "snapshot",
-              "daily"
+              "daily",
+              "file"
             ]
           },
           "urls": {
@@ -423,7 +427,7 @@
           "parser": {
             "type": "string",
             "pattern": "^datasets/[a-z][a-z0-9_]*\\.py:[a-z_][a-z0-9_]*$",
-            "description": "Función pura parse(files, settings, partition)"
+            "description": "Función pura parse(files, settings, partition); en modo file, extract(files, settings, out)"
           },
           "settings": {
             "type": "object",
@@ -434,6 +438,20 @@
           "enabled_by_default": {
             "type": "boolean",
             "default": true
+          },
+          "format": {
+            "enum": [
+              "mmdb"
+            ],
+            "description": "Solo en modo file: formato del fichero que deja el extractor (ADR 0017)"
+          },
+          "auth": {
+            "enum": [
+              "none",
+              "source_key"
+            ],
+            "default": "none",
+            "description": "source_key: la descarga usa la clave de la fuente en Basic (ADR 0017)"
           }
         }
       }

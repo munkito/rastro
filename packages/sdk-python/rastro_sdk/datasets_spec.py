@@ -22,6 +22,9 @@ MIN_REFRESH = 15 * 60
 MAX_REFRESH = 7 * 86400
 # techo de `max_bytes` por defecto (RASTRO_DATASET_MAX_BYTES); el núcleo pasa el suyo
 DEFAULT_MAX_BYTES_CEILING = 64 * 1024 * 1024
+# modo file (F6b-3, ADR 0017): un único fichero binario (GeoLite2 City pasa de 64 MiB)
+FILE_MAX_BYTES_CEILING = 128 * 1024 * 1024
+FILE_FORMATS = ("mmdb",)
 UNITS = {"m": 60, "h": 3600, "d": 86400}
 
 
@@ -32,7 +35,7 @@ class DatasetSpec:
     name: str
     display_name: str
     source: str  # id de la fuente dentro del paquete
-    mode: str  # snapshot | daily
+    mode: str  # snapshot | daily | file
     urls: tuple[str, ...]
     hosts: tuple[str, ...]
     refresh_seconds: int
@@ -44,6 +47,8 @@ class DatasetSpec:
     enabled_by_default: bool = True
     display_name_en: str | None = None
     description: str = ""
+    format: str | None = None  # modo file: formato del fichero (mmdb)
+    auth: str = "none"  # none | source_key: la clave de la fuente, en Basic (ADR 0017)
 
     def settings_defaults(self) -> dict[str, Any]:
         return {k: v["default"] for k, v in self.settings.items() if "default" in v}
@@ -86,8 +91,26 @@ def _settings_problems(raw: object) -> tuple[dict[str, dict[str, Any]], list[str
     return decl, problems
 
 
+def _file_problems(raw: Mapping[str, Any], urls: tuple[str, ...]) -> list[str]:
+    """Reglas del modo `file` y de `format` (F6b-3 D3)."""
+    problems: list[str] = []
+    if raw["mode"] != "file":
+        if raw.get("format") is not None:
+            problems.append("format: solo en modo file")
+        return problems
+    if raw.get("format") not in FILE_FORMATS:
+        problems.append(f"format: un conjunto file necesita format ({', '.join(FILE_FORMATS)})")
+    if len(urls) != 1:
+        problems.append("urls: un conjunto file descarga exactamente una URL")
+    if raw.get("day_urls"):
+        problems.append("day_urls: solo en modo daily")
+    if raw["max_bytes"] > FILE_MAX_BYTES_CEILING:
+        problems.append(f"max_bytes: {raw['max_bytes']} pasa del techo ({FILE_MAX_BYTES_CEILING})")
+    return problems
+
+
 def _one(
-    pkg: Package, raw: Mapping[str, Any], sources: set[str], ceiling: int
+    pkg: Package, raw: Mapping[str, Any], sources: Mapping[str, Mapping[str, Any]], ceiling: int
 ) -> tuple[DatasetSpec | None, list[str]]:
     name = str(raw["id"])
     hosts = tuple(raw["hosts"])
@@ -101,8 +124,13 @@ def _one(
         seconds = 0
     if not MIN_REFRESH <= seconds <= MAX_REFRESH:
         problems.append(f"refresh: {raw['refresh']} fuera de rango (entre 15m y 7d)")
-    if raw["max_bytes"] > ceiling:
+    auth = str(raw.get("auth", "none"))
+    source = sources.get(str(raw["source"]))
+    if auth == "source_key" and source is not None and source.get("auth") != "api_key":
+        problems.append("auth: source_key necesita una fuente con auth: api_key")
+    if raw["mode"] != "file" and raw["max_bytes"] > ceiling:
         problems.append(f"max_bytes: {raw['max_bytes']} pasa del techo ({ceiling})")
+    problems += _file_problems(raw, urls)
     problems += [f"urls: {p}" for u in urls if (p := _url_problem(u, hosts))]
     day_urls = raw.get("day_urls")
     if raw["mode"] == "snapshot":
@@ -110,7 +138,7 @@ def _one(
             problems.append("urls: un conjunto snapshot necesita al menos una URL")
         if day_urls:
             problems.append("day_urls: solo en modo daily")
-    elif not day_urls:
+    elif raw["mode"] == "daily" and not day_urls:
         problems.append("day_urls: un conjunto daily necesita urls_for_day")
     settings, setting_problems = _settings_problems(raw.get("settings"))
     problems += setting_problems
@@ -134,6 +162,8 @@ def _one(
         enabled_by_default=bool(raw.get("enabled_by_default", True)),
         display_name_en=raw.get("display_name_en"),
         description=str(raw.get("description", "")),
+        format=raw.get("format"),
+        auth=auth,
     )
     return spec, []
 
@@ -142,7 +172,7 @@ def dataset_specs(
     pkg: Package, *, max_bytes_ceiling: int = DEFAULT_MAX_BYTES_CEILING
 ) -> list[DatasetSpec]:
     """Conjuntos del paquete, validados. Lanza `CatalogError` con todos los problemas."""
-    sources = {str(s["id"]) for s in pkg.manifest.get("sources", [])}
+    sources = {str(s["id"]): s for s in pkg.manifest.get("sources", [])}
     specs: list[DatasetSpec] = []
     problems: list[str] = []
     seen: set[str] = set()
@@ -185,11 +215,18 @@ def load_dataset_function(pkg: Package, ref: str) -> Callable[..., Any]:
 
 
 def function_problem(func: Callable[..., Any], ref: str, *, kind: str) -> str | None:
-    """Forma de la función: `parse` síncrona con 3 parámetros; `urls_for_day` async con 2."""
+    """Forma de la función: `parse` y `extract` síncronas con 3 parámetros; `urls_for_day` async
+    con 2."""
     try:
         params = inspect.signature(func).parameters
     except (TypeError, ValueError):
         return f"{ref}: no se puede leer su firma"
+    if kind == "extractor":  # modo file: escribe un fichero en `out`, no devuelve registros
+        if inspect.iscoroutinefunction(func):
+            return f"{ref}: el extractor no puede ser async"
+        if len(params) != 3:
+            return f"{ref}: el extractor recibe (files, settings, out)"
+        return None
     if kind == "parser":
         if inspect.iscoroutinefunction(func):
             return f"{ref}: el analizador no puede ser async"

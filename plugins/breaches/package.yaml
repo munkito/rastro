@@ -1,8 +1,8 @@
 # Paquete de F6b-1 (plan en docs/F6b-1-PLAN.md, D1; implementado en E6).
 id: breaches
-version: 0.1.0
+version: 0.2.0
 contract: 1
-name: Correo → filtraciones (XposedOrNot)
+name: Correo → filtraciones (XposedOrNot sin clave; Have I Been Pwned con la clave del usuario)
 author: Rastro
 license: MIT
 depends: [{id: core, version: ">=1.0.0"}]
@@ -17,7 +17,25 @@ sources:
     rate_limits: ["2/s", "25/h"]
     daily_quota: 100
     test_call: breaches.xposedornot.email
+  - id: hibp
+    auth: api_key
+    docs_url: https://haveibeenpwned.com/API/v3
+    license: CC BY 4.0, atribución obligatoria a Have I Been Pwned (haveibeenpwned.com); servicio de pago, desde 4,39 $/mes, sin plan gratuito por API; proveedor en Australia (verificado el 23/12/2026)
+    quota: Según el plan; el más barato (Core 1) da 10 peticiones por minuto; 429 con Retry-After al superarlo
+    attribution: Datos de filtraciones de Have I Been Pwned (haveibeenpwned.com), licencia CC BY 4.0
+    attribution_required: true
+    rate_limits: ["10/m"]
+    key_url: https://haveibeenpwned.com/API/Key
+    key_check:
+      method: GET
+      url: https://haveibeenpwned.com/api/v3/subscription/status
+      auth: {in: header, name: hibp-api-key}
+      ok: [200]
+      rejected: [401]
+      cost: none
+    test_call: breaches.hibp.email
 transforms:
   - transforms/xposedornot.py
+  - transforms/hibp.py
 datasets: []
 enabled_by_default: true

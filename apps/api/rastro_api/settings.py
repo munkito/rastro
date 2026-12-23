@@ -102,6 +102,8 @@ class Settings(BaseSettings):
     # carpeta de los temporales de las actualizaciones (vacía: la del sistema). En Docker, /tmp
     # es un tmpfs en RAM: mejor un volumen en disco (escaneo del 22/12/2026, F2)
     dataset_tmp_dir: str = Field(default="", alias="RASTRO_DATASET_TMP_DIR")
+    # ficheros de los conjuntos en modo file (GeoLite2, F6b-3): un volumen del worker
+    dataset_files_dir: str = Field(default="", alias="RASTRO_DATASET_FILES_DIR")
 
     @field_validator("trusted_proxies_raw")
     @classmethod

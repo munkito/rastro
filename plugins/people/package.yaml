@@ -1,0 +1,37 @@
+# Paquete de F6b-3 (plan en docs/F6b-3-PLAN.md, D1 y D2; implementado en E3).
+id: people
+version: 0.1.0
+contract: 1
+name: Personas (GitHub y Gravatar)
+author: Rastro
+license: MIT
+depends: [{id: core, version: ">=1.0.0"}]
+sources:
+  - id: github
+    auth: api_key
+    docs_url: https://docs.github.com/en/rest
+    license: "Política de uso aceptable de GitHub: datos personales solo para el fin autorizado; sin spam ni venta a reclutadores (verificado el 23/12/2026)"
+    quota: "Sin token, 60 peticiones por hora por IP; con token, 5.000 por hora (verificado el 23/12/2026)"
+    rate_limits: ["1/s"]
+    key_url: https://github.com/settings/personal-access-tokens
+    key_check:
+      method: GET
+      url: https://api.github.com/rate_limit
+      auth: {in: bearer}
+      ok: [200]
+      rejected: [401]
+      cost: none
+    test_call: people.github.username
+  - id: gravatar
+    auth: api_key
+    docs_url: https://docs.gravatar.com/rest/api-data/
+    license: "Guidelines de WordPress y términos de Gravatar (Automattic), sin leer enteros (verificado el 23/12/2026)"
+    quota: "Sin clave, 100 peticiones por hora; con clave, 1.000 por hora; sin endpoint para comprobar la clave (verificado el 23/12/2026)"
+    rate_limits: ["1/s"]
+    key_url: https://gravatar.com/developers/applications
+    test_call: people.gravatar.email
+transforms:
+  - transforms/github.py
+  - transforms/gravatar.py
+datasets: []
+enabled_by_default: true

@@ -2,6 +2,20 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 
+## [F6b-3] — en curso: personas y organizaciones con datos personales
+
+- **Núcleo (ADR 0017):** conjuntos `mode: file` (MMDB) y `auth: source_key` (clave de la fuente en Basic), con `HEAD`
+  de `Last-Modified`, extractor en el proceso hijo, validación con `maxminddb`, ficheros por generación en el volumen
+  `dataset_files`, `ctx.datasets.lookup(id, ip)` y borrado a los 30 días sin comprobar (`dataset.expired`).
+- **`geo`:** GeoLite2 City y ASN (apagados hasta la clave `maxmind`) y `geo.geolite2.ip`.
+- **Paquetes nuevos:** `people` (GitHub, Gravatar) y `contacts` (Hunter.io, ViewDNS, WhoisXML); **`breaches`** añade
+  Have I Been Pwned. Todos `personal_data` y apagados.
+- **Comprobar claves:** `basic_pair` (`id:clave`) y `HEAD` sin seguir la redirección.
+- **Corregido:** la comprobación de una clave tiraba la query de la URL del manifiesto
+  (`httpx.URL(url, params=None)`); afectaba a cualquier `key_check` con `?` en la URL.
+- **F6b-2 pendiente:** «Guardar» se ve desactivado hasta comprobar la clave; interruptores de paquetes alineados;
+  «Sin clave» en una línea; segunda lectura de los términos de las fuentes «sin verificar».
+
 ## [Seguridad] — 23/12/2026: escaneo de código de F6b-2
 
 Escaneo de código (claude-security, esfuerzo medio, 33 min) de los 46 ficheros de F6b-2: 5 hallazgos verificados,

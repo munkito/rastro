@@ -20,6 +20,7 @@ from rastro_api.core.transforms.remote import is_remote
 from rastro_api.core.transforms.source_limits import SourceInfo, quota_message, spec_source
 from rastro_api.db.base import get_engine
 from rastro_api.db.dataset_models import Dataset
+from rastro_api.settings import get_settings
 from rastro_sdk import TransformSpec
 from rastro_sdk.datasets import NoDatasets
 from rastro_sdk.errors import QuotaExhausted
@@ -60,7 +61,8 @@ async def datasets_for(
         entry = registry.get(dataset_id)
         if entry and readable(entry, rows.get(dataset_id), package_on=on[entry.spec.package]):
             active.append(dataset_id)
-    return DbDatasets(get_engine(), registry, spec.datasets, active)
+    files_root = get_settings().dataset_files_dir or None
+    return DbDatasets(get_engine(), registry, spec.datasets, active, files_root=files_root)
 
 
 def dataset_parameters(reader: Any) -> dict[str, str]:

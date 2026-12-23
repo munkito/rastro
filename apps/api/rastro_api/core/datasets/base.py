@@ -34,6 +34,8 @@ class RefreshDeps:
     total_timeout: float = TOTAL_TIMEOUT
     parse_timeout: float = TOTAL_TIMEOUT
     tmp_root: str | None = None
+    master_key: bytes | None = None  # conjuntos con `auth: source_key` (F6b-3, ADR 0017)
+    files_root: str | None = None  # conjuntos en modo `file` (RASTRO_DATASET_FILES_DIR)
 
 
 @dataclass(frozen=True)

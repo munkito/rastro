@@ -1,0 +1,53 @@
+# Paquete de F6b-3 (plan en docs/F6b-3-PLAN.md, D1, D2 y §4): de un dominio o un titular a correos y personas.
+id: contacts
+version: 0.1.0
+contract: 1
+name: Contactos y WHOIS inverso (Hunter.io, ViewDNS, WhoisXML)
+author: Rastro
+license: MIT
+depends: [{id: core, version: ">=1.0.0"}]
+sources:
+  - id: hunter
+    auth: api_key
+    docs_url: https://hunter.io/api-documentation/v2
+    license: Quien usa la API es responsable del tratamiento de los datos personales que obtiene (términos de Hunter, §11); proveedor en Francia (UE) (verificado el 23/12/2026)
+    quota: Plan gratis con 50 créditos al mes; domain-search gasta 1 crédito cada 10 correos y email-verifier 0,5; 15 peticiones por segundo y 500 por minuto (429 al pasarse o al agotar los créditos) (verificado el 23/12/2026)
+    rate_limits: ["15/s", "500/m"]
+    test_call: contacts.hunter.domain
+    key_url: https://hunter.io/api-keys
+    key_check:
+      method: GET
+      url: https://api.hunter.io/v2/account
+      auth: {in: header, name: X-API-KEY}
+      ok: [200]
+      rejected: [401, 403]
+      cost: none
+  - id: viewdns
+    auth: api_key
+    docs_url: https://viewdns.info/api/
+    license: Licencia revocable y sin redistribución de los datos; proveedor en Australia (verificado el 23/12/2026). Términos completos sin poder leerlos
+    quota: 250 consultas de prueba con la clave gratuita; la clave viaja en la consulta de la URL, por eso Rastro no la guarda en ninguna procedencia (verificado el 23/12/2026). Límite por segundo sin confirmar
+    rate_limits: ["1/s"]
+    test_call: contacts.viewdns.reverse_whois
+    key_url: https://viewdns.info/api/
+  - id: whoisxml
+    auth: api_key
+    docs_url: https://reverse-whois.whoisxmlapi.com/api/documentation/making-requests
+    license: Términos de uso (ToS) de WhoisXML API sin leer; proveedor en EE. UU. Sin confirmar
+    quota: 500 créditos gratis; cada consulta con mode=purchase gasta 1 crédito (mode=preview es gratis pero solo da el recuento) (verificado el 23/12/2026). Límite por segundo sin confirmar
+    rate_limits: ["5/s"]
+    test_call: contacts.whoisxml.reverse_whois
+    key_url: https://user.whoisxmlapi.com/products
+    key_check:
+      method: GET
+      url: https://user.whoisxmlapi.com/user-service/account-balance
+      auth: {in: query, name: apiKey}
+      ok: [200]
+      rejected: [401, 403]
+      cost: none
+transforms:
+  - transforms/hunter.py
+  - transforms/viewdns.py
+  - transforms/whoisxml.py
+datasets: []
+enabled_by_default: true

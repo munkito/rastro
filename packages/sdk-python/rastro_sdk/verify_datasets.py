@@ -40,7 +40,7 @@ def dataset_problems(
         return [], exc.problems
     problems: list[str] = []
     for spec in specs:
-        refs = [("parser", spec.parser)]
+        refs = [("extractor" if spec.mode == "file" else "parser", spec.parser)]
         if spec.day_urls:
             refs.append(("day_urls", spec.day_urls))
         for kind, ref in refs:

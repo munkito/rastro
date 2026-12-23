@@ -9,6 +9,7 @@ Los errores (`FetchError`) llevan un texto para el admin: host y motivo, nunca l
 (puede llevar un token público como el de la UE) ni el cuerpo.
 """
 
+from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
 from typing import IO
@@ -155,6 +156,7 @@ async def download(
     last_modified: str | None = None,
     accept: str | None = None,
     budget: Budget | None = None,
+    auth: Mapping[str, str] | None = None,
 ) -> FetchResult:
     """Descarga `url` en `dest`. Con `etag`/`last_modified` pide la descarga condicional: un
     304 (o el mismo `ETag`) es `unchanged` y `dest` queda vacío. Con `budget`, lo descargado
@@ -162,6 +164,7 @@ async def download(
     check_url(url, hosts)
     host = _host(url)
     headers = {"Accept": accept} if accept else {}
+    headers.update(auth or {})  # modo file con clave (F6b-3): nunca va a los errores
     if etag:
         headers["If-None-Match"] = etag
     if last_modified:
@@ -182,6 +185,8 @@ async def download(
     new_lm = response.headers.get("Last-Modified")
     if response.status_code == 304 or (etag and new_etag == etag and size == 0):
         return FetchResult(True, etag, last_modified, 0)
+    if auth and response.status_code in (401, 403):
+        raise FetchError(f"{host} rechazó la clave (HTTP {response.status_code})")
     if response.status_code != 200:
         raise FetchError(f"{host} respondió HTTP {response.status_code}")
     if etag and new_etag == etag:
@@ -189,6 +194,25 @@ async def download(
     return FetchResult(
         False, (new_etag or None) and new_etag[:512], (new_lm or None) and new_lm[:128], size
     )
+
+
+async def head_last_modified(
+    client: SafeClient, url: str, hosts: tuple[str, ...], *, auth: Mapping[str, str] | None = None
+) -> str | None:
+    """`Last-Modified` de `url` con un `HEAD` (no gasta descargas de GeoLite2). Un estado que no
+    sea 200 es `FetchError` (401/403: clave rechazada)."""
+    check_url(url, hosts)
+    host = _host(url)
+    try:
+        response = await client.head(url, headers=dict(auth or {}))
+    except Exception as exc:
+        raise _explain(exc, host) from None
+    if response.status_code in (401, 403):
+        raise FetchError(f"{host} rechazó la clave (HTTP {response.status_code})")
+    if response.status_code != 200:
+        raise FetchError(f"{host} respondió HTTP {response.status_code}")
+    value = response.headers.get("Last-Modified")
+    return value[:128] if value else None
 
 
 async def fetch_bytes(

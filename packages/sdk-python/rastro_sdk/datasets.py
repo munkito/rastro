@@ -156,6 +156,11 @@ class DatasetReader(Protocol):
 
     async def status(self, dataset_id: str) -> DatasetStatus: ...
 
+    async def lookup(self, dataset_id: str, ip: str) -> dict[str, Any] | None:
+        """Conjunto en fichero (`mode: file`, F6b-3): el registro de la red que contiene `ip`, o
+        None. `ValueError` si `ip` no es una IP."""
+        ...
+
 
 ParseFunc = Callable[[Mapping[str, Path], Mapping[str, Any], str | None], Iterator[DatasetRecordIn]]
 DayFetch = Callable[[str], Awaitable[bytes]]
@@ -331,4 +336,7 @@ class NoDatasets:
         raise DatasetAccessError(dataset_id, self.reason)
 
     async def status(self, dataset_id: str) -> DatasetStatus:
+        raise DatasetAccessError(dataset_id, self.reason)
+
+    async def lookup(self, dataset_id: str, ip: str) -> dict[str, Any] | None:
         raise DatasetAccessError(dataset_id, self.reason)

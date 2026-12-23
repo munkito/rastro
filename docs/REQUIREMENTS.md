@@ -285,7 +285,22 @@ Decisiones tomadas por Claude; revisables. Las condiciones de cada fuente están
 | F6b2-08 | Asistente en la interfaz | Lista las fuentes con clave por paquete y su estado; «Conseguir la clave» abre `key_url` en una pestaña nueva con `noopener`; el campo es de contraseña y sin autocompletar; accesible con teclado y lector de pantalla (axe sin violaciones) |
 | F6b2-09 | Asistente en la terminal | `scripts/credenciales.py asistente <fuente>` abre la URL, pide la clave con entrada oculta, la comprueba y la guarda; nunca la imprime |
 | F6b2-10 | Envíos públicos | Ningún transform envía un escaneo a urlscan.io ni una muestra a Hybrid Analysis: solo consultas (prueba que falla si hay un POST a esas rutas) |
-| F6b2-11 | Atribución y licencias | IPinfo guarda su atribución en la procedencia. **Abierto:** GeoLite2 necesita conjuntos de datos con clave, que el núcleo aún no tiene; queda para F6b-3 (sus generaciones de más de 30 días se borrarán) |
+| F6b2-11 | Atribución y licencias | IPinfo guarda su atribución en la procedencia. GeoLite2 pasó a F6b-3 (F6b3-01 a F6b3-04) |
+
+## 5c-nonies. F6b-3 — Personas y organizaciones con datos personales (plan en F6b-3-PLAN.md; ADR 0017)
+
+| Id | Requisito | Criterio de aceptación |
+|---|---|---|
+| F6b3-01 | Conjuntos con clave | Un conjunto con `auth: source_key` descarga con la clave de la organización de su fuente en Basic (`id_de_cuenta:clave`). Sin clave o con otra forma falla con qué hacer y **sin** pedir nada; la clave no aparece en `last_error`, auditoría ni registros; una redirección a otro host no lleva la cabecera |
+| F6b3-02 | Conjuntos en fichero | `mode: file` con `format: mmdb` y una sola URL: el extractor corre en el proceso hijo; un fichero que no es MMDB deja la generación anterior intacta; al cambiar de generación se borra el fichero anterior; si el fichero vigente falta, `lookup` da «sin datos» y el conjunto se vuelve a descargar; techo de 128 MiB |
+| F6b3-03 | Versión y 30 días | Con generación y fichero, un `HEAD` sin cambio de `Last-Modified` no descarga. Sin comprobación correcta en 30 días, el fichero se borra, el conjunto queda «sin datos» y se audita `dataset.expired` |
+| F6b3-04 | GeoLite2 | Conjuntos City y ASN de `geo`, apagados hasta poner la clave `maxmind`; `geo.geolite2.ip` da país, ubicación aproximada (2 decimales y radio de precisión) y AS de una IP pública sin red; sin datos descargados dice qué hacer; atribución de MaxMind en la procedencia; `personal_data=false` |
+| F6b3-05 | GitHub | Usuario → perfil (login, nombre, empresa, blog, ubicación, fechas, repos y seguidores) y correos de autor de sus commits en sus repos propios (5 repos, 20 correos, sin `noreply`); nunca el correo del perfil ni mensajes de commit; token opcional |
+| F6b3-06 | Gravatar | Correo → perfil público por SHA-256 (nombre visible, perfil, avatar, ubicación, cargo, empresa, cuentas verificadas); nunca datos de contacto ni de pago; el correo no sale en la procedencia; clave opcional |
+| F6b3-07 | Hunter.io | Dominio → correos con nombre, cargo y confianza (nunca teléfono, LinkedIn ni Twitter); verificación de un correo; la clave en cabecera |
+| F6b3-08 | WHOIS inverso | Correo, persona u organización → dominios con ViewDNS o WhoisXML; dominios devueltos validados; la clave nunca en la procedencia |
+| F6b3-09 | Have I Been Pwned | Correo → filtraciones (nombre, fechas, clases de datos, verificada) y pastes (fuente, fecha, nº de correos), nunca contraseñas ni contenido, comprobado con una respuesta grabada que sí los trae; de pago, solo con la clave del usuario; atribución CC BY 4.0 |
+| F6b3-10 | RGPD conjunto | Los transforms de F6b3-05 a F6b3-09 son `personal_data=true` (rechazados sin base jurídica vigente y auditados), `active=false`, con aviso que dice qué sale y a qué país; la revisión de F6b-3-PLAN §4 está hecha |
 
 ## 5d. F6c — Detalle por tipo y consulta manual (aprobado el 19/12/2026, tras F6b)
 

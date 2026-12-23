@@ -534,7 +534,27 @@ Decisiones de Claude; revisables.
 5. **Claves opcionales.** GreyNoise, LeakIX, mnemonic y PeeringDB funcionan sin clave como en F6b-1; con clave, la
    envían en su cabecera. Abierto: la `daily_quota` propia de GreyNoise (10) y mnemonic (1000) sigue aplicándose con
    clave.
-6. **Abierto:** GeoLite2 (MaxMind) necesita conjuntos de datos descargados con clave; el núcleo aún no lo admite.
+6. GeoLite2 (MaxMind) llega en F6b-3 con los conjuntos con clave y en fichero (§2.17, ADR 0017).
+
+### 2.17 Personas y organizaciones; conjuntos con clave y en fichero (F6b-3, plan interno de F6b-3, ADR 0017)
+
+Decisión de Claude; revisable.
+
+1. **Conjunto con clave y en fichero (GeoLite2).** El barrido encola la actualización como siempre. Con
+   `auth: source_key`, `file_refresh.py` lee la clave de la organización de la fuente (`keys.org_secret`), exige la
+   forma `id_de_cuenta:clave` y la manda en Basic; sin ella falla sin pedir nada. Con generación y fichero, un `HEAD`
+   compara `Last-Modified` (no gasta las 30 descargas diarias). Si cambió: descarga por `SafeClient` (la redirección a
+   otro host no lleva la cabecera), el extractor del paquete saca el `.mmdb` en el proceso hijo, `files.validate` lo
+   abre con `maxminddb`, se instala como `gen-<n>.mmdb` en `RASTRO_DATASET_FILES_DIR` (volumen `dataset_files`), se
+   cambia de generación y se borra el anterior.
+2. **Lectura.** `ctx.datasets.lookup(id, ip)` abre el fichero vigente (caché de 8 lectores) y devuelve el registro
+   de la red. Si el fichero falta, el conjunto queda sin generación y se vuelve a descargar.
+3. **30 días.** El barrido borra el fichero de un conjunto en fichero sin comprobación correcta en 30 días, lo deja
+   «sin datos» y audita `dataset.expired` (EULA de GeoLite2).
+4. **Fuentes de personas** (`people`: GitHub y Gravatar, con clave opcional; `contacts`: Hunter.io, ViewDNS y
+   WhoisXML; `breaches`: Have I Been Pwned, de pago). Todas `personal_data` y `active=false`; cada una guarda solo lo
+   de la tabla D2 del plan y su aviso dice adónde sale el dato. La base jurídica, la auditoría y la minimización son
+   las de siempre (F2-10, RNF-05); la revisión conjunta está en el plan, §4.
 
 ## 3. Datos (PostgreSQL)
 

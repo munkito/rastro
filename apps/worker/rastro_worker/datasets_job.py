@@ -46,6 +46,8 @@ def deps_from(ctx: dict[str, Any]) -> RefreshDeps:
         mem_mb=s.dataset_parse_mem_mb,
         datasets_on=s.datasets_enabled,
         tmp_root=s.dataset_tmp_dir or None,
+        master_key=ctx.get("master"),  # conjuntos con la clave de su fuente (F6b-3)
+        files_root=s.dataset_files_dir or None,
     )
 
 

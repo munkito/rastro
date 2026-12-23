@@ -1,8 +1,8 @@
 # Paquete de F6b-1 (plan en docs/F6b-1-PLAN.md, D1; implementado en E6).
 id: geo
-version: 0.1.0
+version: 0.2.0
 contract: 1
-name: Geolocalización (Nominatim de OpenStreetMap, sin clave; IPinfo Lite, con clave)
+name: Geolocalización (Nominatim de OpenStreetMap, sin clave; IPinfo Lite y MaxMind GeoLite2, con clave)
 author: Rastro
 license: MIT
 depends: [{id: core, version: ">=1.0.0"}]
@@ -35,8 +35,55 @@ sources:
       rejected: [401, 403]
       cost: none
     test_call: geo.ipinfo.ip
+  - id: maxmind
+    auth: api_key
+    docs_url: https://dev.maxmind.com/geoip/geolite2-free-geolocation-data/
+    license: EULA de GeoLite2 (versión del 12/02/2026), uso interno; atribución a MaxMind; borrar las versiones antiguas a los 30 días; prohibido identificar o ubicar a una persona u hogar (verificado el 23/12/2026)
+    quota: Cuenta gratuita; 30 descargas al día por base (los HEAD no cuentan); Rastro comprueba una vez al día y solo descarga si hay versión nueva
+    attribution: This product includes GeoLite Data created by MaxMind, available from https://www.maxmind.com
+    attribution_required: true
+    key_url: https://www.maxmind.com/en/accounts/current/license-key
+    key_check:
+      method: HEAD
+      url: https://download.maxmind.com/geoip/databases/GeoLite2-ASN/download?suffix=tar.gz
+      auth: {in: basic_pair}
+      ok: [200, 302]
+      rejected: [401, 403]
+      cost: none
+    test_call: geo.geolite2.ip
 transforms:
   - transforms/nominatim.py
   - transforms/ipinfo.py
-datasets: []
+  - transforms/geolite2.py
+datasets:
+  - id: geolite2_city
+    display_name: MaxMind GeoLite2 City
+    display_name_en: MaxMind GeoLite2 City
+    description: Base de MaxMind de IP a país y ciudad aproximada (MMDB). Se descarga con la clave de maxmind (id_de_cuenta:clave), se comprueba cada día sin gastar descargas y se borra si pasan 30 días sin poder comprobarla. Apagada hasta poner la clave.
+    source: maxmind
+    mode: file
+    format: mmdb
+    auth: source_key
+    urls: ["https://download.maxmind.com/geoip/databases/GeoLite2-City/download?suffix=tar.gz"]
+    hosts: [download.maxmind.com]
+    refresh: 1d
+    max_bytes: 104857600
+    max_records: 1
+    parser: datasets/geolite2.py:extract
+    enabled_by_default: false
+  - id: geolite2_asn
+    display_name: MaxMind GeoLite2 ASN
+    display_name_en: MaxMind GeoLite2 ASN
+    description: Base de MaxMind de IP a sistema autónomo (MMDB). Misma clave y mismas reglas que GeoLite2 City. Apagada hasta poner la clave.
+    source: maxmind
+    mode: file
+    format: mmdb
+    auth: source_key
+    urls: ["https://download.maxmind.com/geoip/databases/GeoLite2-ASN/download?suffix=tar.gz"]
+    hosts: [download.maxmind.com]
+    refresh: 1d
+    max_bytes: 16777216
+    max_records: 1
+    parser: datasets/geolite2.py:extract
+    enabled_by_default: false
 enabled_by_default: true

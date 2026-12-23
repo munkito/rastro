@@ -1,7 +1,8 @@
 """Contexto falso para probar transforms sin worker ni red (las peticiones se graban con respx)."""
 
 import hashlib
-from collections.abc import Iterable
+import ipaddress
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from typing import Any
@@ -41,6 +42,7 @@ class FakeDatasets:
 
     allowed: set[str] | None = None
     _sets: dict[str, _FakeSet] = field(default_factory=dict)
+    _nets: dict[str, list[tuple[Any, dict[str, Any]]]] = field(default_factory=dict)
 
     def load(
         self,
@@ -58,6 +60,19 @@ class FakeDatasets:
             out[rec.key] = rec
         when = generation_at or datetime.now(UTC)
         self._sets[dataset_id] = _FakeSet(out, when, refresh_seconds)
+
+    def load_networks(self, dataset_id: str, networks: Mapping[str, dict[str, Any]]) -> None:
+        """Conjunto en fichero (`mode: file`) en memoria: red CIDR → registro (F6b-3)."""
+        self._nets[dataset_id] = [(ipaddress.ip_network(n), rec) for n, rec in networks.items()]
+
+    async def lookup(self, dataset_id: str, ip: str) -> dict[str, Any] | None:
+        self._check(dataset_id)
+        nets = self._nets.get(dataset_id)
+        if nets is None:
+            raise DatasetNotReady(dataset_id)
+        addr = ipaddress.ip_address(ip)  # ValueError si no es una IP, como el lector real
+        found = [(net, rec) for net, rec in nets if addr.version == net.version and addr in net]
+        return max(found, key=lambda f: f[0].prefixlen)[1] if found else None
 
     def mark_stale(self, dataset_id: str, stale: bool = True) -> None:
         self._sets[dataset_id].stale = stale

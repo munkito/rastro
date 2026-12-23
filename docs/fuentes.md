@@ -144,10 +144,25 @@ Releídos en las páginas oficiales los términos que F6b-2 dejó «sin verifica
 | Fuente | Acceso | Licencia y uso | Estado | Situación |
 |---|---|---|---|---|
 | XposedOrNot | Ver la tabla de F6b-1 (verificada el 22/12/2026) | Gratis sin ingresos, con atribución | Activada por defecto | F6b-1 |
-| Have I Been Pwned | Suscripción de pago con clave de API, que contrata el usuario y se introduce con `scripts/credenciales.py` o con la administración | Por verificar en su documentación oficial (términos y límites de la suscripción) | Desactivada hasta que haya clave | No implementada (F6b) |
+| Have I Been Pwned | Suscripción de pago (desde 4,39 $/mes, 10 peticiones/min), clave en `hibp-api-key` | CC BY 4.0, atribución obligatoria; proveedor en Australia (verificado el 23/12/2026) | Desactivada hasta que haya clave | F6b-3 (`breaches.hibp.email` y `breaches.hibp.pastes`) |
 
 Las dos se tratan con `personal_data=true`. El resultado solo guarda el nombre de cada filtración y sus fechas, y
 cada consulta se audita. Correo → dominio (F6) es local y no tiene fuente externa.
+
+## Personas y organizaciones (F6b-3): condiciones comprobadas el 23/12/2026
+
+Todas con `personal_data=true` y `active=false`; lo que se guarda de cada una está en la tabla D2 de
+el plan interno de F6b-3.
+
+| Fuente | Paquete | Acceso y límites | Condiciones | Proveedor |
+|---|---|---|---|---|
+| GitHub REST | `people` | Sin token 60/h por IP; con token opcional 5.000/h; `GET /rate_limit` comprueba el token sin gastar | Política de uso aceptable: datos personales solo para el fin autorizado, sin spam ni venta | EE. UU. |
+| Gravatar | `people` | Sin clave 100/h; con clave 1.000/h; sin forma de comprobar la clave | Perfil público por SHA-256 del correo; datos de contacto y de pago nunca se guardan | EE. UU. (Automattic) |
+| Hunter.io | `contacts` | Gratis 50 créditos/mes; 15/s y 500/min; `/v2/account` comprueba sin gastar | Quien usa la API es responsable del tratamiento | Francia (UE) |
+| ViewDNS Reverse WHOIS | `contacts` | 250 consultas de prueba; clave en la query; sin comprobación | Licencia revocable, sin redistribución; términos completos sin leer | Australia |
+| WhoisXML Reverse WHOIS | `contacts` | 500 créditos gratis, 1 por consulta; `account-balance` comprueba sin gastar | ToS sin leer: **sin confirmar** | EE. UU. |
+| MaxMind GeoLite2 | `geo` | Cuenta gratuita; 30 descargas al día (los `HEAD` no cuentan); clave `id_de_cuenta:clave` | EULA: atribución, uso interno, borrar versiones de más de 30 días, no localizar a personas | EE. UU. |
+| Have I Been Pwned | `breaches` | De pago; ver arriba | CC BY 4.0 con atribución | Australia |
 
 ## Previstas: añadidas por el usuario (F6b, 19/12/2026)
 

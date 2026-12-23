@@ -9,12 +9,15 @@ El lector solo abre los conjuntos que el transform declara (`allowed`) y que sig
 (paquete encendido, interruptor propio, `RASTRO_DATASETS`); los demás dan `DatasetAccessError`.
 """
 
+import asyncio
 from collections.abc import Callable, Collection
 from datetime import datetime
+from typing import Any
 
-from sqlalchemy import func, select, text
+from sqlalchemy import func, select, text, update
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
+from rastro_api.core.datasets import files
 from rastro_api.core.datasets.registry import DatasetRegistry
 from rastro_api.core.datasets.state import is_stale
 from rastro_api.db.dataset_models import Dataset, DatasetName, DatasetRecordRow
@@ -45,12 +48,14 @@ class DbDatasets:
         active: Collection[str],
         *,
         now: Callable[[], datetime] | None = None,
+        files_root: str | None = None,
     ) -> None:
         self._engine = engine
         self._registry = registry
         self._allowed = frozenset(allowed)
         self._active = frozenset(active)
         self._now = now
+        self._files_root = files_root
         # fecha de los datos leídos por el transform: va a la procedencia (docs/api §3)
         self.read_at: dict[str, datetime] = {}
 
@@ -151,6 +156,33 @@ class DbDatasets:
                 row.generation_at,
                 rec.partition or None,
             )
+
+    async def lookup(self, dataset_id: str, ip: str) -> dict[str, Any] | None:
+        """Conjunto en modo `file` (F6b-3 D3): el registro de la red de `ip`. Si el fichero de la
+        generación vigente no está (volumen recreado), el conjunto pasa a «sin datos» y se pide
+        otra descarga: `DatasetNotReady`."""
+        entry = self._registry.get(dataset_id)
+        addr = files.parse_ip(ip)  # ValueError antes de tocar la base
+        async with AsyncSession(self._engine) as db:
+            row = await self._current(db, dataset_id)
+            generation = row.generation
+        if entry is None or entry.spec.mode != "file":
+            raise DatasetAccessError(dataset_id, "no es un conjunto en fichero")
+        path = files.gen_path(files.root_dir(self._files_root), dataset_id, generation)
+        try:
+            return await asyncio.to_thread(files.lookup, path, addr)
+        except files.FileMissing:
+            await self._forget_generation(dataset_id, generation)
+            raise DatasetNotReady(dataset_id) from None
+
+    async def _forget_generation(self, dataset_id: str, generation: int) -> None:
+        async with AsyncSession(self._engine) as db:
+            await db.execute(
+                update(Dataset)
+                .where(Dataset.id == dataset_id, Dataset.generation == generation)
+                .values(generation_at=None, etag=None, last_modified=None, next_refresh_at=None)
+            )
+            await db.commit()
 
     async def status(self, dataset_id: str) -> DatasetStatus:
         self._check(dataset_id)

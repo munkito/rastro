@@ -26,6 +26,7 @@ dev = [
   "types-jsonschema>=4.23",
   "hypothesis>=6.100",
   "pypdf>=5",
+  "mmdb-writer>=0.2",
 ]
 
 [tool.ruff]
@@ -61,7 +62,7 @@ ignore_missing_imports = true
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "session"
 asyncio_default_test_loop_scope = "session"
-testpaths = ["apps/api/tests", "packages/sdk-python/tests", "packages/schema/tests", "plugins/core/tests", "plugins/examples/remote/tests", "mcp/tests", "plugins/infra/tests", "plugins/vulns/tests", "plugins/registries/tests", "plugins/sanctions/tests", "plugins/crypto/tests", "plugins/geo/tests", "plugins/breaches/tests", "plugins/threatintel/tests", "plugins/exposure/tests", "plugins/exposure_cn/tests", "plugins/webtech/tests"]
+testpaths = ["apps/api/tests", "packages/sdk-python/tests", "packages/schema/tests", "plugins/core/tests", "plugins/examples/remote/tests", "mcp/tests", "plugins/infra/tests", "plugins/vulns/tests", "plugins/registries/tests", "plugins/sanctions/tests", "plugins/crypto/tests", "plugins/geo/tests", "plugins/breaches/tests", "plugins/threatintel/tests", "plugins/exposure/tests", "plugins/exposure_cn/tests", "plugins/webtech/tests", "plugins/people/tests", "plugins/contacts/tests"]
 # El worker se importa desde su carpeta: no depende de cómo uv instale el paquete del workspace.
 pythonpath = ["apps/worker"]
 

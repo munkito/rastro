@@ -465,6 +465,10 @@ La prueba `stepColors.test.ts` comprueba el contraste, la paridad con `tokens.cs
 - **Textos de parada:** toda razón de parada dice qué hacer y tiene un texto de reserva (`stopped.other`) para que
   nunca se vea una clave cruda. Los topes se explican sin «despliegue» ni «operaciones».
 - **Botón cargando:** el giro del icono es `motion-safe:animate-spin`.
+- **Botón bloqueado sin perder el foco** (`aria-disabled`, F6b-3): `ui/Button` lo pinta igual que `disabled`
+  (`opacity-50`, `cursor-not-allowed`) y sin iluminarse al pasar el ratón, para que no parezca activo.
+- **Chips de estado** (`ui/Badge`): el texto nunca se parte (`whitespace-nowrap`) ni el chip se encoge en una celda
+  estrecha (`shrink-0`).
 
 ## 18. Agentes: tokens y aprobaciones (F7, plan en F7-PLAN.md)
 
@@ -607,6 +611,9 @@ Decisión de Claude; revisable. Sin tokens de color nuevos.
   lleva `aria-disabled` (no `disabled`) y un texto con el motivo hasta comprobar (si se puede) y con una clave
   rechazada; si la comprobación falla por error de red, se puede guardar. Intro comprueba, o guarda si la fuente
   no tiene comprobación. Licencia y cuota en un bloque con `max-h` y desplazamiento propio.
+- **Lista de paquetes** (Administración → Transforms → Paquetes): una fila por paquete con el nombre y el id en mono
+  a la izquierda (se parten si son largos) y el `Switch` siempre a la derecha con «Habilitado/Deshabilitado» en texto;
+  la etiqueta del interruptor va solo para lectores (`hideLabel`), porque repetía el nombre. Filas separadas por `--line`.
 - **Diálogo de condiciones al activar un paquete:** mismo patrón que las condiciones al instalar (`border-warn`,
   casilla «He leído las condiciones y las acepto», error en línea si no se marca y foco en la casilla, nota de que
   la aceptación queda en la auditoría). El interruptor no cambia hasta aceptar.

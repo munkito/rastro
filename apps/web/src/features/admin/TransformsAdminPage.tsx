@@ -78,8 +78,10 @@ export function TransformsAdminPage() {
           <Panel title={t('admin.transforms.packages')}>
             <ul className="flex flex-col gap-s1">
               {data.data.packages.map((p) => (
-                <li key={p.id} className="flex flex-wrap items-center justify-between gap-s2">
-                  <span>
+                // nombre a la izquierda (puede partirse) e interruptor siempre a la derecha, alineado en todas las filas;
+                // la etiqueta del interruptor repetía el nombre y empujaba el interruptor debajo en los largos
+                <li key={p.id} className="flex items-center justify-between gap-s3 border-b border-line py-s1 last:border-b-0">
+                  <span className="min-w-0 break-words">
                     <span className="font-medium">{p.name}</span>{' '}
                     <span className="font-mono text-13 text-ink-2">
                       {p.id} {p.version}
@@ -92,6 +94,8 @@ export function TransformsAdminPage() {
                     checked={p.enabled}
                     busy={busyPkg === p.id}
                     onChange={(on) => onPackage(p, on)}
+                    hideLabel
+                    showState
                   />
                 </li>
               ))}

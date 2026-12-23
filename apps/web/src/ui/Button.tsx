@@ -38,6 +38,8 @@ export function Button({
         'min-h-[44px] pointer-fine:min-h-0',
         size === 'lg' ? 'pointer-fine:h-10' : 'pointer-fine:h-8',
         'disabled:cursor-not-allowed disabled:opacity-50',
+        // aria-disabled (bloqueado sin perder el foco) se ve igual que disabled y no se ilumina al pasar el ratón
+        'aria-disabled:cursor-not-allowed aria-disabled:opacity-50 aria-disabled:hover:brightness-100 aria-disabled:active:brightness-100',
         variants[variant],
         className,
       )}

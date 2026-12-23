@@ -67,6 +67,12 @@ sources:
     license: Términos de AbuseIPDB
     quota: Cuenta gratuita de 1.000 comprobaciones al día (429 con Retry-After)
     test_call: core.abuseipdb.ip
+  - id: disposable_email
+    auth: none
+    docs_url: https://github.com/disposable-email-domains/disposable-email-domains
+    license: CC0 1.0 (dominio público); lista pública de dominios de correo desechable
+    quota: Sin límites; se descarga un fichero cada día
+    test_call: core.email.provider_kind
 transforms:
   - transforms/dns.py
   - transforms/rdap.py
@@ -76,6 +82,7 @@ transforms:
   - transforms/nvd.py
   - transforms/wayback.py
   - transforms/email.py
+  - transforms/email_provider.py
   - transforms/parse.py
   - transforms/phone.py
   - transforms/virustotal.py
@@ -91,5 +98,19 @@ formats:
 reports:
   - reports/pdf.py
   - reports/docx.py
+datasets:
+  - id: disposable_domains
+    display_name: Dominios de correo desechable
+    display_name_en: Disposable email domains
+    description: Lista pública CC0 disposable-email-domains (un dominio por línea), cada día.
+    source: disposable_email
+    mode: snapshot
+    urls: [https://raw.githubusercontent.com/disposable-email-domains/disposable-email-domains/main/disposable_email_blocklist.conf]
+    hosts: [raw.githubusercontent.com]
+    refresh: 1d
+    max_bytes: 1048576
+    max_records: 50000
+    parser: datasets/disposable.py:parse
+    enabled_by_default: true
 disclaimer: null
 enabled_by_default: true

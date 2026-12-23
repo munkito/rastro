@@ -68,6 +68,7 @@ async def test_rdap_dominio(run: Run) -> None:
     out, ctx = await run("core.rdap.domain", "rastro.Domain", "Ejemplo.com.")
     assert route.called
     assert out == [
+        ("rastro.Domain", "Ejemplo.com.", ""),
         ("rastro.Organization", "Registrador SA", "registrador"),
         ("rastro.EmailAddress", "abuse@reg.example", "abuse"),
         ("rastro.Organization", "Ejemplo SL", "registrant"),

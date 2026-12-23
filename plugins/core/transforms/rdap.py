@@ -6,6 +6,7 @@ el disclaimer las resume y cada usuario lo acepta la primera vez.
 """
 
 import ipaddress
+from datetime import UTC, datetime
 from typing import Any
 
 from rastro_sdk import transform
@@ -91,14 +92,44 @@ def _contacts(ctx: Any, data: dict[str, Any], *, registrar: bool) -> list[Any]:
     return out
 
 
+def _iso(value: Any) -> str | None:
+    """Fecha RDAP (RFC 3339) a ISO 8601 en UTC; None si no se entiende."""
+    try:
+        when = datetime.fromisoformat(str(value).strip().replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    if when.tzinfo is None:
+        when = when.replace(tzinfo=UTC)
+    return when.astimezone(UTC).isoformat().replace("+00:00", "Z")
+
+
+def _domain_props(data: dict[str, Any]) -> dict[str, str]:
+    props: dict[str, str] = {}
+    for ev in data.get("events") or []:
+        key = {"registration": "registered_at", "expiration": "expires_at"}.get(
+            str(ev.get("eventAction", "")) if isinstance(ev, dict) else ""
+        )
+        when = _iso(ev.get("eventDate")) if key else None
+        if key and when and key not in props:
+            props[key] = when
+    for roles, card in _walk(data.get("entities")):
+        if "registrar" in roles and _visible(card.get("fn", "")):
+            props["registrar"] = card["fn"]
+            break
+    return props
+
+
 @transform(
     id="core.rdap.domain",
     active=False,
     input="rastro.Domain",
     outputs=["rastro.Organization", "rastro.Person", "rastro.EmailAddress", "rastro.NSRecord"],
     display_name="RDAP del dominio",
-    description="Registrador, titular y contactos visibles y servidores de nombres.",
-    **COMMON,
+    description=(
+        "Registrador, titular y contactos visibles, servidores de nombres y, en el dominio, "
+        "fechas de alta y vencimiento y registrador."
+    ),
+    **{**COMMON, "version": "1.1.0"},
 )
 async def rdap_domain(entity: Any, ctx: Any) -> list[Any]:
     name = clean_name(entity.value)
@@ -109,6 +140,8 @@ async def rdap_domain(entity: Any, ctx: Any) -> list[Any]:
         ctx.log("info", f"{name} no está registrado en RDAP")
         return []
     out = _contacts(ctx, data, registrar=True)
+    if props := _domain_props(data):
+        out.insert(0, ctx.entity(entity.type_id, entity.value, properties=props))
     for ns in data.get("nameservers") or []:
         host = clean_name(str(ns.get("ldhName", ""))) if isinstance(ns, dict) else ""
         if host:

@@ -18,6 +18,16 @@ los dos bajos, corregidos con TDD. Informe en `CLAUDE-SECURITY-20261223-155230/`
 
 ## [F6c] — en curso: detalle por tipo de entidad y consulta manual
 
+- **E2, huecos de datos en `core`:**
+  - `core.rdap.domain` 1.1.0 escribe `registered_at`, `expires_at` (ISO 8601 UTC) y `registrar` en el Dominio; la
+    vecina Organization se mantiene.
+  - `core.dns.domain_to_txt` 1.1.0 pide también `_dmarc.<dominio>` y lo emite como Phrase con etiqueta `TXT _dmarc`
+    (sin error si falta).
+  - `core.crtsh.domain_to_subdomains` 1.1.0 pone `first_seen` y `last_seen` (mínimo y máximo de `not_before`) en cada
+    DNSName.
+  - Transform nuevo `core.email.provider_kind` (pasivo, sin red, sin datos personales): `free_provider` (lista corta
+    del paquete) y `disposable` (conjunto nuevo `core.disposable_domains`, lista CC0 `disposable-email-domains`, diario,
+    encendido por defecto; sin el conjunto, se omite).
 - **E2E de F6b-1:** la prueba y el guion de capturas encendían el índice del BORME y no lo volvían a apagar (por eso salía
   «Encendido» en las capturas de F6b-3, aunque va apagado por defecto, Q1). Ahora apagan lo que encendieron.
 

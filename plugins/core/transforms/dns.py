@@ -127,12 +127,21 @@ async def domain_to_ns(entity: Any, ctx: Any) -> list[Any]:
     input="rastro.DNSName",
     outputs=["rastro.Phrase"],
     display_name="TXT Registros de texto",
-    description="Registros TXT (SPF, verificaciones…).",
-    **COMMON,
+    description="Registros TXT (SPF, verificaciones…) y los de _dmarc (DMARC).",
+    **{**COMMON, "version": "1.1.0"},
 )
 async def domain_to_txt(entity: Any, ctx: Any) -> list[Any]:
     texts = [_unquote(t) for t in await query(ctx, entity.value, "TXT")]
-    return [ctx.entity("rastro.Phrase", t, link_label="TXT") for t in _limit(ctx, texts) if t]
+    out = [ctx.entity("rastro.Phrase", t, link_label="TXT") for t in _limit(ctx, texts) if t]
+    try:  # DMARC es un extra: si falla o no existe, no se pierden los TXT del dominio
+        dmarc = [_unquote(t) for t in await query(ctx, f"_dmarc.{entity.value}", "TXT")]
+    except SourceError as err:
+        ctx.log("info", f"sin DMARC: {err}")
+        dmarc = []
+    out += [
+        ctx.entity("rastro.Phrase", t, link_label="TXT _dmarc") for t in _limit(ctx, dmarc) if t
+    ]
+    return out[: ctx.limit]
 
 
 @transform(

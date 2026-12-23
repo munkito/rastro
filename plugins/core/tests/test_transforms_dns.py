@@ -112,10 +112,13 @@ async def test_ns_cname_txt_soa(run: Run) -> None:
     respx.get(DOH, params={"type": "CNAME"}).mock(
         return_value=httpx.Response(200, json=answer(5, "destino.cdn.example."))
     )
-    respx.get(DOH, params={"type": "TXT"}).mock(
+    respx.get(DOH, params={"type": "TXT", "name": "ejemplo.com"}).mock(
         return_value=httpx.Response(
             200, json=answer(16, '"v=spf1 " "include:_spf.example ~all"', '"a\\"b"')
         )
+    )
+    respx.get(DOH, params={"type": "TXT", "name": "_dmarc.ejemplo.com"}).mock(
+        return_value=httpx.Response(200, json={"Status": 3})
     )
     respx.get(DOH, params={"type": "SOA"}).mock(
         return_value=httpx.Response(

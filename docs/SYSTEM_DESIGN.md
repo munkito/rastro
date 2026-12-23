@@ -512,6 +512,28 @@ petición. Los transforms con `source_id` comparten el cubo de límite, la cuota
 `quota:source:<paquete>.<id>:d:AAAAMMDD`) y el semáforo de su fuente. Un 429 o 402 de la fuente, o la cuota propia
 agotada, dan el error de job `source_quota` con el tiempo de espera.
 
+### 2.16 Fuentes con clave y asistente de credenciales (F6b-2, plan interno de F6b-2, ADR 0016)
+
+Decisiones de Claude; revisables.
+
+1. **Conseguir la clave.** El asistente (Administración → Transforms → «Asistente de claves», o
+   `scripts/credenciales.py asistente [fuente]`) lista las fuentes con clave y abre su `key_url` en el navegador
+   (en la terminal, el script del host la abre antes de entrar en el contenedor). Rastro nunca crea cuentas ni paga.
+2. **Comprobarla.** `POST /api/admin/api-keys/{fuente}/check` hace la petición del `key_check` del manifiesto con la
+   clave enviada (sin guardarla) o con la de la organización. Resultado: `valid`, `rejected` (código de `rejected` o
+   `json_error` con 2xx), `quota` (429), `unreachable` (red, IP bloqueada o 5xx) o `unknown` (lo demás, también las
+   3xx). 10 comprobaciones por minuto y administrador; auditado como `api_key.checked` con el resultado y el coste,
+   nunca la clave. No se guarda el último resultado en la BD (desviación del plan: sin migración; la auditoría basta).
+3. **Guardarla.** La interfaz y la terminal no guardan una clave `rejected`; con `quota`, `unreachable` o `unknown`
+   la guardan solo si se confirma. Una fuente sin `key_check` se guarda sin comprobar, avisando.
+4. **Activar un paquete con condiciones.** `PUT /api/admin/packages/{id}` con `enabled: true` en un paquete
+   `enabled_by_default: false` con `disclaimer` exige `accept_terms: true` (422 `terms_not_accepted`) y audita
+   `package.terms_accepted` con el SHA-256 del texto aceptado. Apagarlo no pide nada.
+5. **Claves opcionales.** GreyNoise, LeakIX, mnemonic y PeeringDB funcionan sin clave como en F6b-1; con clave, la
+   envían en su cabecera. Abierto: la `daily_quota` propia de GreyNoise (10) y mnemonic (1000) sigue aplicándose con
+   clave.
+6. **Abierto:** GeoLite2 (MaxMind) necesita conjuntos de datos descargados con clave; el núcleo aún no lo admite.
+
 ## 3. Datos (PostgreSQL)
 
 | Tabla | Campos clave | Notas |

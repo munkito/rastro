@@ -589,3 +589,22 @@ E8 se hace contra esta sección. Sin tokens de color nuevos.
 - **Retoques de la revisión de E8:** «en cola» se oculta cuando llega una actualización correcta nueva; el diálogo de un
   conjunto sin ajustes ofrece «Cerrar» (no «Cancelar»); el chip de la administración de transforms dice «Falta correo»;
   id, nombre y licencia parten línea (`break-words`) para no desbordar en 375 px.
+
+## 20. Asistente de claves y condiciones de un paquete (F6b-2, plan en F6b-2-PLAN.md)
+
+Decisión de Claude; revisable. Sin tokens de color nuevos.
+
+- **Sección «Asistente de claves»** en Administración → Transforms, antes de «Claves de API». Una frase en llano y
+  una tabla (`TableWrap`): fuente en mono; paquete (con «Paquete desactivado» en `--ink-2` debajo si lo está); estado
+  con `Badge` («Clave guardada» `--ok`, «Sin clave» `--ink-2`, y tras comprobar «Vale» `--ok`, «Rechazada» `--err`,
+  «Sin cuota»/«Sin conexión» `--warn`, «Sin confirmar» `--ink-2`; siempre texto, nunca solo color), anunciado con
+  `aria-live`. Acciones: enlace «Conseguir la clave» con `ExternalLink` (solo https, otra pestaña, `noopener
+  noreferrer`, y el lector oye «(se abre en otra pestaña)»), «Comprobar» si hay clave guardada y «Añadir clave» /
+  «Cambiar». El nombre accesible de cada acción lleva la fuente.
+- **Diálogo de la clave:** licencia y cuota en `--ink-2`; campo de contraseña sin autocompletar; aviso si comprobar
+  gasta cuota o si la fuente no se puede comprobar; el veredicto en un `role="status"` en frase completa. «Guardar»
+  está deshabilitado hasta comprobar (si se puede) y con una clave rechazada.
+- **Diálogo de condiciones al activar un paquete:** mismo patrón que las condiciones al instalar (`border-warn`,
+  casilla «He leído las condiciones y las acepto», error en línea si no se marca y foco en la casilla, nota de que
+  la aceptación queda en la auditoría). El interruptor no cambia hasta aceptar.
+

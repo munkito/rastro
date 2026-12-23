@@ -68,6 +68,19 @@ enabled_by_default: true       # false en las fuentes con licencia restringida
 
 Activar o desactivar un paquete es un cambio de estado en BD (`packages.enabled`) que el worker recarga sin tocar el código de otros paquetes.
 
+**Fuentes con clave (F6b-2, ADR 0016).** Decisión de Claude; revisable.
+
+- Una fuente con `auth: api_key` o `account` puede declarar `key_url` (dónde se consigue la clave, https) y
+  `key_check` (petición barata que dice si la clave vale: `method`, `url`, `auth {in, name, prefix, username}`,
+  `params`, `headers`, `form` o `json`, `ok`, `rejected`, `json_error`, `cost`). La forma la valida el JSON Schema y el
+  resto el verificador (`rastro_sdk/verify_keys.py`: https, host con nombre público, sin credenciales en la URL).
+- El núcleo comprueba la clave en el API (`core/secrets/key_check.py`) por `SafeClient`: solo https, sin redirecciones
+  ni reintentos, 10 s y 64 KiB. `core/secrets/key_sources.py` lista las fuentes con clave de los paquetes cargados; lo
+  usan el router `admin_key_check` y el asistente de la terminal (`credentials_wizard.py`, `credentials_cli asistente`).
+- Un paquete con `enabled_by_default: false` y `disclaimer` solo se activa con `accept_terms` (D2).
+- Paquetes nuevos: `threatintel`, `exposure`, `exposure_cn` (apagados con aviso) y `webtech`; `crypto`, `geo`,
+  `registries`, `infra` y `core` ganan fuentes o claves opcionales. Tipo nuevo en `core`: `rastro.Technology`.
+
 **Fuentes y conjuntos de datos (F6b-1, ADR 0015).** Decisión de Claude; revisable.
 
 - Cada entrada de `sources` puede declarar además `attribution` (y `attribution_required`), `user_agent: contact`,

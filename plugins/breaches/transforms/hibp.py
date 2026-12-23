@@ -15,7 +15,6 @@ import json
 import math
 import re
 from datetime import datetime
-from html import unescape
 from html.parser import HTMLParser
 from typing import Any
 from urllib.parse import quote
@@ -54,6 +53,9 @@ DISCLAIMER = (
 
 class SourceError(Exception):
     """Error de la fuente que se muestra tal cual en el panel de salida."""
+
+
+_TAGLIKE = re.compile(r"<\s*[/!?A-Za-z][^<>]*>?")
 
 
 class _PlainText(HTMLParser):
@@ -95,7 +97,9 @@ def plain(html: Any, limit: int = MAX_DESCRIPTION) -> str:
         parser.close()
     except Exception:  # HTML roto: se descarta, no se rompe el transform
         return ""
-    return text(_URL.sub("", unescape("".join(parser.parts))), limit)
+    # El parser ya decodifica las entidades una vez: no se vuelve a decodificar, y lo que tras
+    # decodificar tenga forma de etiqueta (`&lt;script&gt;` → `<script>`) se quita igualmente.
+    return text(_URL.sub("", _TAGLIKE.sub("", "".join(parser.parts))), limit)
 
 
 def day(raw: Any) -> str | None:

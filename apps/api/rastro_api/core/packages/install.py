@@ -4,13 +4,15 @@ Instalar, en este orden (el primer fallo rechaza con su código):
 1. firma: válida contra una clave de confianza; sin firma solo con `allow_unsigned`; una firma
    presente que no vale se rechaza siempre;
 2. el zip, con los topes de `safe_io` y solo ficheros declarativos (`read_package`);
-3. id: ni uno del núcleo ni reservado; tipos con el espacio de nombres del paquete; patrones
-   (`validation`, `regex_detect`) que el motor lineal RE2 admita (CWE-1333);
+3. id: ni uno del núcleo ni reservado; tipos con el espacio de nombres del paquete; como mucho
+   `MAX_MACHINES` machines y `MAX_PATTERNS` patrones dentro de los topes de longitud del esquema,
+   y patrones (`validation`, `regex_detect`) que el motor lineal RE2 admita (CWE-1333). Los
+   pasos 2 y 3 corren en un hilo, fuera del bucle de eventos;
 4. términos (`disclaimer` y licencias de `sources`): hay que aceptarlos;
 5. con la generación bloqueada (`bump`): que no esté ya instalado, que el catálogo resultante
    valide (herencia, iconos, prioridades de detección) y que sus servidores remotos valgan;
 6. sus machines (F5): forma (`read_package`) y, con el catálogo resultante, el validador contra
-   los transforms en uso; una con problemas bloqueantes rechaza el paquete entero (422
+   los transforms en uso, en un hilo; una con problemas bloqueantes rechaza el paquete entero (422
    `package_machine_invalid`, con los problemas por fichero);
 7. guardar ficheros, servidores y auditoría en la misma transacción.
 
@@ -155,8 +157,63 @@ def check_identity(archive: PackageArchive, rt: CatalogRuntime) -> None:
         )
 
 
+# Topes del JSON Schema de tipos (`entity-type.schema.json`): se aplican antes de compilar, porque
+# compilar con `re` de Python cuesta según la longitud del patrón y corre en el servidor (CWE-770).
+MAX_PATTERN_CHARS = {"validation": 512, "regex_detect": 1024}
+MAX_PATTERNS = 256  # el núcleo entero usa unos 40
+MAX_MACHINES = 64
+
+
+def _raw_patterns(archive: PackageArchive) -> list[tuple[str, str, Any]]:
+    """(dónde, clase, patrón) de cada `validation` y `regex_detect` crudo del paquete."""
+    out: list[tuple[str, str, Any]] = []
+    for t in archive.types:
+        tid = str(t.get("id"))[:100]
+        props = t.get("properties")
+        for p in props if isinstance(props, list) else []:
+            if isinstance(p, dict) and p.get("validation"):
+                where = f"{tid}.{str(p.get('name'))[:64]}.validation"
+                out.append((where, "validation", p["validation"]))
+        if t.get("regex_detect"):
+            out.append((f"{tid}.regex_detect", "regex_detect", t["regex_detect"]))
+    return out
+
+
+def check_limits(archive: PackageArchive) -> None:
+    """Topes baratos, sin compilar nada: número de machines y de patrones, y su longitud."""
+    if len(archive.machines) > MAX_MACHINES:
+        raise Rejected(
+            422,
+            "package_invalid",
+            f"el paquete trae más de {MAX_MACHINES} machines",
+            {"problems": [f"machines: como mucho {MAX_MACHINES}"]},
+        )
+    patterns = _raw_patterns(archive)
+    if len(patterns) > MAX_PATTERNS:
+        raise Rejected(
+            422,
+            "package_invalid",
+            f"el paquete trae más de {MAX_PATTERNS} expresiones regulares",
+            {"problems": [f"validation y regex_detect: como mucho {MAX_PATTERNS}"]},
+        )
+    long = [
+        f"{where}: más de {MAX_PATTERN_CHARS[kind]} caracteres"
+        for where, kind, pattern in patterns
+        if isinstance(pattern, str) and len(pattern) > MAX_PATTERN_CHARS[kind]
+    ]
+    if long:
+        raise Rejected(
+            422,
+            "package_invalid",
+            "expresiones regulares demasiado largas",
+            {"problems": long[:50]},
+        )
+
+
 def check_regexes(archive: PackageArchive) -> None:
-    """Los patrones se evalúan con RE2 (lineal): uno que necesite retroceso no se admite."""
+    """Los patrones se evalúan con RE2 (lineal): uno que necesite retroceso no se admite. Antes,
+    los topes de `check_limits`, para no compilar nada desmedido."""
+    check_limits(archive)
     bad = [where for t in archive.types for where in unsupported_patterns(t)]
     if bad:
         raise Rejected(
@@ -167,6 +224,17 @@ def check_regexes(archive: PackageArchive) -> None:
         )
 
 
+def prepare(up: Upload, rt: CatalogRuntime, max_bytes: int) -> PackageArchive:
+    """Lo que solo depende del zip: leerlo y revisarlo. Es CPU (descomprimir, YAML, compilar
+    patrones): se llama en un hilo, fuera del bucle de eventos (F51; F1 del 23/12/2026)."""
+    archive = read_archive(up, max_bytes)
+    check_no_datasets(archive)
+    check_no_entity_details(archive)
+    check_identity(archive, rt)
+    check_regexes(archive)
+    return archive
+
+
 async def check_machines(
     db: AsyncSession, rt: CatalogRuntime, archive: PackageArchive, catalog: CatalogService
 ) -> None:
@@ -175,11 +243,16 @@ async def check_machines(
     if not archive.machines:
         return
     transforms = await current_transforms(db, rt.registry)
-    problems = {
-        name: found
-        for name, defn in archive.machines.items()
-        if (found := blocking(check(defn, catalog, transforms).problems))
-    }
+
+    def validate() -> dict[str, list[Problem]]:
+        return {
+            name: found
+            for name, defn in archive.machines.items()
+            if (found := blocking(check(defn, catalog, transforms).problems))
+        }
+
+    # analizar expresiones y compilar sus `matches` es CPU: en un hilo (F4 del 23/12/2026)
+    problems = await asyncio.to_thread(validate)
     if problems:
         raise machine_rejection(problems)
 
@@ -189,12 +262,7 @@ async def install(
 ) -> tuple[InstalledPackage, list[RemoteServer]]:
     """Instala o lanza `Rejected`. Deja la transacción lista para `commit`."""
     signer = check_signature(up)
-    # descomprimir y analizar YAML es CPU: fuera del bucle de eventos (F51)
-    archive = await asyncio.to_thread(read_archive, up, max_bytes)
-    check_no_datasets(archive)
-    check_no_entity_details(archive)
-    check_identity(archive, rt)
-    check_regexes(archive)
+    archive = await asyncio.to_thread(prepare, up, rt, max_bytes)
     terms = terms_of(archive.manifest)
     if terms is not None and not up.accept_terms:
         raise Rejected(

@@ -18,6 +18,26 @@ los dos bajos, corregidos con TDD. Informe en `CLAUDE-SECURITY-20261223-155230/`
 
 ## [F6c] — en curso: detalle por tipo de entidad y consulta manual
 
+- **E1, contrato `entity_details` (ADR 0018):** cada paquete declara qué datos se ven de cada tipo (`property` o
+  `neighbors` con `count`, `list`, `exists` o `min_max`, y `from` con los transforms que los traen). El verificador
+  rechaza tipos desconocidos, ids repetidos, `from` ajenos y expresiones `match` fuera de un subconjunto seguro (sin
+  referencias, aserciones ni repeticiones anidadas; 200 caracteres como mucho). `GET /api/catalog/entity-details` los
+  une por tipo, con herencia, solo de paquetes activados. `GET /api/transforms` añade `has_api_key`.
+- **E3, panel por tipo:** «Datos de esta entidad» y «Conexiones» en el detalle, que solo leen el grafo cargado (ninguna
+  petición a fuentes al abrirlo); «sin datos» con «Consultar». 54 datos en `core`, `infra`, `geo`, `threatintel`,
+  `registries`, `sanctions`, `breaches`, `people` y `contacts`.
+- **E4, «Consultar esta entidad»:** diálogo con la cuota que gasta cada fuente, aviso de rastro solo si alguna marcada es
+  activa, datos personales sin preseleccionar, bloqueadas con su motivo y condiciones que aceptar. Cancelar no lanza
+  nada; cada transform marcado es una ejecución normal, auditada.
+- **Pruebas a ciegas** (307) **y revisión de pantallas** (11 hallazgos), corregidos:
+  - el verificador rompía con `{1,99999999999}` (OverflowError) en vez de informar;
+  - el navegador ejecutaba un `match` con retroceso exponencial (`^(a|aa)+$` tardó 333 s): ahora comprueba el mismo
+    subconjunto seguro antes de compilarlo;
+  - un doble clic lanzaba cada consulta dos veces; tras un fallo, reintentar solo lanza las que fallaron;
+  - valores objeto con formato fecha salían como `[object Object]`;
+  - zonas táctiles de 44 px, foco visible, avisos con icono y el motivo del botón desactivado en una región viva.
+- **`check_push.sh` y `check_full.sh`:** gitleaks no revisaba nada desde un worktree (no encontraba el historial); ahora
+  monta también el `.git` principal.
 - **E2, huecos de datos en `core`:**
   - `core.rdap.domain` 1.1.0 escribe `registered_at`, `expires_at` (ISO 8601 UTC) y `registrar` en el Dominio; la
     vecina Organization se mantiene.
@@ -28,6 +48,18 @@ los dos bajos, corregidos con TDD. Informe en `CLAUDE-SECURITY-20261223-155230/`
   - Transform nuevo `core.email.provider_kind` (pasivo, sin red, sin datos personales): `free_provider` (lista corta
     del paquete) y `disposable` (conjunto nuevo `core.disposable_domains`, lista CC0 `disposable-email-domains`, diario,
     encendido por defecto; sin el conjunto, se omite).
+- **Seguridad** (escaneo `CLAUDE-SECURITY-20261223-213057/`, corregidos con TDD):
+  - F1 (medio): instalar un paquete compilaba sus patrones (`validation`, `regex_detect`) con `re` de Python en el
+    bucle de eventos y antes de los topes del esquema; uno de 250 KiB podía congelar la API. Ahora la revisión corre en
+    el mismo hilo que `read_package` y rechaza antes de compilar los de más de 512/1.024 caracteres y más de 256
+    patrones por paquete (422 `package_invalid`).
+  - F4 (bajo): la validación de las machines de un paquete corría en el bucle con la generación del catálogo
+    bloqueada. Ahora va en un hilo (`asyncio.to_thread`) y un paquete trae como mucho 64 machines. Sigue tras
+    `generation.bump`, porque necesita el catálogo resultante.
+  - F2 (bajo): un TXT en blanco o de más de 2.048 caracteres hacía fallar todo `core.dns.domain_to_txt`
+    («resultado no válido»), porque el alta es todo o nada. El worker comprueba ya cada resultado con
+    `check_value`/`check_properties` y descarta con aviso los inválidos, y `domain_to_txt` omite los TXT en blanco y
+    recorta los largos a 2.048.
 - **E2E de F6b-1:** la prueba y el guion de capturas encendían el índice del BORME y no lo volvían a apagar (por eso salía
   «Encendido» en las capturas de F6b-3, aunque va apagado por defecto, Q1). Ahora apagan lo que encendieron.
 

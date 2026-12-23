@@ -19,6 +19,8 @@ from rastro_api.core.audit.log import record
 from rastro_api.core.cases.access import READ_ONLY_GLOBAL, WRITE_CASE_ROLES, member_role
 from rastro_api.core.catalog.generation import CatalogChanged
 from rastro_api.core.graph.ops import InvalidOps, QuotaExceeded
+from rastro_api.core.graph.typeinfo import type_info
+from rastro_api.core.graph.validate import Problem, check_properties, check_value
 from rastro_api.core.packages.runtime import refresh_ctx
 from rastro_api.core.secrets import keys
 from rastro_api.core.transforms import cache, quota
@@ -108,6 +110,20 @@ def _has_nul(obj: Any, depth: int = 0) -> bool:
     return False
 
 
+def _graph_problem(r: OutEntity, catalog: Any) -> str | None:
+    """Por qué el grafo rechazaría este resultado (valor o propiedades contra su tipo), o `None`.
+    El alta es todo o nada: uno malo, que suele publicar el investigado (un TXT en blanco), haría
+    fallar el job entero (F2 del escaneo del 23/12/2026)."""
+    info = type_info(catalog, r.type_id)
+    if info is None:
+        return "tipo desconocido"
+    try:
+        check_properties(info, r.properties or {}, check_value(info, r.value))
+    except Problem as exc:
+        return exc.msg
+    return None
+
+
 def _valid_results(
     out: Any, spec: TransformSpec, known: Any, limit: int, wctx: WorkerContext
 ) -> list[OutEntity]:
@@ -122,7 +138,12 @@ def _valid_results(
         if _has_nul(texts) or _has_nul(r.attribution):
             wctx.log("warning", f"resultado descartado: {r.type_id} con el carácter nulo (U+0000)")
             continue
-        good.append(clean_result(r))  # sin sustitutos sueltos: Postgres no los guarda
+        clean = clean_result(r)  # sin sustitutos sueltos: Postgres no los guarda
+        problem = _graph_problem(clean, known)
+        if problem:
+            wctx.log("warning", f"resultado descartado: {r.type_id} ({problem})")
+            continue
+        good.append(clean)
     if len(good) > limit:
         wctx.log("info", f"límite de {limit} resultados alcanzado ({len(good)} encontrados)")
     return good[:limit]

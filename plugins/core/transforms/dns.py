@@ -22,6 +22,7 @@ COMMON: dict[str, Any] = {
     "transform_set": "core.dns",
 }
 TYPE_CODES = {"A": 1, "NS": 2, "CNAME": 5, "SOA": 6, "PTR": 12, "MX": 15, "TXT": 16, "AAAA": 28}
+MAX_TXT_CHARS = 2_048  # lo más largo que admite el valor de una entidad del grafo
 RCODES = {2: "fallo del servidor (SERVFAIL)", 5: "consulta rechazada (REFUSED)"}
 
 
@@ -131,16 +132,14 @@ async def domain_to_ns(entity: Any, ctx: Any) -> list[Any]:
     **{**COMMON, "version": "1.1.0"},
 )
 async def domain_to_txt(entity: Any, ctx: Any) -> list[Any]:
-    texts = [_unquote(t) for t in await query(ctx, entity.value, "TXT")]
-    out = [ctx.entity("rastro.Phrase", t, link_label="TXT") for t in _limit(ctx, texts) if t]
+    texts = _texts(await query(ctx, entity.value, "TXT"))
+    out = [ctx.entity("rastro.Phrase", t, link_label="TXT") for t in _limit(ctx, texts)]
     try:  # DMARC es un extra: si falla o no existe, no se pierden los TXT del dominio
-        dmarc = [_unquote(t) for t in await query(ctx, f"_dmarc.{entity.value}", "TXT")]
+        dmarc = _texts(await query(ctx, f"_dmarc.{entity.value}", "TXT"))
     except SourceError as err:
         ctx.log("info", f"sin DMARC: {err}")
         dmarc = []
-    out += [
-        ctx.entity("rastro.Phrase", t, link_label="TXT _dmarc") for t in _limit(ctx, dmarc) if t
-    ]
+    out += [ctx.entity("rastro.Phrase", t, link_label="TXT _dmarc") for t in _limit(ctx, dmarc)]
     return out[: ctx.limit]
 
 
@@ -204,6 +203,17 @@ def _is_ip(value: str, version: int) -> bool:
         return ipaddress.ip_address(value).version == version
     except ValueError:
         return False
+
+
+def _texts(records: list[str]) -> list[str]:
+    """Los TXT que el grafo admite: sin los que quedan en blanco y recortados a
+    `MAX_TXT_CHARS`. Los publica el dueño del dominio: uno raro no debe tumbar el resto."""
+    out = []
+    for raw in records:
+        text = _unquote(raw)[:MAX_TXT_CHARS].strip()
+        if text:
+            out.append(text)
+    return out
 
 
 def _unquote(txt: str) -> str:

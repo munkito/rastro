@@ -162,3 +162,20 @@ async def test_source_url_del_resolvedor_solo_lleva_esquema_y_host(run: Run) -> 
         "core.dns.domain_to_ipv4", "rastro.DNSName", "a.ejemplo.com", resolver=private
     )
     assert out and {url for _, url in ctx.raws} == {"https://8.8.8.8:8443"}
+
+
+@respx.mock
+async def test_txt_en_blanco_se_omite_y_el_largo_se_recorta(run: Run) -> None:
+    """F2 del escaneo del 23/12/2026: un TXT en blanco o de más de 2.048 caracteres no puede
+    tumbar el job entero (el grafo los rechaza y el alta es todo o nada)."""
+    long = "v=spf1 " + "a" * 2100
+    respx.get(DOH, params={"type": "TXT", "name": "ejemplo.com"}).mock(
+        return_value=httpx.Response(200, json=answer(16, '" "', f'"{long}"', '"v=spf1 -all"'))
+    )
+    respx.get(DOH, params={"type": "TXT", "name": "_dmarc.ejemplo.com"}).mock(
+        return_value=httpx.Response(200, json=answer(16, '"   "', '"v=DMARC1; p=none"'))
+    )
+    txt, _ = await run("core.dns.domain_to_txt", "rastro.Domain", "ejemplo.com")
+    values = [v for _, v, _ in txt]
+    assert values == [long[:2048], "v=spf1 -all", "v=DMARC1; p=none"]
+    assert all(v.strip() and len(v) <= 2048 for v in values)

@@ -16,7 +16,7 @@ sources:
   - id: epss
     auth: none
     docs_url: https://www.first.org/epss/api
-    license: Datos públicos y gratuitos de FIRST (licencia sin verificar)
+    license: FIRST cede las puntuaciones EPSS gratis al público y pide citar la fuente (verificado el 23/12/2026); uso comercial sin cláusula expresa
     quota: Sin límite declarado; datos diarios; endpoint en beta
     attribution_required: true
     attribution: "EPSS: Exploit Prediction Scoring System, FIRST (first.org/epss)"

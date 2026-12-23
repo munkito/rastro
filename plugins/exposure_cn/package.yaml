@@ -10,8 +10,8 @@ sources:
   - id: fofa
     auth: api_key
     docs_url: https://en.fofa.info/api
-    license: Gratis solo para uso no comercial. Proveedor bajo jurisdicción china
-    quota: Según el plan de la cuenta (F-coins); cifras sin verificar
+    license: Plan gratuito (usuario registrado) solo para uso no comercial (verificado el 23/12/2026). Proveedor bajo jurisdicción china
+    quota: Usuario registrado con 300 créditos de consulta y 3.000 resultados al mes; de 1 a 5 peticiones por segundo según el plan (verificado el 23/12/2026)
     rate_limits: ["1/s"]
     test_call: exposure_cn.fofa.host
     key_url: https://fofa.info/userInfo
@@ -26,7 +26,7 @@ sources:
   - id: zoomeye
     auth: api_key
     docs_url: https://www.zoomeye.ai/doc
-    license: Términos sin verificar. Proveedor bajo jurisdicción china
+    license: Términos de ZoomEye sin confirmar (no se pudieron leer el 23/12/2026). Proveedor bajo jurisdicción china
     quota: Puntos de la cuenta según el plan; cada búsqueda gasta puntos
     rate_limits: ["1/s"]
     test_call: exposure_cn.zoomeye.host

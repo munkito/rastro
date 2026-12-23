@@ -120,6 +120,25 @@ en la procedencia. El transform es activo: pide la portada del sitio y respeta s
 **BinaryEdge:** cerró en marzo de 2025; no se implementa. **GeoLite2 (MaxMind):** abierto, necesita conjuntos de
 datos descargados con clave, que el núcleo aún no tiene (F6b-3).
 
+### Segunda lectura de términos (F6b-3, 23/12/2026)
+
+Releídos en las páginas oficiales los términos que F6b-2 dejó «sin verificar»; el texto de cada `package.yaml` está al día.
+
+| Fuente | Lo que dicen (23/12/2026) | Sigue sin confirmar |
+|---|---|---|
+| Shodan | 1 petición/s en todos los planes; uso comercial solo desde Freelancer (69 $/mes); integrar la API citando a Shodan; Membership con 100 créditos de consulta al mes | Términos completos (shodan.io/legal no se pudo leer) |
+| Censys Free | Prohibido todo uso comercial, también el interno; 100 créditos al mes y 5 acciones al día; atribución obligatoria | Límite por segundo |
+| Netlas Community | Solo personal no comercial; 50 peticiones al día | — |
+| FOFA (registrado) | Solo no comercial; 300 créditos y 3.000 resultados al mes | — |
+| Etherscan Free | Solo personal, no comercial e investigación; 3/s y 100.000/día; atribución «Powered by Etherscan.io APIs» si se muestra | — |
+| GreyNoise Community | Solo uso interno o no comercial; 10/día sin clave, 50/semana con cuenta corporativa | — |
+| OTX | EULA no comercial y sin redistribución | Cuotas |
+| urlscan.io | Uso comercial interno en todos los planes; sin compartir datos en bloque | Cuota de la clave gratuita |
+| BuiltWith | Licencia solo para uso interno; sin reventa ni rehacer su base | — |
+| Companies House | OGL v3.0 (guía de gov.uk); 600 peticiones / 5 min | — |
+| EPSS | Gratis para el público citando la fuente | Uso comercial expreso |
+| SecurityTrails, Criminal IP, ZoomEye, Hybrid Analysis, Pulsedive, mnemonic, Team Cymru, mempool.space, Blockstream | Páginas de términos que no cargaron (403, SPA) o que no tratan el uso comercial | Términos y cifras: confirmar con el proveedor o con la clave real |
+
 ## Previstas: correo → filtraciones (F6b, aprobado el 19/12/2026)
 
 | Fuente | Acceso | Licencia y uso | Estado | Situación |

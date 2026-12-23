@@ -10,7 +10,7 @@ sources:
   - id: mnemonic
     auth: api_key
     docs_url: https://docs.mnemonic.no/
-    license: Términos de la API de mnemonic (uso comercial sin verificar); sin clave solo datos TLP white (la clave es opcional, se pide por correo a mnemonic)
+    license: La documentación pública de mnemonic no dice nada del uso comercial (sin confirmar el 23/12/2026); sin clave solo datos TLP white (la clave es opcional, se pide por correo a mnemonic)
     quota: 10 peticiones por minuto y 1.000 al día sin clave (402 con millisUntilResourcesAvailable)
     rate_limits: ["10/m"]
     daily_quota: 1000
@@ -27,7 +27,7 @@ sources:
   - id: cymru
     auth: none
     docs_url: https://www.team-cymru.com/ip-asn-mapping
-    license: Servicio comunitario de Team Cymru; uso comercial sin verificar
+    license: Servicio comunitario gratuito de Team Cymru; su página no trata el uso comercial (sin confirmar el 23/12/2026)
     quota: Sin cifras publicadas; se consulta por DNS sobre HTTPS
     rate_limits: ["20/s"]
     concurrency: 10
@@ -81,8 +81,8 @@ sources:
   - id: greynoise
     auth: api_key
     docs_url: https://docs.greynoise.io/
-    license: Uso comercial sin verificar
-    quota: Sin clave, unas pocas consultas al día (se cuentan 10); clave opcional (cupo según la cuenta)
+    license: Cuentas gratuitas solo para uso interno o no comercial; prohibido dar acceso a terceros o entrenar modelos con los datos (verificado el 23/12/2026)
+    quota: Sin clave, 10 consultas de IP al día; con cuenta gratuita de correo corporativo, 50 a la semana (verificado el 23/12/2026)
     rate_limits: ["1/s"]
     daily_quota: 10
     key_url: https://viz.greynoise.io/account

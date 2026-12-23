@@ -10,22 +10,22 @@ sources:
   - id: mempool
     auth: none
     docs_url: https://mempool.space/docs/api/rest
-    license: Términos de mempool.space sin verificar; uso razonable (429 y bloqueo si se abusa)
+    license: Términos de la API pública de mempool.space sin poder leerlos (23/12/2026); uso razonable, con 429 y bloqueo si se abusa; para uso intensivo recomiendan instalar la propia
     quota: Sin cifras publicadas; Rastro pide como mucho 2/s
     rate_limits: ["2/s"]
     test_call: crypto.btc.address
   - id: blockstream
     auth: none
     docs_url: https://github.com/Blockstream/esplora/blob/master/API.md
-    license: Términos de Blockstream sin verificar; respaldo de mempool.space (misma API Esplora)
+    license: Términos de la API pública de Blockstream sin encontrarlos (23/12/2026); su nivel gratuito es para uso individual y desarrollo; respaldo de mempool.space (misma API Esplora)
     quota: Sin cifras publicadas; comparte el cubo de mempool.space
     rate_limits: ["2/s"]
     test_call: crypto.btc.address
   - id: etherscan
     auth: api_key
     docs_url: https://docs.etherscan.io/
-    license: Términos de Etherscan; clave gratuita (plan Free), sin verificar el uso comercial; las cadenas de pago quedan fuera
-    quota: 3 peticiones por segundo y 100.000 al día gratis (la cuenta Free); cada consulta hace 2 peticiones
+    license: Plan Free solo para uso personal, no comercial y de investigación (el comercial pide el plan Advanced); atribución «Powered by Etherscan.io APIs» si se muestran los datos; sin espejo ni reenvío a terceros (verificado el 23/12/2026). Las cadenas de pago quedan fuera
+    quota: 3 peticiones por segundo y 100.000 al día con la cuenta Free; al llegar al tope diario se bloquea (verificado el 23/12/2026); cada consulta hace 2 peticiones
     rate_limits: ["3/s"]
     daily_quota: 100000
     key_url: https://etherscan.io/myapikey

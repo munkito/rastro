@@ -35,8 +35,8 @@ sources:
   - id: otx
     auth: api_key
     docs_url: https://otx.alienvault.com/api
-    license: EULA no comercial y sin redistribución (restringida)
-    quota: Cifras de cuota sin verificar; 429 al agotarla
+    license: EULA de LevelBlue, gratis solo para uso no comercial; sin redistribuir ni poner OTX a disposición de terceros (verificado el 23/12/2026) (restringida)
+    quota: Sin cifras en la documentación oficial; 429 al agotarla
     rate_limits: ["5/s"]
     test_call: threatintel.otx.indicator
     key_url: https://otx.alienvault.com/settings
@@ -50,8 +50,8 @@ sources:
   - id: urlscan
     auth: api_key
     docs_url: https://urlscan.io/docs/api/
-    license: Clave gratuita quizá no comercial (sin verificar); los escaneos públicos los ve todo el mundo (restringida)
-    quota: Cupos de búsqueda por cuenta; se consultan en /api/v1/quotas (cifras sin verificar)
+    license: El uso comercial dentro de la propia organización entra en todos los planes; no se comparten sus datos en bloque con terceros (verificado el 23/12/2026). Los escaneos públicos los ve todo el mundo, así que Rastro solo busca (restringida)
+    quota: Cupos de búsqueda por cuenta, sin cifras públicas para la clave gratuita; se consultan en /api/v1/quotas
     rate_limits: ["1/s"]
     test_call: threatintel.urlscan.search
     key_url: https://urlscan.io/user/profile/
@@ -65,8 +65,8 @@ sources:
   - id: hybrid
     auth: api_key
     docs_url: https://www.hybrid-analysis.com/docs/api/v2
-    license: Términos sin leer enteros (sin verificar); clave gratuita pensada para uso no comercial (restringida)
-    quota: Cuotas por minuto y por hora según el nivel de la clave (cifras sin verificar)
+    license: Términos de Hybrid Analysis sin poder leerlos (23/12/2026); la clave se da tras una revisión de la cuenta (restringida)
+    quota: Cuotas por minuto y por hora según el nivel de la clave, sin cifras oficiales
     rate_limits: ["3/s"]
     test_call: threatintel.hybrid.hash
     key_url: https://www.hybrid-analysis.com/my-account
@@ -81,8 +81,8 @@ sources:
   - id: pulsedive
     auth: api_key
     docs_url: https://pulsedive.com/api/
-    license: Términos sin verificar (restringida)
-    quota: Límites por minuto y por día según el plan (cifras sin verificar)
+    license: Términos de Pulsedive sin confirmar (23/12/2026); el uso comercial va en su plan Commercial API (restringida)
+    quota: Límites por segundo, día y mes según la cuenta (se ven en la página de la cuenta); 429 al agotarlos
     rate_limits: ["20/m"]
     test_call: threatintel.pulsedive.indicator
     key_url: https://pulsedive.com/account

@@ -19,7 +19,7 @@ sources:
     auth: api_key
     docs_url: https://api.builtwith.com/domain-api
     signup_url: https://builtwith.com/signup
-    license: "Términos de BuiltWith: se pueden usar los datos en un producto propio; prohibido revenderlos como conjunto o rehacer su base de datos (sin verificar más allá de api.builtwith.com/llms.txt)"
+    license: "Términos de BuiltWith: licencia solo para uso interno de la empresa; prohibido revender los datos, sublicenciarlos o rehacer su base de datos; se pueden guardar en privado (verificado el 23/12/2026)"
     quota: De pago, 1 crédito por consulta de la Domain API (sin plan gratuito con nombres de tecnologías); 10 peticiones/s y 8 a la vez
     rate_limits: ["1/s"]
     test_call: webtech.builtwith.domain

@@ -42,7 +42,7 @@ sources:
   - id: companieshouse
     auth: api_key
     docs_url: https://developer-specs.company-information.service.gov.uk/companies-house-public-data-api/reference
-    license: Términos de la API de Companies House (datos bajo Open Government Licence v3.0, sin verificar); los administradores y titulares reales son datos personales (UK GDPR)
+    license: Datos de Companies House con Crown copyright bajo Open Government Licence v3.0 (guía de gov.uk, 23/12/2026); los administradores y titulares reales son datos personales (UK GDPR)
     quota: 600 peticiones cada 5 minutos por clave (429 al pasarse)
     rate_limits: ["120/m"]
     key_url: https://developer.company-information.service.gov.uk/manage-applications

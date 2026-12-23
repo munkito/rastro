@@ -10,8 +10,8 @@ sources:
   - id: shodan
     auth: api_key
     docs_url: https://developer.shodan.io/api
-    license: Términos de Shodan sin verificar; 1 petición por segundo
-    quota: 1 petición por segundo; las consultas por IP gastan créditos según el plan
+    license: Uso comercial solo en los planes de pago Freelancer o superiores (la Membership no lo incluye); se puede integrar la API citando a Shodan (verificado el 23/12/2026). Términos completos (shodan.io/legal) sin poder leerlos
+    quota: 1 petición por segundo en todos los planes (429 por encima); Membership con 100 créditos de consulta al mes; la consulta de una IP no gasta créditos de consulta (verificado el 23/12/2026)
     rate_limits: ["1/s"]
     test_call: exposure.shodan.host
     key_url: https://account.shodan.io/
@@ -25,8 +25,8 @@ sources:
   - id: censys
     auth: api_key
     docs_url: https://docs.censys.com/reference/get-started
-    license: Plan Free con funciones limitadas; uso comercial solo con plan de pago (sin verificar al detalle). Solo Platform API v3
-    quota: Cuota según el plan; el plan Free es limitado (sin verificar la cifra)
+    license: Free y Researcher prohíben cualquier uso comercial, también el interno de una empresa; almacenar datos solo en planes de pago; atribución obligatoria citando Censys (verificado el 23/12/2026). Solo Platform API v3. Restringida
+    quota: Plan Free con 100 créditos al mes (no se acumulan) y 5 acciones gratuitas al día; casi todas las acciones cuestan 1 crédito (verificado el 23/12/2026)
     rate_limits: ["1/s"]
     test_call: exposure.censys.host
     key_url: https://platform.censys.io/account/api
@@ -40,8 +40,8 @@ sources:
   - id: securitytrails
     auth: api_key
     docs_url: https://docs.securitytrails.com/reference/ping
-    license: Términos de SecurityTrails sin verificar
-    quota: Cupo mensual gratuito sin verificar; cada consulta cuenta
+    license: Términos de SecurityTrails sin confirmar, no se pudieron leer (403 el 23/12/2026)
+    quota: Cuota mensual y límite por segundo según el plan, sin cifras oficiales; el uso real se ve en /v1/account/usage (429 al agotarla)
     rate_limits: ["1/s"]
     test_call: exposure.securitytrails.subdomains
     key_url: https://securitytrails.com/app/account/credentials
@@ -55,8 +55,8 @@ sources:
   - id: netlas
     auth: api_key
     docs_url: https://docs.netlas.io/automation/api_documentation/
-    license: Plan gratuito solo para uso personal no comercial. Restringida
-    quota: Cuota diaria de peticiones según el plan (sin verificar la cifra)
+    license: Plan Community gratuito solo para uso personal no comercial (verificado el 23/12/2026). Restringida
+    quota: Plan Community con 50 peticiones al día; Freelancer (49 $/mes) con 1.000 al día (verificado el 23/12/2026)
     rate_limits: ["1/s"]
     test_call: exposure.netlas.host
     key_url: https://app.netlas.io/profile/
@@ -70,8 +70,8 @@ sources:
   - id: criminalip
     auth: api_key
     docs_url: https://api.criminalip.io/
-    license: Términos sin verificar; se trata como restringida hasta leerlos
-    quota: Créditos según el plan (sin verificar)
+    license: Términos de Criminal IP sin confirmar (no se pudieron leer el 23/12/2026); se trata como restringida
+    quota: Plan Free con pocos créditos, sin cifra oficial; un escaneo de URL cuesta de 1 a 10 créditos
     rate_limits: ["1/s"]
     test_call: exposure.criminalip.ip
     key_url: https://www.criminalip.io/mypage/information

@@ -200,8 +200,10 @@ test.describe('F6b-1 · paquetes nuevos', () => {
     await rightClick(page, person!.value)
     await page.keyboard.press('Escape') // cierra el menú; la entidad queda seleccionada
     const detail = page.getByRole('complementary', { name: 'Detalle' })
-    await expect(detail.getByText('registries.borme.company', { exact: true })).toBeVisible()
-    await expect(detail.getByText(BOE)).toBeVisible()
+    // la persona puede salir en dos actos del BORME: la procedencia trae entonces dos registros del mismo transform,
+    // el segundo plegado en «más» (revisión del 23/12/2026: la prueba pedía uno solo y fallaba con los dos)
+    await expect(detail.getByText('registries.borme.company', { exact: true }).first()).toBeVisible()
+    await expect(detail.getByText(BOE).first()).toBeVisible()
   })
 
   test('sanctions: posible coincidencia de una persona con las listas', async ({ page, api }) => {

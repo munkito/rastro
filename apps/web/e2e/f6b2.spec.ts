@@ -38,7 +38,7 @@ test.describe('F6b-2: fuentes con clave', () => {
     await page.goto('/admin/transforms')
     const toggle = page.getByRole('switch', { name: /Activar el paquete Exposición de servicios, jurisdicción china/ })
     await expect(toggle).not.toBeChecked()
-    await toggle.click()
+    await toggle.locator('xpath=..').click() // el input es sr-only: se pulsa su etiqueta, como una persona
     const dialog = page.getByRole('dialog')
     await expect(dialog.getByText(/China/).first()).toBeVisible()
     // sin marcar la casilla no se activa

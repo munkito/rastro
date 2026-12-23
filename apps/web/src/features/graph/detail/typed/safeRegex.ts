@@ -1,0 +1,62 @@
+/**
+ * Comprobación en el cliente del subconjunto seguro de `neighbors.match` (ADR 0018). El verificador del SDK y la API ya
+ * rechazan lo demás; esto es una segunda barrera para que una expresión con retroceso exponencial nunca llegue a
+ * ejecutarse en el navegador: grupos repetidos que contienen otra repetición o una alternativa (`(a+)+`, `(a|aa)+`),
+ * referencias hacia atrás, aserciones, banderas en línea y más de 3 repeticiones de longitud variable.
+ */
+const MAX_LEN = 200
+const MAX_VARIABLE = 3
+
+export function isSafePattern(src: string): boolean {
+  if (src.length > MAX_LEN) return false
+  if (/\\[1-9k]|\(\?[^:]/.test(src)) return false // \1, \k<n>, (?=, (?!, (?<, (?P, (?i…
+  const stack: { inner: boolean }[] = []
+  let variable = 0
+  let lastGroupInner: boolean | null = null // el grupo que acaba de cerrarse, si lo hay
+  for (let i = 0; i < src.length; i++) {
+    const c = src[i]!
+    if (c === '\\') {
+      i++
+      lastGroupInner = null
+      continue
+    }
+    if (c === '[') {
+      // salta la clase entera (los `\]` escapados incluidos)
+      i++
+      if (src[i] === '^') i++
+      if (src[i] === ']') i++
+      while (i < src.length && src[i] !== ']') i += src[i] === '\\' ? 2 : 1
+      lastGroupInner = null
+      continue
+    }
+    if (c === '(') {
+      stack.push({ inner: false })
+      lastGroupInner = null
+      continue
+    }
+    if (c === ')') {
+      const g = stack.pop()
+      if (!g) return false
+      lastGroupInner = g.inner
+      continue
+    }
+    const quant = c === '*' || c === '+' || c === '?' || c === '{'
+    if (c === '|' || quant) for (const g of stack) g.inner = true
+    if (quant) {
+      let variableHere = c !== '?'
+      if (c === '{') {
+        const m = /^\{(\d+)(,(\d*))?\}/.exec(src.slice(i))
+        if (!m) return false
+        variableHere = m[2] !== undefined && m[3] !== m[1]
+        i += m[0].length - 1
+      }
+      if (lastGroupInner && (variableHere || c === '?')) return false // grupo con repetición o alternativa, repetido
+      if (variableHere && ++variable > MAX_VARIABLE) return false
+      if (src[i + 1] === '?') i++ // perezoso
+      lastGroupInner = null
+      continue
+    }
+    lastGroupInner = null
+  }
+  return stack.length === 0
+}

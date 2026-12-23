@@ -54,7 +54,7 @@ describe('panel por tipo (F6c-01)', () => {
     expect(screen.getByRole('button', { name: 'a.ns.net' })).toBeInTheDocument()
     expect(screen.getAllByText('sin datos')).toHaveLength(1) // la caducidad; la URL peligrosa se pinta como texto, sin enlace
     expect(screen.getByText('javascript:alert(1)').tagName).toBe('SPAN')
-    await userEvent.click(screen.getByRole('button', { name: 'Consultar' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Consultar: Caduca' }))
     expect(onConsult).toHaveBeenCalledWith(['core.rdap.domain'])
     const urls = fetchFn.mock.calls.map((c) => String(c[0]))
     expect(urls.every((u) => u.includes('/api/catalog/entity-details'))).toBe(true)
@@ -74,7 +74,7 @@ describe('panel por tipo (F6c-01)', () => {
     renderApp(<TypedDetail entity={st().engine!.model.entities.get('d')!} />)
     await waitFor(() => expect(screen.getByText('1 enlace en total')).toBeInTheDocument())
     expect(screen.getByText('Registro NS')).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Consultar' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Consultar: Caduca' })).toBeNull()
   })
 
   it('si el catálogo de datos falla, quedan las conexiones', async () => {

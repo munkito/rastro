@@ -1,5 +1,6 @@
 import type { GraphModel } from '../../sync/model'
 import type { Entity } from '../../sync/types'
+import { isSafePattern } from './safeRegex'
 
 /** Un dato del panel por tipo, como lo declara un paquete en `entity_details` (F6c, ADR 0018). */
 export interface EntityFact {
@@ -38,6 +39,7 @@ const present = (v: unknown) => v !== undefined && v !== null && v !== '' && !(A
 
 function compile(src: string | undefined): RegExp | null | undefined {
   if (src === undefined) return undefined
+  if (!isSafePattern(src)) return null // segunda barrera contra el retroceso exponencial (ADR 0018)
   try {
     return new RegExp(src)
   } catch {

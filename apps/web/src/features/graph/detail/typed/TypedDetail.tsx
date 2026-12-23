@@ -49,14 +49,19 @@ export function TypedDetail({ entity: e, onConsult }: { entity: Entity; onConsul
     <>
       {facts.length > 0 && (
         <Section title={t('graph.typed.title')}>
-          <dl className="grid grid-cols-[minmax(7rem,auto)_1fr] gap-x-s3 gap-y-s2 text-13">
+          <dl className="grid grid-cols-[minmax(6rem,40%)_1fr] gap-x-s3 gap-y-s2 text-13">
             {rows.map(({ f, r }) => (
               <div key={`${f.package}.${f.id}`} className="contents">
-                <dt className="text-ink-2">{label(f)}</dt>
+                <dt className="break-words text-ink-2">{label(f)}</dt>
                 <dd className="flex min-w-0 flex-wrap items-baseline gap-x-s2">
                   <FactValue fact={f} result={r} onPick={(id) => select([id])} />
                   {r.kind === 'empty' && onConsult && f.from.length > 0 && (
-                    <Button variant="ghost" className="h-auto px-s1 py-0 text-13" onClick={() => onConsult(f.from)}>
+                    <Button
+                      variant="ghost"
+                      className="min-h-11 px-s2 text-13 pointer-fine:h-6 pointer-fine:min-h-0"
+                      aria-label={t('graph.typed.consult_aria', { label: label(f) })}
+                      onClick={() => onConsult(f.from)}
+                    >
                       {t('graph.typed.consult_one')}
                     </Button>
                   )}

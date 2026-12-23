@@ -1,5 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
-import { useEffect, useId, useMemo, useState } from 'react'
+import { AlertCircle, TriangleAlert } from 'lucide-react'
+import { useEffect, useId, useMemo, useRef, useState } from 'react'
+import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Alert } from '@/ui/Alert'
 import { Button } from '@/ui/Button'
@@ -10,6 +12,16 @@ import { useRuns } from '../../../transforms/runs'
 import { TransformMarks } from '../../../transforms/TransformMarks'
 import type { Entity } from '../../sync/types'
 import { candidates, preselected, type Candidate, type ConsultInfo } from './consult'
+
+function Note({ kind, children }: { kind: 'warn' | 'err'; children: ReactNode }) {
+  const Icon = kind === 'warn' ? TriangleAlert : AlertCircle
+  return (
+    <span className={`flex items-start gap-s1 text-13 ${kind === 'warn' ? 'text-warn' : 'text-err'}`}>
+      <Icon size={14} strokeWidth={1.75} className="mt-0.5 shrink-0" aria-hidden />
+      <span>{children}</span>
+    </span>
+  )
+}
 
 /**
  * «Consultar esta entidad» (F6c-02, D4): lista los transforms que traen los datos del panel, con lo que gasta cada uno
@@ -27,6 +39,8 @@ export function ConsultDialog({ entity: e, from, onClose }: { entity: Entity; fr
   const [busy, setBusy] = useState(false)
   const [errors, setErrors] = useState<string[]>([])
   const acceptId = useId()
+  // un doble clic llega antes de que React pinte `busy`: el ref lo corta en el acto
+  const running = useRef(false)
   useEffect(() => {
     setPicked(preselected(cs))
     setAccept(false)
@@ -40,19 +54,26 @@ export function ConsultDialog({ entity: e, from, onClose }: { entity: Entity; fr
 
   const blockedGo = chosen.length === 0 || (needsAccept && !accept)
   const go = async () => {
-    if (blockedGo || busy) return
+    if (blockedGo || running.current) return
+    running.current = true
     setBusy(true)
     const failed: string[] = []
+    const failedIds = new Set<string>()
     for (const c of chosen) {
       try {
         await useRuns.getState().run(c.t, [e.id], LIMITS[0], c.disclaimerPending && accept)
       } catch (err) {
         failed.push(`${c.t.display_name}: ${runErrorText(t, err)}`)
+        failedIds.add(c.t.id)
       }
     }
     setBusy(false)
-    if (failed.length) setErrors(failed)
-    else onClose()
+    // si todo salió, el diálogo se cierra y no se vuelve a lanzar aunque llegue otro clic; si algo falló, se puede reintentar
+    if (failed.length) {
+      running.current = false
+      setPicked(failedIds) // reintentar solo lanza los que fallaron
+      setErrors(failed)
+    } else onClose()
   }
 
   const spendText = (c: Candidate) => {
@@ -69,16 +90,16 @@ export function ConsultDialog({ entity: e, from, onClose }: { entity: Entity; fr
       <div className="grid gap-s4">
         <p className="text-14">{t('graph.consult.intro')}</p>
         {anyActive && <Alert kind="warn">{t('graph.consult.active_warning')}</Alert>}
-        {q.isLoading && <p className="text-13 text-ink-2">{t('common.loading')}</p>}
+        {q.isLoading && <p role="status" className="text-13 text-ink-2">{t('common.loading')}</p>}
         {q.isError && <Alert>{t('graph.consult.list_error')}</Alert>}
         {q.isSuccess && cs.length === 0 && <p className="text-13 text-ink-2">{t('graph.consult.none')}</p>}
         <ul className="grid gap-s2">
           {cs.map((c) => (
             <li key={c.t.id} className="grid gap-s1 rounded-md border border-line p-s2">
-              <label className="flex items-start gap-s2">
+              <label className="flex min-h-11 cursor-pointer items-start gap-s2 pointer-fine:min-h-0">
                 <input
                   type="checkbox"
-                  className="mt-1 h-4 w-4 shrink-0 accent-[var(--accent)]"
+                  className="mt-0.5 size-5 shrink-0 accent-[var(--accent)] pointer-fine:mt-1 pointer-fine:size-4"
                   checked={picked.has(c.t.id) && !c.blocked}
                   disabled={busy || c.blocked !== null}
                   onChange={() => toggle(c.t.id)}
@@ -91,32 +112,35 @@ export function ConsultDialog({ entity: e, from, onClose }: { entity: Entity; fr
                   <span className="text-13 text-ink-2">
                     {c.t.source} · {spendText(c)}
                   </span>
-                  {c.t.active && <span className="text-13 text-warn">{t('graph.consult.active_one')}</span>}
-                  {c.t.personal_data && <span className="text-13 text-warn">{t('graph.consult.personal')}</span>}
-                  {c.blocked && <span className="text-13 text-err">{t(`graph.consult.blocked.${c.blocked}`)}</span>}
+                  {c.t.active && <Note kind="warn">{t('graph.consult.active_one')}</Note>}
+                  {c.t.personal_data && <Note kind="warn">{t('graph.consult.personal')}</Note>}
+                  {c.blocked && <Note kind="err">{t(`graph.consult.blocked.${c.blocked}`)}</Note>}
                 </span>
               </label>
               {c.disclaimerPending && picked.has(c.t.id) && !c.blocked && (
-                <p className="whitespace-pre-line rounded-sm bg-panel-2 p-s2 text-13">{c.t.disclaimer}</p>
+                <p role="note" aria-label={t('graph.consult.terms', { name: c.t.display_name })} className="whitespace-pre-line rounded-sm bg-panel-2 p-s2 text-13">{c.t.disclaimer}</p>
               )}
             </li>
           ))}
         </ul>
         {needsAccept && (
-          <label htmlFor={acceptId} className="flex items-start gap-s2 text-14">
-            <input id={acceptId} type="checkbox" className="mt-1 h-4 w-4 accent-[var(--accent)]" checked={accept} disabled={busy} onChange={(ev) => setAccept(ev.target.checked)} />
+          <label htmlFor={acceptId} className="flex min-h-11 cursor-pointer items-start gap-s2 text-14 pointer-fine:min-h-0">
+            <input id={acceptId} type="checkbox" className="mt-0.5 size-5 shrink-0 accent-[var(--accent)] pointer-fine:mt-1 pointer-fine:size-4" checked={accept} disabled={busy} onChange={(ev) => setAccept(ev.target.checked)} />
             {t('graph.consult.accept')}
           </label>
         )}
         {errors.length > 0 && (
           <Alert>
             <ul className="grid gap-s1">
-              {errors.map((x) => (
-                <li key={x}>{x}</li>
+              {errors.map((x, i) => (
+                <li key={i}>{x}</li>
               ))}
             </ul>
           </Alert>
         )}
+        <p aria-live="polite" className="text-13 text-ink-2">
+          {q.isSuccess && cs.length > 0 && (chosen.length === 0 ? t('graph.consult.need_pick') : needsAccept && !accept ? t('graph.consult.need_accept') : '')}
+        </p>
         <div className="flex justify-end gap-s2">
           <Button onClick={onClose} disabled={busy}>
             {t('common.cancel')}

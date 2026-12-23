@@ -37,6 +37,26 @@ function server() {
 }
 
 describe('«Consultar esta entidad» (F6c-02)', () => {
+  it('tras un fallo, reintentar solo lanza los que fallaron', async () => {
+    const runs: string[] = []
+    let fail = true
+    mockFetch((url, init) => {
+      if (url.includes('/api/transforms')) return { body: LIST.slice(0, 2) }
+      const body = JSON.parse(String(init.body)) as { transform_id: string }
+      runs.push(body.transform_id)
+      if (body.transform_id === 'threatintel.vt.domain' && fail) return { status: 500, body: { detail: 'x' } }
+      return { status: 201, body: { id: 'r', graph_id: 'g1', transform_id: body.transform_id, transform_version: '1', status: 'queued', limit: 12, total: 1, finished: 0, failed: 0, created_at: null, jobs: [] } }
+    })
+    const onClose = vi.fn()
+    renderApp(<ConsultDialog entity={e} from={FROM} onClose={onClose} />)
+    await userEvent.click(await screen.findByRole('button', { name: 'Consultar (2)' }))
+    await screen.findByText(/VirusTotal dominio:/)
+    fail = false
+    await userEvent.click(screen.getByRole('button', { name: 'Consultar (1)' }))
+    await waitFor(() => expect(onClose).toHaveBeenCalled())
+    expect(runs).toEqual(['core.rdap.domain', 'threatintel.vt.domain', 'threatintel.vt.domain'])
+  })
+
   beforeEach(() => {
     sockets.make = () => ({ close() {}, set onmessage(_: unknown) {}, set onclose(_: unknown) {} }) as unknown as WebSocket
     useRuns.getState().bind('g1')

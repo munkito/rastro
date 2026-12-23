@@ -217,7 +217,8 @@ def match_problem(pattern: str) -> str | None:
         return f"más de {MAX_MATCH_CHARS} caracteres"
     try:
         re.compile(pattern)
-    except re.error as exc:
+    except (re.error, OverflowError, RecursionError) as exc:
+        # `{1,99999999999}` da OverflowError, no re.error; un anidamiento muy hondo, RecursionError
         return f"no compila ({exc})"
     try:
         _Parser(pattern).parse()

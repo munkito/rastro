@@ -799,7 +799,8 @@
       "connections": "Connections",
       "no_connections": "No connections in this graph.",
       "degree_one": "{{count, number}} link in total",
-      "degree_other": "{{count, number}} links in total"
+      "degree_other": "{{count, number}} links in total",
+      "consult_aria": "Look up: {{label}}"
     },
     "consult": {
       "button": "Look up this entity",
@@ -815,13 +816,15 @@
       "none": "No sources bring this data.",
       "list_error": "Could not load the list of sources.",
       "accept": "I accept the terms of the selected sources.",
-      "go_one": "Look up ({{count, number}})",
-      "go_other": "Look up ({{count, number}})",
       "blocked": {
         "no_key": "No key: add it in the key wizard.",
         "quota": "No quota left today.",
         "contact_email": "The server's contact email is missing."
-      }
+      },
+      "need_pick": "Select at least one source.",
+      "need_accept": "Accept the terms to continue.",
+      "terms": "Terms of {{name}}",
+      "go": "Look up ({{count, number}})"
     }
   },
   "analysis": {

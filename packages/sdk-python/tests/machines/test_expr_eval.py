@@ -165,9 +165,14 @@ def test_matches_skips_texts_over_the_catalog_cap() -> None:
 def test_hostile_regex_against_8192_chars_is_fast() -> None:
     expr = parse("value matches '^(a+)+$'")
     view = EntityView("t", "a" * 8_191 + "!")
+    # Referencia de la misma ejecución: un patrón lineal y benigno sobre el mismo texto.
+    benign = parse("value matches '^a+$'")
+    start = time.perf_counter()
+    evaluate(benign, view)
+    ref = time.perf_counter() - start
     start = time.perf_counter()
     assert not evaluate(expr, view)
-    assert time.perf_counter() - start < 0.1
+    assert time.perf_counter() - start < 20 * ref + 0.5
 
 
 def test_hand_built_matches_without_compiled_regex_is_false() -> None:

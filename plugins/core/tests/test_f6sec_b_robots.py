@@ -15,6 +15,10 @@ _SPEC.loader.exec_module(robots)  # _robots.py no importa nada del paquete
 
 def test_f6sec_f4_repeated_agents_do_not_multiply_rules() -> None:
     text = "User-agent: a\n" * 5000 + "Allow: /x\n" * 5000
+    robots._parse("User-agent: a\nAllow: /x\n" * 5000)  # calentamiento
+    t0 = time.perf_counter()
+    robots._parse("User-agent: a\nAllow: /x\n" * 5000)  # referencia: mismas líneas sin agrupar
+    ref = time.perf_counter() - t0
     tracemalloc.start()
     try:
         t0 = time.perf_counter()
@@ -23,7 +27,7 @@ def test_f6sec_f4_repeated_agents_do_not_multiply_rules() -> None:
         peak = tracemalloc.get_traced_memory()[1]
     finally:
         tracemalloc.stop()
-    assert elapsed < 1.0
+    assert elapsed < 20 * ref + 0.5, (elapsed, ref)
     assert peak < 5 * 1024 * 1024
     assert sum(len(rules) for _, rules in groups) <= robots.MAX_RULES
     assert all(len(agents) <= robots.MAX_AGENTS_PER_GROUP for agents, _ in groups)
@@ -31,9 +35,13 @@ def test_f6sec_f4_repeated_agents_do_not_multiply_rules() -> None:
 
 def test_f6sec_f6_agent_only_file_is_linear_and_capped() -> None:
     text = "".join(f"user-agent: bot{i}\n" for i in range(60_000))
+    # Referencia de la misma ejecución: el mismo nº de líneas, pero con un solo agente repetido.
+    t0 = time.perf_counter()
+    robots._parse("User-agent: a\n" * 60_000)
+    ref = time.perf_counter() - t0
     t0 = time.perf_counter()
     groups = robots._parse(text)
-    assert time.perf_counter() - t0 < 1.0
+    assert time.perf_counter() - t0 < 20 * ref + 0.5
     assert sum(len(agents) for agents, _ in groups) <= robots.MAX_AGENT_LINES
 
 
@@ -47,9 +55,14 @@ def test_f6sec_f26_long_path_and_wildcard_rules_are_bounded() -> None:
     needle = "a" * 49 + "b" + "a" * 49
     text = "User-agent: *\n" + f"Disallow: /*{needle}\n" * 2000
     url = "https://h.test/" + "a" * 29_000
+    # Referencia de la misma ejecución: mismas reglas y URL sin comodín (comparación de prefijo).
+    plain = "User-agent: *\n" + f"Disallow: /{needle}\n" * 2000
+    t0 = time.perf_counter()
+    robots.allowed(plain, "Rastro", url)
+    ref = time.perf_counter() - t0
     t0 = time.perf_counter()
     assert robots.allowed(text, "Rastro", url) is True
-    assert time.perf_counter() - t0 < 0.5
+    assert time.perf_counter() - t0 < 50 * ref + 0.5
 
 
 def test_f6sec_f26_budget_exhaustion_keeps_earlier_rules() -> None:

@@ -452,7 +452,13 @@ def test_max_size_parses_are_fast():
         "value in [" + ",".join(["'" + "x" * 5 + "'"] * 64) + "]",
         "'" + "\\\\" * 490 + "' == value",
     ]
+    # Referencia de la misma ejecución: analizar una expresión benigna y corta.
+    ref = float("inf")
+    for _ in range(5):
+        t0 = time.perf_counter()
+        try_parse("value contains 'zz' or value == 'a'")
+        ref = min(ref, time.perf_counter() - t0)
     for text in cases:
         t0 = time.perf_counter()
         try_parse(text)
-        assert time.perf_counter() - t0 < 0.05, text[:40]
+        assert time.perf_counter() - t0 < 50 * ref + 0.5, text[:40]

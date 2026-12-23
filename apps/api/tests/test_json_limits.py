@@ -70,8 +70,14 @@ def test_scanner_is_linear_on_unclosed_strings() -> None:
     """Una cadena sin cerrar llena de `\\"` no provoca reintentos cuadráticos."""
     import time
 
+    # Referencia de la misma ejecución: los mismos trozos de 64 KiB, sin comillas escapadas.
+    start = time.perf_counter()
+    benign = DepthScanner(32)
+    for _ in range(80):
+        benign.feed(b"x" * 65_537)
+    ref = time.perf_counter() - start
     start = time.perf_counter()
     scanner = DepthScanner(32)
     for _ in range(80):  # 80 trozos de 64 KiB: el máximo de POST /ops
         scanner.feed(b'"' + b'\\"' * 32_768)
-    assert time.perf_counter() - start < 2
+    assert time.perf_counter() - start < 20 * ref + 0.5

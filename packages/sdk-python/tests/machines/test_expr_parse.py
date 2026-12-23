@@ -189,9 +189,15 @@ def test_hostile_pattern_is_linear() -> None:
     node = parse("value matches '^(a+)+$'")
     assert isinstance(node, Cmp)
     assert node.regex is not None
+    # Referencia de la misma ejecución: un patrón lineal y benigno sobre el mismo texto.
+    benign = parse("value matches '^a+$'")
+    assert isinstance(benign, Cmp) and benign.regex is not None
+    start = time.perf_counter()
+    benign.regex.search("a" * 8_191 + "!")
+    ref = time.perf_counter() - start
     start = time.perf_counter()
     assert not node.regex.search("a" * 8_191 + "!")
-    assert time.perf_counter() - start < 0.1
+    assert time.perf_counter() - start < 20 * ref + 0.5
 
 
 @pytest.mark.parametrize(

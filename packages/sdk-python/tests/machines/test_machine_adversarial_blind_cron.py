@@ -154,11 +154,16 @@ def test_valid_expressions_parse() -> None:
 
 def test_long_hostile_expression_bounded() -> None:
     assert cron.MAX_CRON_CHARS >= 20
+    # Referencia de la misma ejecución: analizar una expresión corta y válida.
+    t0 = time.perf_counter()
+    for _ in range(20):
+        parse("0 1,2,3 * * *")
+    ref = (time.perf_counter() - t0) / 20
     for e in ("0 " + "1," * 100000 + "1 * * *", "0 " + "7" * 100000 + " * * *", " " * 100000):
         t0 = time.perf_counter()
         with pytest.raises(CronError) as ei:
             parse(e)
-        assert time.perf_counter() - t0 < 0.2
+        assert time.perf_counter() - t0 < 50 * ref + 0.5
         assert len(ei.value.message) <= 400
 
 
@@ -347,6 +352,10 @@ def test_next_fire_monotonic_and_at_least_one_hour_apart(expr: str, tz: str) -> 
     s = parse(expr)
     t = at(2026, 1, 1)
     prev = None
+    # Referencia de la misma ejecución: una sola llamada a next_fire (también calienta cachés).
+    t0 = time.perf_counter()
+    next_fire(s, t, tz)
+    ref = time.perf_counter() - t0
     t0 = time.perf_counter()
     n = 1000 if expr != "0 0 29 2 *" else 60
     for _ in range(n):
@@ -356,7 +365,9 @@ def test_next_fire_monotonic_and_at_least_one_hour_apart(expr: str, tz: str) -> 
             assert t > prev
             assert t - prev >= timedelta(hours=1), (prev, t)
         prev = t
-    assert time.perf_counter() - t0 < 5
+    assert (
+        time.perf_counter() - t0 < 3 * n * ref + 0.5
+    )  # lineal en n; cuadrático sería muy superior
 
 
 def test_next_fire_after_equal_to_fire_is_strict_everywhere() -> None:

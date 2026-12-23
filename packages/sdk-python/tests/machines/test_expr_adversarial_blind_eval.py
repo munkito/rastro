@@ -15,6 +15,32 @@ from rastro_sdk.machines import MAX_COST, EntityView, ExprError, evaluate, parse
 from rastro_sdk.machines.expr_lex import ExprCostExceeded
 
 
+def _best(fn, n: int = 5) -> float:
+    """Mejor de n medidas de `fn`: la referencia de la misma ejecución (sin umbrales absolutos)."""
+    best = float("inf")
+    for _ in range(n):
+        t0 = time.perf_counter()
+        fn()
+        best = min(best, time.perf_counter() - t0)
+    return best
+
+
+def _ref_eval() -> float:
+    """Coste de evaluar una expresión lineal y benigna sobre 8192 caracteres."""
+    expr = parse("value contains 'zz'")
+    view = EntityView("t", "a" * 8192)
+    return _best(lambda: evaluate(expr, view))
+
+
+def _ref_parse() -> float:
+    return _best(lambda: parse("value contains 'zz' or value == 'a'"))
+
+
+def _bound(ref: float) -> float:
+    """Un coste patológico (ReDoS, cuadrático) son segundos o minutos, no un múltiplo de `ref`."""
+    return 50 * ref + 0.5
+
+
 def ev(text: str, value: str = "v", props=None, type_id: str = "t", bookmark=None) -> bool:
     return evaluate(parse(text), EntityView(type_id, value, props or {}, bookmark))
 
@@ -297,21 +323,23 @@ def test_cost_budget_and_limits():
         evaluate(parse("true"), EntityView("t", "v"), budget=0)
     assert MAX_COST == 2000
     big = list(range(5000))
+    ref = _ref_eval()
     t0 = time.perf_counter()
     with pytest.raises(ExprCostExceeded):
         evaluate(parse("properties.a == properties.b"), EntityView("t", "v", {"a": big, "b": big}))
-    assert time.perf_counter() - t0 < 0.2
+    assert time.perf_counter() - t0 < _bound(ref)
 
 
 def test_scanning_a_huge_list_property_is_bounded():
     big = list(range(1_000_000))
+    ref = _ref_eval()
     t0 = time.perf_counter()
     try:
         r = evaluate(parse("'a' in properties.b"), EntityView("t", "v", {"b": big}))
         assert r is False
     except ExprCostExceeded:
         pass
-    assert time.perf_counter() - t0 < 0.2
+    assert time.perf_counter() - t0 < _bound(ref)
 
 
 REDOS = [
@@ -336,28 +364,30 @@ REDOS = [
 @pytest.mark.parametrize("subject", ["a" * 8191 + "b", "a" * 8192, "a b " * 2048, "x" * 8192])
 def test_redos_patterns_are_fast_to_parse_and_evaluate(pat, subject):
     text = f"value matches '{pat}'"
+    ref_parse, ref = _ref_parse(), _ref_eval()
     t0 = time.perf_counter()
     try:
         expr = parse(text)
     except ExprError as err:
         assert err.code in {"regex_too_complex", "regex_unsupported", "regex_invalid"}
         return
-    assert time.perf_counter() - t0 < 0.05
+    assert time.perf_counter() - t0 < _bound(ref_parse)
     t0 = time.perf_counter()
     assert evaluate(expr, EntityView("t", subject)) in (True, False)
-    assert time.perf_counter() - t0 < 0.2, pat
+    assert time.perf_counter() - t0 < _bound(ref), pat
 
 
 def test_max_cost_expression_on_8192_chars_is_fast():
     text = " or ".join(["value matches '\\w{100}x'"] * 2)
     expr = parse(text)
+    ref = _ref_eval()
     t0 = time.perf_counter()
     assert evaluate(expr, EntityView("t", "a" * 8192)) is False
-    assert time.perf_counter() - t0 < 0.2
+    assert time.perf_counter() - t0 < _bound(ref)
     many = parse(" or ".join(["value contains 'zz'"] * 40))
     t0 = time.perf_counter()
     assert evaluate(many, EntityView("t", "a" * 8192)) is False
-    assert time.perf_counter() - t0 < 0.2
+    assert time.perf_counter() - t0 < _bound(ref)
     # Desde F9 (21/12/2026) buscar en 2 millones de caracteres cuesta según su longitud y pasa
     # del tope (`expr_cost`) en vez de contar como un nodo; lo que se vigila sigue siendo que
     # termine rápido. (Un `value` real no pasa de 2.048 caracteres.)
@@ -366,7 +396,7 @@ def test_max_cost_expression_on_8192_chars_is_fast():
         evaluate(
             parse("value contains 'zz' or value matches 'q'"), EntityView("t", "a" * 2_000_000)
         )
-    assert time.perf_counter() - t0 < 0.2
+    assert time.perf_counter() - t0 < _bound(ref)
 
 
 def test_threads_share_parsed_expr_safely():

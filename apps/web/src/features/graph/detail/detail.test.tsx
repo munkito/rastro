@@ -222,8 +222,9 @@ describe('validación de propiedades', () => {
   it('obligatorio, vacío y regex del catálogo', () => {
     expect(parseProp(p('string', { required: true }), ' ')).toEqual({ ok: false, error: 'required' })
     expect(parseProp(p('string'), '')).toEqual({ ok: true, value: undefined })
-    expect(parseProp(p('string', { validation: '^[A-Z]{2}$' }), 'ab')).toEqual({ ok: false, error: 'pattern' })
-    expect(parseProp(p('string', { validation: '(' }), 'ab').ok).toBe(true)
+    // `true`: tipo del catálogo propio; la validación de un paquete instalado solo la aplica el servidor (F6c)
+    expect(parseProp(p('string', { validation: '^[A-Z]{2}$' }), 'ab', true)).toEqual({ ok: false, error: 'pattern' })
+    expect(parseProp(p('string', { validation: '(' }), 'ab', true).ok).toBe(true)
   })
 
   it('no muestra la propiedad «value» heredada de rastro.Unknown cuando el valor sale de otra propiedad', async () => {

@@ -36,6 +36,12 @@ los dos bajos, corregidos con TDD. Informe en `CLAUDE-SECURITY-20261223-155230/`
   - un doble clic lanzaba cada consulta dos veces; tras un fallo, reintentar solo lanza las que fallaron;
   - valores objeto con formato fecha salían como `[object Object]`;
   - zonas táctiles de 44 px, foco visible, avisos con icono y el motivo del botón desactivado en una región viva.
+- **Escaneo de seguridad** (`CLAUDE-SECURITY-20261223-213057/`, 4 hallazgos: 1 medio, 3 bajos) **y pasada dirigida a sus 4
+  pistas** (`CLAUDE-SECURITY-20261223-221412/`, 2 bajos), todos corregidos con TDD:
+  - F3 y la pasada: el `validation` de un tipo de un paquete instalado ya no se ejecuta en el navegador (podía tener
+    retroceso exponencial; un filtro estático del cliente tenía huecos con `[]`, `[^]` y `(.|..){40}`); lo valida solo el
+    servidor, con RE2. El subconjunto seguro de `match` rechaza además `[]`, `[^]`, grupos con repetición dentro
+    repetidos un número fijo de veces y más de 8 alternativas, en el SDK y en el cliente.
 - **`check_push.sh` y `check_full.sh`:** gitleaks no revisaba nada desde un worktree (no encontraba el historial); ahora
   monta también el `.git` principal.
 - **E2, huecos de datos en `core`:**

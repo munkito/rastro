@@ -24,7 +24,10 @@
      metacarácter), grupos `(…)` y `(?:…)`, `|` y cuantificadores simples con límites de 512 como mucho. Se rechazan
      referencias hacia atrás, anticipación y retrospección, grupos con nombre y modificadores, cuantificadores
      posesivos o dobles y **cuantificadores anidados** (un grupo que se repite no lleva dentro otro cuantificador ni
-     una alternativa: `(a+)+`, `(a|aa)+`). Como mucho 3 repeticiones de longitud variable en toda la expresión.
+     una alternativa, ni siquiera un número fijo de veces: `(a+)+`, `(a|aa)+`, `(.|..){40}`), clases que empiezan por `]`
+     (`[]` y `[^]` se leen distinto en JavaScript). Como mucho 3 repeticiones de longitud variable y 8 alternativas en
+     toda la expresión. El navegador repite la comprobación antes de compilarla (`typed/safeRegex.ts`); el `validation`
+     de un tipo de un paquete instalado no se ejecuta en el navegador (lo valida solo el servidor, con RE2).
   3. **Verificador** (`rastro-sdk verify`, `verify_details.py`): el tipo y los de `neighbors.types` existen (también
      los heredados y los de los `depends`), el `id` no se repite para su tipo, cada `from` es un transform del
      paquete o de un paquete del que depende y `match` es del subconjunto. El informe cuenta los datos. La API vuelve

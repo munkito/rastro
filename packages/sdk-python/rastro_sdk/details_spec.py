@@ -36,6 +36,8 @@ SHOWS = ("count", "list", "exists", "min_max")
 MAX_MATCH_CHARS = 200
 MATCH_WINDOW = 512
 MAX_VARIABLE_REPEATS = 3
+# alternativas (`|`) en la expresión: una cadena `(.|..)(.|..)…` crece como 2^n (pasada de F6c)
+MAX_ALTERNATIVES = 8
 
 _CLASS_ESCAPES = frozenset("dDwWsSbBtnrfv")
 _META = frozenset("\\.^$|?*+()[]{}/-")
@@ -97,6 +99,7 @@ class _Parser:
         self.p = pattern
         self.i = 0
         self.variable = 0
+        self.alternatives = 0
 
     def parse(self) -> None:
         self._sequence()
@@ -113,6 +116,9 @@ class _Parser:
         while self.i < len(self.p) and self._peek() != ")":
             if self._peek() == "|":
                 alt = True
+                self.alternatives += 1
+                if self.alternatives > MAX_ALTERNATIVES:
+                    raise UnsafeRegex(f"más de {MAX_ALTERNATIVES} alternativas")
                 self.i += 1
                 continue
             inner_quant, inner_alt, group = self._atom()

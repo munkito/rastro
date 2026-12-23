@@ -250,3 +250,12 @@ def test_safe_match_is_accepted(tmp_path: Path, pattern: str) -> None:
 def test_manifest_loads_details(tmp_path: Path) -> None:
     path = _package(tmp_path, _details(PROP_FACT))
     assert load_manifest(path).manifest["entity_details"][0]["facts"][0]["id"] == "exit"
+
+
+def test_cadena_de_alternativas_rechazada() -> None:
+    """Pasada dirigida de F6c: `(.|..)` encadenado crece como 2^n aunque ningún grupo se repita."""
+    from rastro_sdk.details_spec import match_problem
+
+    assert match_problem("(.|..)" * 8) is None
+    problem = match_problem("(.|..)" * 9)
+    assert problem is not None and "alternativas" in problem

@@ -1,4 +1,3 @@
-import { isSafePattern } from './typed/safeRegex'
 import type { EntityProperty } from '@/lib/catalog.generated'
 
 /** Claves de `graph.validation.*`. */
@@ -40,8 +39,6 @@ function scalar(type: string, v: string): Parsed {
   }
 }
 
-const VALIDATION_LIMITS = { maxLen: 1024, maxVariable: Number.POSITIVE_INFINITY }
-
 /**
  * Valida y convierte el texto de un campo según el tipo de propiedad del catálogo y su `validation`
  * (una expresión regular; ver `builtin`). Un campo vacío no obligatorio es válido y quita la propiedad
@@ -51,10 +48,10 @@ export function parseProp(p: EntityProperty, raw: string, builtin = false): Pars
   const v = raw.trim()
   if (!v) return p.required ? { ok: false, error: 'required' } : { ok: true, value: undefined }
   if (v.length > MAX_PROP_TEXT && p.type !== 'json') return { ok: false, error: 'long' }
-  // un `validation` de un paquete instalado puede tener retroceso exponencial: solo se aplica aquí si el tipo es del
-  // catálogo propio (`builtin`) o la expresión pasa el subconjunto seguro; si no, valida solo el servidor, con RE2
-  // (hallazgo F3 del escaneo de F6c)
-  if (p.validation && (builtin || isSafePattern(p.validation, VALIDATION_LIMITS))) {
+  // un `validation` de un paquete instalado puede tener retroceso exponencial en el motor del navegador: aquí solo se
+  // aplica si el tipo es del catálogo propio (`builtin`); los demás los valida solo el servidor, con RE2 (hallazgo F3
+  // del escaneo de F6c y F1/F2 de su pasada dirigida: un filtro estático en el cliente no basta)
+  if (p.validation && builtin) {
     try {
       if (!new RegExp(p.validation).test(v)) return { ok: false, error: 'pattern' }
     } catch {

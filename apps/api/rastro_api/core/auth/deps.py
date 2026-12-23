@@ -79,5 +79,9 @@ def client_ip(request: Request) -> str:
     s = get_settings()
     fwd = request.headers.get("x-forwarded-for")
     if fwd and s.trust_proxy and _peer_trusted(peer, s.trusted_proxies):
-        return fwd.split(",")[-1].strip()[:64]
+        last = fwd.split(",")[-1].strip()[:64]
+        try:  # solo una IP (escaneo F6b-3, F1): otro texto no llega a límites ni auditoría
+            return str(ipaddress.ip_address(last))
+        except ValueError:
+            return peer
     return peer

@@ -2,6 +2,20 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 
+## [Seguridad] — 23/12/2026: escaneo de código de F6b-3
+
+Escaneo de código (claude-security, esfuerzo medio, 29 min) de los 25 ficheros de F6b-3: 2 hallazgos verificados,
+los dos bajos, corregidos con TDD. Informe en `CLAUDE-SECURITY-20261223-155230/` (fuera del repositorio).
+
+- **F1** Los rangos privados de `RASTRO_TRUSTED_PROXIES` dejan que un peer que no es Caddy (el host, otro contenedor)
+  elija su IP: con una nueva en cada intento, el límite de login no frenaba nunca. Ahora hay también un tope por
+  usuario en todas las IP (5 veces el del par) y el último salto de `X-Forwarded-For` solo vale si es una IP. Fijar la
+  IP de Caddy sigue descartado (chocaba con redes ya creadas); ese peer aún puede poner una IP falsa en la auditoría.
+- **F2** La comprobación de una clave solo tenía el plazo de 10 s por operación: una fuente que goteaba un byte cada
+  9 s retenía la petición y su conexión a la BD días. Ahora tiene un plazo total de 20 s.
+- Pasada dirigida a las 5 pistas sin seguimiento (informes, carga de conjuntos, TRX, servidores remotos y límites por
+  fuente): ninguna era un fallo.
+
 ## [F6b-3] — en curso: personas y organizaciones con datos personales
 
 - **Núcleo (ADR 0017):** conjuntos `mode: file` (MMDB) y `auth: source_key` (clave de la fuente en Basic), con `HEAD`

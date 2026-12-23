@@ -20,6 +20,10 @@ REAUTH_MAX_FAILURES = 5
 REAUTH_WINDOW = 300
 TOTP_MAX_FAILURES = 5
 TOTP_LOCK_SECONDS = 900
+# Tope por usuario sin IP (escaneo F6b-3, F1): quien elige su IP de origen no reparte los intentos
+# contra una cuenta en IP nuevas sin fin. Holgado (5 veces el del par) para que un tercero no
+# bloquee la cuenta con poco esfuerzo.
+USER_LIMIT_FACTOR = 5
 
 
 def ip_bucket(ip: str) -> str:
@@ -58,21 +62,29 @@ async def _release(redis: Redis, key: str) -> None:
     await redis.eval(_RELEASE, 1, key)  # type: ignore[misc]
 
 
+def _user_key(username: str) -> str:
+    return f"rl:login:u:{_norm(username)}"
+
+
 async def login_attempt(redis: Redis, username: str, ip: str, limit: int, window: int) -> bool:
-    """Cuenta el intento. True si supera el límite del par (usuario, IP) o de la IP."""
-    return any(v > limit for v in await _hit(redis, login_keys(username, ip), window))
+    """Cuenta el intento. True si supera el límite del par (usuario, IP) o de la IP, o el del
+    usuario en todas las IP (`USER_LIMIT_FACTOR` veces el límite)."""
+    pair, ip_count, user = await _hit(
+        redis, (*login_keys(username, ip), _user_key(username)), window
+    )
+    return pair > limit or ip_count > limit or user > limit * USER_LIMIT_FACTOR
 
 
 async def login_release(redis: Redis, username: str, ip: str) -> None:
     """El intento no fue un fallo (p. ej. falta el TOTP): devuelve su plaza."""
-    for key in login_keys(username, ip):
+    for key in (*login_keys(username, ip), _user_key(username)):
         await _release(redis, key)
 
 
 async def login_success(redis: Redis, username: str, ip: str) -> None:
     """Login correcto: se borra el contador del par y se devuelve la plaza de la IP."""
     pair, ip_key = login_keys(username, ip)
-    await redis.delete(pair)
+    await redis.delete(pair, _user_key(username))
     await _release(redis, ip_key)
 
 

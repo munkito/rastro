@@ -12,6 +12,7 @@ sin seguir redirecciones, con 10 s de tiempo y 64 KiB de cuerpo como mucho. El r
 La clave nunca aparece en el resultado ni en los mensajes de error.
 """
 
+import asyncio
 import base64
 import json
 from collections.abc import Mapping
@@ -27,6 +28,9 @@ from rastro_sdk.verify_keys import url_problem
 Result = Literal["valid", "rejected", "quota", "unreachable", "unknown"]
 RESULTS: tuple[Result, ...] = ("valid", "rejected", "quota", "unreachable", "unknown")
 TIMEOUT_S = 10.0
+# Plazo total de la comprobación (escaneo F6b-3, F2): TIMEOUT_S es por operación de socket, y una
+# fuente que gotea un byte cada 9 s retendría la petición y su conexión a la BD días.
+TOTAL_S = 20.0
 MAX_BODY = 64 * 1024
 MAX_KEY = 4096  # el mismo tope que al guardar una clave (MAX_SECRET)
 
@@ -153,7 +157,7 @@ async def check_key(check: KeyCheck, secret: str, *, resolver: Resolver | None =
         resolver=resolver,
     )
     try:
-        async with client:
+        async with asyncio.timeout(TOTAL_S), client:
             url = str(httpx.URL(check.url).copy_merge_params(params))  # conserva la query de la URL
             if check.method == "POST":
                 resp = await client.post(

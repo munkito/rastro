@@ -4,7 +4,7 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 
 ## [F6b-2] — en curso (23/12/2026): fuentes con clave y asistente de credenciales
 
-Plan interno de F6b-2, [ADR 0016](adr/0016-fuentes-con-clave.md); condiciones de cada fuente en
+Plan interno de F6b-2, [ADR 0016](adr/0016-validacion-de-claves.md); condiciones de cada fuente en
 [fuentes.md](fuentes.md). Ninguna clave se ha probado en real: todo va con respuestas grabadas.
 
 - **Pendientes de F6b-1:** propiedades traducidas («Fecha de nacimiento», «Nacionalidad»…), etiqueta de sanciones

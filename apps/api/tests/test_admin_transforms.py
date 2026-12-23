@@ -74,6 +74,7 @@ async def test_lista_paquetes_y_transforms(admin: Client) -> None:
         "version": "1.0.0",
         "enabled": True,
         "enabled_by_default": True,
+        "disclaimer": None,
     }
     assert "core" in pk
     t = by_id(data["transforms"])

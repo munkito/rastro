@@ -98,6 +98,8 @@ def load_registry(
         info[pkg.id] = {
             "name": str(pkg.manifest.get("name", pkg.id)),
             "version": pkg.version,
+            # F6b-2 (D2): condiciones que se aceptan al activar un paquete apagado por defecto
+            "disclaimer": pkg.manifest.get("disclaimer"),
             "sources": [str(x["id"]) for x in pkg.manifest.get("sources", []) if "id" in x],
             # F6b-1: la entrada entera (atribución, User-Agent, límites por fuente)
             "source_meta": {

@@ -5,6 +5,7 @@ Activar paquetes y transforms, ajustes globales y cuotas, y claves de API de la 
 registra: ni en las respuestas, ni en la auditoría, ni en los errores de validación.
 """
 
+import hashlib
 import re
 from datetime import UTC, datetime
 from typing import Annotated, Any
@@ -37,6 +38,7 @@ Quota = Annotated[int | None, Field(ge=1, le=MAX_QUOTA)]
 class PackageIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
     enabled: bool
+    accept_terms: bool = False  # F6b-2 (D2): condiciones de un paquete apagado por defecto
 
 
 class TransformIn(BaseModel):
@@ -114,6 +116,7 @@ async def list_admin(request: Request, _: Admin, db: DB) -> dict[str, Any]:
             "version": reg.package_info.get(p, {}).get("version"),
             "enabled": pkg_on[p],
             "enabled_by_default": d,
+            "disclaimer": reg.package_info.get(p, {}).get("disclaimer"),
         }
         for p, d in sorted(reg.package_defaults.items())
     ]
@@ -155,8 +158,13 @@ async def list_admin(request: Request, _: Admin, db: DB) -> dict[str, Any]:
 async def set_package(
     package_id: str, body: PackageIn, request: Request, admin: Admin, db: DB
 ) -> dict[str, Any]:
-    if package_id not in registry(request).package_defaults:
+    reg = registry(request)
+    if package_id not in reg.package_defaults:
         raise HTTPException(404, "not_found")
+    terms = reg.package_info.get(package_id, {}).get("disclaimer")
+    needs_terms = body.enabled and terms and not reg.package_defaults[package_id]
+    if needs_terms and not body.accept_terms:
+        raise HTTPException(422, "terms_not_accepted")
     row = await db.get(PackageState, package_id)
     if row is None:
         row = PackageState(id=package_id, enabled=body.enabled)
@@ -170,6 +178,14 @@ async def set_package(
         target=package_id,
         details={"enabled": body.enabled},
     )
+    if needs_terms:
+        record(
+            db,
+            actor=admin.username,
+            action="package.terms_accepted",
+            target=package_id,
+            details={"text_sha256": hashlib.sha256(str(terms).encode()).hexdigest()},
+        )
     await db.commit()
     return {"id": package_id, "enabled": body.enabled}
 

@@ -90,6 +90,14 @@ async def resolve_key(
     return row.id, decrypt(master, row.ciphertext, _aad(row.id))
 
 
+async def org_secret(db: AsyncSession, master: bytes, source_id: str) -> str | None:
+    """El secreto de la clave de la organización para `source_id`, o None (F6b-2, comprobar)."""
+    row = await db.scalar(
+        select(ApiKey).where(ApiKey.source_id == source_id, ApiKey.owner_user_id.is_(None))
+    )
+    return None if row is None else decrypt(master, row.ciphertext, _aad(row.id))
+
+
 async def rotate_master(db: AsyncSession, old: bytes, new: bytes) -> int:
     """Vuelve a cifrar todas las claves con `new`. Todo o nada: si una no se descifra, excepción."""
     rows = (await db.scalars(select(ApiKey).with_for_update())).all()

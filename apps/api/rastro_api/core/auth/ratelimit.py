@@ -116,3 +116,8 @@ async def search_attempt(redis: Redis, user_id: str) -> bool:
     """Cuenta una búsqueda global. True si el usuario pasa de 30 en el último minuto."""
     key = f"rl:search:{user_id}"
     return (await _hit(redis, (key,), SEARCH_WINDOW))[0] > SEARCH_MAX_PER_MINUTE
+
+
+async def hit_window(redis: Redis, key: str, window: int) -> int:
+    """Cuenta un intento en una ventana fija de `window` segundos y devuelve cuántos lleva."""
+    return (await _hit(redis, (key,), window))[0]

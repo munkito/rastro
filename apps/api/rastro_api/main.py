@@ -27,6 +27,7 @@ from rastro_api.logging_setup import configure_logging, log
 from rastro_api.middleware import JsonDepthLimit, make_middleware
 from rastro_api.routers import (
     admin_datasets,
+    admin_key_check,
     admin_machines,
     admin_packages,
     admin_remote,
@@ -173,6 +174,8 @@ def create_app() -> FastAPI:
         agent_requests,
         # F6b-1 (E1a lo monta con las rutas en 501; E1b pone la lógica)
         admin_datasets,
+        # F6b-2: asistente de credenciales
+        admin_key_check,
     ):
         app.include_router(module.router)
     app.state.mcp_lifespan = mount_mcp(app)

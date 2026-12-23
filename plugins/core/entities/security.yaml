@@ -186,3 +186,22 @@
     - {name: domain, type: string, matching: loose}
     - {name: records, type: int, matching: loose}
   sample_value: filtración ejemplo 2024
+
+# F6b-2 (D5): tecnologías de un sitio web (Wappalyzer con huellas abiertas, BuiltWith).
+- id: rastro.Technology
+  display_name: Tecnología
+  display_name_en: Technology
+  category: security
+  base: rastro.Unknown
+  icon: icons/layers.svg
+  value_property: technology
+  display_property: technology
+  normalizer: none
+  properties:
+    - {name: technology, type: string, required: true, matching: strict}
+    - {name: name, type: string, matching: loose}
+    - {name: version, type: string, matching: loose}
+    - {name: categories, type: 'string[]', matching: loose}
+    - {name: confidence, type: int, matching: loose}
+    - {name: website, type: string, matching: loose}
+  sample_value: 'nginx 1.25'

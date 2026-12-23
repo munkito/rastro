@@ -25,6 +25,7 @@ from rastro_sdk.reports_loader import load_reports
 from rastro_sdk.transform import TransformSpec
 from rastro_sdk.transforms_loader import load_transforms
 from rastro_sdk.verify_datasets import dataset_problems, source_problems, transform_source_problems
+from rastro_sdk.verify_keys import key_problems
 
 MAX_LINES = 550
 CODE_SUFFIXES = {".py", ".ts", ".tsx", ".js", ".jsx", ".sh"}
@@ -90,6 +91,7 @@ def verify_package(path: Path, with_packages: list[Path] | None = None) -> Verif
         report.problems.extend(exc.problems)
     report.problems.extend(_transform_problems(report, catalog))
     report.problems.extend(source_problems(report.package))
+    report.problems.extend(key_problems(report.package))
     specs, problems = dataset_problems(report.package)
     report.datasets = len(specs)
     report.problems.extend(problems)

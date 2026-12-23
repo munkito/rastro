@@ -84,6 +84,7 @@ export type EntityTypeId =
   | 'rastro.SanctionsEntry'
   | 'rastro.Service'
   | 'rastro.SocialProfile'
+  | 'rastro.Technology'
   | 'rastro.ThreatActor'
   | 'rastro.URL'
   | 'rastro.Unknown'
@@ -183,6 +184,7 @@ export const ENTITY_TYPE_IDS: readonly EntityTypeId[] = [
   'rastro.SanctionsEntry',
   'rastro.Service',
   'rastro.SocialProfile',
+  'rastro.Technology',
   'rastro.ThreatActor',
   'rastro.URL',
   'rastro.Unknown',

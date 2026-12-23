@@ -4,6 +4,8 @@
     python -m rastro_api.credentials_cli list
     python -m rastro_api.credentials_cli delete <fuente> [--usuario NOMBRE]
     python -m rastro_api.credentials_cli rotate-master
+    python -m rastro_api.credentials_cli asistente [fuente]   # F6b-2: elige, comprueba y guarda
+    python -m rastro_api.credentials_cli url <fuente>          # dónde se consigue la clave
 
 Desde el host: `scripts/credenciales.py`, que ejecuta esto dentro del contenedor `api`.
 """
@@ -13,6 +15,7 @@ import asyncio
 import getpass
 import re
 import sys
+from typing import Any
 
 from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -87,6 +90,44 @@ async def _delete(args: argparse.Namespace) -> None:
     print("Borrada." if getattr(res, "rowcount", 0) else "No había clave.")
 
 
+def _sources() -> list[tuple[str, dict[str, Any]]]:
+    from rastro_api.core.catalog import load_catalog_service
+    from rastro_api.core.secrets.key_sources import keyed_sources
+    from rastro_api.core.transforms.registry import load_registry
+
+    plugins = get_settings().plugins_dir
+    return keyed_sources(load_registry(load_catalog_service(plugins), plugins))
+
+
+async def _wizard(fuente: str | None) -> int:
+    from rastro_api import credentials_wizard as wiz
+    from rastro_api.core.secrets import key_check
+
+    async def check(raw: dict[str, Any], secret: str) -> str:
+        return await key_check.check_key(key_check.parse_key_check(raw), secret)
+
+    async def store(source: str, secret: str, result: str | None) -> None:
+        args = argparse.Namespace(fuente=source, usuario=None, diaria=None, mensual=None)
+        await _set(args, secret)
+        if result is not None:
+            async for db in get_db():
+                record(
+                    db,
+                    actor="cli",
+                    actor_kind="system",
+                    action="api_key.checked",
+                    target=source,
+                    details={"result": result, "stored": False},
+                )
+                await db.commit()
+
+    configured = set()
+    async for db in get_db():
+        configured = {k["source_id"] for k in await keys.list_keys(db) if not k["owner_user_id"]}
+    io = wiz.WizardIO(ask=input, secret=getpass.getpass, check=check, store=store, say=print)
+    return await wiz.run(_sources(), fuente, io, configured=configured)
+
+
 async def _rotate(new_b64: str) -> None:
     old = load_master_key(get_settings().master_key.get_secret_value())
     new = load_master_key(new_b64)
@@ -124,12 +165,27 @@ def main(argv: list[str] | None = None) -> int:
     d.add_argument("--usuario")
     sub.add_parser("list", help="lista las claves (sin secretos)")
     sub.add_parser("rotate-master", help="vuelve a cifrar todas las claves con otra clave maestra")
+    a = sub.add_parser("asistente", help="elige una fuente, comprueba la clave y la guarda")
+    a.add_argument("fuente", nargs="?")
+    u = sub.add_parser("url", help="dónde se consigue la clave de una fuente")
+    u.add_argument("fuente")
     args = p.parse_args(argv)
     if getattr(args, "fuente", None) and not SOURCE_RE.match(args.fuente):
         p.error("fuente: minúsculas, dígitos y _ (como en package.yaml)")
+    if args.cmd == "url":
+        from rastro_api.credentials_wizard import key_url
+
+        url = key_url(_sources(), args.fuente)
+        if url is None:
+            print(f"No hay ninguna fuente con clave llamada {args.fuente}", file=sys.stderr)
+            return 1
+        print(url)
+        return 0
     init_engine(get_settings().database_url)
     try:
-        if args.cmd == "set":
+        if args.cmd == "asistente":
+            return asyncio.run(_wizard(args.fuente))
+        elif args.cmd == "set":
             secret = getpass.getpass(f"Clave de {args.fuente} (no se muestra): ").strip()
             if not secret:
                 p.error("la clave está vacía")

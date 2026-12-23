@@ -16,7 +16,7 @@ from rastro_api.core.audit.log import record
 from rastro_api.core.auth.deps import DB, RedisDep, require_roles
 from rastro_api.core.auth.ratelimit import hit_window
 from rastro_api.core.secrets import key_check, keys
-from rastro_api.core.transforms.registry import TransformRegistry
+from rastro_api.core.secrets.key_sources import find_source, keyed_sources
 from rastro_api.db.models import User
 from rastro_api.db.transform_models import ApiKey, PackageState
 from rastro_api.routers.admin_transforms import SourcePath, registry, valid_sources
@@ -25,27 +25,11 @@ from rastro_api.routers.common import master_key
 router = APIRouter(tags=["admin"])
 Admin = Annotated[User, Depends(require_roles("admin"))]
 CHECKS_PER_MINUTE = 10
-KEYED = {"api_key", "account"}
 
 
 class CheckIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
     secret: str | None = Field(default=None, max_length=key_check.MAX_KEY)
-
-
-def keyed_sources(reg: TransformRegistry) -> list[tuple[str, dict[str, Any]]]:
-    """(paquete, entrada del manifiesto) de cada fuente con clave."""
-    out = []
-    for pkg, info in sorted(reg.package_info.items()):
-        for raw in info.get("source_meta", {}).values():
-            if raw.get("auth") in KEYED:
-                out.append((pkg, raw))
-    return out
-
-
-def _find(reg: TransformRegistry, source_id: str) -> tuple[str, dict[str, Any]] | None:
-    found = [(p, r) for p, r in keyed_sources(reg) if r["id"] == source_id]
-    return next((x for x in found if "key_check" in x[1]), found[0] if found else None)
 
 
 @router.get("/api/admin/key-sources")
@@ -87,7 +71,7 @@ async def check_org_key(
     reg = registry(request)
     if source_id not in valid_sources(reg):
         raise HTTPException(422, "unknown_source")
-    found = _find(reg, source_id)
+    found = find_source(reg, source_id)
     if found is None or not isinstance(found[1].get("key_check"), dict):
         raise HTTPException(422, "no_key_check")
     try:

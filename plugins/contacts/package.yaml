@@ -51,3 +51,20 @@ transforms:
   - transforms/whoisxml.py
 datasets: []
 enabled_by_default: true
+
+# Datos por tipo del panel de detalle (F6c, ADR 0018)
+entity_details:
+- type: rastro.Domain
+  facts:
+  - id: emails
+    label: Correos públicos (Hunter)
+    label_en: Public emails (Hunter)
+    neighbors:
+      types:
+      - rastro.EmailAddress
+      show: count
+      labels:
+      - correo de Hunter
+    format: number
+    from:
+    - contacts.hunter.domain

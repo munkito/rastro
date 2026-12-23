@@ -114,3 +114,260 @@ datasets:
     enabled_by_default: true
 disclaimer: null
 enabled_by_default: true
+
+# Datos por tipo del panel de detalle (F6c, ADR 0018)
+entity_details:
+- type: rastro.Domain
+  facts:
+  - id: registrar
+    label: Registrador
+    label_en: Registrar
+    property:
+    - registrar
+    - vt_registrar
+    format: text
+    from:
+    - core.rdap.domain
+    - core.virustotal.domain
+  - id: registered
+    label: Registrado el
+    label_en: Registered on
+    property:
+    - registered_at
+    - vt_creation_date
+    format: date
+    from:
+    - core.rdap.domain
+    - core.virustotal.domain
+  - id: expires
+    label: Caduca el
+    label_en: Expires on
+    property:
+    - expires_at
+    format: date
+    from:
+    - core.rdap.domain
+  - id: ns
+    label: Servidores DNS (NS)
+    label_en: Name servers (NS)
+    neighbors:
+      types:
+      - rastro.NSRecord
+      show: list
+      labels:
+      - NS
+    format: list
+    from:
+    - core.dns.domain_to_ns
+    - core.rdap.domain
+  - id: mx
+    label: Correo (MX)
+    label_en: Mail (MX)
+    neighbors:
+      types:
+      - rastro.MXRecord
+      show: list
+    format: list
+    from:
+    - core.dns.domain_to_mx
+  - id: ipv4
+    label: Direcciones IPv4
+    label_en: IPv4 addresses
+    neighbors:
+      types:
+      - rastro.IPv4Address
+      show: list
+      labels:
+      - A
+    format: list
+    from:
+    - core.dns.domain_to_ipv4
+  - id: spf
+    label: SPF
+    label_en: SPF
+    neighbors:
+      types:
+      - rastro.Phrase
+      show: exists
+      labels:
+      - TXT
+      match: ^v=spf1
+    format: bool
+    from:
+    - core.dns.domain_to_txt
+  - id: dmarc
+    label: DMARC
+    label_en: DMARC
+    neighbors:
+      types:
+      - rastro.Phrase
+      show: exists
+      labels:
+      - TXT _dmarc
+      match: ^v=DMARC1
+    format: bool
+    from:
+    - core.dns.domain_to_txt
+  - id: subdomains
+    label: Subdominios con certificado
+    label_en: Subdomains with a certificate
+    neighbors:
+      types:
+      - rastro.DNSName
+      show: count
+      labels:
+      - certificado
+    format: number
+    from:
+    - core.crtsh.domain_to_subdomains
+  - id: certs
+    label: Certificados (primero – último)
+    label_en: Certificates (first – last)
+    neighbors:
+      types:
+      - rastro.DNSName
+      show: min_max
+      labels:
+      - certificado
+      property: first_seen
+      property_max: last_seen
+    format: date
+    from:
+    - core.crtsh.domain_to_subdomains
+  - id: vt_malicious
+    label: Motores que lo marcan (VirusTotal)
+    label_en: Engines flagging it (VirusTotal)
+    property:
+    - vt_malicious
+    format: number
+    from:
+    - core.virustotal.domain
+- type: rastro.IPv4Address
+  facts:
+  - id: as
+    label: Sistema autónomo
+    label_en: Autonomous system
+    neighbors:
+      types:
+      - rastro.AS
+      show: list
+      max: 3
+    format: list
+    from:
+    - core.ripestat.ip_to_as
+  - id: netblock
+    label: Bloque de red
+    label_en: Netblock
+    neighbors:
+      types:
+      - rastro.Netblock
+      show: list
+      max: 5
+    format: list
+    from:
+    - core.rdap.ip
+    - core.ripestat.ip_to_as
+  - id: ptr
+    label: Nombres (PTR)
+    label_en: Names (PTR)
+    neighbors:
+      types:
+      - rastro.DNSName
+      show: list
+      labels:
+      - PTR
+      - nombre
+    format: list
+    from:
+    - core.dns.ip_to_dnsname
+    - core.internetdb.ip
+  - id: ports
+    label: Puertos abiertos conocidos
+    label_en: Known open ports
+    neighbors:
+      types:
+      - rastro.Port
+      show: list
+      max: 20
+    format: list
+    from:
+    - core.internetdb.ip
+  - id: cves
+    label: Vulnerabilidades conocidas (CVE)
+    label_en: Known vulnerabilities (CVE)
+    neighbors:
+      types:
+      - rastro.CVE
+      show: count
+    format: number
+    from:
+    - core.internetdb.ip
+  - id: abuse
+    label: Reputación (AbuseIPDB, 0–100)
+    label_en: Reputation (AbuseIPDB, 0–100)
+    property:
+    - abuse_confidence_score
+    format: number
+    from:
+    - core.abuseipdb.ip
+  - id: abuse_last
+    label: Última denuncia (AbuseIPDB)
+    label_en: Last report (AbuseIPDB)
+    property:
+    - abuse_last_reported
+    format: date
+    from:
+    - core.abuseipdb.ip
+  - id: vt_malicious
+    label: Motores que la marcan (VirusTotal)
+    label_en: Engines flagging it (VirusTotal)
+    property:
+    - vt_malicious
+    format: number
+    from:
+    - core.virustotal.ip
+- type: rastro.AS
+  facts:
+  - id: prefixes
+    label: Prefijos anunciados
+    label_en: Announced prefixes
+    neighbors:
+      types:
+      - rastro.Netblock
+      show: count
+      labels:
+      - anuncia
+    format: number
+    from:
+    - core.ripestat.as_to_netblocks
+- type: rastro.EmailAddress
+  facts:
+  - id: domain
+    label: Dominio
+    label_en: Domain
+    neighbors:
+      types:
+      - rastro.Domain
+      show: list
+      labels:
+      - dominio
+      max: 1
+    format: list
+    from:
+    - core.email.to_domain
+  - id: free
+    label: Proveedor gratuito
+    label_en: Free provider
+    property:
+    - free_provider
+    format: bool
+    from:
+    - core.email.provider_kind
+  - id: disposable
+    label: Desechable
+    label_en: Disposable
+    property:
+    - disposable
+    format: bool
+    from:
+    - core.email.provider_kind

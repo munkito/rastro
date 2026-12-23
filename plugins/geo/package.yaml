@@ -87,3 +87,26 @@ datasets:
     parser: datasets/geolite2.py:extract
     enabled_by_default: false
 enabled_by_default: true
+
+# Datos por tipo del panel de detalle (F6c, ADR 0018)
+entity_details:
+- type: rastro.IPv4Address
+  facts:
+  - id: country
+    label: País
+    label_en: Country
+    property:
+    - country
+    - country_code
+    format: text
+    from:
+    - geo.ipinfo.ip
+    - geo.geolite2.ip
+  - id: city
+    label: Ciudad
+    label_en: City
+    property:
+    - city
+    format: text
+    from:
+    - geo.geolite2.ip

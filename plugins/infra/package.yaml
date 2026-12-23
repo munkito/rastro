@@ -117,3 +117,103 @@ datasets:
     parser: datasets/tor.py:parse
     enabled_by_default: true
 enabled_by_default: true
+
+# Datos por tipo del panel de detalle (F6c, ADR 0018)
+entity_details:
+- type: rastro.IPv4Address
+  facts:
+  - id: tor
+    label: Salida de Tor
+    label_en: Tor exit
+    property:
+    - tor_exit
+    format: bool
+    from:
+    - infra.tor.ip_exit
+  - id: noise
+    label: Escaneo masivo (GreyNoise)
+    label_en: Mass scanning (GreyNoise)
+    property:
+    - noise
+    format: bool
+    from:
+    - infra.greynoise.ip
+  - id: riot
+    label: Servicio común conocido (GreyNoise)
+    label_en: Known common service (GreyNoise)
+    property:
+    - riot
+    format: bool
+    from:
+    - infra.greynoise.ip
+  - id: as
+    label: Sistema autónomo (Team Cymru)
+    label_en: Autonomous system (Team Cymru)
+    neighbors:
+      types:
+      - rastro.AS
+      show: list
+      max: 3
+    format: list
+    from:
+    - infra.cymru.ip_to_as
+- type: rastro.AS
+  facts:
+  - id: name
+    label: Nombre
+    label_en: Name
+    property:
+    - as_name
+    format: text
+    from:
+    - infra.cymru.as_info
+  - id: country
+    label: País
+    label_en: Country
+    property:
+    - country
+    format: text
+    from:
+    - infra.cymru.as_info
+  - id: registry
+    label: Registro regional
+    label_en: Regional registry
+    property:
+    - registry
+    format: text
+    from:
+    - infra.cymru.as_info
+  - id: allocated
+    label: Asignado el
+    label_en: Allocated on
+    property:
+    - allocated
+    format: date
+    from:
+    - infra.cymru.as_info
+  - id: holder
+    label: Titular
+    label_en: Holder
+    neighbors:
+      types:
+      - rastro.Organization
+      show: list
+      labels:
+      - titular
+      max: 3
+    format: list
+    from:
+    - infra.cymru.as_info
+    - infra.peeringdb.as_network
+  - id: ix
+    label: Puntos de intercambio
+    label_en: Exchange points
+    neighbors:
+      types:
+      - rastro.Organization
+      show: count
+      labels:
+      - presente en el IX
+    format: number
+    from:
+    - infra.peeringdb.as_network

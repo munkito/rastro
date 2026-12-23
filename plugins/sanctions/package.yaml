@@ -91,3 +91,32 @@ datasets:
     enabled_by_default: true
 disclaimer: null
 enabled_by_default: true
+
+# Datos por tipo del panel de detalle (F6c, ADR 0018)
+entity_details:
+- type: rastro.Person
+  facts:
+  - id: sanctions
+    label: Posibles coincidencias en listas de sanciones
+    label_en: Possible sanctions-list matches
+    neighbors:
+      types:
+      - rastro.SanctionsEntry
+      show: list
+      max: 5
+    format: list
+    from:
+    - sanctions.lists.person
+- type: rastro.Organization
+  facts:
+  - id: sanctions
+    label: Posibles coincidencias en listas de sanciones
+    label_en: Possible sanctions-list matches
+    neighbors:
+      types:
+      - rastro.SanctionsEntry
+      show: list
+      max: 5
+    format: list
+    from:
+    - sanctions.lists.organization

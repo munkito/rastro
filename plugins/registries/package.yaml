@@ -91,3 +91,81 @@ datasets:
     enabled_by_default: false
 disclaimer: null
 enabled_by_default: true
+
+# Datos por tipo del panel de detalle (F6c, ADR 0018)
+entity_details:
+- type: rastro.Organization
+  facts:
+  - id: legal_name
+    label: Razón social
+    label_en: Legal name
+    property:
+    - legal_name
+    - sec_name
+    format: text
+    from:
+    - registries.gleif.organization
+    - registries.sec.organization
+  - id: lei
+    label: LEI
+    label_en: LEI
+    property:
+    - lei
+    format: text
+    from:
+    - registries.gleif.organization
+    - registries.wikidata.organization
+  - id: jurisdiction
+    label: Jurisdicción
+    label_en: Jurisdiction
+    property:
+    - jurisdiction
+    - state_of_incorporation
+    format: text
+    from:
+    - registries.gleif.organization
+    - registries.sec.organization
+  - id: status
+    label: Estado
+    label_en: Status
+    property:
+    - company_status
+    - lei_status
+    format: text
+    from:
+    - registries.companieshouse.company
+    - registries.gleif.organization
+  - id: incorporated
+    label: Constituida el
+    label_en: Incorporated on
+    property:
+    - incorporated_on
+    format: date
+    from:
+    - registries.companieshouse.company
+  - id: website
+    label: Web
+    label_en: Website
+    property:
+    - website
+    format: url
+    from:
+    - registries.wikidata.organization
+  - id: borme
+    label: Actos en el BORME
+    label_en: BORME acts
+    property:
+    - borme_acts
+    format: text
+    from:
+    - registries.borme.company
+- type: rastro.Person
+  facts:
+  - id: wikidata
+    label: Ficha de Wikidata
+    label_en: Wikidata entry
+    property:
+    - wikidata_id
+    format: text
+    from:
+    - registries.wikidata.person

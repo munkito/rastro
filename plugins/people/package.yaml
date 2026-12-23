@@ -35,3 +35,31 @@ transforms:
   - transforms/gravatar.py
 datasets: []
 enabled_by_default: true
+
+# Datos por tipo del panel de detalle (F6c, ADR 0018)
+entity_details:
+- type: rastro.EmailAddress
+  facts:
+  - id: gravatar
+    label: Perfil de Gravatar
+    label_en: Gravatar profile
+    neighbors:
+      types:
+      - rastro.Person
+      show: list
+      labels:
+      - perfil de Gravatar
+      max: 1
+    format: list
+    from:
+    - people.gravatar.email
+  - id: profiles
+    label: Perfiles enlazados
+    label_en: Linked profiles
+    neighbors:
+      types:
+      - rastro.SocialProfile
+      show: count
+    format: number
+    from:
+    - people.gravatar.email

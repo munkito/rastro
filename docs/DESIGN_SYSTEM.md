@@ -620,3 +620,28 @@ Decisión de Claude; revisable. Sin tokens de color nuevos.
   casilla «He leído las condiciones y las acepto», error en línea si no se marca y foco en la casilla, nota de que
   la aceptación queda en la auditoría). El interruptor no cambia hasta aceptar.
 
+
+## 21. Panel por tipo y «Consultar esta entidad» (F6c, plan en F6c-PLAN.md)
+
+- **Dónde:** dentro del detalle de una entidad (§13), tras la procedencia y antes de «Fijar». Código en
+  `apps/web/src/features/graph/detail/typed/`.
+- **«Datos de esta entidad»** (`TypedDetail`): una `Section` con una lista de definición en dos columnas
+  (`grid-cols-[minmax(7rem,auto)_1fr]`, `text-13`). Etiqueta en `text-ink-2` y valor en `text-ink`.
+  - Sin valor: «sin datos» en `text-ink-2` y, si hay transforms que lo traen, un botón `ghost` «Consultar».
+  - Listas de vecinas: botones de texto en `font-mono text-13 text-accent` que seleccionan la vecina, y «y N más».
+  - URL: enlace solo si empieza por `http(s)://` (`rel="noopener noreferrer nofollow"`); si no, texto.
+  - Sí/no, fechas (`toLocaleDateString`, UTC) y números (`toLocaleString`) según el idioma.
+  - El texto de las fuentes se pinta siempre como texto, nunca como HTML.
+- **«Conexiones»:** total de enlaces y recuento por tipo (`tabular-nums`), de mayor a menor.
+- **Botón «Consultar esta entidad»** (`Button` secundario con icono `Search` 16/1.75): solo si el grafo no es de solo
+  lectura y el tipo tiene datos con `from`.
+- **Diálogo de consulta** (`Dialog` ancho):
+  - Cada transform es una fila con borde (`rounded-md border-line p-s2`), casilla, nombre con sus marcas (§14) y una
+    línea `text-13 text-ink-2` con la fuente y la cuota («gasta cuota de X · quedan N hoy»).
+  - Línea `text-warn` si es activo o de datos personales. Línea `text-err` con el motivo si está bloqueado: sin clave,
+    sin cuota o sin correo de contacto; la casilla va deshabilitada.
+  - Arriba, `Alert kind="warn"` solo si alguno de los marcados es activo.
+  - Preseleccionados: los que se pueden lanzar y no tratan datos personales.
+  - Condiciones sin aceptar: el texto en `bg-panel-2` y una casilla única «Acepto las condiciones…».
+  - «Consultar (N)» va con `aria-disabled` y no hace nada si no hay ninguno marcado o faltan las condiciones.
+    «Cancelar» no lanza nada.

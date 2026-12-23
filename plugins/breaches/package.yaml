@@ -39,3 +39,33 @@ transforms:
   - transforms/hibp.py
 datasets: []
 enabled_by_default: true
+
+# Datos por tipo del panel de detalle (F6c, ADR 0018)
+entity_details:
+- type: rastro.EmailAddress
+  facts:
+  - id: breaches
+    label: Filtraciones
+    label_en: Breaches
+    neighbors:
+      types:
+      - rastro.Breach
+      show: list
+      labels:
+      - expuesto en
+    format: list
+    from:
+    - breaches.xposedornot.email
+    - breaches.hibp.email
+  - id: pastes
+    label: Pegados públicos
+    label_en: Public pastes
+    neighbors:
+      types:
+      - rastro.Document
+      show: count
+      labels:
+      - aparece en
+    format: number
+    from:
+    - breaches.hibp.pastes

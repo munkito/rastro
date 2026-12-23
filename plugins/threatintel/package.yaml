@@ -104,3 +104,42 @@ transforms:
   - transforms/pulsedive.py
 datasets: []
 enabled_by_default: false
+
+# Datos por tipo del panel de detalle (F6c, ADR 0018)
+entity_details:
+- type: rastro.Domain
+  facts:
+  - id: otx_pulses
+    label: Pulsos de OTX
+    label_en: OTX pulses
+    property:
+    - otx_pulse_count
+    format: number
+    from:
+    - threatintel.otx.indicator
+  - id: pulsedive_risk
+    label: Riesgo (Pulsedive)
+    label_en: Risk (Pulsedive)
+    property:
+    - pulsedive_risk
+    format: text
+    from:
+    - threatintel.pulsedive.indicator
+- type: rastro.IPv4Address
+  facts:
+  - id: otx_pulses
+    label: Pulsos de OTX
+    label_en: OTX pulses
+    property:
+    - otx_pulse_count
+    format: number
+    from:
+    - threatintel.otx.indicator
+  - id: pulsedive_risk
+    label: Riesgo (Pulsedive)
+    label_en: Risk (Pulsedive)
+    property:
+    - pulsedive_risk
+    format: text
+    from:
+    - threatintel.pulsedive.indicator

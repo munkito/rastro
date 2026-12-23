@@ -97,7 +97,10 @@ def remove_except(root: Path, dataset_id: str, keep: int | None) -> int:
         if f.name == keep_name or not (f.name.startswith("gen-") or f.suffix == ".part"):
             continue
         _forget(f)
-        f.unlink(missing_ok=True)
+        if f.is_dir() and not f.is_symlink():  # algo ajeno con nombre de generación
+            shutil.rmtree(f, ignore_errors=True)
+        else:
+            f.unlink(missing_ok=True)
         removed += 1
     return removed
 
@@ -126,11 +129,13 @@ def _reader(path: Path) -> Any:
         if found is not None:
             _readers.move_to_end(key)
             return found
-    if not path.is_file():
+    # Solo el fichero regular que instalamos: un enlace (aunque apunte a otro MMDB), una carpeta o
+    # un fichero roto o vacío cuentan como «falta» y el conjunto se vuelve a descargar.
+    if path.is_symlink() or not path.is_file():
         raise FileMissing(key)
     try:
         reader = maxminddb.open_database(key, maxminddb.MODE_MMAP)
-    except FileNotFoundError:
+    except (InvalidDatabaseError, ValueError, OSError):
         raise FileMissing(key) from None
     with _lock:
         _readers[key] = reader

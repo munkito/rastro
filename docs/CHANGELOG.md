@@ -13,6 +13,10 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 - **Comprobar claves:** `basic_pair` (`id:clave`) y `HEAD` sin seguir la redirección.
 - **Corregido:** la comprobación de una clave tiraba la query de la URL del manifiesto
   (`httpx.URL(url, params=None)`); afectaba a cualquier `key_check` con `?` en la URL.
+- **Pruebas a ciegas** (731) y revisión de interfaz: corregidos `lookup` con el fichero vigente sustituido (basura,
+  vacío, carpeta o enlace simbólico, también a otro MMDB: ahora «sin datos» y nueva descarga), el borrado de una
+  generación que es carpeta, la doble decodificación de la descripción de HIBP, y los botones `aria-disabled` que
+  se iluminaban o aceptaban el clic y los interruptores de paquetes que no caían en la misma columna.
 - **F6b-2 pendiente:** «Guardar» se ve desactivado hasta comprobar la clave; interruptores de paquetes alineados;
   «Sin clave» en una línea; segunda lectura de los términos de las fuentes «sin verificar».
 

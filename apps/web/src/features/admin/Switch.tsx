@@ -23,7 +23,7 @@ export function Switch({ label, checked, onChange, busy = false, hideLabel = fal
   const { t } = useTranslation()
   const id = useId()
   return (
-    <span className="inline-flex items-center gap-s2">
+    <span className="inline-flex shrink-0 items-center gap-s2">
       <label htmlFor={id} className={`inline-flex min-h-[44px] min-w-[44px] ${disabled ? 'cursor-not-allowed opacity-60' : 'cursor-pointer'} items-center gap-s2 text-14`}>
         <input
           id={id}
@@ -48,7 +48,7 @@ export function Switch({ label, checked, onChange, busy = false, hideLabel = fal
         <span className={hideLabel ? 'sr-only' : undefined}>{label}</span>
       </label>
       {showState && (
-        <span aria-hidden className="text-13 text-ink-2">
+        <span aria-hidden className="min-w-[7rem] text-13 text-ink-2">
           {checked ? (stateText?.on ?? t('admin.transforms.state_on')) : (stateText?.off ?? t('admin.transforms.state_off'))}
         </span>
       )}

@@ -13,8 +13,10 @@ interface Props extends ButtonHTMLAttributes<HTMLButtonElement> {
 
 const variants: Record<Variant, string> = {
   primary: 'bg-accent text-accent-ink hover:brightness-110 active:brightness-95',
-  secondary: 'border border-line-strong bg-panel text-ink hover:bg-panel-2 active:bg-line',
-  ghost: 'text-ink hover:bg-panel-2 active:bg-line',
+  secondary:
+    'border border-line-strong bg-panel text-ink hover:bg-panel-2 active:bg-line aria-disabled:hover:bg-panel aria-disabled:active:bg-panel',
+  ghost:
+    'text-ink hover:bg-panel-2 active:bg-line aria-disabled:hover:bg-transparent aria-disabled:active:bg-transparent',
   danger: 'bg-err text-accent-ink hover:brightness-110 active:brightness-95',
 }
 
@@ -26,8 +28,10 @@ export function Button({
   disabled,
   children,
   type = 'button',
+  onClick,
   ...rest
 }: Props) {
+  const blocked = rest['aria-disabled'] === true || rest['aria-disabled'] === 'true'
   return (
     <button
       type={type}
@@ -44,6 +48,8 @@ export function Button({
         className,
       )}
       {...rest}
+      // bloqueado: ni el clic ni Intro/Espacio (que llegan como clic) lanzan la acción
+      onClick={blocked ? (e) => e.preventDefault() : onClick}
     >
       {loading && <Loader2 size={16} strokeWidth={1.75} className="motion-safe:animate-spin" aria-hidden />}
       {children}

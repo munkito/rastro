@@ -466,9 +466,10 @@ La prueba `stepColors.test.ts` comprueba el contraste, la paridad con `tokens.cs
   nunca se vea una clave cruda. Los topes se explican sin «despliegue» ni «operaciones».
 - **Botón cargando:** el giro del icono es `motion-safe:animate-spin`.
 - **Botón bloqueado sin perder el foco** (`aria-disabled`, F6b-3): `ui/Button` lo pinta igual que `disabled`
-  (`opacity-50`, `cursor-not-allowed`) y sin iluminarse al pasar el ratón, para que no parezca activo.
+  (`opacity-50`, `cursor-not-allowed`) y sin iluminarse ni cambiar de fondo al pasar el ratón, en las cuatro
+  variantes, para que no parezca activo. El propio botón ignora el clic (y así Intro y Espacio).
 - **Chips de estado** (`ui/Badge`): el texto nunca se parte (`whitespace-nowrap`) ni el chip se encoge en una celda
-  estrecha (`shrink-0`).
+  estrecha (`shrink-0`). Con textos largos (inglés, nombres de fuente) su contenedor lleva `flex-wrap`.
 
 ## 18. Agentes: tokens y aprobaciones (F7, plan en F7-PLAN.md)
 
@@ -612,7 +613,8 @@ Decisión de Claude; revisable. Sin tokens de color nuevos.
   rechazada; si la comprobación falla por error de red, se puede guardar. Intro comprueba, o guarda si la fuente
   no tiene comprobación. Licencia y cuota en un bloque con `max-h` y desplazamiento propio.
 - **Lista de paquetes** (Administración → Transforms → Paquetes): una fila por paquete con el nombre y el id en mono
-  a la izquierda (se parten si son largos) y el `Switch` siempre a la derecha con «Habilitado/Deshabilitado» en texto;
+  a la izquierda (se parten si son largos) y el `Switch` siempre a la derecha con «Habilitado/Deshabilitado» en texto
+  de ancho mínimo fijo (`min-w-[7rem]`), para que la pista caiga en el mismo sitio en todas las filas;
   la etiqueta del interruptor va solo para lectores (`hideLabel`), porque repetía el nombre. Filas separadas por `--line`.
 - **Diálogo de condiciones al activar un paquete:** mismo patrón que las condiciones al instalar (`border-warn`,
   casilla «He leído las condiciones y las acepto», error en línea si no se marca y foco en la casilla, nota de que

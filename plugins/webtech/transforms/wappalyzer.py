@@ -6,6 +6,7 @@ huellas de `enthec/webappanalyzer` (GPL-3.0), que se descargan como conjunto de 
 ejecutando la página (`js`, `dom`) no se detecta.
 """
 
+import asyncio
 from typing import Any
 
 from rastro_sdk import transform
@@ -52,7 +53,8 @@ async def website(entity: Any, ctx: Any) -> list[Any]:
     page = await fetch_page(entity, ctx)
     if page.status_code >= 400:
         ctx.log("info", f"la página respondió {page.status_code}; se compara igualmente")
-    result = detect(fps.techs, page)
+    # CPU sobre una página hostil: fuera del bucle de eventos del worker (escaneo de F6b-2, F2)
+    result = await asyncio.to_thread(detect, fps.techs, page)
     if result.timed_out:
         ctx.log("warning", "se agotó el plazo de comparación; el resultado puede estar incompleto")
     ranked = sorted(result.found.values(), key=lambda d: (-d.confidence, d.name.casefold()))

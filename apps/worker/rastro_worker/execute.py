@@ -207,7 +207,7 @@ async def _run_spec(
     except TimeoutError:
         raise JobFailed(f"tiempo agotado ({timeout:g} s)") from None
     except BlockedAddress as exc:
-        raise JobFailed(f"destino bloqueado: {exc.host}") from None
+        raise JobFailed(blocked_error(exc.host, remote=remote)) from None
     except DatasetError as exc:  # «el conjunto de datos X aún no se ha descargado»…
         raise JobFailed(str(exc)[:MAX_ERROR_CHARS]) from None
     except QuotaExhausted as exc:  # 429/402 de la fuente o cuota propia (F6b-1 D6)
@@ -228,6 +228,16 @@ async def _run_spec(
         raws = [{"sha256": r.sha256, "url": r.url} for r in wctx.raws]
         await cache.put(db, key, spec.id, results, ttl=ttl, raws=raws)
     return results, wctx, False
+
+
+def blocked_error(host: str, *, remote: bool) -> str:
+    """Mensaje de un destino bloqueado por la protección SSRF (escaneo de F6b-2, F4).
+
+    A un analista no se le dice que el nombre resuelve a una dirección interna: le llega lo mismo
+    que con cualquier fallo de conexión. Un servidor remoto o TRX, que solo configura un
+    administrador, sí lo dice.
+    """
+    return f"destino bloqueado: {host}" if remote else f"no se pudo contactar con {host}"
 
 
 async def _apply_current(

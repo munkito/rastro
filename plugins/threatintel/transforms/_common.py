@@ -28,6 +28,10 @@ _URL = re.compile(r"^(?:https?|ftp)://[^\s/?#]+(?:[/?#]\S*)?$", re.IGNORECASE)
 _LABEL = re.compile(r"^[a-z0-9_](?:[a-z0-9_-]{0,61}[a-z0-9_])?$")
 _DATE = re.compile(r"^\d{4}-\d{2}-\d{2}")
 _CTRL = re.compile(r"[\x00-\x1f\x7f]")
+# C1, bidi (sobrescritura, aislamiento y marcas), anchura cero, BOM y separadores de línea:
+# disfrazan un nombre al pintarlo («report\u202efdp.exe» se ve «reportexe.pdf»).
+# Escaneo de F6b-2, F3 y F5.
+_HIDDEN = re.compile(r"[\x80-\x9f\u061c\u200b-\u200f\u202a-\u202e\u2060-\u2069\ufeff\u2028\u2029]")
 
 
 class SourceError(Exception):
@@ -126,7 +130,7 @@ def text(value: Any, limit: int = MAX_TEXT) -> str | None:
     """Texto recortado y sin caracteres de control; `None` si no es texto o queda vacío."""
     if not isinstance(value, str):
         return None
-    clean = _CTRL.sub(" ", value).strip()[:limit]
+    clean = _HIDDEN.sub("", _CTRL.sub(" ", value)).strip()[:limit]
     return clean or None
 
 
@@ -230,7 +234,11 @@ def url_text(value: str) -> str:
 
 
 def is_url(value: Any) -> bool:
-    return isinstance(value, str) and len(value) <= 2048 and bool(_URL.match(value))
+    if not isinstance(value, str) or len(value) > 2048:
+        return False
+    if _CTRL.search(value) or _HIDDEN.search(value):
+        return False
+    return bool(_URL.fullmatch(value))
 
 
 def hash_text(value: str) -> tuple[str, str]:

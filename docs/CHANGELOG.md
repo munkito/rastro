@@ -2,6 +2,22 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 
+## [Seguridad] — 23/12/2026: escaneo de código de F6b-2
+
+Escaneo de código (claude-security, esfuerzo medio, 33 min) de los 46 ficheros de F6b-2: 5 hallazgos verificados,
+todos bajos, corregidos con TDD. Informe en `CLAUDE-SECURITY-20261223-082918/` (fuera del repositorio).
+
+- **F1** `core.virustotal.url` enviaba a VirusTotal el usuario y la contraseña de la URL (`u:p@`, en base64): ahora se
+  quitan antes, como en `threatintel`.
+- **F2** Wappalyzer comparaba las huellas y analizaba el HTML de una página hostil en el bucle de eventos del worker,
+  parando los demás trabajos hasta 10 s: ahora va en un hilo (`asyncio.to_thread`).
+- **F3** Los textos de las fuentes de amenazas conservaban marcas bidi, de anchura cero y C1 (un fichero
+  «report‮fdp.exe» se veía «reportexe.pdf»): `text()` las quita.
+- **F4** «destino bloqueado: <host>» decía al analista qué nombres resuelven a direcciones internas: ahora es
+  «no se pudo contactar con <host>», salvo en servidores remotos y TRX, que solo configura un administrador.
+- **F5** `is_url` aceptaba URL de las fuentes con salto de línea final o caracteres ocultos: ahora no.
+- Quedan 7 pistas sin seguimiento del escaneo (ver su informe); se miran en la pasada dirigida.
+
 ## [F6b-2] — en curso (23/12/2026): fuentes con clave y asistente de credenciales
 
 Plan interno de F6b-2, [ADR 0016](adr/0016-validacion-de-claves.md); condiciones de cada fuente en

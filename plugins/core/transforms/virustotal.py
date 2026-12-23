@@ -9,7 +9,7 @@ import base64
 import ipaddress
 import re
 from typing import Any
-from urllib.parse import quote
+from urllib.parse import quote, urlsplit
 
 from rastro_sdk import transform
 
@@ -184,6 +184,9 @@ async def vt_url(entity: Any, ctx: Any) -> list[Any]:
     url = entity.value.strip()
     if not url:
         raise SourceError("la URL está vacía")
+    parts = urlsplit(url)
+    if "@" in parts.netloc:  # usuario y contraseña de la URL: nunca se envían a VirusTotal
+        url = parts._replace(netloc=parts.netloc.rsplit("@", 1)[1]).geturl()
     attrs = await _attributes(ctx, f"urls/{url_id(url)}", "la URL")
     if attrs is None:
         return []

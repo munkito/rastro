@@ -7,6 +7,7 @@ expresiones tienen tope: 256 KiB de HTML, 8 KiB por cabecera, cookie o `meta`, y
 de cada cosa; lo que pasa se recorta.
 """
 
+import asyncio
 import codecs
 import re
 from dataclasses import dataclass, field
@@ -145,6 +146,11 @@ def _headers(resp: Any) -> dict[str, str]:
     return out
 
 
+def _parse(ex: Any, html: str) -> None:
+    ex.feed(_LONE_LT.sub("&lt;", html))
+    ex.close()
+
+
 def _absolute(base: str, src: str) -> str:
     try:
         return urljoin(base, src)[:MAX_SRC]
@@ -177,9 +183,8 @@ async def fetch_page(entity: Any, ctx: Any) -> Page:
     if not kind or any(t in kind for t in TEXT_TYPES):
         page.html = _decode(resp, body)
         ex = _Extractor()
-        try:
-            ex.feed(_LONE_LT.sub("&lt;", page.html))
-            ex.close()
+        try:  # análisis del HTML fuera del bucle de eventos (escaneo de F6b-2, F2)
+            await asyncio.to_thread(_parse, ex, page.html)
         except Exception:  # html.parser no debería fallar; si falla, sin meta ni scripts
             ctx.log("warning", "no se pudo analizar el HTML de la página")
         page.meta, page.scripts = ex.meta, [_absolute(current, s) for s in ex.scripts]

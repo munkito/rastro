@@ -133,7 +133,9 @@ RAROS = [
     "https://ejemplo.com/ab",
     "https://ejemplo.com/abc",
     "http://ejemplo.com/ñandú?x=á~~~",
-    "https://u:p@ejemplo.com:8443/p%20q?a=1&b=2#frag",
+    # sin «u:p@» desde el escaneo de F6b-2 (F1): usuario y contraseña ya no van a VirusTotal
+    # (lo prueba test_f6b2_sec_vt_userinfo.py)
+    "https://ejemplo.com:8443/p%20q?a=1&b=2#frag",
 ]
 
 

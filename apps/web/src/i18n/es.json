@@ -254,7 +254,47 @@
         "delete_action": "Borrar clave"
       },
       "remote_group": "Servidor remoto {{name}}",
-      "chip_contact": "Falta correo"
+      "chip_contact": "Falta correo",
+      "terms": {
+        "title": "Activar {{name}}",
+        "heading": "Condiciones de uso",
+        "accept": "He leído las condiciones y las acepto",
+        "required": "Marca la casilla para aceptar las condiciones.",
+        "audit": "La aceptación queda en el registro de auditoría con tu usuario y la fecha.",
+        "enable": "Activar el paquete"
+      },
+      "assistant": {
+        "title": "Asistente de claves",
+        "intro": "Fuentes que necesitan una clave de API. Abre la página del proveedor para conseguirla, compruébala aquí y guárdala solo si vale. La clave nunca se vuelve a mostrar.",
+        "empty": "Ningún paquete cargado usa fuentes con clave.",
+        "package": "Paquete",
+        "state": "Estado",
+        "package_off": "Paquete desactivado",
+        "configured": "Clave guardada",
+        "missing": "Sin clave",
+        "get_key": "Conseguir la clave",
+        "new_tab": "(se abre en otra pestaña)",
+        "check_saved": "Comprobar",
+        "replace": "Cambiar",
+        "add": "Añadir clave",
+        "dialog_title": "Clave de {{source}}",
+        "license": "Licencia: {{text}}",
+        "quota": "Cuota: {{text}}",
+        "costs_quota": "Comprobarla gasta una consulta de tu cuota en el proveedor.",
+        "no_check": "Esta fuente no tiene una forma de comprobar la clave: se guardará sin comprobar.",
+        "check": "Comprobar",
+        "save": "Guardar",
+        "result_valid": "Vale",
+        "result_rejected": "Rechazada",
+        "result_quota": "Sin cuota",
+        "result_unreachable": "Sin conexión",
+        "result_unknown": "Sin confirmar",
+        "verdict_valid": "La clave vale. Ya puedes guardarla.",
+        "verdict_rejected": "El proveedor rechaza esta clave: no se puede guardar.",
+        "verdict_quota": "El proveedor no tiene cuota ahora para comprobarla. Puedes guardarla igualmente.",
+        "verdict_unreachable": "No se ha podido contactar con el proveedor. Puedes guardarla igualmente.",
+        "verdict_unknown": "La respuesta del proveedor no dice si vale. Puedes guardarla igualmente."
+      }
     }
   },
   "account": {

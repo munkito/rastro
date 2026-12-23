@@ -14,6 +14,8 @@ export interface AdminPackage {
   version: string | null
   enabled: boolean
   enabled_by_default: boolean
+  /** Condiciones que se aceptan al activar un paquete apagado por defecto (F6b-2, D2). */
+  disclaimer?: string | null
 }
 
 export interface AdminTransform {
@@ -65,11 +67,41 @@ export interface ApiKeyRow {
 }
 
 export const listAdminTransforms = () => api<{ packages: AdminPackage[]; transforms: AdminTransform[] }>('/admin/transforms')
-export const setPackage = (id: string, enabled: boolean) =>
+export const setPackage = (id: string, enabled: boolean, acceptTerms = false) =>
   api(`/admin/packages/${encodeURIComponent(id)}`, {
     method: 'PUT',
-    body: { enabled },
+    body: acceptTerms ? { enabled, accept_terms: true } : { enabled },
   })
+
+/** Si activar este paquete exige aceptar antes sus condiciones (mismo criterio que el API). */
+export const needsTerms = (p: AdminPackage, on: boolean) => on && !p.enabled_by_default && !!p.disclaimer
+
+// F6b-2 (ADR 0016): asistente de claves
+export type KeyCheckResult = 'valid' | 'rejected' | 'quota' | 'unreachable' | 'unknown'
+export interface KeySource {
+  source_id: string
+  package: string
+  package_name: string
+  package_enabled: boolean
+  disclaimer: string | null
+  auth: string
+  docs_url: string | null
+  key_url: string | null
+  signup_url: string | null
+  license: string | null
+  quota: string | null
+  checkable: boolean
+  check_cost: 'none' | 'quota' | null
+  configured: boolean
+}
+export const listOrgKeySources = () => api<KeySource[]>('/admin/key-sources')
+export const checkKey = (source: string, secret?: string) =>
+  api<{ source_id: string; result: KeyCheckResult; stored: boolean }>(`/admin/api-keys/${encodeURIComponent(source)}/check`, {
+    method: 'POST',
+    body: secret === undefined ? {} : { secret },
+  })
+/** Solo enlaces https: el manifiesto es de un tercero y no debe colar `javascript:`. */
+export const safeHttps = (url: string | null | undefined) => (url && /^https:\/\/[^\s]+$/.test(url) ? url : null)
 export const patchTransform = (id: string, body: TransformPatch) => api(`/admin/transforms/${encodeURIComponent(id)}`, { method: 'PUT', body })
 
 export type KeyScope = 'org' | 'user'

@@ -254,7 +254,47 @@
         "delete_action": "Delete key"
       },
       "remote_group": "Remote server {{name}}",
-      "chip_contact": "Email missing"
+      "chip_contact": "Email missing",
+      "terms": {
+        "title": "Enable {{name}}",
+        "heading": "Terms of use",
+        "accept": "I have read and accept the terms",
+        "required": "Tick the box to accept the terms.",
+        "audit": "Your acceptance is recorded in the audit log with your user and the date.",
+        "enable": "Enable package"
+      },
+      "assistant": {
+        "title": "Key assistant",
+        "intro": "Sources that need an API key. Open the provider's page to get one, check it here and save it only if it works. The key is never shown again.",
+        "empty": "No loaded package uses sources with a key.",
+        "package": "Package",
+        "state": "Status",
+        "package_off": "Package disabled",
+        "configured": "Key saved",
+        "missing": "No key",
+        "get_key": "Get the key",
+        "new_tab": "(opens in a new tab)",
+        "check_saved": "Check",
+        "replace": "Replace",
+        "add": "Add key",
+        "dialog_title": "{{source}} key",
+        "license": "Licence: {{text}}",
+        "quota": "Quota: {{text}}",
+        "costs_quota": "Checking it uses one query of your quota with the provider.",
+        "no_check": "This source has no way to check the key: it will be saved unchecked.",
+        "check": "Check",
+        "save": "Save",
+        "result_valid": "Valid",
+        "result_rejected": "Rejected",
+        "result_quota": "No quota",
+        "result_unreachable": "Unreachable",
+        "result_unknown": "Unconfirmed",
+        "verdict_valid": "The key works. You can save it now.",
+        "verdict_rejected": "The provider rejects this key: it cannot be saved.",
+        "verdict_quota": "The provider has no quota right now to check it. You can save it anyway.",
+        "verdict_unreachable": "The provider could not be reached. You can save it anyway.",
+        "verdict_unknown": "The provider's answer does not say whether it works. You can save it anyway."
+      }
     }
   },
   "account": {

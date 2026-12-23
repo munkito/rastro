@@ -8,10 +8,12 @@ import { Page, Panel, TableWrap, td, th } from '@/ui/Page'
 import { errorText } from '@/lib/errors'
 import { RemoteChip } from '@/features/transforms/RemoteChip'
 import { ApiKeysPanel } from './ApiKeysPanel'
+import { KeyAssistantPanel } from './KeyAssistantPanel'
+import { PackageTermsDialog } from './PackageTermsDialog'
 import { Switch } from './Switch'
 import { TransformSettingsForm } from './TransformSettingsForm'
-import { listAdminTransforms, patchTransform, setPackage } from './transformsApi'
-import type { AdminTransform } from './transformsApi'
+import { listAdminTransforms, needsTerms, patchTransform, setPackage } from './transformsApi'
+import type { AdminPackage, AdminTransform } from './transformsApi'
 
 const QK = ['admin-transforms']
 const chip = 'inline-flex items-center gap-s1 rounded-sm border border-line px-s2 text-13'
@@ -32,6 +34,19 @@ export function TransformsAdminPage() {
     mutationFn: (v: { id: string; on: boolean }) => setPackage(v.id, v.on),
     onSettled: refresh,
   })
+  // F6b-2 (D2): un paquete apagado por defecto con condiciones se activa desde su diálogo
+  const [termsFor, setTermsFor] = useState<AdminPackage | null>(null)
+  const acceptPkg = useMutation({
+    mutationFn: (id: string) => setPackage(id, true, true),
+    onSuccess: () => setTermsFor(null),
+    onSettled: refresh,
+  })
+  const onPackage = (p: AdminPackage, on: boolean) => {
+    if (needsTerms(p, on)) {
+      acceptPkg.reset()
+      setTermsFor(p)
+    } else togglePkg.mutate({ id: p.id, on })
+  }
   const toggleTr = useMutation({
     mutationFn: (v: { id: string; on: boolean }) => patchTransform(v.id, { enabled: v.on }),
     onSettled: refresh,
@@ -76,7 +91,7 @@ export function TransformsAdminPage() {
                     })}
                     checked={p.enabled}
                     busy={busyPkg === p.id}
-                    onChange={(on) => togglePkg.mutate({ id: p.id, on })}
+                    onChange={(on) => onPackage(p, on)}
                   />
                 </li>
               ))}
@@ -113,7 +128,15 @@ export function TransformsAdminPage() {
           ))}
         </>
       )}
+      <KeyAssistantPanel />
       <ApiKeysPanel scope="org" />
+      <PackageTermsDialog
+        pkg={termsFor}
+        busy={acceptPkg.isPending}
+        error={acceptPkg.error}
+        onAccept={() => termsFor && acceptPkg.mutate(termsFor.id)}
+        onClose={() => setTermsFor(null)}
+      />
     </Page>
   )
 }

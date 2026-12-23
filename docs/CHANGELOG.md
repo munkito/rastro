@@ -16,7 +16,10 @@ todos bajos, corregidos con TDD. Informe en `CLAUDE-SECURITY-20261223-082918/` (
 - **F4** «destino bloqueado: <host>» decía al analista qué nombres resuelven a direcciones internas: ahora es
   «no se pudo contactar con <host>», salvo en servidores remotos y TRX, que solo configura un administrador.
 - **F5** `is_url` aceptaba URL de las fuentes con salto de línea final o caracteres ocultos: ahora no.
-- Quedan 7 pistas sin seguimiento del escaneo (ver su informe); se miran en la pasada dirigida.
+- Pasada dirigida a las 7 pistas sin seguimiento: los textos de `exposure` y `exposure_cn` tenían el mismo hueco que
+  F3 y ahora quitan las marcas bidi y de anchura cero. Las demás no dieron nada: las URL guardadas con `ctx.raw` ya van
+  sin credenciales, `_robots` limita su coste, y el resto (SafeClient, Dockerfile, diálogo de instalar paquetes) es
+  anterior a F6b-2 y ya se escaneó en F6.
 
 ## [F6b-2] — en curso (23/12/2026): fuentes con clave y asistente de credenciales
 

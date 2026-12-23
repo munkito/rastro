@@ -21,6 +21,8 @@ MAX_OUT = 50
 PORT_TYPE = "rastro.Port"
 SERVICE_TYPE = "rastro.Service"
 _CTRL = re.compile(r"[\x00-\x1f\x7f-\x9f]+")
+# bidi, anchura cero, BOM y separadores de línea: disfrazan un texto al pintarlo (escaneo de F6b-2)
+_HIDDEN = re.compile(r"[\u061c\u200b-\u200f\u202a-\u202e\u2060-\u2069\ufeff\u2028\u2029]")
 _NAME = re.compile(r"[^A-Za-z0-9._+ /:@-]")
 _LABEL = re.compile(r"^[a-z0-9_](?:[a-z0-9_-]{0,61}[a-z0-9_])?$")
 _CVE = re.compile(r"^CVE-[0-9]{4}-[0-9]{4,}$")
@@ -119,7 +121,7 @@ def text(value: Any, limit: int = 80) -> str | None:
     """Texto de una sola línea, sin caracteres de control, recortado."""
     if not isinstance(value, str):
         return None
-    cleaned = _CTRL.sub(" ", value).strip()[:limit]
+    cleaned = _CTRL.sub(" ", _HIDDEN.sub("", value)).strip()[:limit]
     return cleaned or None
 
 

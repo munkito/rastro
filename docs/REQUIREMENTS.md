@@ -268,6 +268,25 @@ Decisiones tomadas por Claude; revisables. La API REST está en
 | F6b1-27 | Licencias | Cada paquete y fuente muestran su licencia en «Extensiones → Paquetes» y en la ficha del transform |
 | F6b1-28 | Aceptación | E2E con las fuentes simuladas: un transform de cada paquete desde el menú contextual; «Actualizar ahora» de `infra.tor_exits` y la IP de salida queda marcada; la atribución del BOE se ve en la procedencia |
 
+## 5c-octies. F6b-2 — Fuentes con clave y asistente de credenciales (plan en F6b-2-PLAN.md; ADR 0016)
+
+Decisiones tomadas por Claude; revisables. Las condiciones de cada fuente están en
+`docs/fuentes.md`.
+
+| Id | Requisito | Criterio de aceptación verificable |
+|---|---|---|
+| F6b2-01 | Paquetes | Existen `threatintel`, `exposure`, `exposure_cn` y `webtech`, y `crypto`, `geo`, `registries`, `infra` y `core` ganan sus fuentes (F6b-2-PLAN D1); cada uno con pruebas sin red (respx) y `rastro-sdk verify` en verde |
+| F6b2-02 | Desactivadas con aviso | `threatintel`, `exposure` y `exposure_cn` vienen desactivados; activarlos sin `accept_terms` da 422 `terms_not_accepted` con el texto (el de `exposure_cn` nombra la jurisdicción china); con él se activan y queda `package.terms_accepted` en la auditoría con el hash del texto |
+| F6b2-03 | Wappalyzer | `webtech.wappalyzer.website` viene con `active: true`, sin clave, y detecta tecnologías con huellas descargadas como conjunto de datos; una huella con una expresión hostil no bloquea el transform más que su plazo |
+| F6b2-04 | Manifiesto de la clave | El verificador acepta `key_url` y `key_check` y rechaza, nombrando el campo, una URL que no sea https, un host distinto de los de la fuente, un `auth.in` desconocido o un `key_check` en una fuente sin clave |
+| F6b2-05 | Comprobar una clave | `POST /api/admin/api-keys/{fuente}/check` (admin) con una clave candidata o sin ella (la guardada) devuelve `valid`, `rejected`, `quota`, `unreachable` o `unknown`; con respuestas grabadas: abuse.ch y VirusTotal válidas y rechazadas dan lo esperado |
+| F6b2-06 | Sin fugas de la clave | La clave no aparece en la respuesta, los logs, la auditoría ni los errores, aunque la fuente la repita en su cuerpo; la petición va por `SafeClient`, sin seguir redirecciones a otro host, con plazo de 10 s; más de 10 comprobaciones por minuto y administrador dan 429 |
+| F6b2-07 | Guardar solo si vale | «Comprobar y guardar» no guarda una clave `rejected`; con `unreachable` o `unknown` guarda solo si el usuario lo confirma; la clave del usuario sigue ganando a la de la organización |
+| F6b2-08 | Asistente en la interfaz | Lista las fuentes con clave por paquete y su estado; «Conseguir la clave» abre `key_url` en una pestaña nueva con `noopener`; el campo es de contraseña y sin autocompletar; accesible con teclado y lector de pantalla (axe sin violaciones) |
+| F6b2-09 | Asistente en la terminal | `scripts/credenciales.py asistente <fuente>` abre la URL, pide la clave con entrada oculta, la comprueba y la guarda; nunca la imprime |
+| F6b2-10 | Envíos públicos | Ningún transform envía un escaneo a urlscan.io ni una muestra a Hybrid Analysis: solo consultas (prueba que falla si hay un POST a esas rutas) |
+| F6b2-11 | Atribución y licencias | IPinfo y GeoLite2 guardan su atribución en la procedencia; las generaciones de GeoLite2 de más de 30 días se borran |
+
 ## 5d. F6c — Detalle por tipo y consulta manual (aprobado el 19/12/2026, tras F6b)
 
 | Id | Requisito | Criterio de aceptación |

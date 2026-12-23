@@ -11,6 +11,7 @@ import { NoteEditor } from './NoteEditor'
 import { OverlaysEditor } from './OverlaysEditor'
 import { PropertiesForm } from './PropertiesForm'
 import { Provenance } from './Provenance'
+import { TypedBlock } from './typed/TypedBlock'
 import { parseProp } from './validate'
 
 /** Detalle completo de una entidad (F1-14). Cada campo guarda con un `update_entity`, que se puede deshacer. */
@@ -47,6 +48,8 @@ export function EntityDetail({ entity: e }: { entity: Entity }) {
       <Section title={t('graph.provenance.title')}>
         <Provenance items={e.provenance} />
       </Section>
+      {/* F6c: lo que ya trajeron los transforms, según el tipo, y «Consultar esta entidad» */}
+      <TypedBlock entity={e} />
       <Button
         className="self-start"
         disabled={readOnly}

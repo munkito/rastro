@@ -53,3 +53,14 @@ def test_invalid_catalog_fails(tmp_path: Path, capsys: pytest.CaptureFixture[str
     (pkg / "package.yaml").write_text("id: x\n", encoding="utf-8")
     assert gen.main(["--plugins", str(tmp_path / "plugins"), "--out", str(tmp_path / "o.ts")]) == 1
     assert "ERROR" in capsys.readouterr().err
+
+
+def test_entity_details_types(tmp_path: Path) -> None:
+    out = tmp_path / "c.ts"
+    assert gen.main(["--out", str(out)]) == 0
+    text = out.read_text(encoding="utf-8")
+    assert "export interface EntityFact {" in text and "neighbors?: FactNeighbors;" in text
+    assert "export type FactShow =" in text and "| 'min_max'" in text
+    assert "property_max?: string;" in text and "| 'url'" in text
+    assert "export const FACT_MATCH_WINDOW = 512;" in text
+    assert "export type EntityDetailsResponse = Record<string, EntityFact[]>;" in text

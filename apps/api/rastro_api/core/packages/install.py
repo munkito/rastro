@@ -125,6 +125,18 @@ def check_no_datasets(archive: PackageArchive) -> None:
         )
 
 
+def check_no_entity_details(archive: PackageArchive) -> None:
+    """F6c (ADR 0018): `neighbors.match` es una expresión regular que evalúa el navegador; solo la
+    declaran los paquetes de `plugins/`, que son del despliegue."""
+    if archive.manifest.get("entity_details"):
+        raise Rejected(
+            422,
+            "package_invalid",
+            "un paquete instalable no puede declarar datos por tipo (entity_details)",
+            {"problems": ["entity_details: solo en paquetes de plugins/"]},
+        )
+
+
 def check_identity(archive: PackageArchive, rt: CatalogRuntime) -> None:
     pkg = archive.id
     if pkg in RESERVED_IDS or pkg in rt.builtin_ids:
@@ -180,6 +192,7 @@ async def install(
     # descomprimir y analizar YAML es CPU: fuera del bucle de eventos (F51)
     archive = await asyncio.to_thread(read_archive, up, max_bytes)
     check_no_datasets(archive)
+    check_no_entity_details(archive)
     check_identity(archive, rt)
     check_regexes(archive)
     terms = terms_of(archive.manifest)

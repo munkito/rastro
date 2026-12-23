@@ -1,6 +1,7 @@
 """Paquete de transforms de prueba (`demo`) montado junto a `core` en una carpeta temporal."""
 
 from pathlib import Path
+from typing import Any
 
 import yaml
 
@@ -69,7 +70,10 @@ async def boom(entity, ctx):
 """
 
 
-def demo_registry(tmp_path: Path, default: bool = True) -> TransformRegistry:
+def demo_registry(
+    tmp_path: Path, default: bool = True, details: list[dict[str, Any]] | None = None
+) -> TransformRegistry:
+    """`details`: `entity_details` del manifiesto de `demo` (F6c)."""
     plugins = tmp_path / "plugins"
     plugins.mkdir()
     (plugins / "core").symlink_to(ROOT / "core")
@@ -86,6 +90,8 @@ def demo_registry(tmp_path: Path, default: bool = True) -> TransformRegistry:
         "enabled_by_default": default,
         "transforms": ["transforms/x.py"],
     }
+    if details is not None:
+        manifest["entity_details"] = details
     (demo / "package.yaml").write_text(yaml.safe_dump(manifest), encoding="utf-8")
     (demo / "transforms" / "x.py").write_text(DEMO, encoding="utf-8")
     return load_registry(load_catalog_service(plugins), plugins)

@@ -7,6 +7,7 @@ from redis.asyncio import Redis
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from rastro_api.core.transforms import quota
+from rastro_api.core.transforms.confirm import key_sources
 from rastro_api.core.transforms.registry import TransformRegistry
 from rastro_api.core.transforms.remote import is_remote, remote_fields, with_remotes
 from rastro_api.core.transforms.runs import accepted_disclaimers, disclaimer_hash
@@ -91,14 +92,26 @@ async def list_transforms(
     reg = await with_remotes(db, registry)
     enabled = await reg.enabled_ids(db)
     accepted = await accepted_disclaimers(db, user)
-    out = []
+    picked = []
     for spec in reg.all():
         if spec.id not in enabled:
             continue
         applies = [t for t in types if reg.applies(spec, t)]
         if types and not applies:
             continue
+        picked.append((spec, applies))
+    # F6c (D4): si el usuario tiene la clave de la fuente (la suya o la de la organización)
+    with_key = await key_sources(db, user.id, {k for s, _ in picked if (k := _key_source(s))})
+    out = []
+    for spec, applies in picked:
         ok = bool(spec.disclaimer) and (spec.id, disclaimer_hash(spec.disclaimer or "")) in accepted
         card = await transform_card(db, redis, user, spec, applies, accepted=ok)
-        out.append({**card, **source_fields(reg, spec)})
+        key = _key_source(spec)
+        has_key = key is not None and key in with_key
+        out.append({**card, **source_fields(reg, spec), "has_api_key": has_key})
     return out
+
+
+def _key_source(spec: TransformSpec) -> str | None:
+    """La fuente de cuya clave depende el transform (obligatoria u opcional)."""
+    return spec.requires_api_key or spec.optional_api_key

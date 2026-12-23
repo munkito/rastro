@@ -1,5 +1,5 @@
-// GENERADO por packages/schema/gen_ts.py desde plugins/*/entities/*.yaml y el contrato de machine
-// (packages/schema/machine.schema.json). No lo edites a mano:
+// GENERADO por packages/schema/gen_ts.py desde plugins/*/entities/*.yaml, el contrato de machine
+// (packages/schema/machine.schema.json) y el de entity_details. No lo edites a mano:
 //   uv run python packages/schema/gen_ts.py
 // La CI falla si no está al día (`--check`).
 
@@ -329,3 +329,49 @@ export const MACHINE_LIMITS = {
   defaultMaxEntities: 5000,
   defaultPromptTimeout: 3600,
 } as const;
+
+export type FactFormat =
+  | 'text'
+  | 'number'
+  | 'date'
+  | 'bool'
+  | 'url'
+  | 'list';
+
+export type FactShow =
+  | 'count'
+  | 'list'
+  | 'exists'
+  | 'min_max';
+
+/** `neighbors` de un dato: vecinas del tipo, con la etiqueta y el texto que encaja con `match`. */
+export interface FactNeighbors {
+  types: string[];
+  labels?: string[];
+  /** Subconjunto seguro (rastro_sdk.details_spec), sobre los FACT_MATCH_WINDOW primeros. */
+  match?: string;
+  show: FactShow;
+  max?: number;
+  /** min_max: el mínimo de `property`; el máximo de `property_max` (por defecto, `property`). */
+  property?: string;
+  property_max?: string;
+}
+
+/** Un dato del panel de detalle (`GET /api/catalog/entity-details`, F6c, ADR 0018). */
+export interface EntityFact {
+  package: string;
+  id: string;
+  label: string;
+  label_en: string;
+  /** La primera de la lista que tenga valor. Excluye `neighbors`. */
+  property?: string[];
+  neighbors?: FactNeighbors;
+  format: FactFormat;
+  /** Transforms activados que traen el dato. */
+  from: string[];
+}
+
+/** Por tipo, sus datos y los heredados de sus antepasados. */
+export type EntityDetailsResponse = Record<string, EntityFact[]>;
+
+export const FACT_MATCH_WINDOW = 512;

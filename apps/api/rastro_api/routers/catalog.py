@@ -1,11 +1,14 @@
 """Catálogo de tipos de entidad e iconos (solo lectura)."""
 
 import re
+from typing import Any
 
 from fastapi import APIRouter, HTTPException, Request, Response
 
-from rastro_api.core.auth.deps import CurrentUser
+from rastro_api.core.auth.deps import DB, CurrentUser
 from rastro_api.core.catalog import CatalogDep
+from rastro_api.core.catalog.entity_details import entity_details
+from rastro_api.core.transforms.registry import TransformRegistry
 
 router = APIRouter(prefix="/api/catalog", tags=["catalog"])
 
@@ -36,6 +39,15 @@ async def entity_types(request: Request, _: CurrentUser, catalog: CatalogDep) ->
     if _etag_matches(request.headers.get("if-none-match"), catalog.etag):
         return Response(status_code=304, headers=headers)
     return Response(catalog.payload, media_type="application/json", headers=headers)
+
+
+@router.get("/entity-details")
+async def entity_details_by_type(
+    request: Request, _: CurrentUser, db: DB, catalog: CatalogDep
+) -> dict[str, list[dict[str, Any]]]:
+    """Datos del panel de detalle por tipo, con los heredados (F6c, ADR 0018)."""
+    registry: TransformRegistry = request.app.state.transforms
+    return await entity_details(db, catalog, registry)
 
 
 @router.get("/icons/{type_id}.svg")

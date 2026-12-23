@@ -556,6 +556,24 @@ Decisión de Claude; revisable.
    de la tabla D2 del plan y su aviso dice adónde sale el dato. La base jurídica, la auditoría y la minimización son
    las de siempre (F2-10, RNF-05); la revisión conjunta está en el plan, §4.
 
+### 2.18 Detalle por tipo: contrato y API (F6c · E1, plan interno de F6c, ADR 0018)
+
+Decisión de Claude; revisable.
+
+1. **Contrato.** Cada paquete de `plugins/` declara en `package.yaml`, por tipo, los datos que enseña el panel
+   (`entity_details`, ver ARCHITECTURE §2). El verificador los comprueba; la API vuelve a comprobar tipos y `match`
+   al cargar y guarda los datos de cada paquete en `registry.package_info[<paquete>]["entity_facts"]`.
+2. **`GET /api/catalog/entity-details`** (sesión iniciada, cualquier rol). Responde
+   `{type_id: [{package, id, label, label_en, property | neighbors, format, from}]}`. Por cada tipo, sus datos y
+   luego los de sus antepasados, sin repetir `(package, id)`; solo de los paquetes activados; `from` solo con los
+   transforms activados. Ejemplo: Company recibe los de Organization; si se apaga `threatintel`, sus datos
+   desaparecen y sus transforms salen de los `from` de los demás.
+3. **`GET /api/transforms`** añade `has_api_key`: el usuario tiene la clave (suya o de la organización) de la fuente
+   de `requires_api_key` u `optional_api_key`. Una sola consulta por listado (`confirm.key_sources`).
+4. **Sin peticiones al abrir (F6c-01).** El panel solo lee el grafo cargado y estas dos respuestas, que son del
+   propio Rastro y van en la caché de TanStack Query. `match` se evalúa en el navegador sobre los primeros 512
+   caracteres de cada valor.
+
 ## 3. Datos (PostgreSQL)
 
 | Tabla | Campos clave | Notas |

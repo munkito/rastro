@@ -9,6 +9,7 @@ import argparse
 import sys
 from pathlib import Path
 
+from rastro_sdk import details_spec
 from rastro_sdk.catalog import CATEGORIES, Catalog
 from rastro_sdk.errors import CatalogError
 from rastro_sdk.loader import discover_packages, load_catalog
@@ -25,8 +26,8 @@ PROPERTY_TYPES = (
 )  # fmt: skip
 
 HEADER = """\
-// GENERADO por packages/schema/gen_ts.py desde plugins/*/entities/*.yaml y el contrato de machine
-// (packages/schema/machine.schema.json). No lo edites a mano:
+// GENERADO por packages/schema/gen_ts.py desde plugins/*/entities/*.yaml, el contrato de machine
+// (packages/schema/machine.schema.json) y el de entity_details. No lo edites a mano:
 //   uv run python packages/schema/gen_ts.py
 // La CI falla si no está al día (`--check`).
 """
@@ -178,6 +179,49 @@ def _machine_block() -> str:
     )
 
 
+DETAILS_INTERFACES = """\
+/** `neighbors` de un dato: vecinas del tipo, con la etiqueta y el texto que encaja con `match`. */
+export interface FactNeighbors {
+  types: string[];
+  labels?: string[];
+  /** Subconjunto seguro (rastro_sdk.details_spec), sobre los FACT_MATCH_WINDOW primeros. */
+  match?: string;
+  show: FactShow;
+  max?: number;
+  /** min_max: el mínimo de `property`; el máximo de `property_max` (por defecto, `property`). */
+  property?: string;
+  property_max?: string;
+}
+
+/** Un dato del panel de detalle (`GET /api/catalog/entity-details`, F6c, ADR 0018). */
+export interface EntityFact {
+  package: string;
+  id: string;
+  label: string;
+  label_en: string;
+  /** La primera de la lista que tenga valor. Excluye `neighbors`. */
+  property?: string[];
+  neighbors?: FactNeighbors;
+  format: FactFormat;
+  /** Transforms activados que traen el dato. */
+  from: string[];
+}
+
+/** Por tipo, sus datos y los heredados de sus antepasados. */
+export type EntityDetailsResponse = Record<string, EntityFact[]>;
+"""
+
+
+def _details_block() -> str:
+    d = details_spec
+    return (
+        f"export type FactFormat =\n{_union(d.FORMATS)};\n\n"
+        f"export type FactShow =\n{_union(d.SHOWS)};\n\n"
+        f"{DETAILS_INTERFACES}\n"
+        f"export const FACT_MATCH_WINDOW = {d.MATCH_WINDOW};\n"
+    )
+
+
 def _union(values: tuple[str, ...] | list[str]) -> str:
     return "\n".join(f"  | '{v}'" for v in values)
 
@@ -198,7 +242,8 @@ def render(catalog: Catalog) -> str:
         f"{INTERFACES}\n"
         f"{_array('ENTITY_CATEGORIES', 'EntityCategory', CATEGORIES)}\n"
         f"{_array('ENTITY_TYPE_IDS', 'EntityTypeId', ids)}\n"
-        f"{_machine_block()}"
+        f"{_machine_block()}\n"
+        f"{_details_block()}"
     )
 
 

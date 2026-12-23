@@ -29,6 +29,11 @@ export interface TransformInfo {
   disclaimer: string | null
   disclaimer_accepted: boolean
   requires_api_key: string | null
+  /** Fuente de una clave opcional: sin ella el transform funciona con menos (F6b-2). */
+  optional_api_key?: string | null
+  /** El usuario tiene la clave de `requires_api_key` u `optional_api_key`, suya o de la organización (F6c).
+   *  Opcionales en el tipo para no tocar los fixtures: la API los envía siempre. */
+  has_api_key?: boolean
   applies_to: string[]
   /** La fuente exige `RASTRO_CONTACT_EMAIL` (F6b-1); `missing` si no está puesto o es inválido. */
   contact_email_required?: boolean

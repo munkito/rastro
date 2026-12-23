@@ -787,7 +787,42 @@
       "links_one": "{{count, number}} link",
       "links_other": "{{count, number}} links"
     },
-    "skip": "Skip to the canvas"
+    "skip": "Skip to the canvas",
+    "typed": {
+      "title": "Data on this entity",
+      "no_data": "no data",
+      "range": "{{min}} – {{max}}",
+      "more": "and {{count, number}} more",
+      "yes": "yes",
+      "no": "no",
+      "consult_one": "Look up",
+      "connections": "Connections",
+      "no_connections": "No connections in this graph.",
+      "degree_one": "{{count, number}} link in total",
+      "degree_other": "{{count, number}} links in total"
+    },
+    "consult": {
+      "button": "Look up this entity",
+      "title": "Look up {{value}}",
+      "intro": "Runs the sources that bring this panel's data. Each lookup is recorded in the audit log.",
+      "active_warning": "Some selected sources are active: they contact the target and leave a trace in its logs.",
+      "active_one": "Active: leaves a trace on the target.",
+      "personal": "Personal data: only with a valid legal basis in the case.",
+      "spends": "spends {{source}} quota",
+      "left_day": "{{count, number}} left today",
+      "left_month": "{{count, number}} left this month",
+      "free": "no quota",
+      "none": "No sources bring this data.",
+      "list_error": "Could not load the list of sources.",
+      "accept": "I accept the terms of the selected sources.",
+      "go_one": "Look up ({{count, number}})",
+      "go_other": "Look up ({{count, number}})",
+      "blocked": {
+        "no_key": "No key: add it in the key wizard.",
+        "quota": "No quota left today.",
+        "contact_email": "The server's contact email is missing."
+      }
+    }
   },
   "analysis": {
     "menu": "Analyze",

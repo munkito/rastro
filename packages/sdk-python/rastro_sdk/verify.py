@@ -4,7 +4,8 @@ Comprueba el manifiesto, los tipos de entidad, los iconos, los transforms (que i
 ids son del paquete y que sus tipos de entrada y salida existen), los formatos de importación y
 exportación, los informes, las machines (`machines/*.yaml`: forma y validador semántico, contra
 los transforms del paquete y de los de `--with`), las fuentes y los conjuntos de datos (F6b-1,
-`verify_datasets`) y el tamaño de los ficheros.
+`verify_datasets`), los datos por tipo de entidad (F6c, `verify_details`) y el tamaño de los
+ficheros.
 
 Una dependencia que no se pasa con `--with` se busca en la carpeta hermana con su id (así
 `rastro-sdk verify plugins/infra` encuentra `plugins/core`).
@@ -25,6 +26,7 @@ from rastro_sdk.reports_loader import load_reports
 from rastro_sdk.transform import TransformSpec
 from rastro_sdk.transforms_loader import load_transforms
 from rastro_sdk.verify_datasets import dataset_problems, source_problems, transform_source_problems
+from rastro_sdk.verify_details import details_problems
 from rastro_sdk.verify_keys import key_problems
 
 MAX_LINES = 550
@@ -43,6 +45,7 @@ class VerifyReport:
     reports: int = 0
     machines: int = 0
     datasets: int = 0
+    details: int = 0  # datos de entity_details (F6c)
     problems: list[str] = field(default_factory=list)
     specs: list[TransformSpec] = field(default_factory=list, repr=False)
 
@@ -99,6 +102,7 @@ def verify_package(path: Path, with_packages: list[Path] | None = None) -> Verif
     report.problems.extend(_format_problems(report))
     report.problems.extend(_report_problems(report))
     report.problems.extend(_machine_problems(report, catalog, extras))
+    report.problems.extend(_details_problems(report, catalog, extras))
     report.problems.extend(_size_problems(path))
     return report
 
@@ -143,6 +147,21 @@ def _report_problems(report: VerifyReport) -> list[str]:
         return exc.problems
     report.reports = len(specs)
     return []
+
+
+def _details_problems(
+    report: VerifyReport, catalog: Catalog | None, extras: list[Path]
+) -> list[str]:
+    assert report.package is not None
+    pkg = report.package
+    if not pkg.manifest.get("entity_details"):
+        return []
+    deps = {d["id"] for d in pkg.manifest.get("depends", [])}
+    dep_dirs = [e for e in extras if load_manifest(e).id in deps]
+    known, problems = _known_transforms(report, dep_dirs)
+    facts, more = details_problems(pkg, catalog, set(known))
+    report.details = len(facts)
+    return problems + more
 
 
 def _machine_files(root: Path) -> tuple[list[Path], list[str]]:

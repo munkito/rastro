@@ -100,6 +100,20 @@ Activar o desactivar un paquete es un cambio de estado en BD (`packages.enabled`
 - Una dependencia que no se pasa con `--with` se busca en la carpeta hermana con su id: `rastro-sdk verify
   plugins/infra` encuentra `plugins/core` (los siete paquetes de F6b-1 dependen de `core`).
 
+**Datos por tipo de entidad (F6c, ADR 0018).** Decisión de Claude; revisable.
+
+- Un paquete de `plugins/` puede declarar `entity_details`: por tipo, los datos (`facts`) que enseña el panel de
+  detalle. Cada dato tiene `id`, `label`, `label_en`, `format` (`text`, `number`, `date`, `bool`, `url`, `list`),
+  `from` (transforms que lo traen) y una sola clase: `property` (la primera con valor) o `neighbors` (`types`,
+  `labels`, `match`, `show`: `count`, `list` con `max` de 1 a 50, `exists` o `min_max` con `property` y, opcional,
+  `property_max`).
+- El verificador (`verify_details.py`) comprueba que los tipos existen, que el `id` no se repite para su tipo, que
+  cada `from` es un transform del paquete o de sus `depends` y que `match` es del subconjunto seguro de
+  `rastro_sdk.details_spec` (sin referencias hacia atrás, aserciones ni cuantificadores anidados). Un paquete
+  instalable desde la web no puede declarar `entity_details`.
+- El núcleo los junta por tipo, con los heredados, en `GET /api/catalog/entity-details`
+  (`core/catalog/entity_details.py`); el núcleo no sabe qué escribe cada fuente.
+
 **Paquetes instalables (F6 · E5).** Además de las carpetas de `plugins/`, un `admin` puede instalar desde la web un
 paquete **solo declarativo**: `package.yaml`, `entities/*.yaml`, `icons/*.svg` (más `README.md` y licencias) y, en el
 manifiesto, `remote_servers` (servidores `rastro` o `trx` sin token; los `trx` con su lista de transforms). No puede
@@ -182,7 +196,8 @@ apps/api/rastro_api/
                         #     la pertenencia; deja `search.global`); lo usan la ruta REST y el MCP
     cases/              # casos y grafos; listing.py (F7 · E2): `list_cases(db, user, status, limit, offset)`
     graph/              # núcleo del grafo (F1, B2): normalizadores, fusión pura y motor de operaciones (§9)
-    catalog/            # servicio de catálogo: carga plugins/*, herencia, aplicabilidad de transforms, iconos
+    catalog/            # servicio de catálogo: carga plugins/*, herencia, aplicabilidad de transforms, iconos;
+                        #     entity_details.py (F6c, ADR 0018): datos del panel por tipo, con los heredados
     plugins/            # cargador de paquetes y verificador
     imports/            # importar y exportar; export_service.py (F7 · E2): `export_graph` (permisos, formato,
                         #     hueco y auditoría `graph.export`) para la ruta REST y el MCP

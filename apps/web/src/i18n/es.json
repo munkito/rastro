@@ -787,7 +787,42 @@
       "links_one": "{{count, number}} enlace",
       "links_other": "{{count, number}} enlaces"
     },
-    "skip": "Saltar al lienzo"
+    "skip": "Saltar al lienzo",
+    "typed": {
+      "title": "Datos de esta entidad",
+      "no_data": "sin datos",
+      "range": "{{min}} – {{max}}",
+      "more": "y {{count, number}} más",
+      "yes": "sí",
+      "no": "no",
+      "consult_one": "Consultar",
+      "connections": "Conexiones",
+      "no_connections": "Sin conexiones en este grafo.",
+      "degree_one": "{{count, number}} enlace en total",
+      "degree_other": "{{count, number}} enlaces en total"
+    },
+    "consult": {
+      "button": "Consultar esta entidad",
+      "title": "Consultar {{value}}",
+      "intro": "Lanza las fuentes que traen los datos de este panel. Cada consulta queda en la auditoría.",
+      "active_warning": "Alguna de las marcadas es activa: contacta con el objetivo y deja rastro en sus registros.",
+      "active_one": "Activa: deja rastro en el objetivo.",
+      "personal": "Datos personales: solo con una base jurídica vigente en el caso.",
+      "spends": "gasta cuota de {{source}}",
+      "left_day": "quedan {{count, number}} hoy",
+      "left_month": "quedan {{count, number}} este mes",
+      "free": "sin cuota",
+      "none": "No hay fuentes que traigan estos datos.",
+      "list_error": "No se pudo cargar la lista de fuentes.",
+      "accept": "Acepto las condiciones de las fuentes marcadas.",
+      "go_one": "Consultar ({{count, number}})",
+      "go_other": "Consultar ({{count, number}})",
+      "blocked": {
+        "no_key": "Sin clave: añádela en el asistente de claves.",
+        "quota": "Sin cuota hoy.",
+        "contact_email": "Falta el correo de contacto del servidor."
+      }
+    }
   },
   "analysis": {
     "menu": "Analizar",

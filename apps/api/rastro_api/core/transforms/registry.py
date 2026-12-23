@@ -17,6 +17,7 @@ from rastro_api.core.catalog.service import CatalogService, default_plugins_dir
 from rastro_api.db.transform_models import PackageState, TransformSettings
 from rastro_api.logging_setup import log
 from rastro_sdk import TransformSpec
+from rastro_sdk.details_spec import EntityFact, entity_facts, match_problem
 from rastro_sdk.errors import CatalogError
 from rastro_sdk.loader import discover_packages, load_manifest
 from rastro_sdk.transforms_loader import load_transforms
@@ -66,8 +67,13 @@ class TransformRegistry:
     def applicable(self, type_id: str, enabled: set[str]) -> list[TransformSpec]:
         return [s for s in self.all() if s.id in enabled and self.applies(s, type_id)]
 
+    async def enabled_packages(self, db: AsyncSession) -> set[str]:
+        """Paquetes con transforms que están activados (fila en `packages` o su defecto)."""
+        rows = dict((await db.execute(select(PackageState.id, PackageState.enabled))).all())
+        return {p for p, default in self.package_defaults.items() if rows.get(p, default)}
+
     async def enabled_ids(self, db: AsyncSession) -> set[str]:
-        pkg_rows = dict((await db.execute(select(PackageState.id, PackageState.enabled))).all())
+        pkgs = await self.enabled_packages(db)
         tr_rows = dict(
             (
                 await db.execute(select(TransformSettings.transform_id, TransformSettings.enabled))
@@ -75,9 +81,23 @@ class TransformRegistry:
         )
         out = set()
         for tid, pkg in self._package_of.items():
-            if pkg_rows.get(pkg, self.package_defaults[pkg]) and tr_rows.get(tid, True):
+            if pkg in pkgs and tr_rows.get(tid, True):
                 out.add(tid)
         return out
+
+
+def fact_problems(pkg_id: str, facts: list[EntityFact], catalog: CatalogService) -> list[str]:
+    """Lo que el núcleo vuelve a comprobar al cargar (`rastro-sdk verify` lo hace entero): los
+    tipos existen y `match` es del subconjunto seguro."""
+    out = []
+    for f in facts:
+        neighbors = f.data.get("neighbors") or {}
+        for t in [f.type, *neighbors.get("types", [])]:
+            if t not in catalog:
+                out.append(f"{pkg_id}: entity_details/{f.type}/{f.id}: tipo desconocido {t}")
+        if "match" in neighbors and (why := match_problem(str(neighbors["match"]))):
+            out.append(f"{pkg_id}: entity_details/{f.type}/{f.id}: neighbors.match: {why}")
+    return out
 
 
 def load_registry(
@@ -95,6 +115,9 @@ def load_registry(
         ]
         if unknown:
             raise CatalogError([f"tipo de entidad desconocido en {u}" for u in unknown])
+        facts = entity_facts(pkg)
+        if bad := fact_problems(pkg.id, facts, catalog):
+            raise CatalogError(bad)
         info[pkg.id] = {
             "name": str(pkg.manifest.get("name", pkg.id)),
             "version": pkg.version,
@@ -105,6 +128,8 @@ def load_registry(
             "source_meta": {
                 str(x["id"]): dict(x) for x in pkg.manifest.get("sources", []) if "id" in x
             },
+            # F6c (ADR 0018): datos que muestra el panel de detalle por tipo
+            "entity_facts": facts,
         }
         packages.append((pkg.id, bool(pkg.manifest.get("enabled_by_default", True)), specs))
     registry = TransformRegistry(catalog, packages)

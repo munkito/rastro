@@ -1,6 +1,9 @@
-import { act, fireEvent, render, screen, within } from '@testing-library/react'
+import { act, fireEvent, render as rtlRender, screen, within } from '@testing-library/react'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import type { ReactElement } from 'react'
 import userEvent from '@testing-library/user-event'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { mockFetch } from '@/test/utils'
 import type { EntityType } from '@/lib/catalog.generated'
 import { useGraphStore } from '../store'
 import { FakeServer } from '../sync/fakeServer'
@@ -23,6 +26,12 @@ const Person = {
 } as unknown as EntityType
 const link: Link = { id: 'l1', source_id: 'p', target_id: 'q', label: '', properties: {}, direction: 'forward', style: 'solid', thickness: 1, color: null, count: 1 }
 const st = () => useGraphStore.getState()
+// el panel por tipo (F6c) lee `/catalog/entity-details`; aquí sin datos por tipo
+const render = (ui: ReactElement) => {
+  mockFetch(() => ({ body: {} }))
+  return rtlRender(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>{ui}</QueryClientProvider>)
+}
+afterEach(() => vi.unstubAllGlobals())
 
 async function open(readOnly = false, over = {}) {
   const server = new FakeServer()

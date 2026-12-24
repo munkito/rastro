@@ -16,7 +16,7 @@ los dos bajos, corregidos con TDD. Informe en `CLAUDE-SECURITY-20261223-155230/`
 - Pasada dirigida a las 5 pistas sin seguimiento (informes, carga de conjuntos, TRX, servidores remotos y límites por
   fuente): ninguna era un fallo.
 
-## [F6c] — en curso: detalle por tipo de entidad y consulta manual
+## [F6c] — 24/12/2026: detalle por tipo de entidad y consulta manual
 
 - **E1, contrato `entity_details` (ADR 0018):** cada paquete declara qué datos se ven de cada tipo (`property` o
   `neighbors` con `count`, `list`, `exists` o `min_max`, y `from` con los transforms que los traen). El verificador
@@ -68,6 +68,12 @@ los dos bajos, corregidos con TDD. Informe en `CLAUDE-SECURITY-20261223-155230/`
     recorta los largos a 2.048.
 - **E2E de F6b-1:** la prueba y el guion de capturas encendían el índice del BORME y no lo volvían a apagar (por eso salía
   «Encendido» en las capturas de F6b-3, aunque va apagado por defecto, Q1). Ahora apagan lo que encendieron.
+- **Capturas** en `docs/capturas/F6c/` (`apps/web/e2e/capturas-f6c.mjs`, datos de documentación, sin consultar fuentes).
+- **Comprobación (`check_full`, 24/12/2026, equipo cargado por otro proyecto):** calidad, secretos (gitleaks) y
+  8.044 + 12.516 pruebas (una, `test_threatfox_huge_list_is_capped_and_texts_clipped`, falló por `MemoryError` con el
+  tope de memoria que le puse al proceso y pasa sola); web 1.804 (una de tiempo de `AgentRequestsPage`, que F6c no
+  toca, falló con la carga y pasa sola), rendimiento, build y bundle; adversariales 2.821, todo en verde. **Pendientes
+  los pasos 4 (E2E) y 5 (fps)** hasta que el equipo esté en calma, como los de F6b-3.
 
 ## [F6b-3] — 23/12/2026: personas y organizaciones con datos personales
 

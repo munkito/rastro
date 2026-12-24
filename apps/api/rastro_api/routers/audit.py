@@ -8,7 +8,7 @@ from collections.abc import AsyncIterator
 from datetime import UTC, datetime
 from typing import Annotated, Any, Literal, TypeVar
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import StreamingResponse
 from sqlalchemy import Select, select
 
@@ -42,6 +42,9 @@ class Filters:
         token_id: uuid.UUID | None = None,
         before_id: int | None = Query(default=None, ge=1, le=2**63 - 1),
     ) -> None:
+        if any("\0" in (v or "") for v in (case_id, actor, action)):
+            # Postgres no admite NUL en texto: sin esto, el filtro daba 500 (pruebas a ciegas F8)
+            raise HTTPException(422, "invalid_filter")
         self.case_id, self.actor, self.action = case_id, actor, action
         self.actor_kind, self.token_id, self.before_id = actor_kind, token_id, before_id
 

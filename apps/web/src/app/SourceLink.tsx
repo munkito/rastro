@@ -25,7 +25,7 @@ export function SourceLink({ className = '' }: { className?: string }) {
       {url && HTTP.test(url) && (
         <>
           {' · '}
-          <a className="underline underline-offset-2 hover:text-ink" href={url} target="_blank" rel="noopener noreferrer">
+          <a className="inline-flex min-h-11 items-center underline underline-offset-2 hover:text-ink" href={url} target="_blank" rel="noopener noreferrer">
             {t('about.source')}
           </a>
         </>

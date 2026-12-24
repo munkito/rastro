@@ -657,3 +657,4 @@ Decisión de Claude; revisable. Sin tokens de color nuevos.
 - Es un `<footer>`: en las páginas con sesión es el pie de la página (`contentinfo`); en el login va dentro de `<main>`, sin rol propio.
 - El enlace sale de `GET /api/about` (`RASTRO_SOURCE_URL`), solo si es `http(s)://`; subrayado, `target="_blank"` con
   `rel="noopener noreferrer"`. Si la API falla, queda la licencia sin enlace.
+- El enlace mide al menos 44 px de alto (`inline-flex min-h-11 items-center`), el objetivo táctil del resto de la interfaz.

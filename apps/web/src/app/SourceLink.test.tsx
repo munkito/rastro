@@ -15,6 +15,8 @@ describe('enlace al código fuente (F8-09, AGPL-3.0 §13)', () => {
     expect(a).toHaveAttribute('href', 'https://git.example.org/rastro')
     expect(a).toHaveAttribute('rel', expect.stringContaining('noopener'))
     expect(screen.getByText(/AGPL-3\.0/)).toBeInTheDocument()
+    // objetivo táctil de 44 px, como el resto de la interfaz (E2E a 375 px de check_full)
+    expect(a.className).toMatch(/\bmin-h-11\b/)
   })
 
   it('una URL que no es http(s) no se convierte en enlace', async () => {

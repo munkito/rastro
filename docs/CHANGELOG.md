@@ -35,6 +35,8 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 - Catálogo: una petición que ve otra recarga en curso sigue con el catálogo cargado en vez de esperar su cerrojo.
   Las llamadas MCP piden la recarga con su conexión ya cogida: con muchas a la vez, el pool se agotaba y daban 500 a
   los 30 s (lo encontró la adversarial F7-17 en `check_full`; venía de F6).
+- Pie de la licencia: el enlace «Código fuente» medía 15 px de alto; ahora tiene el objetivo táctil de 44 px (lo
+  encontró la E2E a 375 px de `check_full`, ya con la web de F8 en la pila).
 - `check_full`: la batería adversarial corre sin el límite general de peticiones de F8 (miles desde una sola IP); su
   prueba está en las unitarias. La prueba de escala del tachado compara el mejor de 3 por tamaño.
 - Informes: el proceso hijo que los compone arranca con el entorno mínimo y solo recibe `RASTRO_PLUGINS_DIR` y

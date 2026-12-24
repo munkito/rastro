@@ -1,5 +1,6 @@
 """Importar y exportar (F4a, docs/api/F4a.md): subir, vista previa, empezar, estado y descarga."""
 
+import asyncio
 import re
 from typing import Annotated, Any
 
@@ -43,14 +44,25 @@ def _rejected(exc: jobs.ImportRejected) -> JSONResponse:
     return JSONResponse({"detail": exc.code, "info": exc.detail}, status_code=exc.status)
 
 
-async def read_capped(request: Request, limit: int, code: str = "file_too_large") -> bytes:
-    """El cuerpo entero, cortando en cuanto pasa del tope (no se fía de Content-Length)."""
+async def read_capped(
+    request: Request,
+    limit: int,
+    code: str = "file_too_large",
+    *,
+    deadline: float | None = None,
+) -> bytes:
+    """El cuerpo entero, cortando en cuanto pasa del tope (no se fía de Content-Length). Con
+    `deadline`, 408 `upload_too_slow` si no llega entero en esos segundos (escaneo de F8, F7)."""
     chunks, size = [], 0
-    async for chunk in request.stream():
-        size += len(chunk)
-        if size > limit:
-            raise HTTPException(413, code)
-        chunks.append(chunk)
+    try:
+        async with asyncio.timeout(deadline):
+            async for chunk in request.stream():
+                size += len(chunk)
+                if size > limit:
+                    raise HTTPException(413, code)
+                chunks.append(chunk)
+    except TimeoutError:
+        raise HTTPException(408, "upload_too_slow") from None
     return b"".join(chunks)
 
 
@@ -90,14 +102,17 @@ async def upload(
     graph, role = await load_graph(db, user, graph_id)
     ensure_can_write(user, role)
     await _legal_basis(db, user, graph.case_id)
-    limit = get_settings().import_max_bytes
+    settings = get_settings()
+    limit = settings.import_max_bytes
     me, reserved = str(user.id), _declared_size(request, limit)
     try:  # tope por usuario y de bytes en vuelo, antes de guardar el cuerpo en memoria (F16)
-        limits.gate.start_upload(me, reserved, limit * limits.UPLOAD_BUDGET_FACTOR)
+        limits.gate.start_upload(me, reserved, limit * limits.UPLOAD_BUDGET_FACTOR, user_cap=limit)
     except jobs.ImportRejected as exc:
         return _rejected(exc)
     try:
-        data = await read_capped(request, limit)
+        # sin transacción abierta mientras llega el cuerpo: la conexión vuelve al pool (F7)
+        await db.commit()
+        data = await read_capped(request, limit, deadline=settings.import_upload_seconds)
         job, preview = await jobs.create(
             db,
             formats=formats(request),
@@ -124,12 +139,19 @@ async def _enqueue(request: Request, job: ImportJob) -> None:
 
 
 async def _load_job(
-    db: DB, user: CurrentUser, import_id: str, *, write: bool, with_data: bool = False
+    db: DB,
+    user: CurrentUser,
+    import_id: str,
+    *,
+    write: bool,
+    with_data: bool = False,
+    lock: bool = True,
 ) -> ImportJob:
     job = await db.get(
         ImportJob,
         parse_id(import_id),
-        with_for_update=write,
+        with_for_update=write and lock,
+        populate_existing=True,
         options=[undefer(ImportJob.data)] if with_data else [],
     )
     if job is None:
@@ -161,15 +183,26 @@ async def repreview(
     db: DB,
     sheet: Annotated[str | None, Query(max_length=100)] = None,
 ) -> Any:
-    """Otra hoja del mismo XLSX, sin volver a subirlo."""
-    job = await _load_job(db, user, import_id, write=True, with_data=True)
+    """Otra hoja del mismo XLSX, sin volver a subirlo. La fila no se bloquea mientras se lee
+    el fichero (escaneo de F8, F14): se lee sin bloqueo, se suelta la conexión durante la vista
+    previa y solo al guardar se bloquea y se comprueba que sigue esperando mapeo."""
+    job = await _load_job(db, user, import_id, write=True, with_data=True, lock=False)
     spec = formats(request).importers.get(job.format_id)
     if job.status != "awaiting_mapping" or spec is None or job.data is None:
         return JSONResponse({"detail": "not_awaiting_mapping"}, status_code=409)
+    data, filename = job.data, job.filename
+    await db.commit()  # la conexión vuelve al pool mientras dura la vista previa
     try:
-        preview = await jobs.preview(spec, job.data, job.filename, _options(sheet), str(user.id))
+        preview = await jobs.preview(
+            spec, data, filename, _options(sheet), str(user.id), plugins_dir=formats(request).root
+        )
     except jobs.ImportRejected as exc:
         return _rejected(exc)
+    del data
+    job = await _load_job(db, user, import_id, write=True)
+    if job.status != "awaiting_mapping":
+        await db.rollback()
+        return JSONResponse({"detail": "not_awaiting_mapping"}, status_code=409)
     job.options = _options(sheet)
     await db.commit()
     return {"import": jobs.job_out(job), "preview": preview}

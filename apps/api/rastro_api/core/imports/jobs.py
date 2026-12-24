@@ -10,18 +10,20 @@ import json
 import uuid
 from dataclasses import asdict
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 from typing import Any
 
 from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from rastro_api.core.formats.registry import FormatRegistry
-from rastro_api.core.imports import limits
+from rastro_api.core.imports import limits, parse_run
 from rastro_api.core.imports.limits import ImportRejected as ImportRejected
 from rastro_api.db.import_models import ImportJob
 from rastro_api.db.models import Graph, User
+from rastro_api.settings import get_settings
 from rastro_sdk.formats import ImporterSpec, ImportSource
-from rastro_sdk.safe_io import FormatError
+from rastro_sdk.read_errors import FormatError
 
 ACTIVE = ("awaiting_mapping", "queued", "running")
 PREVIEW_TIMEOUT = 30.0
@@ -66,44 +68,77 @@ async def purge_stale(db: AsyncSession) -> None:
     )
 
 
+def preview_mem_mb() -> int:
+    return get_settings().import_preview_mem_mb
+
+
+def _rejected(exc: Exception) -> ImportRejected:
+    if isinstance(exc, FormatError):
+        return ImportRejected(422, exc.code, exc.message)
+    if isinstance(exc, TimeoutError):  # también `ParseTimeout`
+        return ImportRejected(422, "preview_timeout", "El fichero tarda demasiado en leerse")
+    if isinstance(exc, parse_run.ParseKilled):
+        return ImportRejected(422, "unreadable", str(exc))
+    name = str(exc) if isinstance(exc, parse_run.ParserCrashed) else type(exc).__name__
+    # un plugin que falla no debe dar 500 con su traza
+    return ImportRejected(422, "unreadable", f"No se puede leer el fichero ({name})")
+
+
 async def preview(
     spec: ImporterSpec,
     data: bytes,
     filename: str,
     options: dict[str, Any],
     owner: str | None = None,
+    *,
+    plugins_dir: Path | str | None = None,
 ) -> dict[str, Any]:
+    """Con `plugins_dir` (la API siempre lo da) la vista previa corre en un proceso hijo con plazo
+    y tope de memoria (escaneo de F8, F6), y su hueco se suelta con el hijo ya muerto. Sin él, en
+    un hilo de este proceso: solo para importadores que no están en disco (pruebas)."""
     assert spec.preview_func is not None
     func = spec.preview_func
-    src = ImportSource(data, filename, None, options)
     if _PREVIEW_SLOTS.locked():
         raise ImportRejected(429, "preview_busy", "Hay demasiadas vistas previas en curso")
     if owner is not None:
         limits.gate.start_preview(owner)  # 429 import_busy: un usuario no se queda con los huecos
     await _PREVIEW_SLOTS.acquire()
     slots = _PREVIEW_SLOTS
+
+    def _release() -> None:
+        slots.release()
+        if owner is not None:
+            limits.gate.end_preview(owner)
+
+    if plugins_dir is not None:
+        try:
+            return await parse_run.preview_isolated(
+                plugins_dir=plugins_dir,
+                format_id=spec.id,
+                data=data,
+                filename=filename,
+                options=options,
+                timeout=PREVIEW_TIMEOUT,
+                mem_mb=preview_mem_mb(),
+                tmp_dir=get_settings().dataset_tmp_dir or None,
+            )
+        except Exception as exc:
+            raise _rejected(exc) from None
+        finally:
+            _release()
+    src = ImportSource(data, filename, None, options)
     work = asyncio.ensure_future(asyncio.to_thread(func, src))
 
     def _done(f: "asyncio.Future[Any]") -> None:
         if not f.cancelled():
             f.exception()  # se da por leída: ya se contestó al cliente
-        slots.release()
-        if owner is not None:
-            limits.gate.end_preview(owner)
+        _release()
 
     work.add_done_callback(_done)
     try:
         pv = await asyncio.wait_for(asyncio.shield(work), PREVIEW_TIMEOUT)
-    except FormatError as exc:
-        raise ImportRejected(422, exc.code, exc.message) from None
-    except TimeoutError:
-        raise ImportRejected(
-            422, "preview_timeout", "El fichero tarda demasiado en leerse"
-        ) from None
-    except Exception as exc:  # un plugin que falla no debe dar 500 con su traza
-        raise ImportRejected(
-            422, "unreadable", f"No se puede leer el fichero ({type(exc).__name__})"
-        ) from None
+    except Exception as exc:
+        raise _rejected(exc) from None
     return asdict(pv)
 
 
@@ -127,15 +162,25 @@ async def create(
         raise ImportRejected(422, "empty_file", "El fichero está vacío")
     # el bloqueo del grafo ordena dos subidas a la vez: solo una ve el grafo libre
     await db.scalar(select(Graph.id).where(Graph.id == graph.id).with_for_update())
-    busy = await db.scalar(
-        select(ImportJob.id).where(ImportJob.graph_id == graph.id, ImportJob.status.in_(ACTIVE))
-    )
+    busy = (
+        await db.execute(
+            select(ImportJob.id, ImportJob.user_id).where(
+                ImportJob.graph_id == graph.id, ImportJob.status.in_(ACTIVE)
+            )
+        )
+    ).first()
     if busy is not None:
-        raise ImportRejected(409, "import_running", str(busy))
+        # su id solo a su dueño o a un administrador: otro editor no lo necesita (F8, F22)
+        mine = busy.user_id == user.id or user.role == "admin"
+        raise ImportRejected(409, "import_running", str(busy.id) if mine else "")
     # el bloqueo del usuario ordena las subidas a la vez: nadie cuela una pendiente de más
     await db.scalar(select(User.id).where(User.id == user.id).with_for_update())
     await _check_user_caps(db, user, spec.needs_mapping, len(data))
-    pv = await preview(spec, data, filename, options, str(user.id)) if spec.needs_mapping else None
+    pv = (
+        await preview(spec, data, filename, options, str(user.id), plugins_dir=formats.root)
+        if spec.needs_mapping
+        else None
+    )
     job = ImportJob(
         id=uuid.uuid4(),
         graph_id=graph.id,
@@ -191,6 +236,18 @@ async def start(db: AsyncSession, job: ImportJob, mapping: Any) -> None:
     if job.status != "awaiting_mapping":
         raise ImportRejected(409, "not_awaiting_mapping", job.status)
     job.mapping = check_mapping(mapping)
+    # el tope de cola cuenta también aquí, con el mismo bloqueo del usuario que al subir: si no,
+    # subir y empezar en bucle encolaría sin fin (escaneo de F8, F17)
+    await db.scalar(select(User.id).where(User.id == job.user_id).with_for_update())
+    queued = await db.scalar(
+        select(func.count()).where(
+            ImportJob.user_id == job.user_id,
+            ImportJob.status.in_(("queued", "running")),
+            ImportJob.id != job.id,
+        )
+    )
+    if int(queued or 0) >= limits.MAX_QUEUED_PER_USER:
+        raise limits.busy("Tienes demasiadas importaciones en cola: espera a que acaben")
     job.status = "queued"
 
 

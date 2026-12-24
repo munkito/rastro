@@ -3,6 +3,7 @@
 import csv
 import io
 import json
+import re
 import uuid
 from collections.abc import AsyncIterator
 from datetime import UTC, datetime
@@ -10,11 +11,13 @@ from typing import Annotated, Any, Literal, TypeVar
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import StreamingResponse
-from sqlalchemy import Select, select
+from sqlalchemy import Select, func, select
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from rastro_api.core.audit.log import record
 from rastro_api.core.auth.deps import DB, require_roles
 from rastro_api.core.cases.access import parse_id
+from rastro_api.db.base import get_engine
 from rastro_api.db.models import AuditEntry, User
 from rastro_api.schemas import AuditOut
 
@@ -27,7 +30,9 @@ EXPORT_MAX_ROWS = 100_000
 """Tope de filas de una exportación (F8-04); más, con filtros o varias descargas con `before_id`."""
 _BATCH = 1_000
 _COLUMNS = ("id", "at", "actor", "actor_kind", "action", "case_id", "target", "details")
-_FORMULA = ("=", "+", "-", "@", "\t", "\r")
+# Un tramo (al inicio o tras `;`, CR o LF, que Excel es-ES toma por otra celda) que, quitados los
+# espacios, empieza por un disparador de fórmula, también en ancho completo (F19, 24/12/2026).
+_FORMULA = re.compile("(?:^|[;\r\n])[ \u00a0\u3000]*[=+\\-@\t\r\uff1d\uff0b\uff0d\uff20]")
 
 
 class Filters:
@@ -93,13 +98,13 @@ def _row(e: AuditEntry) -> dict[str, Any]:
 
 def _cell(v: Any) -> str:
     text = v if isinstance(v, str) else json.dumps(v, ensure_ascii=False) if v is not None else ""
-    # una celda que empieza por = + - @ es una fórmula en una hoja: se neutraliza con un apóstrofo
-    return "'" + text if text.startswith(_FORMULA) else text
+    # un tramo que es una fórmula en una hoja se neutraliza con un apóstrofo delante de la celda
+    return "'" + text if _FORMULA.search(text) else text
 
 
 def _csv_line(values: list[str]) -> str:
     buf = io.StringIO()
-    csv.writer(buf, lineterminator="\r\n").writerow(values)
+    csv.writer(buf, quoting=csv.QUOTE_ALL, lineterminator="\r\n").writerow(values)
     return buf.getvalue()
 
 
@@ -111,34 +116,42 @@ async def export_audit(
     format: Literal["csv", "jsonl"] = "csv",
     limit: int = Query(default=EXPORT_MAX_ROWS, ge=1, le=EXPORT_MAX_ROWS),
 ) -> StreamingResponse:
-    """Descarga en CSV o JSON Lines, de la más reciente a la más antigua, por lotes (F8-04)."""
+    """Descarga en CSV o JSON Lines, de la más reciente a la más antigua, por lotes (F8-04).
+
+    No se guardan las filas: se cuentan antes (y se fija la fila más reciente, para que las
+    entradas nuevas no cambien el total), se audita y se emiten leyendo la BD por lotes con una
+    sesión propia (F20, 24/12/2026)."""
     base = f.apply(select(AuditEntry)).order_by(AuditEntry.id.desc())
-    # se lee por lotes de 1.000 antes de responder, para auditar cuántas filas salen
-    rows: list[dict[str, Any]] = []
-    cursor: int | None = None
-    while len(rows) < limit:
-        stmt = base if cursor is None else base.where(AuditEntry.id < cursor)
-        batch = list((await db.scalars(stmt.limit(min(_BATCH, limit - len(rows))))).all())
-        if not batch:
-            break
-        rows.extend(_row(e) for e in batch)
-        cursor = batch[-1].id
+    capped = base.limit(limit).subquery()
+    total, newest = (await db.execute(select(func.count(), func.max(capped.c.id)))).one()
     record(
         db,
         actor=user.username,
         action="audit.exported",
-        details={"format": format, "filters": f.as_details(), "rows": len(rows)},
+        details={"format": format, "filters": f.as_details(), "rows": total},
     )
     await db.commit()
+
+    async def batches() -> AsyncIterator[list[dict[str, Any]]]:
+        left, cursor = total, newest
+        async with AsyncSession(get_engine()) as session:
+            while left > 0 and cursor is not None:
+                stmt = base.where(AuditEntry.id <= cursor).limit(min(_BATCH, left))
+                batch = list((await session.scalars(stmt)).all())
+                if not batch:
+                    break
+                yield [_row(e) for e in batch]
+                left -= len(batch)
+                cursor = batch[-1].id - 1
 
     async def body() -> AsyncIterator[str]:
         if format == "csv":
             yield _csv_line(list(_COLUMNS))
-            for r in rows:
-                yield _csv_line([_cell(r[c]) for c in _COLUMNS])
-        else:
-            for r in rows:
-                yield json.dumps(r, ensure_ascii=False) + "\n"
+        async for rows in batches():
+            if format == "csv":
+                yield "".join(_csv_line([_cell(r[c]) for c in _COLUMNS]) for r in rows)
+            else:
+                yield "".join(json.dumps(r, ensure_ascii=False) + "\n" for r in rows)
 
     stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
     media = "text/csv; charset=utf-8" if format == "csv" else "application/x-ndjson"

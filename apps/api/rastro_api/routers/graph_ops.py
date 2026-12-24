@@ -23,9 +23,10 @@ from rastro_api.core.graph.ops import (
     VersionConflict,
     submit_ops,
 )
-from rastro_api.core.graph.read import StateFormat, state_json
+from rastro_api.core.graph.read import STATE_MAX_BYTES, StateFormat, state_json
 from rastro_api.core.graph.schemas import MAX_VERSION, OpsIn
 from rastro_api.core.jsonlimits import TOO_DEEP_DETAIL
+from rastro_api.core.membudget import POOL
 from rastro_api.core.packages.runtime import refresh_state
 from rastro_api.core.slots import UserSlots
 from rastro_api.schemas import _has_nul
@@ -33,7 +34,8 @@ from rastro_api.schemas import _has_nul
 router = APIRouter(tags=["graph"])
 JSON = "application/json"
 # `/state` guarda hasta STATE_MAX_BYTES (128 MiB) por petición en memoria: dos huecos para todo el
-# proceso (256 MiB de 512) y uno por usuario; sin hueco tras STATE_WAIT s, 429 `state_busy` (F35).
+# proceso y uno por usuario, y cada petición reserva sus 128 MiB del presupuesto común de memoria
+# (`core/membudget.py`, F12); sin hueco o sin memoria tras STATE_WAIT s, 429 `state_busy` (F35).
 # Decidido por Claude; revisable.
 STATE_SLOTS = UserSlots(2, 1)
 STATE_WAIT = 3.0
@@ -47,11 +49,16 @@ async def get_state(
     format: Annotated[StateFormat, Query()] = "objects",
 ) -> Response:
     graph, _ = await load_graph(db, user, graph_id)
-    slots, uid = STATE_SLOTS, user.id
+    slots, pool, uid = STATE_SLOTS, POOL, user.id
     if not await slots.acquire(uid, STATE_WAIT):
         return JSONResponse({"detail": "state_busy"}, status_code=429)
     try:
-        body = await state_json(db, graph.id, format)
+        if not await pool.reserve(STATE_MAX_BYTES, STATE_WAIT):
+            return JSONResponse({"detail": "state_busy"}, status_code=429)
+        try:
+            body = await state_json(db, graph.id, format)
+        finally:
+            pool.release(STATE_MAX_BYTES)
     finally:
         slots.release(uid)
     if body is None:

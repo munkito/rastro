@@ -2,10 +2,12 @@
 
 Con un cerrojo consultivo (`pg_try_advisory_lock`), envía los avisos que tocan hoy y purga los
 casos vencidos hace `RASTRO_RETENTION_GRACE_DAYS` días o más (`core/cases/purge.py`), uno por
-transacción: un caso que falla no para a los demás y se reintenta al día siguiente. Repetirlo el
+transacción y con un presupuesto de tiempo cada uno (`CASE_BUDGET_S`): un caso que falla o no cabe
+en su presupuesto se deshace y no para a los demás; se reintenta al día siguiente. Repetirlo el
 mismo día no hace nada nuevo (avisos una vez por etapa; un caso purgado ya no cuenta).
 """
 
+import asyncio
 from datetime import UTC, date, datetime
 from typing import Any
 
@@ -22,6 +24,9 @@ from rastro_api.logging_setup import log
 from rastro_api.settings import get_settings
 
 LOCK = "retention_tick"
+# Tiempo máximo de la purga de un caso. El job entero de arq tiene 15 min: un caso enorme no debe
+# agotarlo y dejar sin purgar a los que vienen detrás (F8, escaneo F13).
+CASE_BUDGET_S = 300.0
 
 
 async def _purge_one(ctx: dict[str, Any], case_id: Any, today: date, grace: int) -> bool:
@@ -60,7 +65,12 @@ async def run(ctx: dict[str, Any], *, today: date | None = None) -> dict[str, in
     purged = failed = 0
     for case_id in due:
         try:
-            purged += await _purge_one(ctx, case_id, today, grace)
+            purged += await asyncio.wait_for(
+                _purge_one(ctx, case_id, today, grace), timeout=CASE_BUDGET_S
+            )
+        except TimeoutError:  # la transacción se deshace; el caso se reintenta mañana
+            failed += 1
+            log.error("retention.purge_failed", case_id=str(case_id), error="TimeoutError")
         except Exception as exc:  # se registra el tipo, nunca valores
             failed += 1
             log.error("retention.purge_failed", case_id=str(case_id), error=type(exc).__name__)

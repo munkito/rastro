@@ -6,7 +6,12 @@ from rastro_api.core.graph.merge import merge, pick_target, reassign_links, unio
 from rastro_api.core.graph.model import Entity
 from rastro_api.core.graph.state import GraphState
 from rastro_api.core.graph.typeinfo import TypeInfo, type_info
-from rastro_api.core.graph.validate import Problem, check_properties, check_value
+from rastro_api.core.graph.validate import (
+    Problem,
+    check_properties,
+    check_property_limits,
+    check_value,
+)
 
 Loc = tuple[str | int, ...]
 SIMPLE_FIELDS = ("display_overrides", "weight", "bookmark", "note", "overlays", "pinned")
@@ -61,6 +66,9 @@ def build_entity(st: GraphState, item: dict[str, Any], loc: Loc, eid: str) -> En
 def _merge_into(st: GraphState, target: Entity, incoming: Entity, loc: Loc) -> Entity:
     try:
         result = merge(target, incoming, st.catalog, author=st.author, append_only=st.append_only)
+        # cada alta cabe sola, pero la suma también (escaneo F8, F2); si no añade nada, no se mide
+        if result.entity["properties"] != target["properties"]:
+            check_property_limits(result.entity["properties"])
     except Problem as exc:
         raise exc.under(*loc) from None
     st.record_history(target["id"], result.history)
@@ -99,13 +107,17 @@ def update_entity(st: GraphState, payload: dict[str, Any]) -> None:
     loc: Loc = ("payload", "set")
     type_id = changes.get("type_id", cur["type_id"])
     info = _info(st, type_id, (*loc, "type_id"))
-    try:
-        norm = check_value(info, changes.get("value", cur["value"]))
-        props = check_properties(info, changes.get("properties", cur["properties"]), norm)
-    except Problem as exc:
-        if exc.loc == ("value",) and "value" not in changes:
-            exc = Problem(("type_id",), exc.msg, exc.kind)
-        raise exc.under(*loc) from None
+    if changes.keys() & {"value", "type_id", "properties"}:
+        try:
+            norm = check_value(info, changes.get("value", cur["value"]))
+            props = check_properties(info, changes.get("properties", cur["properties"]), norm)
+        except Problem as exc:
+            if exc.loc == ("value",) and "value" not in changes:
+                exc = Problem(("type_id",), exc.msg, exc.kind)
+            raise exc.under(*loc) from None
+    else:
+        # sin cambios de valor, tipo ni propiedades no se revalidan (escaneo F8, F25)
+        norm, props = cur["value_norm"], cur["properties"]
     new = {
         **cur,
         "type_id": type_id,

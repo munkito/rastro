@@ -9,7 +9,9 @@ En una transacción con el grafo bloqueado (`FOR UPDATE`):
 """
 
 import asyncio
+import json
 import uuid
+from collections.abc import Hashable, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from typing import Any
@@ -31,7 +33,7 @@ from rastro_api.core.graph.prefetch import first_need
 from rastro_api.core.graph.runner import IndexedOp, run_batch
 from rastro_api.core.graph.state import GraphState, NeedMore, Snapshot
 from rastro_api.core.graph.typeinfo import CatalogLike
-from rastro_api.core.graph.validate import Problem
+from rastro_api.core.graph.validate import Problem, WorkExceeded, WorkMeter, metering
 from rastro_api.db.models import Case, Graph
 
 # Cada `NeedMore` repite el lote entero (auditoría F13): las vueltas se limitan por el trabajo
@@ -40,6 +42,15 @@ from rastro_api.db.models import Case, Graph
 MIN_RERUNS = 4
 MAX_RERUNS = 50
 RERUN_WORK_BUDGET = 250_000
+# Además, los bytes de JSON que miden las validaciones, sumados entre vueltas (escaneo de F8,
+# F25): el peso cuenta elementos, no lo que cuesta cada uno.
+WORK_BUDGET_BYTES = 256 * 1024 * 1024
+# Bytes de los `effects` de una petición (en JSON, como los guarda PostgreSQL): se escriben en
+# `graph_ops` y se devuelven, así que un lote pequeño no puede generar GB (escaneo de F8, F8).
+# Pasado el tope, 422 `effects_too_large` en la operación que lo pasa. La purga (`system`) no
+# lo tiene: borra lo que haya y no la lanza un usuario.
+EFFECTS_MAX_BYTES = 64 * 1024 * 1024
+UNBUDGETED_AUTHORS = frozenset({"system"})
 
 
 class GraphNotFound(Exception):
@@ -62,6 +73,10 @@ class BatchTooComplex(InvalidOps):
     def __init__(self) -> None:
         msg = "El lote necesita demasiadas cargas; envíalo en lotes más pequeños"
         super().__init__([_err(("ops",), msg, "batch_too_complex")])
+
+
+def _too_large(loc: tuple[str | int, ...], msg: str, kind: str) -> InvalidOps:
+    return InvalidOps([_err(loc, msg, kind)])
 
 
 class QuotaExceeded(Exception):
@@ -102,6 +117,32 @@ def max_attempts(ops: list[IndexedOp]) -> int:
     return max(MIN_RERUNS, min(MAX_RERUNS, RERUN_WORK_BUDGET // max(1, batch_weight(ops))))
 
 
+def first_duplicate(op_ids: Sequence[Hashable]) -> int | None:
+    """Posición del primer `op_id` repetido, en tiempo lineal (escaneo de F8, F9)."""
+    seen: set[Hashable] = set()
+    for i, oid in enumerate(op_ids):
+        if oid in seen:
+            return i
+        seen.add(oid)
+    return None
+
+
+def check_effects_size(fresh: list[IndexedOp], effects: list[list[Effect]], budget: int) -> None:
+    """422 `effects_too_large` en la operación con la que los `effects` pasan de `budget`."""
+    used = 0
+    for op, fx in zip(fresh, effects, strict=True):
+        used += len(json.dumps(fx, ensure_ascii=False).encode())
+        if used > budget:
+            msg = "Los cambios de la petición ocupan demasiado; envíala en lotes más pequeños"
+            raise _too_large(("ops", op.index), msg, "effects_too_large")
+
+
+@dataclass(frozen=True)
+class _Limits:
+    meter: WorkMeter | None
+    effects: int | None
+
+
 def _attempt(
     snap: Snapshot,
     fresh: list[IndexedOp],
@@ -109,12 +150,17 @@ def _attempt(
     author: str,
     now: str,
     append_only: bool,
+    limits: _Limits,
 ) -> tuple[GraphState, list[list[Effect]]]:
     st = GraphState(
         snap, catalog, author=author, now=now, new_id=lambda: str(uuid.uuid4()),
         append_only=append_only,
     )  # fmt: skip
-    return st, run_batch(st, fresh)
+    with metering(limits.meter):  # en el hilo: cada hilo copia el contexto
+        effects = run_batch(st, fresh)
+    if limits.effects is not None:
+        check_effects_size(fresh, effects, limits.effects)
+    return st, effects
 
 
 async def _run(
@@ -125,16 +171,29 @@ async def _run(
     author: str,
     now: str,
     append_only: bool = False,
+    budgeted: bool = True,
 ) -> tuple[GraphState, list[list[Effect]]]:
+    limits = _Limits(
+        WorkMeter(WORK_BUDGET_BYTES) if budgeted else None,
+        EFFECTS_MAX_BYTES if budgeted else None,
+    )
     snap = Snapshot()
     snap.entity_count, snap.link_count = await store.counts(db, graph_id)
-    await store.fill(db, graph_id, snap, first_need(fresh, catalog))
-    for _ in range(max_attempts(fresh)):
-        try:
-            # CPU pura: en un hilo, para no parar el bucle de eventos de los demás usuarios
-            return await asyncio.to_thread(_attempt, snap, fresh, catalog, author, now, append_only)
-        except NeedMore as need:
-            await store.fill(db, graph_id, snap, need)
+    try:
+        await store.fill(db, graph_id, snap, first_need(fresh, catalog))
+        for _ in range(max_attempts(fresh)):
+            try:
+                # CPU pura: en un hilo, para no parar el bucle de eventos de los demás usuarios
+                return await asyncio.to_thread(
+                    _attempt, snap, fresh, catalog, author, now, append_only, limits
+                )
+            except NeedMore as need:
+                await store.fill(db, graph_id, snap, need)
+    except WorkExceeded:
+        raise BatchTooComplex from None
+    except oplog.RecordsTooLarge:
+        msg = "El historial que hay que leer para restaurar ocupa demasiado"
+        raise _too_large(("ops",), msg, "restore_too_large") from None
     raise BatchTooComplex
 
 
@@ -152,6 +211,10 @@ async def submit_ops(
 
     `CatalogChanged` si se instaló o desinstaló un paquete desde que se cargó `catalog`: quien
     llama deshace, recarga el catálogo y reintenta (F6 · E5)."""
+    op_ids = [op.op_id for op in ops]
+    # antes del cerrojo y en tiempo lineal (escaneo de F8, F9)
+    if (dup := first_duplicate(op_ids)) is not None:
+        raise InvalidOps([_err(("ops", dup, "op_id"), "op_id repetido", "duplicate_op_id")])
     await generation.check(db, catalog)
     lock = select(Graph).where(Graph.id == graph_id).with_for_update()
     graph = await db.scalar(lock.execution_options(populate_existing=True))
@@ -161,10 +224,6 @@ async def submit_ops(
     # de purgar (un transform, una importación o una machine que ya corría) no entra
     if await db.scalar(select(Case.purged_at).where(Case.id == graph.case_id)) is not None:
         raise CasePurged
-    op_ids = [op.op_id for op in ops]
-    if len(set(op_ids)) != len(op_ids):
-        dup = next(i for i, o in enumerate(op_ids) if o in op_ids[:i])
-        raise InvalidOps([_err(("ops", dup, "op_id"), "op_id repetido", "duplicate_op_id")])
     if base_version != graph.version and (
         base_version > graph.version
         or await oplog.foreign_since(db, graph_id, base_version, op_ids)
@@ -172,7 +231,11 @@ async def submit_ops(
         since = min(base_version, graph.version)
         body, upto, more = await oplog.ops_json(db, graph_id, since, MAX_OPS_PER_REQUEST)
         raise VersionConflict(upto, body, more)
-    known = await oplog.known_results(db, graph_id, op_ids)
+    try:
+        known = await oplog.known_results(db, graph_id, op_ids)
+    except oplog.ReplayTooLarge:
+        msg = "Las operaciones reenviadas ocupan demasiado; reenvíalas en lotes más pequeños"
+        raise _too_large(("ops",), msg, "replay_too_large") from None
     fresh = [
         IndexedOp(i, op.type, op.payload) for i, op in enumerate(ops) if str(op.op_id) not in known
     ]
@@ -183,8 +246,9 @@ async def submit_ops(
         # un agente solo añade: sus fusiones no cambian tipos ni valores (F7-mcp §4.9; escaneo
         # CLAUDE-SECURITY-20261222-003033, F9)
         st, effects = await _run(
-            db, graph_id, fresh, catalog, author, now, append_only=author_kind == "agent"
-        )
+            db, graph_id, fresh, catalog, author, now, append_only=author_kind == "agent",
+            budgeted=author_kind not in UNBUDGETED_AUTHORS,
+        )  # fmt: skip
     except Problem as exc:
         raise InvalidOps([_err(exc.loc, exc.msg, exc.kind)]) from None
     if (

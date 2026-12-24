@@ -25,7 +25,8 @@ from rastro_api.core.graph.oplog import TS_SQL
 StateFormat = Literal["objects", "columns"]
 
 # Un grafo con el máximo de F1-01 (50.000 entidades y 100.000 enlaces) ocupa unos 65 MiB en
-# `objects`. La API tiene 512 MiB: el presupuesto deja sitio a la copia del controlador.
+# `objects`. La API tiene 512 MiB: el presupuesto deja sitio a la copia del controlador. Cada
+# `/state` reserva este tamaño del presupuesto común (`core/membudget.py`, F12).
 STATE_MAX_BYTES = 128 * 1024 * 1024
 
 
@@ -103,12 +104,17 @@ _STATE = {fmt: _GUARD.format(body=body) for fmt, body in _BODY.items()}
 
 
 async def state_json(
-    db: AsyncSession, graph_id: uuid.UUID, fmt: StateFormat = "objects"
+    db: AsyncSession,
+    graph_id: uuid.UUID,
+    fmt: StateFormat = "objects",
+    max_bytes: int | None = None,
 ) -> bytes | None:
     """El estado del grafo en JSON, en el formato pedido, o None si el grafo no existe.
 
-    Lanza `StateTooLarge` (413) si pasa de `STATE_MAX_BYTES`."""
-    params = {"gid": graph_id, "max": STATE_MAX_BYTES}
+    Lanza `StateTooLarge` (413) si el JSON ya construido, con su escapado, pasa de `max_bytes`
+    (por defecto `STATE_MAX_BYTES`)."""
+    # el tope se lee al llamar, no al definir: así lo puede cambiar la configuración o una prueba
+    params = {"gid": graph_id, "max": STATE_MAX_BYTES if max_bytes is None else max_bytes}
     row = (await db.execute(text(_STATE[fmt]), params)).one_or_none()
     if row is None:
         return None

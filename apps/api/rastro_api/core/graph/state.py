@@ -163,7 +163,9 @@ class GraphState:
         return sorted((self.links[i] for i in self.by_end.get(eid, ())), key=lambda lk: lk["id"])
 
     def find_link(self, source: str, target: str, label: str) -> Link | None:
-        self.links_of(source)
+        # solo exige que estén cargados: ordenarlos en cada alta era cuadrático (escaneo F8, F4)
+        if source not in self.complete_links and not self.snap.complete:
+            raise NeedMore(links_of={source})
         lid = self.by_key.get((source, target, label))
         return self.links[lid] if lid else None
 

@@ -82,7 +82,7 @@ async def export_graph(
         )
 
     try:
-        eg, body = await run_export(_gather, spec, user.id)
+        eg, body = await run_export(_gather, spec, user.id, with_evidences=with_ev)
     except EvidencesTooLarge:
         raise ExportFailed(413, "evidences_too_large") from None
     except ExportRejected as exc:

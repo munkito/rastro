@@ -20,13 +20,19 @@ from pathlib import Path
 from typing import Any
 
 from rastro_api.core import childproc
+from rastro_api.core.imports import parse_wire
 from rastro_api.core.imports.parse_child import EXIT_FAILED, EXIT_LOAD
-from rastro_api.core.imports.parse_wire import MAX_ERROR_LINE, BadOutput, decode
+from rastro_api.core.imports.parse_wire import (
+    MAX_ERROR_LINE,
+    BadOutput,
+    WireLimit,
+    decode,
+    read_lines,
+)
 from rastro_sdk.formats import ParsedGraph
 from rastro_sdk.read_errors import FormatError
 
-MIN_OUTPUT_BYTES = 256 * 1024 * 1024
-OUTPUT_FACTOR = 4  # la salida en JSON puede ocupar varias veces el fichero
+OUTPUT_SLACK = 1024 * 1024
 TIMEOUT_MSG = "El fichero tarda demasiado en leerse"
 MEMORY_MSG = "El fichero necesita demasiada memoria para leerse"
 OUTPUT_MSG = "Lo leído del fichero ocupa demasiado"
@@ -49,8 +55,11 @@ def child_argv() -> list[str]:
     return [sys.executable, "-m", "rastro_api.core.imports.parse_child"]
 
 
-def output_cap(max_upload_bytes: int) -> int:
-    return max(MIN_OUTPUT_BYTES, OUTPUT_FACTOR * max_upload_bytes)
+def output_cap() -> int:
+    """Lo que el hijo puede escribir: lo que el padre admite (`parse_wire`), no un múltiplo de la
+    subida. Así lo que el worker rehace en memoria cabe en la suya (escaneo de F8, F1)."""
+    ev = 4 * (parse_wire.MAX_EVIDENCE_BYTES // 3 + 1)
+    return parse_wire.MAX_ITEMS_CHARS + ev + OUTPUT_SLACK
 
 
 def _first_line(path: Path) -> dict[str, Any]:
@@ -86,7 +95,55 @@ def _failure(code: int | None, out: Path) -> Exception:
 
 def _read(out: Path) -> ParsedGraph:
     with out.open("r", encoding="utf-8") as f:
-        return decode(f)
+        return decode(read_lines(f))
+
+
+PREVIEW_OUTPUT_BYTES = 4 * 1024 * 1024  # una vista previa son 20 filas
+
+
+async def _spawn(
+    work: Path,
+    job: dict[str, Any],
+    data: bytes,
+    timeout: float,  # noqa: ASYNC109
+) -> Path:
+    """Lanza el hijo con `job` y espera; devuelve la salida o lanza el error que toca."""
+    out = work / "parsed.jsonl"
+    job = {
+        **job,
+        "out": str(out),
+        # la CPU, de respaldo: el plazo de reloj es el que manda
+        "cpu_seconds": int(timeout) + 5,
+    }
+    payload = json.dumps(job).encode() + b"\n" + data
+    res = await childproc.run_child(
+        child_argv(), payload, timeout=timeout, err_path=work / "stderr"
+    )
+    if res.timed_out:
+        raise ParseTimeout(TIMEOUT_MSG)
+    if res.returncode != 0:
+        raise _failure(res.returncode, out)
+    return out
+
+
+def _job(
+    plugins_dir: Path | str,
+    format_id: str,
+    filename: str,
+    mapping: Mapping[str, Any] | None,
+    options: Mapping[str, Any],
+    mem_mb: int,
+    max_output_bytes: int,
+) -> dict[str, Any]:
+    return {
+        "plugins_dir": str(plugins_dir),
+        "format_id": format_id,
+        "filename": filename,
+        "mapping": dict(mapping) if mapping is not None else None,
+        "options": dict(options),
+        "mem_mb": mem_mb,
+        "max_output_bytes": max_output_bytes,
+    }
 
 
 async def parse_isolated(
@@ -104,31 +161,45 @@ async def parse_isolated(
 ) -> ParsedGraph:
     work = Path(tempfile.mkdtemp(prefix="rastro-import-", dir=tmp_dir or None))
     try:
-        out = work / "parsed.jsonl"
-        job = {
-            "plugins_dir": str(plugins_dir),
-            "format_id": format_id,
-            "filename": filename,
-            "mapping": dict(mapping) if mapping is not None else None,
-            "options": dict(options),
-            "out": str(out),
-            "mem_mb": mem_mb,
-            # la CPU, de respaldo: el plazo de reloj es el que manda
-            "cpu_seconds": int(timeout) + 5,
-            "max_output_bytes": max_output_bytes,
-        }
-        payload = json.dumps(job).encode() + b"\n" + data
-        res = await childproc.run_child(
-            child_argv(), payload, timeout=timeout, err_path=work / "stderr"
-        )
-        if res.timed_out:
-            raise ParseTimeout(TIMEOUT_MSG)
-        if res.returncode != 0:
-            raise _failure(res.returncode, out)
+        job = _job(plugins_dir, format_id, filename, mapping, options, mem_mb, max_output_bytes)
+        out = await _spawn(work, job, data, timeout)
         try:
             # fuera del bucle de eventos: con cientos de miles de líneas lo bloquearía
             return await asyncio.to_thread(_read, out)
+        except WireLimit as exc:
+            raise ParseKilled(str(exc)) from None
         except (BadOutput, OSError, UnicodeDecodeError):
             raise ParseKilled(DIED_MSG) from None
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
+
+
+async def preview_isolated(
+    *,
+    plugins_dir: Path | str,
+    format_id: str,
+    data: bytes,
+    filename: str,
+    options: Mapping[str, Any],
+    timeout: float,  # noqa: ASYNC109
+    mem_mb: int,
+    tmp_dir: str | None = None,
+) -> dict[str, Any]:
+    """La vista previa en un hijo con plazo y tope de memoria (escaneo de F8, F6): lo que el
+    importador necesite para leer el fichero no cuenta en la memoria de la API."""
+    work = Path(tempfile.mkdtemp(prefix="rastro-import-", dir=tmp_dir or None))
+    try:
+        job = {
+            **_job(plugins_dir, format_id, filename, None, options, mem_mb, PREVIEW_OUTPUT_BYTES),
+            "mode": "preview",
+        }
+        out = await _spawn(work, job, data, timeout)
+        try:
+            pv = json.loads(out.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            raise ParseKilled(DIED_MSG) from None
+        if not isinstance(pv, dict):
+            raise ParseKilled(DIED_MSG)
+        return pv
     finally:
         shutil.rmtree(work, ignore_errors=True)

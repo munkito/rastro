@@ -1,7 +1,7 @@
 """Purga por retención de un caso (F8 · D1; F8-03).
 
 En una transacción, con los grafos y el caso bloqueados en el mismo orden que el borrado de un
-caso y el worker (grafos y después caso):
+caso y el worker (grafos y después caso) y los grafos releídos con el caso bloqueado (`_lock`):
 
 1. comprueba bajo el bloqueo que sigue vencido (y, en el barrido, pasada la gracia) y sin purgar:
    una prórroga que llegue a la vez gana;
@@ -72,12 +72,22 @@ def _chunks(ids: Sequence[Any], size: int) -> Iterator[Sequence[Any]]:
         yield ids[start : start + size]
 
 
-async def _lock(db: AsyncSession, case_id: uuid.UUID) -> tuple[Case | None, list[uuid.UUID]]:
+async def _graph_ids(db: AsyncSession, case_id: uuid.UUID) -> list[uuid.UUID]:
+    """Los grafos del caso, bloqueados en orden de id."""
     lock = select(Graph.id).where(Graph.case_id == case_id).order_by(Graph.id).with_for_update()
-    gids = list((await db.scalars(lock)).all())
+    return list((await db.scalars(lock)).all())
+
+
+async def _lock(db: AsyncSession, case_id: uuid.UUID) -> tuple[Case | None, list[uuid.UUID]]:
+    """Grafos y después caso (el orden del borrado del caso y del worker: al revés se
+    interbloquean con un transform en curso) y, **con el caso ya bloqueado**, los grafos otra vez:
+    `create_graph` necesita ese bloqueo, así que el conjunto ya no puede crecer, y el que se creó
+    mientras se esperaba un grafo ocupado (READ COMMITTED no lo ve en la primera lectura) entra."""
+    first = await _graph_ids(db, case_id)
     stmt = select(Case).where(Case.id == case_id).with_for_update()
     case = await db.scalar(stmt.execution_options(populate_existing=True))
-    return case, gids
+    gids = await _graph_ids(db, case_id)
+    return case, sorted({*first, *gids})
 
 
 def _check(case: Case | None, today: date, grace_days: int | None) -> Case:

@@ -3,7 +3,8 @@
 import uuid
 from typing import Any, cast
 
-from sqlalchemy import String, Table, select, text
+from sqlalchemy import String, Table, Text, func, select, text
+from sqlalchemy import cast as sql_cast
 from sqlalchemy.dialects.postgresql import JSONB, insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -44,28 +45,57 @@ OPS_PAGE_MAX_BYTES = 16 * 1024 * 1024
 # Estados anteriores registrados: `before` de `entity_delete`, `link_delete` y de los `link_upsert`
 # que cambiaron un enlace existente. `graph_ops_restorable_ids(effects)` (migración 0003) da los
 # ids de esos efectos y tiene un índice GIN: solo se leen las operaciones que tocan esos ids.
-_RECORDS_SQL = """
-SELECT CASE WHEN e.fx->>'kind' = 'entity_delete' THEN 'entity' ELSE 'link' END AS kind,
-       coalesce(e.fx->>'id', e.fx->'link'->>'id') AS id,
-       e.fx->'before' AS before
-FROM graph_ops o CROSS JOIN LATERAL jsonb_array_elements(o.effects) WITH ORDINALITY AS e(fx, n)
-WHERE o.graph_id = :gid
-  AND graph_ops_restorable_ids(o.effects) && CAST(:ids AS text[])
-  AND jsonb_typeof(e.fx->'before') = 'object'
-  AND e.fx->>'kind' IN ('entity_delete', 'link_delete', 'link_upsert')
-  AND coalesce(e.fx->>'id', e.fx->'link'->>'id') = ANY(CAST(:ids AS text[]))
-ORDER BY o.seq, e.n
+# Solo los `RECORDS_PER_ID` más recientes de cada id y, entre todos, `RECORDS_MAX_BYTES` (escaneo
+# de F8, F15): un enlace sumado miles de veces no se carga entero en la API.
+_RANKED_SQL = """
+WITH fx AS (
+  SELECT CASE WHEN e.fx->>'kind' = 'entity_delete' THEN 'entity' ELSE 'link' END AS kind,
+         coalesce(e.fx->>'id', e.fx->'link'->>'id') AS id,
+         e.fx->'before' AS before, o.seq, e.n
+  FROM graph_ops o CROSS JOIN LATERAL jsonb_array_elements(o.effects) WITH ORDINALITY AS e(fx, n)
+  WHERE o.graph_id = :gid
+    AND graph_ops_restorable_ids(o.effects) && CAST(:ids AS text[])
+    AND jsonb_typeof(e.fx->'before') = 'object'
+    AND e.fx->>'kind' IN ('entity_delete', 'link_delete', 'link_upsert')
+    AND coalesce(e.fx->>'id', e.fx->'link'->>'id') = ANY(CAST(:ids AS text[]))
+), ranked AS (
+  SELECT fx.*, row_number() OVER (PARTITION BY kind, id ORDER BY seq DESC, n DESC) AS rk FROM fx
+)
 """
+# texto fijo, sin nada del usuario (los valores van como parámetros)
+_SIZE_TAIL = "SELECT coalesce(sum(octet_length(before::text)), 0) FROM ranked WHERE rk <= :per_id"
+_ROWS_TAIL = "SELECT kind, id, before FROM ranked WHERE rk <= :per_id ORDER BY seq, n"
+_RECORDS_SIZE_SQL = _RANKED_SQL + _SIZE_TAIL
+_RECORDS_SQL = _RANKED_SQL + _ROWS_TAIL
+RECORDS_PER_ID = 50
+RECORDS_MAX_BYTES = 64 * 1024 * 1024
+# Reenviar `op_id` ya aplicados devuelve sus `effects`: con el mismo tope que los de una petición
+# (`ops.EFFECTS_MAX_BYTES`) y holgura por la forma de medir (escaneo de F8, F10). Un reintento de
+# una petición que se aplicó siempre cabe.
+REPLAY_MAX_BYTES = 80 * 1024 * 1024
+
+
+class RecordsTooLarge(Exception):
+    """El historial que pide un `restore` pasa de `RECORDS_MAX_BYTES`."""
+
+
+class ReplayTooLarge(Exception):
+    """Los `effects` de los `op_id` reenviados pasan de `REPLAY_MAX_BYTES`."""
 
 
 async def recorded_states(
     db: AsyncSession, graph_id: uuid.UUID, ids: list[str]
 ) -> list[tuple[str, str, dict[str, Any]]]:
-    """(`entity` | `link`, id, estado) de cada estado anterior registrado de esos ids, en orden."""
+    """(`entity` | `link`, id, estado) de los últimos estados anteriores registrados de esos ids,
+    en orden. `RecordsTooLarge` si no caben en el presupuesto (se mide en PostgreSQL)."""
     if not ids:
         return []
+    params = {"gid": graph_id, "ids": ids, "per_id": RECORDS_PER_ID}
+    size = int(await db.scalar(text(_RECORDS_SIZE_SQL), params) or 0)
+    if size > RECORDS_MAX_BYTES:
+        raise RecordsTooLarge
     stmt = text(_RECORDS_SQL).columns(kind=String, id=String, before=JSONB)
-    rows = (await db.execute(stmt, {"gid": graph_id, "ids": ids})).all()
+    rows = (await db.execute(stmt, params)).all()
     return [(r.kind, r.id, r.before) for r in rows]
 
 
@@ -88,7 +118,13 @@ async def ops_json(
 async def known_results(
     db: AsyncSession, graph_id: uuid.UUID, op_ids: list[uuid.UUID]
 ) -> dict[str, dict[str, Any]]:
-    """Resultado original de las operaciones ya aplicadas (idempotencia por `op_id`)."""
+    """Resultado original de las operaciones ya aplicadas (idempotencia por `op_id`).
+
+    `ReplayTooLarge` si sus `effects` pasan de `REPLAY_MAX_BYTES` (se mide en PostgreSQL)."""
+    where = (GraphOp.graph_id == graph_id, GraphOp.op_id.in_(op_ids))
+    used = func.coalesce(func.sum(func.octet_length(sql_cast(GraphOp.effects, Text))), 0)
+    if int(await db.scalar(select(used).where(*where)) or 0) > REPLAY_MAX_BYTES:
+        raise ReplayTooLarge
     stmt = select(GraphOp.op_id, GraphOp.seq, GraphOp.effects).where(
         GraphOp.graph_id == graph_id, GraphOp.op_id.in_(op_ids)
     )

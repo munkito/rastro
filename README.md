@@ -50,7 +50,9 @@ pusiste en `.env`. Si el puerto 80 o el 443 están ocupados, cambia `RASTRO_HTTP
 Por defecto Rastro escucha en los puertos 80 y 443 de todas las interfaces, con un certificado interno pensado para
 probar en local. Para dar acceso a otras personas:
 
-1. Pon tu dominio en `RASTRO_SITE_ADDRESS` y `RASTRO_PUBLIC_URL`: Caddy pedirá un certificado real.
+1. Pon tu dominio en `RASTRO_SITE_ADDRESS` y `RASTRO_PUBLIC_URL`, y tu correo en `RASTRO_TLS`: Caddy pedirá un
+   certificado público por ACME (los puertos 80 y 443 deben llegarle). Sin `RASTRO_TLS` usa su certificado interno,
+   que los navegadores no reconocen: cualquiera en la red podría suplantarlo.
 2. Limita el acceso con un cortafuegos o una VPN; no hace falta que sea público en Internet.
 3. Activa MFA para las cuentas y crea usuarios con el rol mínimo que necesiten.
 4. Haz copias de seguridad de la base de datos y de `.env` (sobre todo de `RASTRO_MASTER_KEY`).

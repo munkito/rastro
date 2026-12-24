@@ -25,6 +25,7 @@ from rastro_sdk.formats import (
     importer,
 )
 from rastro_sdk.safe_io import DEFAULT_LIMITS, FormatError, open_zip
+from rastro_sdk.safe_yaml import SafeYamlError, safe_load
 
 from ._common import check_cap, dumps, gunzip_bounded, plain, put, sha256_hex, to_float
 
@@ -42,6 +43,13 @@ MAX_PROVENANCE_TOTAL = 100_000  # referencias en toda la importación
 
 
 # --- Exportar --------------------------------------------------------------------------------
+
+
+class _NoAliasDumper(yaml.SafeDumper):
+    """Sin anclas ni alias: al importar se rechazan (escaneo de F8, F27)."""
+
+    def ignore_aliases(self, data: Any) -> bool:
+        return True
 
 
 def _icon_name(path: str) -> str:
@@ -87,8 +95,8 @@ def write(graph: ExportGraph) -> bytes:
         }
     )
     types = sorted((plain(t) for t in graph.types.values()), key=lambda t: str(t.get("id", "")))
-    members["entities-schema.yaml"] = yaml.safe_dump(
-        types, allow_unicode=True, sort_keys=True
+    members["entities-schema.yaml"] = yaml.dump(
+        types, Dumper=_NoAliasDumper, allow_unicode=True, sort_keys=True
     ).encode()
     for path, body in sorted(graph.icons.items()):
         members[_icon_name(path)] = body
@@ -250,9 +258,9 @@ class _Refs:
 
 def _types_schema(body: bytes, warnings: list[str]) -> list[dict[str, Any]]:
     _bounded(body, MAX_SCHEMA_YAML, "entities-schema.yaml")
-    try:
-        doc = yaml.safe_load(body)
-    except yaml.YAMLError:
+    try:  # sin alias (una bomba de alias se expandiría aquí y en el worker) ni claves repetidas
+        doc = safe_load(body.decode("utf-8"))
+    except (SafeYamlError, UnicodeDecodeError):
         doc = None
     if not isinstance(doc, list) or not all(isinstance(t, dict) for t in doc):
         warnings.append("entities-schema.yaml no es una lista de tipos; se ignora.")

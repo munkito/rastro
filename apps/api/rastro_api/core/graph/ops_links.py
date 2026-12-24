@@ -47,7 +47,10 @@ def add_links(st: GraphState, payload: dict[str, Any]) -> None:
             updated = {
                 **existing,
                 "count": min(existing["count"] + count, MAX_LINK_COUNT),
-                "properties": {**existing["properties"], **(item.get("properties") or {})},
+                # sin propiedades nuevas, el mismo objeto: no se vuelven a medir (escaneo F8, F11)
+                "properties": {**existing["properties"], **item["properties"]}
+                if item.get("properties")
+                else existing["properties"],
                 "provenance": union_by_id(existing["provenance"], prov),
             }
             st.put_link(updated, existing)

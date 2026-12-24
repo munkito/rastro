@@ -7,6 +7,9 @@ el importador, analiza y escribe el `ParsedGraph` en JSON Lines (`parse_wire`) e
 salida. Si el análisis falla, la salida es una sola línea de error (`k: x`) y el código es
 `EXIT_FAILED`: el padre la traduce. Lo que imprima el importador va a stderr, nunca a la salida.
 
+Con `mode: preview` (escaneo de F8, F6) hace la vista previa del asistente en vez del análisis y
+escribe un solo objeto JSON (el `Preview`): así tampoco la vista previa se lee en la API.
+
 El mensaje de un fallo inesperado solo lleva el tipo de la excepción, nunca su texto (podría
 llevar valores del fichero). El de un `FormatError` es el del importador, como antes.
 """
@@ -44,6 +47,21 @@ def _write_error(out: Path, line: str) -> int:
     return EXIT_FAILED
 
 
+def _plain(value: Any) -> Any:
+    iso = getattr(value, "isoformat", None)
+    return iso() if callable(iso) else str(value)
+
+
+def _write_preview(spec: Any, src: Any, out: Path) -> None:
+    from dataclasses import asdict
+
+    if spec.preview_func is None:
+        raise LookupError("sin vista previa")
+    pv = asdict(spec.preview_func(src))
+    with out.open("w", encoding="utf-8") as f:
+        json.dump(pv, f, ensure_ascii=False, default=_plain)
+
+
 def run(job: dict[str, Any], data: bytes) -> int:
     from rastro_api.core.imports.parse_wire import encode, error_line
     from rastro_sdk.errors import CatalogError
@@ -60,6 +78,9 @@ def run(job: dict[str, Any], data: bytes) -> int:
         return EXIT_LOAD
     src = ImportSource(data, job["filename"], job["mapping"], dict(job["options"] or {}))
     try:
+        if job.get("mode") == "preview":
+            _write_preview(spec, src, out)
+            return 0
         parsed = spec.parse(src)
         with out.open("w", encoding="utf-8") as f:
             for line in encode(parsed):

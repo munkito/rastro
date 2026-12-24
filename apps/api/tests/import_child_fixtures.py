@@ -10,7 +10,9 @@ IMPORTER = """
 import math
 import time
 
-from rastro_sdk.formats import ParsedEntity, ParsedGraph, ParsedLink, Skipped, importer
+from rastro_sdk.formats import (
+    ParsedEntity, ParsedGraph, ParsedLink, Preview, Skipped, importer,
+)
 from rastro_sdk.read_errors import FormatError
 
 
@@ -44,6 +46,25 @@ def parse(src):
     out.evidences["0" * 64] = b"\\x00\\xffcuerpo"
     out.types_schema.append({"id": "x.Tipo"})
     return out
+
+
+@parse.preview
+def preview(src):
+    what = src.data.split(b"\\n", 1)[0].decode()
+    if what == "hang":
+        while True:
+            time.sleep(0.05)
+    if what == "oom":
+        hog = []
+        while True:
+            hog.append(bytearray(64 * 1024 * 1024))
+    if what == "crash":
+        raise KeyError("valor secreto del fichero")
+    if what == "format":
+        raise FormatError("zip_bomb", "El fichero se descomprime en demasiado")
+    if what == "huge":
+        return Preview(columns=["a"], rows=[["x" * 1000]] * 20000)
+    return Preview(columns=["a", "b"], rows=[["1", "2"]], sheets=["h"], sheet="h")
 """
 
 

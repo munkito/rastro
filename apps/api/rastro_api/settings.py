@@ -140,6 +140,16 @@ class Settings(BaseSettings):
     # código fuente de la versión que corre (AGPL-3.0, §13; F8-09): quien despliegue una versión
     # modificada pone aquí la URL de su código
     source_url: str = Field(default=DEFAULT_SOURCE_URL, alias="RASTRO_SOURCE_URL")
+    # vista previa de una importación en un proceso hijo de la API (escaneo de F8, F6): tope de
+    # memoria virtual; al pasarlo, el hijo muere y la subida da 422
+    import_preview_mem_mb: int = Field(
+        default=256, ge=128, le=4096, alias="RASTRO_IMPORT_PREVIEW_MEM_MB"
+    )
+    # plazo para recibir el cuerpo de una subida (escaneo de F8, F7): un cuerpo enviado gota a
+    # gota no retiene el presupuesto de subidas para siempre
+    import_upload_seconds: int = Field(
+        default=300, ge=5, le=3600, alias="RASTRO_IMPORT_UPLOAD_SECONDS"
+    )
 
     @field_validator("source_url")
     @classmethod

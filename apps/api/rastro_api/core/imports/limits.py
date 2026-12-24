@@ -40,20 +40,32 @@ class Gate:
     def __init__(self) -> None:
         self.bytes = 0
         self.uploads: Counter[str] = Counter()
+        self.user_bytes: Counter[str] = Counter()
         self.previews: Counter[str] = Counter()
 
-    def start_upload(self, user: str, nbytes: int, budget: int) -> None:
+    def start_upload(
+        self, user: str, nbytes: int, budget: int, user_cap: int | None = None
+    ) -> None:
+        """`user_cap`: bytes que un mismo usuario puede tener reservados a la vez. La API da el
+        tope de un fichero: con dos subidas enteras un usuario ya no llena el presupuesto de
+        todos (escaneo de F8, F7)."""
         if self.uploads[user] >= MAX_UPLOADS_PER_USER:
+            raise busy("Ya tienes subidas en curso: espera a que acaben")
+        if user_cap is not None and self.user_bytes[user] + nbytes > user_cap:
             raise busy("Ya tienes subidas en curso: espera a que acaben")
         if self.bytes + nbytes > budget:
             raise busy("Hay demasiados ficheros subiéndose ahora mismo")
         self.uploads[user] += 1
+        self.user_bytes[user] += nbytes
         self.bytes += nbytes
 
     def end_upload(self, user: str, nbytes: int) -> None:
         self.uploads[user] -= 1
         if self.uploads[user] <= 0:
             del self.uploads[user]
+        self.user_bytes[user] -= nbytes
+        if self.user_bytes[user] <= 0:
+            del self.user_bytes[user]
         self.bytes = max(0, self.bytes - nbytes)
 
     def start_preview(self, user: str) -> None:

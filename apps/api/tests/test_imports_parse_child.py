@@ -130,7 +130,7 @@ async def test_csv_de_core_da_lo_mismo_que_antes(tmp_path: Path) -> None:
         options={},
         timeout=60,
         mem_mb=1024,
-        max_output_bytes=parse_run.output_cap(1024),
+        max_output_bytes=parse_run.output_cap(),
     )
     assert after == before
 

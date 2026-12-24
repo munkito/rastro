@@ -76,20 +76,34 @@ def _load_all(st: GraphState, payload: dict[str, Any]) -> None:
     procedencia), para no repetir el lote una vez por elemento."""
     if st.snap.complete:
         return
+    todo = [
+        (kind, rid)
+        for kind, key in (("entity", "entities"), ("link", "links"))
+        for item in payload.get(key, [])
+        if (rid := canonical_id(item["id"])) is not None and not _exists(st, kind, rid)
+    ]
+    # el historial de todo lo que falta, de una vez; nada del de lo que ya existe (escaneo F8, F15)
+    missing = {rid for _, rid in todo if rid not in st.snap.records_loaded}
+    if missing:
+        raise NeedMore(records=missing)
     need = NeedMore()
-    for kind, key in (("entity", "entities"), ("link", "links")):
-        for item in payload.get(key, []):
-            for state in st.recorded(kind, canonical_id(item["id"]) or ""):
-                need.provenance.update(str(p["id"]) for p in state.get("provenance", []))
-                if kind == "link":
-                    need.entities.update((state["source_id"], state["target_id"]))
-                    need.links_of.add(state["source_id"])
+    for kind, rid in todo:
+        for state in st.recorded(kind, rid):
+            need.provenance.update(str(p["id"]) for p in state.get("provenance", []))
+            if kind == "link":
+                need.entities.update((state["source_id"], state["target_id"]))
+                need.links_of.add(state["source_id"])
     snap = st.snap
     need.provenance -= snap.provenance.keys() | snap.missing_provenance
     need.entities -= st.entities.keys() | st.gone_e | snap.missing_entities
     need.links_of -= st.complete_links
     if need.provenance or need.entities or need.links_of:
         raise need
+
+
+def _exists(st: GraphState, kind: str, rid: str) -> bool:
+    found = st.entity(rid) if kind == "entity" else st.link(rid)
+    return found is not None or rid in st.snap.foreign
 
 
 def _entity(st: GraphState, item: dict[str, Any], loc: Loc) -> Entity:

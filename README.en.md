@@ -53,7 +53,9 @@ Open https://localhost (internal certificate: accept the browser warning) and si
 By default Rastro listens on ports 80 and 443 on all interfaces, with an internal certificate meant for local testing.
 To give other people access:
 
-1. Put your domain in `RASTRO_SITE_ADDRESS` and `RASTRO_PUBLIC_URL`: Caddy will get a real certificate.
+1. Put your domain in `RASTRO_SITE_ADDRESS` and `RASTRO_PUBLIC_URL`, and your contact email in `RASTRO_TLS`: Caddy
+   will get a public certificate through ACME (ports 80 and 443 must reach it). Without `RASTRO_TLS` it uses its
+   internal certificate, which browsers do not trust: anyone on the network could impersonate it.
 2. Restrict access with a firewall or a VPN; it does not need to be on the public Internet.
 3. Turn on MFA and give each user the least privileged role they need.
 4. Back up the database and `.env` (above all `RASTRO_MASTER_KEY`).

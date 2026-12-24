@@ -4,6 +4,8 @@ import csv
 import io
 import json
 
+import pytest
+
 from tests.conftest import Client, MakeClient, case_body
 
 
@@ -55,3 +57,45 @@ async def test_export_rejects_bad_format_and_limit(admin: Client, anon: Client) 
 async def test_export_limit_caps_rows(admin: Client) -> None:
     r = await admin.get("/api/audit/export", params={"format": "jsonl", "limit": 2})
     assert len([x for x in r.text.splitlines() if x]) == 2
+
+
+async def test_csv_neutraliza_variantes_y_separadores(admin: Client, make_user: MakeClient) -> None:
+    """F19 (escaneo del 24/12/2026): espacios delante, anchos completos y tramos tras `;`."""
+    c = await make_user("exp_cris")
+    names = ["  =1+1", "\u3000=1+1", "\uff1dSUM(A1)", "\uff0bcmd", "Caso;=1+1;", "a\n=2+2", " \t@x"]
+    for n in names:
+        await c.post("/api/cases", json=case_body(name=n))
+    r = await admin.get("/api/audit/export", params={"format": "csv", "actor": "exp_cris"})
+    # con todo entrecomillado: ningún `;` ni salto queda fuera de comillas
+    assert r.text.splitlines()[0].startswith('"id","at"')
+    targets = [row[6] for row in list(csv.reader(io.StringIO(r.text)))[1:]]
+    for n in names:
+        assert "'" + n in targets, n
+
+
+def test_cell_solo_toca_lo_peligroso() -> None:
+    from rastro_api.routers.audit import _cell
+
+    assert _cell("Juan Pérez") == "Juan Pérez"
+    assert _cell(None) == ""
+    assert _cell(" =1") == "' =1"
+    assert _cell("x;\uff20y") == "'x;\uff20y"
+    assert _cell({"q": "a"}) == '{"q": "a"}'
+
+
+async def test_export_va_por_lotes_sin_perder_ni_repetir(
+    admin: Client, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """F20: se lee de la BD por lotes mientras se emite, con las mismas filas y orden de siempre."""
+    from rastro_api.routers import audit as audit_mod
+
+    for i in range(7):
+        await admin.post("/api/cases", json=case_body(name=f"lotes {i}"))
+    monkeypatch.setattr(audit_mod, "_BATCH", 3)
+    r = await admin.get("/api/audit/export", params={"format": "jsonl", "limit": 8})
+    ids = [json.loads(x)["id"] for x in r.text.splitlines() if x]
+    assert len(ids) == 8 and ids == sorted(set(ids), reverse=True)
+    last = (await admin.get("/api/audit", params={"action": "audit.exported", "limit": 1})).json()
+    assert last[0]["details"]["rows"] == 8
+    again = await admin.get("/api/audit/export", params={"format": "csv", "limit": 8})
+    assert len(list(csv.reader(io.StringIO(again.text)))) == 1 + 8

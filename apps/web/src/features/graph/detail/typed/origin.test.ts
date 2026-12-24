@@ -85,4 +85,32 @@ describe('factOrigin (F8, procedencia de cada dato del panel)', () => {
     const r = factOrigin(fact({ property: ['registrar'], from: ['core.rdap.domain'] }), d, model([d], []))
     expect(r).toEqual({ kind: 'sources', items: [{ transform: 'core.rdap.domain', source: 'RDAP (bootstrap de IANA)' }] })
   })
+
+  describe('valor escrito a mano tras el transform (F21)', () => {
+    const f = fact({ property: ['registrar'], from: ['core.rdap.domain'] })
+    const at = (updated_at?: string) => ({ ...ent('d', 'rastro.Domain', 'ex.com', { registrar: 'Yo' }, [prov('core.rdap.domain', 'RDAP')]), updated_at }) as Entity
+
+    it('la entidad cambió mucho después de la última aportación: a mano, no del transform', () => {
+      const d = at('2026-12-24T01:00:00Z')
+      expect(factOrigin(f, d, model([d], []))).toEqual({ kind: 'manual' })
+    })
+
+    it('el cambio es el del propio transform (unos segundos): sigue atribuido', () => {
+      const d = at('2026-12-24T00:00:03Z')
+      expect(factOrigin(f, d, model([d], []))).toEqual({ kind: 'sources', items: [{ transform: 'core.rdap.domain', source: 'RDAP' }] })
+    })
+
+    it('sin `updated_at` o ilegible no se puede saber: se mantiene la atribución', () => {
+      for (const u of [undefined, 'ayer']) {
+        const d = at(u)
+        expect(factOrigin(f, d, model([d], []))?.kind).toBe('sources')
+      }
+    })
+
+    it('mide contra la aportación más reciente de cualquier transform', () => {
+      const later = { transform_id: 'core.dns.domain_to_mx', source_name: 'DNS', executed_at: '2026-12-24T00:59:58Z' }
+      const d = { ...ent('d', 'rastro.Domain', 'ex.com', { registrar: 'x' }, [prov('core.rdap.domain', 'RDAP'), later]), updated_at: '2026-12-24T01:00:00Z' } as Entity
+      expect(factOrigin(f, d, model([d], []))?.kind).toBe('sources')
+    })
+  })
 })

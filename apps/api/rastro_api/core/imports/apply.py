@@ -24,6 +24,7 @@ from rastro_api.db.graph_models import Entity, Provenance
 from rastro_api.db.models import Graph
 from rastro_api.db.transform_models import Evidence
 
+# Ya no se usa para los op_ids (ver `submit`): se conserva para reconocer las antiguas.
 OP_NS = uuid.UUID("0f6b1c2e-5a7d-4e8b-9c3f-1d2e3f4a5b6c")
 Progress = Callable[[int], Awaitable[None]]
 
@@ -110,12 +111,15 @@ async def apply_import(
     total = max(1, len(built.entities) + len(built.links))
     done = 0
 
-    async def submit(kind: str, items: list[dict[str, Any]], n: int) -> None:
+    async def submit(kind: str, items: list[dict[str, Any]]) -> None:
         nonlocal done
         version = await db.scalar(
             select(Graph.version).where(Graph.id == graph_id).with_for_update()
         )
-        op = OpIn(uuid.uuid5(OP_NS, f"{job_id}:{kind}:{n}"), f"add_{kind}", {kind: items})
+        # op_id al azar: uno derivado del id de la importación lo podía plantar antes otro
+        # editor del caso y `submit_ops` adoptaría su op (escaneo de F8, F22). La importación
+        # va en una sola transacción: si falla no queda nada y al repetirla no hay que adivinar
+        op = OpIn(uuid.uuid4(), f"add_{kind}", {kind: items})
         res = await submit_ops(
             db,
             graph_id,
@@ -141,12 +145,12 @@ async def apply_import(
         done += len(items)
         await progress(min(99, done * 100 // total))
 
-    for n, (kind, items) in enumerate(chunks):
-        await submit(kind, items, n)
+    for kind, items in chunks:
+        await submit(kind, items)
     for lk in built.links:
         lk["source_id"], lk["target_id"] = ids[lk["source_id"]], ids[lk["target_id"]]
-    for n, start in enumerate(range(0, len(built.links), MAX_ITEMS_PER_OP)):
-        await submit("links", built.links[start : start + MAX_ITEMS_PER_OP], n)
+    for start in range(0, len(built.links), MAX_ITEMS_PER_OP):
+        await submit("links", built.links[start : start + MAX_ITEMS_PER_OP])
     rows = [
         {
             **_row(rec),

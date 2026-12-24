@@ -13,8 +13,8 @@ exportador: `core.rastro`, `core.graphml` o `core.csv` (404 `unknown_format` si 
 cuenta en `core.rastro`. Cabeceras: `Content-Disposition: attachment; filename="<grafo>.<ext>"` (nombre en ASCII),
 `X-Rastro-SHA256` y `X-Content-Type-Options: nosniff`. Se audita como `graph.export` (formato, entidades, enlaces,
 evidencias, bytes y SHA-256). Más de 120 s generando: 503 `export_timeout`. Con `evidences=1` las evidencias pueden sumar
-48 MiB comprimidos (se mide antes de leer) y 64 MiB descomprimidos: si no, 413 `evidences_too_large`. Antes de leer nada se
-estima con SQL el tamaño del estado: por encima de 48 MiB, 413 `export_too_large`. Solo se genera una exportación a la vez por
+16 MiB comprimidos (se mide antes de leer) y 24 MiB descomprimidos: si no, 413 `evidences_too_large`. Antes de leer nada se
+estima con SQL el tamaño del estado y la BD mide el JSON real, escapado: por encima de 24 MiB, 413 `export_too_large`. Cada exportación reserva su peor caso del presupuesto común de memoria; sin sitio, 429 `export_busy`. Solo se genera una exportación a la vez por
 proceso, de cualquier formato (429 `export_busy`; el hueco se libera al acabar el hilo). Pendiente en F8: exportar en un proceso hijo que se pueda matar. En `core.csv`, `entities.csv` y `links.csv` van entrecomillados y toda
 celda que empiece, o contenga tras `;`, retorno o salto de línea, un `=`, `+`, `-`, `@` (también de ancho completo),
 tabulador, retorno o apóstrofo lleva un apóstrofo delante; al importar se quita uno.
@@ -26,7 +26,7 @@ el caso (403 `legal_basis_required`), que se vuelve a comprobar al empezar y en 
 `format` (id de importador: `core.rastro`, `core.graphml`, `core.csv_pair` para el ZIP de dos CSV, `core.table`,
 `core.mtgx`) o de la extensión de `filename` (415 `unsupported_format`). Un `filename`, `format` o `sheet` con
 caracteres de control da 422 (`bad_filename`, `bad_sheet`). Más de `RASTRO_IMPORT_MAX_BYTES` (50 MiB): 413 `file_too_large`, cortado al leer. Fichero
-vacío: 422 `empty_file`. Otra importación activa en el grafo: 409 `import_running` (`info` = su id). Si la vista
+vacío: 422 `empty_file`. Otra importación activa en el grafo: 409 `import_running` (`info` = su id si es del mismo usuario o lo pide un administrador; si no, vacío). Si la vista
 previa no puede leer el fichero: 422 con el código del formato (`zip_bomb`, `xml_forbidden`, `xml_too_big`, `too_many_columns`…). La
 vista previa del `.mtgx` se lee en streaming con tope (64 MiB descomprimidos, 2 millones de elementos, profundidad 200 y 20 s);
 hay como mucho 2 a la vez por proceso (429 `preview_busy`; el hueco se libera al acabar el hilo).

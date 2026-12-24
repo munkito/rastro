@@ -33,6 +33,7 @@ services:
       - caddy_data:/data
     environment:
       RASTRO_SITE_ADDRESS: ${RASTRO_SITE_ADDRESS:-localhost}
+      RASTRO_TLS: ${RASTRO_TLS:-internal}
     depends_on:
       api: { condition: service_healthy }
       web: { condition: service_healthy }

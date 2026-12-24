@@ -48,6 +48,8 @@ async def create_graph(case_id: str, body: GraphIn, user: CurrentUser, db: DB) -
     # El caso queda bloqueado: dos altas simultáneas no pueden pasar ambas de la cuota.
     case, role = await load_case(db, user, case_id, for_update=True)
     ensure_can_write(user, role)
+    if case.purged_at is not None:  # F8-03: un caso purgado es de solo lectura
+        raise HTTPException(409, "case_purged")
     count = await db.scalar(select(func.count()).select_from(Graph).where(Graph.case_id == case.id))
     if (count or 0) >= MAX_GRAPHS_PER_CASE:
         raise HTTPException(409, "quota_exceeded")

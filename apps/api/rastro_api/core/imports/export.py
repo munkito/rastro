@@ -13,21 +13,23 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from rastro_api.core.catalog.service import CatalogService
 from rastro_api.core.graph.model import ts
-from rastro_api.core.graph.read import state_json
+from rastro_api.core.graph.read import StateTooLarge, state_json
 from rastro_api.db.graph_models import Provenance
 from rastro_api.db.models import Case, Graph
 from rastro_api.db.transform_models import Evidence
 from rastro_sdk.formats import ExportGraph
 
 RASTRO_VERSION = "0.1.0"
-# El API tiene 512 MiB: el .rastro duplica las evidencias (copia gzip, ZIP y cuerpo de respuesta).
-MAX_EVIDENCE_BYTES = 64 * 1024 * 1024  # en total, ya descomprimidas
-MAX_EVIDENCE_COMPRESSED = 48 * 1024 * 1024  # en total, tal como están en la BD
+# El API tiene 512 MiB: el .rastro duplica las evidencias (copia gzip, ZIP y cuerpo de respuesta),
+# unas 3 veces. Esos topes y el del estado salen del presupuesto común (`core/membudget.py`, F12).
+MAX_EVIDENCE_BYTES = 24 * 1024 * 1024  # en total, ya descomprimidas
+MAX_EVIDENCE_COMPRESSED = 16 * 1024 * 1024  # en total, tal como están en la BD
 
 
 # Tope de la exportación síncrona, más bajo que el del estado (128 MiB): el JSON se parsea y se
-# vuelve a serializar, y llega a ocupar ~5 veces su tamaño en una API de 512 MiB.
-EXPORT_MAX_STATE_BYTES = 48 * 1024 * 1024
+# vuelve a serializar, y llega a ocupar ~5 veces su tamaño en una API de 512 MiB. Se mide sobre el
+# JSON real, ya escapado (F5): una nota de caracteres de control pesa 6 bytes por carácter.
+EXPORT_MAX_STATE_BYTES = 24 * 1024 * 1024
 _ROW_OVERHEAD = 400  # claves y comillas de cada fila en el JSON
 _ESTIMATE = text(
     """
@@ -120,7 +122,10 @@ async def gather(
 ) -> ExportGraph:
     if await estimate_state_bytes(db, graph.id) > EXPORT_MAX_STATE_BYTES:
         raise HTTPException(413, "export_too_large")
-    raw = await state_json(db, graph.id, "objects")
+    try:  # la estimación se queda corta con el escapado: la BD mide el JSON construido (F5)
+        raw = await state_json(db, graph.id, "objects", max_bytes=EXPORT_MAX_STATE_BYTES)
+    except StateTooLarge:
+        raise HTTPException(413, "export_too_large") from None
     assert raw is not None
     state = json.loads(raw)
     del raw  # el texto ya no hace falta: no se tiene a la vez que sus objetos

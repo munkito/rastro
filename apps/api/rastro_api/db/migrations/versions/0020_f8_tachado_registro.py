@@ -68,14 +68,6 @@ LANGUAGE sql STABLE PARALLEL SAFE AS $$
   FROM jsonb_array_elements(effects) WITH ORDINALITY AS e(fx, n)
 $$;
 
--- el id real de un elemento del payload: el suyo (`restore`) o el del `id_map` de su `tmp_id`
-CREATE FUNCTION graph_ops_item_id(item jsonb, effects jsonb) RETURNS text
-LANGUAGE sql IMMUTABLE PARALLEL SAFE AS $$
-  SELECT coalesce(item->>'id', (
-    SELECT fx->>'id' FROM jsonb_array_elements(effects) AS fx
-    WHERE fx->>'kind' = 'id_map' AND fx->>'tmp_id' = item->>'tmp_id' LIMIT 1))
-$$;
-
 -- una referencia que no es un uuid es un `tmp_id` del cliente: puede llevar el valor
 CREATE FUNCTION graph_ops_redact_ref(r jsonb) RETURNS jsonb
 LANGUAGE sql IMMUTABLE PARALLEL SAFE AS $$
@@ -95,13 +87,24 @@ LANGUAGE sql IMMUTABLE PARALLEL SAFE AS $$
          jsonb_build_object('target_id', graph_ops_redact_ref(it->'target_id')) ELSE '{{}}' END
 $$;
 
+-- el id real de cada elemento es el suyo (`restore`) o el del `id_map` de su `tmp_id`; el mapa se
+-- construye una sola vez por operación y se une por hash (coste lineal, no un barrido por elemento)
 CREATE FUNCTION graph_ops_redact_items(g uuid, items jsonb, effects jsonb) RETURNS jsonb
 LANGUAGE sql STABLE PARALLEL SAFE AS $$
   SELECT coalesce(jsonb_agg(
-    CASE WHEN graph_ops_is_redacted(g, graph_ops_item_id(it, effects))
-      THEN graph_ops_redact_item(it, graph_ops_item_id(it, effects)) ELSE it END
-    ORDER BY n), '[]'::jsonb)
-  FROM jsonb_array_elements(items) WITH ORDINALITY AS e(it, n)
+    CASE WHEN q.rid IS NOT NULL AND graph_ops_is_redacted(g, q.rid)
+      THEN graph_ops_redact_item(q.it, q.rid) ELSE q.it END
+    ORDER BY q.n), '[]'::jsonb)
+  FROM (
+    SELECT e.it, e.n, coalesce(e.it->>'id', m.id) AS rid
+    FROM jsonb_array_elements(items) WITH ORDINALITY AS e(it, n)
+    LEFT JOIN (
+      SELECT DISTINCT ON (fx->>'tmp_id') fx->>'tmp_id' AS tmp_id, fx->>'id' AS id
+      FROM jsonb_array_elements(effects) AS fx
+      WHERE fx->>'kind' = 'id_map'
+      ORDER BY fx->>'tmp_id'
+    ) m ON m.tmp_id = e.it->>'tmp_id'
+  ) q
 $$;
 
 -- payload: altas y restauraciones por elemento; cambios (`set`) si tocan un id registrado
@@ -180,7 +183,6 @@ def downgrade() -> None:
         "graph_ops_redact_items(uuid, jsonb, jsonb)",
         "graph_ops_redact_item(jsonb, text)",
         "graph_ops_redact_ref(jsonb)",
-        "graph_ops_item_id(jsonb, jsonb)",
         "graph_ops_redact_effects(uuid, jsonb)",
         "graph_ops_is_redacted(uuid, text)",
         "graph_ops_redact_obj(jsonb)",

@@ -11,9 +11,11 @@ from rastro_sdk.formats import (
     Preview,
     importer,
 )
-from rastro_sdk.safe_io import DEFAULT_LIMITS, FormatError, Table, read_csv, read_xlsx
+from rastro_sdk.safe_io import DEFAULT_LIMITS, FormatError, Limits, Table, read_csv, read_xlsx
 
 PREVIEW_ROWS = 20
+# la vista previa de un XLSX descomprime como mucho esto, como la de mtgx (escaneo de F8, F33)
+PREVIEW_LIMITS = Limits(zip_max_total=64 * 1024 * 1024)
 MAX_MAPPING = 1000
 
 
@@ -33,7 +35,8 @@ def _sheet(src: ImportSource) -> str | None:
 
 def _read(src: ImportSource, max_rows: int | None = None) -> Table:
     if src.filename.lower().endswith(".xlsx"):
-        return read_xlsx(src.data, DEFAULT_LIMITS, sheet=_sheet(src), max_rows=max_rows)
+        limits = DEFAULT_LIMITS if max_rows is None else PREVIEW_LIMITS
+        return read_xlsx(src.data, limits, sheet=_sheet(src), max_rows=max_rows)
     return read_csv(src.data, DEFAULT_LIMITS, max_rows=max_rows)
 
 

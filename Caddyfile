@@ -3,7 +3,9 @@
 }
 
 {$RASTRO_SITE_ADDRESS:localhost} {
-	tls internal
+	# `internal` (por defecto): CA local de Caddy, para probar en localhost. Con un dominio real, pon en
+	# RASTRO_TLS el correo de contacto del certificado: Caddy lo pide por ACME (Let's Encrypt).
+	tls {$RASTRO_TLS:internal}
 	encode zstd gzip
 	# POST /api/graphs/{id}/ops admite lotes de hasta 5 MiB (docs/api/F1.md §3); el resto, 2 MB.
 	@graph_ops path_regexp ^/api/graphs/[^/]+/ops$

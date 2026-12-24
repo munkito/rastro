@@ -229,7 +229,7 @@ async def _parse(ctx: dict[str, Any], job: ImportJob) -> ParsedGraph:
             options=dict(job.options or {}),
             timeout=settings.import_parse_seconds,
             mem_mb=settings.import_parse_mem_mb,
-            max_output_bytes=output_cap(settings.import_max_bytes),
+            max_output_bytes=output_cap(),
             tmp_dir=settings.dataset_tmp_dir or None,
         )
     )
@@ -326,8 +326,14 @@ async def _run(ctx: dict[str, Any], job_id: uuid.UUID) -> str:
 
 async def _check_author(db: AsyncSession, job: ImportJob, case: Case) -> None:
     """Quien subió el fichero sigue pudiendo escribir en el caso (S5e F12): se mira al aplicar,
-    no solo al subir, con los mismos criterios que las machines (`can_write`)."""
-    if not await can_write(db, await db.get(User, job.user_id), case):
+    no solo al subir, con los mismos criterios que las machines (`can_write`). El usuario y el
+    caso se releen de la BD (`populate_existing`): la segunda vez, el de la sesión sería el de la
+    primera y no vería que lo desactivaron o lo degradaron entretanto (escaneo de F8, F18)."""
+    await db.refresh(case)
+    if not legal_basis_ok(case):
+        raise NoLegalBasis
+    user = await db.get(User, job.user_id, populate_existing=True)
+    if not await can_write(db, user, case):
         raise LostAccess
 
 

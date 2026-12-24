@@ -319,8 +319,8 @@ Decisiones tomadas por Claude; revisables. Las condiciones de cada fuente están
 | F8-02 | Avisos de retención | El propietario recibe aviso 30 y 7 días antes de `retention_until` y el día que vence, una sola vez cada uno; prorrogar queda auditado |
 | F8-03 | Purga por retención | A los 7 días de vencido sin prórroga se borran las entidades de categoría `personal` (y sus enlaces), las evidencias, las respuestas en bruto y la caché del caso; el caso queda archivado y marcado como purgado; `case.retention_purged` lleva recuentos sin valores; no toca casos sin vencer, prorrogados o ya purgados (prueba) |
 | F8-04 | Exportar la auditoría | `admin` y `auditor` descargan CSV o JSON Lines con los filtros de la página; el resto, 403; tope de filas; la exportación queda auditada; las celdas que empiezan por `= + - @` se neutralizan en CSV |
-| F8-05 | Límite de peticiones a la API | Por usuario e IP con 429 y `Retry-After`; configurable por variable; no afecta a `GET /api/health` |
-| F8-06 | Análisis de seguridad automático | Semgrep, pip-audit y npm audit en `check_full`; 0 vulnerabilidades altas o críticas sin aceptar |
+| F8-05 | Límite de peticiones a la API | Por sesión e IP con 429 y `Retry-After`; configurable por variable (0 lo apaga); no afecta a `GET /api/health` |
+| F8-06 | Análisis de seguridad automático | npm audit en `check_full` (0 altas o críticas); pip-audit y Semgrep cuando se permita instalarlos (F8-PLAN Q5) |
 | F8-07 | Importación en un proceso aparte | Un análisis que pasa de su tope de tiempo se mata y el trabajo termina en error con mensaje claro (prueba con un analizador que no vuelve) |
 | F8-08 | Grafo por partes | `GET /state` puede servir primero entidades y luego enlaces; el cliente pinta las entidades antes de recibir los enlaces; mismo resultado final |
 | F8-09 | Código fuente enlazado (AGPL §13) | La interfaz enlaza al código fuente (`RASTRO_SOURCE_URL`) desde el pie o «Acerca de», también sin sesión |

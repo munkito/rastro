@@ -87,6 +87,11 @@ class Settings(BaseSettings):
         default=262_144, ge=4096, le=16 * 1024 * 1024, alias="RASTRO_MCP_MAX_RESULT_BYTES"
     )
     pat_max_days: int = Field(default=90, ge=7, le=365, alias="RASTRO_PAT_MAX_DAYS")
+    # límite general de la API (F8-05): peticiones por minuto y sesión, y por minuto e IP (0: sin)
+    api_rate_per_min: int = Field(default=1200, ge=0, le=1_000_000, alias="RASTRO_API_RATE_PER_MIN")
+    api_rate_per_ip_min: int = Field(
+        default=3000, ge=0, le=1_000_000, alias="RASTRO_API_RATE_PER_IP_MIN"
+    )
     agent_rate_per_min: int = Field(default=60, ge=1, le=10_000, alias="RASTRO_AGENT_RATE_PER_MIN")
     agent_write_rate_per_min: int = Field(
         default=20, ge=1, le=10_000, alias="RASTRO_AGENT_WRITE_RATE_PER_MIN"

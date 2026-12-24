@@ -25,6 +25,7 @@ from rastro_api.core.transforms.registry import load_registry
 from rastro_api.db.base import get_engine, init_engine
 from rastro_api.logging_setup import configure_logging, log
 from rastro_api.middleware import JsonDepthLimit, make_middleware
+from rastro_api.ratelimit import rate_limit
 from rastro_api.routers import (
     admin_datasets,
     admin_key_check,
@@ -134,6 +135,7 @@ def create_app() -> FastAPI:
     # `HTTPException`, no dentro del grupo de tareas de `BaseHTTPMiddleware`.
     app.add_middleware(JsonDepthLimit)
     app.middleware("http")(catalog_refresh)
+    app.middleware("http")(rate_limit)
     app.middleware("http")(make_middleware(settings.max_body_bytes))
 
     @app.exception_handler(RequestValidationError)

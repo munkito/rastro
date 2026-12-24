@@ -30,6 +30,9 @@ services:
     environment:
       RASTRO_MCP_ENABLED: "true"  # solo en la pila E2E; en docker-compose.yml sigue apagado por defecto
       RASTRO_CONTACT_EMAIL: e2e@example.org  # la administración de conjuntos lo comprueba antes de «Actualizar ahora»
+      # el E2E y las pruebas adversariales hacen miles de peticiones desde una IP: sin el límite general (F8-05)
+      RASTRO_API_RATE_PER_MIN: "0"
+      RASTRO_API_RATE_PER_IP_MIN: "0"
 
 networks:
   e2e-stub:

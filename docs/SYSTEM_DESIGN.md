@@ -609,6 +609,18 @@ Decisión de Claude; revisable.
    del propio `delete`) siguen guardando los valores borrados, y `restore` podría recrearlos. Pendiente de decidir
    por el propietario.
 
+### 2.20 Límite general de peticiones y cabeceras (F8 · E4, F8-05)
+
+- **Límite** (`rastro_api/ratelimit.py`, middleware HTTP): ventana fija de un minuto en Redis (`INCR` + `EXPIRE`), con
+  dos contadores por petición a `/api/`: uno por IP (`client_ip`, la misma regla de proxies que el login) y otro por
+  sesión (SHA-256 de la cookie, sin ir a la BD). Si pasa de cualquiera, 429 `rate_limited` con `Retry-After` (los
+  segundos que quedan de la ventana). `GET /api/health` no cuenta. Si Redis falla, deja pasar y lo registra. El de
+  los tokens del agente (F7) y el de intentos de login siguen aparte.
+- **Cabeceras** (Caddy): además de HSTS, CSP, `nosniff`, `DENY` y `no-referrer`, `Cross-Origin-Opener-Policy` y
+  `Cross-Origin-Resource-Policy` `same-origin`, `object-src 'none'` y `Permissions-Policy` sin pago ni USB.
+- **Dependencias:** `check_full` falla con una vulnerabilidad alta o crítica de `npm audit`, y pasa `pip-audit` y
+  Semgrep cuando están instalados.
+
 ## 3. Datos (PostgreSQL)
 
 | Tabla | Campos clave | Notas |
@@ -748,7 +760,9 @@ datos). Los settings de cada conjunto (token público de la UE, `backfill_days` 
 administración, no por variables.
 
 F8: `RASTRO_RETENTION_WARN_DAYS` (`30,7`; días antes de `retention_until` en que se avisa, hasta 10 entre 1 y 365;
-el aviso del día que vence va siempre) y `RASTRO_RETENTION_GRACE_DAYS` (7, entre 0 y 365).
+el aviso del día que vence va siempre) y `RASTRO_RETENTION_GRACE_DAYS` (7, entre 0 y 365). `RASTRO_API_RATE_PER_MIN` (1200 por minuto y sesión) y
+`RASTRO_API_RATE_PER_IP_MIN` (3000 por minuto e IP): límite general de la API; `0` lo apaga (así va en el E2E y en las
+pruebas).
 
 Las sesiones no usan un secreto de firma: la cookie es un token aleatorio de 256 bits y Redis guarda su SHA-256.
 
@@ -756,7 +770,9 @@ Cuotas fijas en el código (F0): 1.000 casos por usuario y 100 grafos por caso (
 
 ## 7. Calidad de la web pública
 
-Rastro es una **herramienta self-hosted para uso personal, sin acceso público**. De la lista de calidad web solo aplican accesibilidad, móvil (uso en pantallas pequeñas sin desplazamiento horizontal en paneles) y rendimiento. Lo legal (aviso legal, cookies), SEO, analítica, sitemap y conversión no aplican. Si algún día se expone en Internet, se revisa este punto.
+Rastro es una **herramienta self-hosted, sin acceso público**; desde F8 su código es público (AGPL-3.0, ADR 0019), pero
+cada despliegue es privado de quien lo instala. De la lista de calidad web solo aplican accesibilidad, móvil (uso en pantallas pequeñas sin desplazamiento horizontal en paneles) y rendimiento. Lo legal (aviso legal, cookies), SEO, analítica, sitemap y conversión no aplican. Si algún día se expone en Internet, se revisa este punto. El README explica qué hacer antes de exponerlo en una red y
+[AVISO-LEGAL.md](AVISO-LEGAL.md) recoge el uso responsable, el RGPD y las condiciones de las fuentes.
 
 ## Catálogo de tipos (decisiones de F1)
 

@@ -39,6 +39,11 @@ uv run pytest -q
 
 step "2. Web"
 (cd apps/web && npm run -s lint && npm run -s typecheck && npx vitest run && npm run -s test:perf && npm run -s build && npm run -s check:bundle)
+# F8-06: dependencias de la web sin vulnerabilidades altas ni críticas conocidas (consulta el registro de npm).
+# pip-audit y Semgrep, cuando estén instalados (F8-PLAN, Q5): `command -v` los salta si no.
+(cd apps/web && npm audit --audit-level=high)
+if command -v pip-audit >/dev/null; then reqs=$(mktemp) && uv export --frozen --no-dev --all-packages --no-hashes --no-emit-workspace > "$reqs" && pip-audit -r "$reqs" --strict; rm -f "$reqs"; fi
+if command -v semgrep >/dev/null; then semgrep scan --config p/python --config p/typescript --error --quiet apps packages mcp; fi
 
 step "3. Adversariales (API + worker + DoH local)"
 for port in 8000 8053; do

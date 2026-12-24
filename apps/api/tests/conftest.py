@@ -13,6 +13,10 @@ os.environ.setdefault("REDIS_URL", os.environ.get("TEST_REDIS_URL", "redis://loc
 os.environ.setdefault("RASTRO_MASTER_KEY", base64.b64encode(b"k" * 32).decode())
 os.environ.setdefault("RASTRO_BOOTSTRAP_ADMIN_USER", "root")
 os.environ.setdefault("RASTRO_BOOTSTRAP_ADMIN_PASSWORD", "root-password-123")
+# sin límite general de peticiones (F8-05): la suite hace miles desde la misma IP;
+# lo prueba test_api_rate_limit
+os.environ.setdefault("RASTRO_API_RATE_PER_MIN", "0")
+os.environ.setdefault("RASTRO_API_RATE_PER_IP_MIN", "0")
 
 import httpx
 import pytest

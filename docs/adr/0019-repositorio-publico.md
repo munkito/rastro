@@ -38,7 +38,7 @@
     distribuye, pero se fija una versión con licencia libre o Valkey (F8 · E6).
   - **Fuentes:** ningún manifiesto incrusta claves. La URL de la lista de sanciones de la UE lleva un `token` público
     (`token-2017` en base64) que usa la web de la Comisión; no está documentado como de uso abierto: se anota en
-    `docs/fuentes.md` y se puede cambiar por variable. Varias fuentes son de uso no comercial o sin redistribución de
+    `docs/fuentes.md` y se cambia en la administración (setting del conjunto). Varias fuentes son de uso no comercial o sin redistribución de
     datos: el README dice que sus condiciones las asume quien despliega.
   - **Marcas:** el nombre de la herramienta de referencia aparece solo como identificador del protocolo TRX y del
     formato `.mtgx`, en pruebas y en documentos de análisis. Ningún logo ni nombre de producto ajeno como propio. El

@@ -30,6 +30,10 @@ los dos bajos, corregidos con TDD. Informe en `CLAUDE-SECURITY-20261223-155230/`
 - **Procedencia de cada dato del panel por tipo** (F8-01): «Fuente: …» (hasta 4 y «+N») o «Añadido a mano o importado».
 - **Exportar la auditoría** (F8-04): `GET /api/audit/export?format=csv|jsonl` con los filtros de la lista, hasta 100.000
   filas, celdas de fórmula neutralizadas en CSV y la exportación auditada (`audit.exported`); enlaces en la página.
+- **Límite general de peticiones a la API** (F8-05): por minuto y sesión (1200) y por IP (3000), con 429 y
+  `Retry-After`; `RASTRO_API_RATE_PER_MIN` y `RASTRO_API_RATE_PER_IP_MIN` (0 lo apaga). Caddy añade COOP, CORP y
+  `object-src 'none'`. `check_full` pasa `npm audit` (0 vulnerabilidades hoy) y, si están instalados, pip-audit y
+  Semgrep.
 - Ficheros para el repositorio público: README en español e inglés, SECURITY, CONTRIBUTING, código de conducta,
   plantillas de issue y PR, aviso legal y de uso responsable, `THIRD_PARTY_NOTICES.md` (con su generador) y guía de
   usuario en `docs/usuario/`.

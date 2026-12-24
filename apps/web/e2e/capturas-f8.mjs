@@ -1,9 +1,11 @@
-// Capturas de F8 (docs/capturas/F8/): la procedencia de cada dato del panel (un dato escrito a mano), la auditoría con
-// sus botones de exportar, la lista de casos con su retención y el pie con la licencia y el enlace al código (login).
-// Los datos son de documentación (example.com) y se escriben en el grafo: el guion no lanza ninguna consulta a una
-// fuente. Al acabar borra el caso que creó.
+// Capturas de F8 (docs/capturas/F8/): la procedencia de cada dato del panel (uno escrito a mano y otro traído por un
+// transform), la auditoría con sus botones de exportar, la lista de casos con su retención y el pie con la licencia y
+// el enlace al código (login). Los datos son de documentación (example.com, *.example). El dato traído lo trae RDAP
+// (`core.rdap.domain`) de la fuente simulada del E2E: no sale ninguna consulta a Internet. Al acabar borra su caso.
 //
-// Requisitos: la pila en marcha y una cuenta de administración.
+// Requisitos: la pila en marcha con las fuentes simuladas y una cuenta de administración:
+//   docker compose -f docker-compose.yml -f docker-compose.e2e.yml up -d --wait sources-stub worker
+// y al acabar `docker compose up -d worker` la deja como estaba.
 // Uso (desde apps/web):
 //   RASTRO_E2E_USER=… RASTRO_E2E_PASSWORD=… node e2e/capturas-f8.mjs
 import { chromium } from 'playwright-core'
@@ -30,7 +32,7 @@ page.on('pageerror', (e) => errors.push(String(e)))
 page.on('console', (m) => m.type() === 'error' && errors.push(m.text()))
 const ok = async (r, what) => {
   if (!r.ok()) throw new Error(`${what}: ${r.status()} ${(await r.text()).slice(0, 300)}`)
-  return r.status() === 204 || r.status() === 202 ? null : r.json()
+  return r.status() === 204 || !(await r.text()) ? null : r.json()
 }
 const shot = async (name) => {
   await page.waitForTimeout(700)
@@ -87,8 +89,25 @@ try {
   const entities = [
     { tmp_id: 't0', type_id: 'rastro.Domain', value: 'example.com', properties: { registrar: 'Registrador de Ejemplo, S.L.', registered_at: '1995-08-14' }, x: 0, y: 0 },
     { tmp_id: 't1', type_id: 'rastro.IPv4Address', value: '192.0.2.10', properties: {}, x: 400, y: 0 },
+    { tmp_id: 't2', type_id: 'rastro.Domain', value: 'empresa-ejemplo.example', properties: {}, x: 0, y: 300 },
   ]
   await ok(await req.post(`/api/graphs/${gid}/ops`, { headers: CSRF, data: { base_version: 0, ops: [op('add_entities', { entities })] } }), 'entidades')
+
+  // el dato traído: RDAP sobre empresa-ejemplo.example, con las fuentes simuladas
+  const state = await ok(await req.get(`/api/graphs/${gid}/state`), 'estado')
+  const target = state.entities.find((e) => e.value === 'empresa-ejemplo.example')
+  if (!target) throw new Error('no está empresa-ejemplo.example')
+  const run = await ok(
+    await req.post(`/api/graphs/${gid}/runs`, { headers: CSRF, data: { transform_id: 'core.rdap.domain', entity_ids: [target.id], disclaimer_accepted: true } }),
+    'lanzar RDAP',
+  )
+  let done = null
+  for (let i = 0; i < 60 && !done; i++) {
+    await page.waitForTimeout(500)
+    const r = await ok(await req.get(`/api/runs/${run.id}`), 'ejecución')
+    if (r.status !== 'running' && r.status !== 'queued' && r.status !== 'pending') done = r
+  }
+  if (!done || done.failed) throw new Error(`RDAP no terminó bien: ${JSON.stringify(done?.jobs?.[0] ?? null).slice(0, 300)}`)
 
   for (const theme of ['light', 'dark']) {
     await page.addInitScript((t) => localStorage.setItem('rastro_theme', t), theme)
@@ -98,6 +117,12 @@ try {
     await page.getByText('Datos de esta entidad').waitFor()
     await page.getByText('Datos de esta entidad').scrollIntoViewIfNeeded()
     await shot(`procedencia-dato-${theme === 'light' ? 'claro' : 'oscuro'}.png`)
+    if (theme === 'light') {
+      await select('empresa-ejemplo.example')
+      await page.getByText('Datos de esta entidad').waitFor()
+      await page.getByText('Datos de esta entidad').scrollIntoViewIfNeeded()
+      await shot('procedencia-dato-transform.png')
+    }
   }
   await page.addInitScript(() => localStorage.setItem('rastro_theme', 'light'))
   await page.goto('/cases')

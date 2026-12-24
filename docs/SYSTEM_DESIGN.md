@@ -510,7 +510,7 @@ Decisiones de Claude; revisables.
 7. Cada resultado lleva en la procedencia la fuente, su atribución (`provenance.attribution`) y la fecha de los datos.
 
 **Fuentes con contacto y cuotas.** Las fuentes con `user_agent: contact` (SEC, Wikidata, Nominatim) mandan
-`Rastro/<versión> (+https://github.com/munkito/Rastro; <RASTRO_CONTACT_EMAIL>)`; sin la variable fallan antes de la
+`Rastro/<versión> (+https://github.com/munkito/rastro; <RASTRO_CONTACT_EMAIL>)`; sin la variable fallan antes de la
 petición. Los transforms con `source_id` comparten el cubo de límite, la cuota diaria (Redis,
 `quota:source:<paquete>.<id>:d:AAAAMMDD`) y el semáforo de su fuente. Un 429 o 402 de la fuente, o la cuota propia
 agotada, dan el error de job `source_quota` con el tiempo de espera.

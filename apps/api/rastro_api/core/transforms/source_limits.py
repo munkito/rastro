@@ -26,7 +26,7 @@ from rastro_api.core.transforms.http_rate import RateLimitBusy, TokenBucket, par
 from rastro_sdk import TransformSpec
 from rastro_sdk.errors import QuotaExhausted
 
-PROJECT_URL = "https://github.com/munkito/Rastro"
+PROJECT_URL = "https://github.com/munkito/rastro"
 QUOTA_STATUSES = frozenset({402, 429})
 MAX_RETRY_AFTER = 7 * 86400
 MAX_QUOTA_BODY = 64 * 1024  # solo se busca `millisUntilResourcesAvailable` en cuerpos pequeños

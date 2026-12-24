@@ -70,7 +70,7 @@ __all__ = [
 ]
 
 
-DEFAULT_USER_AGENT = "Rastro/0.1 (+https://github.com/munkito/Rastro)"
+DEFAULT_USER_AGENT = "Rastro/0.1 (+https://github.com/munkito/rastro)"
 DEFAULT_MAX_BYTES = 20 * 1024 * 1024
 RETRY_STATUSES = frozenset({429, 502, 503, 504})
 BACKOFF_BASE = 0.5

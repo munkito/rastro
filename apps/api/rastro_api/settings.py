@@ -8,7 +8,7 @@ from pydantic import Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 # repositorio público del proyecto; con una versión modificada, cámbialo con RASTRO_SOURCE_URL
-DEFAULT_SOURCE_URL = "https://github.com/munkito/Rastro"
+DEFAULT_SOURCE_URL = "https://github.com/munkito/rastro"
 _SOURCE_URL = re.compile(r"https?://[A-Za-z0-9.-]+(:\d+)?(/[^\s]*)?")
 
 # Redes desde las que se acepta `X-Forwarded-For` con RASTRO_TRUST_PROXY: por defecto, los rangos

@@ -131,7 +131,7 @@ def test_contact_user_agent_rules() -> None:
     assert user_agent_for(_src("t6.x"), None) is None
     assert (
         user_agent_for(contact, "a@b.es")
-        == "Rastro/0.1 (+https://github.com/munkito/Rastro; a@b.es)"
+        == "Rastro/0.1 (+https://github.com/munkito/rastro; a@b.es)"
     )
     with pytest.raises(ContactEmailMissing, match=r"t6\.sec"):
         user_agent_for(contact, None)

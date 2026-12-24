@@ -94,6 +94,8 @@ async def _target(db: AsyncSession, p: Principal, graph_id: str) -> tuple[Graph,
         ensure_can_write(p.user, role)
     except HTTPException:
         raise RequestError(403, "forbidden") from None
+    if case_.purged_at is not None:  # purgado por retención (F8-03)
+        raise RequestError(409, "case_purged")
     if case_.status != "open":
         raise RequestError(409, "case_closed")
     return graph, case_

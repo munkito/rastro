@@ -3,6 +3,7 @@
 En una transacción con el grafo bloqueado (`FOR UPDATE`):
 1. comprueba la versión (409 con lo pendiente) e idempotencia por `op_id`;
 2. carga solo lo que el lote necesita y lo ejecuta en memoria (`runner`), todo o nada (422);
+   Un caso purgado por retención no admite operaciones (`CasePurged`, F8-03).
 3. comprueba las cuotas, escribe los `effects` en `entities`/`links` y añade las operaciones al
    registro con `seq` consecutivos; `graphs.version` pasa a ser el último `seq`.
 """
@@ -31,7 +32,7 @@ from rastro_api.core.graph.runner import IndexedOp, run_batch
 from rastro_api.core.graph.state import GraphState, NeedMore, Snapshot
 from rastro_api.core.graph.typeinfo import CatalogLike
 from rastro_api.core.graph.validate import Problem
-from rastro_api.db.models import Graph
+from rastro_api.db.models import Case, Graph
 
 # Cada `NeedMore` repite el lote entero (auditoría F13): las vueltas se limitan por el trabajo
 # total (vueltas por peso del lote), con un mínimo para los lotes grandes y un máximo para los
@@ -65,6 +66,10 @@ class BatchTooComplex(InvalidOps):
 
 class QuotaExceeded(Exception):
     pass
+
+
+class CasePurged(Exception):
+    """El caso del grafo se purgó por retención (F8-03): ya no admite operaciones."""
 
 
 @dataclass
@@ -152,6 +157,10 @@ async def submit_ops(
     graph = await db.scalar(lock.execution_options(populate_existing=True))
     if graph is None:
         raise GraphNotFound
+    # bajo el cerrojo del grafo, que la purga toma antes que el del caso: lo que llegue después
+    # de purgar (un transform, una importación o una machine que ya corría) no entra
+    if await db.scalar(select(Case.purged_at).where(Case.id == graph.case_id)) is not None:
+        raise CasePurged
     op_ids = [op.op_id for op in ops]
     if len(set(op_ids)) != len(op_ids):
         dup = next(i for i, o in enumerate(op_ids) if o in op_ids[:i])

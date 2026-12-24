@@ -107,7 +107,7 @@ minuto y usuario en Redis, como el del login. Contrato en `docs/api/F3b.md`.
 Exportar (`GET /api/graphs/{id}/export`) estima antes con SQL el tamaño del estado (más de 48 MiB, 413 `export_too_large`), admite dos exportaciones a la vez por proceso y una por usuario (429 `export_busy`; así uno solo no ocupa los huecos de todos, F47), genera el fichero en un hilo de la API con el estado del grafo (pendiente en F8: en un proceso hijo que se pueda matar) y lo audita
 (`graph.export`, con SHA-256). Importar: el navegador sube el fichero en crudo, la API lo guarda en `import_jobs` y,
 si pide mapeo (CSV/XLSX, `.mtgx`), devuelve la vista previa (el `.mtgx` en streaming y con tope; 2 a la vez como mucho, 429 `preview_busy`); con el mapeo, el worker (`run_import`; cuota de 1 hueco por usuario de los 2 del worker, cerrojo en Redis `imports:slots:user:<id>`; antes de aplicar vuelve a comprobar que el autor sigue activo con escritura en el caso, y la API limita por usuario a 3 importaciones en cola o en marcha y 200 MiB guardados, S5e; topes decididos por Claude; revisables) lo analiza con el
-plugin del formato, valida y aplica todo con `submit_ops` en una transacción, y lo audita (`graph.import`). El
+plugin del formato en un proceso hijo con plazo y tope de memoria (F8-07, ver «Worker» más abajo), valida y aplica todo con `submit_ops` en una transacción, y lo audita (`graph.import`). El
 navegador consulta el estado, coloca las entidades nuevas (layout orgánico solo de ellas, a la derecha de lo que
 había y con las etiquetas separadas; sus movimientos no entran en deshacer, modo `quiet` del motor), encuadra todo y
 apila en deshacer la inversa de las operaciones que ocupó. Un `.rastro` limita `manifest.json` (8 MiB) y `graph.json` (64 MiB) antes de leerlos y deduplica las referencias de procedencia (100 por objeto, 100.000 por importación y 16 MiB de JSON en total, contando cada referencia aparte), limita `entities-schema.yaml` a 1 MiB y `graph.json` a 2 millones de `[` y `{`; las evidencias comparten el presupuesto único del ZIP (200 MiB; pendiente en F8 bajarlo a lo que cabe en el worker). Exige base jurídica
@@ -121,7 +121,7 @@ válida en el caso, como un transform. Contrato en `docs/api/F4a.md`; decisiones
 - **GraphML y `.mtgx`**: los datos de cada nodo se leen con un recorrido acotado (6 niveles, sin entrar en nodos, enlaces ni grafos anidados), así que el coste es lineal aunque se aniden nodos.
 - **Saneado de propiedades** (`build`): más de 1.000 claves en bruto por entidad o enlace se salta (`too_many_properties`) sin sanear; el saneado es lineal (un solo conjunto de nombres y un contador por nombre base) y `build` corre en un hilo, no en el bucle de eventos del worker.
 - **Reparto entre usuarios** (`core/imports/limits.py`, 429 `import_busy`): una vista previa viva por usuario (cuenta el hilo que ya dio `preview_timeout` y sigue vivo), 2 subidas a la vez por usuario, presupuesto de bytes en vuelo de 2 × `RASTRO_IMPORT_MAX_BYTES` (se reserva el `Content-Length`, o el tope entero si no viene) y 3 importaciones sin terminar (`awaiting_mapping`) por usuario, comprobadas bajo el bloqueo de su fila. Los contadores son del proceso de la API.
-- **Worker**: el hueco de importación no se libera hasta que el hilo de análisis acaba de verdad, y con `MAX_PARALLEL` hilos vivos no se arranca otro (se aplaza). No se mata el hilo: se acota cuántos pueden quedar.
+- **Worker, análisis en un proceso aparte** (F8-07, F8-PLAN D4): el importador corre en un proceso hijo (`core/imports/parse_child.py`, lanzado por `parse_run.parse_isolated` con `core/childproc.py`, el mismo patrón que los conjuntos de datos) con plazo de reloj `RASTRO_IMPORT_PARSE_SECONDS` (120 s), `RLIMIT_AS` `RASTRO_IMPORT_PARSE_MEM_MB` (1024 MiB), `RLIMIT_CPU` de respaldo y `RLIMIT_FSIZE` sobre su salida (4 × `RASTRO_IMPORT_MAX_BYTES`, 256 MiB como mínimo). Recibe el trabajo en una línea JSON y el fichero por la entrada estándar y devuelve el `ParsedGraph` en JSON Lines (`parse_wire.py`; nunca pickle; evidencias en base64), que el padre lee en un hilo y valida campo a campo. Al vencer el plazo, al cancelar la importación o al pasar un tope, el hijo se mata y la importación termina en `error` con «El fichero tarda demasiado en leerse» o «El fichero necesita demasiada memoria para leerse» (auditado `graph.import_failed`); un `FormatError` llega con su código y mensaje, como antes, y un fallo inesperado solo con el tipo de la excepción. Temporales en una carpeta propia dentro de `RASTRO_DATASET_TMP_DIR`, borrada siempre. El hueco de importación se suelta cuando el hijo está muerto, y con `MAX_PARALLEL` análisis vivos no se arranca otro (se aplaza).
 - **Procedencia importada**: lo que trae un `.rastro` se conserva pero no como registro del servidor. Cada registro entra con el actor, la fecha, el transform y el hash de la importación (quien subió el fichero), con `source_name` precedido de «Declarado en el fichero importado: » y lo que dice el fichero en `parameters.declared_in_file` (texto, nunca resuelto a un usuario local).
 
 ### 2.9 Imagen e informes (F4b)
@@ -593,27 +593,50 @@ Decisión de Claude; revisable.
 4. **Purga** (`core/cases/purge.py`), a los `RASTRO_RETENTION_GRACE_DAYS` (7) de vencer y sin `purged_at`:
    - bloquea los grafos y el caso (mismo orden que el borrado del caso) y repite la comprobación bajo el bloqueo:
      una prórroga que llegue a la vez gana;
-   - borra de cada grafo las entidades cuyo tipo es de categoría `personal` con la operación normal `delete`
-     (autor `system:retention`, `author_kind = system`): sus enlaces caen con ellas y los clientes conectados lo
-     reciben como cualquier otra operación;
-   - borra la procedencia (`provenance`) y la historia (`entity_history`) de lo borrado, las evidencias
+   - borra de cada grafo las entidades cuyo tipo es de categoría `personal` **o ya no está en el catálogo** (un
+     paquete desinstalado: ante la duda, se trata como personal) con la operación normal `delete` (autor
+     `system:retention`, `author_kind = system`): sus enlaces caen con ellas y los clientes conectados lo reciben
+     como cualquier otra operación;
+   - **tacha el registro de operaciones** (`core/cases/purge_redact.py`, migración 0020): en las operaciones de
+     las entidades purgadas, de las que alguna vez tuvieron en el registro un tipo personal o desconocido (una
+     persona borrada antes o cambiada de tipo) y de los enlaces que tocaron alguna, el valor, `value_norm`, las
+     propiedades, la nota, los ajustes de presentación, los overlays, la etiqueta, la procedencia y los `tmp_id`
+     del cliente pasan a `[redacted]`, `{}`, `""` o `[]`, en el payload y en los efectos (también el `before` del
+     `delete`), con `"redacted": true`. Es la única excepción al append-only: se registran los ids en
+     `graph_ops_redactions` (solo ids y fecha) y el trigger de `graph_ops` deja un UPDATE que no cambia nada más
+     que `payload` y `effects`, **rehaciéndolos él** desde la fila anterior con las funciones `graph_ops_redact_*`
+     (lo que traiga el UPDATE se ignora: por esa vía solo se borra, nunca se escribe). DELETE y TRUNCATE siguen
+     prohibidos. `restore` de algo tachado da 422 `purged`;
+   - borra la historia (`entity_history`) de esos ids y su procedencia si ya no están en el grafo, las evidencias
      (respuestas en bruto) de sus grafos y su caché de transforms (`transform_cache.case_id`);
+   - borra las importaciones (`import_jobs`, con el fichero subido), los informes (`report_jobs`, con la imagen y
+     el fichero) y las preferencias (`graph_prefs`) de sus grafos, cancela las propuestas pendientes del agente y
+     vacía el texto libre del agente (`reason_text`) en las del caso. No hay ficheros en disco: subidas e
+     informes viven en la BD y las exportaciones se generan al vuelo. El índice `pg_trgm` es de `entities`: las
+     filas borradas salen de él (físicamente, tras el VACUUM);
    - deja el caso `archived` con `purged_at` y audita `case.retention_purged` con recuentos (`graphs`, `entities`,
-     `links`, `evidence`, `cache`, `provenance`, `history`) y `trigger` (`auto` o `manual`), sin valores.
+     `links`, `evidence`, `cache`, `provenance`, `history`, `ops_redacted`, `imports`, `reports`, `prefs`,
+     `agent_requests`) y `trigger` (`auto` o `manual`), sin valores.
    No toca casos sin vencer, prorrogados, ya purgados ni las entidades de otras categorías.
+   **Después, el caso es de solo lectura** (409 `case_purged`): `submit_ops` lo comprueba bajo el cerrojo del grafo
+   (que la purga toma antes que el del caso), así que tampoco entra lo que ya estaba en cola o en marcha: el job
+   de transform termina en error `case_purged` (sin consultar la fuente si aún no empezó), la importación en
+   error y la machine falla con `case_purged`. También lo rechazan al lanzar transforms, machines,
+   importaciones y propuestas del agente (API y MCP).
 5. **Administración** (`admin`): `GET /api/admin/retention` lista los vencidos sin purgar (el más antiguo primero,
    con `purge_on` y `due`) y `POST /api/admin/retention/{id}/purge?confirm=<nombre del caso>` purga uno ya vencido
    aunque siga en la gracia (400 `confirm_mismatch`, 404, 409 `not_expired` o `already_purged`). Ver
    [api/F8.md](api/F8.md).
-6. **Límite conocido:** el registro de operaciones es append-only, así que las operaciones antiguas (y el `before`
-   del propio `delete`) siguen guardando los valores borrados, y `restore` podría recrearlos. Pendiente de decidir
-   por el propietario.
+6. **Lo que la purga no borra:** el registro de auditoría (append-only: recuentos e ids, nunca valores, salvo lo que
+   un usuario escribiera en el nombre o la descripción del caso, que se conservan), las notificaciones ya enviadas,
+   las referencias de cliente (`tmp_id`) en operaciones `move` o `delete` (el cliente web usa uuids) y las copias
+   de seguridad de la BD que existan fuera de la aplicación.
 
 ### 2.20 Límite general de peticiones y cabeceras (F8 · E4, F8-05)
 
 - **Límite** (`rastro_api/ratelimit.py`, middleware HTTP): ventana fija de un minuto en Redis (`INCR` + `EXPIRE`), con
   dos contadores por petición a `/api/`: uno por IP (`client_ip`, la misma regla de proxies que el login) y otro por
-  sesión (SHA-256 de la cookie, sin ir a la BD). Si pasa de cualquiera, 429 `rate_limited` con `Retry-After` (los
+  sesión (SHA-256 de la cookie, sin ir a la BD). Si pasa de cualquiera, 429 `too_many_requests` con `Retry-After` (los
   segundos que quedan de la ventana). `GET /api/health` no cuenta. Si Redis falla, deja pasar y lo registra. El de
   los tokens del agente (F7) y el de intentos de login siguen aparte.
 - **Cabeceras** (Caddy): además de HSTS, CSP, `nosniff`, `DENY` y `no-referrer`, `Cross-Origin-Opener-Policy` y
@@ -629,6 +652,7 @@ Decisión de Claude; revisable.
 | `cases` | id, name, description, purpose, legal_basis (enum), balancing_text, review_date, retention_until, status, tags[], keep_evidence, agent_access (F7, migración 0016: desactivado por defecto; solo el dueño lo enciende), created_by, purged_at (F8, 0019: purgado por retención) | `balancing_text` es obligatorio si `legal_basis = legitimate_interest` (CHECK) |
 | `case_members` | case_id, user_id, role | Permisos por caso |
 | `case_retention_notices` | case_id (en cascada), stage (días antes del vencimiento; 0 el día que vence), retention_until, sent_at | F8 (0019). Avisos de retención ya enviados; PK (case_id, stage, retention_until) |
+| `graph_ops_redactions` | graph_id (en cascada), subject_id (id de entidad o enlace purgado), redacted_at | F8 (0020). Lo que la purga tachó en `graph_ops`; el trigger append-only solo deja tachar los valores de estos ids (ver §2.19) |
 | `graphs` | id, case_id, name, version (bigint) | |
 | `graph_ops` | graph_id, seq, op_id, type, payload (JSONB), effects (JSONB), author, author_kind (user/transform/import/machine/agent/system), created_at | Append-only: trigger que rechaza UPDATE y TRUNCATE, y DELETE salvo en cascada al borrar su grafo o su caso. PK (graph_id, seq); único (graph_id, op_id). `effects` es el resultado resuelto de la operación. Índice GIN sobre `graph_ops_restorable_ids(effects)` (ids con estado anterior restaurable, migración 0003) para que `restore` encuentre esos estados sin recorrer el registro |
 
@@ -762,7 +786,7 @@ administración, no por variables.
 F8: `RASTRO_RETENTION_WARN_DAYS` (`30,7`; días antes de `retention_until` en que se avisa, hasta 10 entre 1 y 365;
 el aviso del día que vence va siempre) y `RASTRO_RETENTION_GRACE_DAYS` (7, entre 0 y 365). `RASTRO_API_RATE_PER_MIN` (1200 por minuto y sesión) y
 `RASTRO_API_RATE_PER_IP_MIN` (3000 por minuto e IP): límite general de la API; `0` lo apaga (así va en el E2E y en las
-pruebas). `RASTRO_SOURCE_URL` (URL `http(s)` del código fuente que enlaza la interfaz; AGPL-3.0 §13).
+pruebas). `RASTRO_SOURCE_URL` (URL `http(s)` del código fuente que enlaza la interfaz; AGPL-3.0 §13). `RASTRO_IMPORT_PARSE_SECONDS` (120, entre 1 y 900; plazo del proceso hijo que analiza un fichero importado) y `RASTRO_IMPORT_PARSE_MEM_MB` (1024, entre 128 y 8192; su memoria virtual): al pasar de cualquiera se mata y la importación termina en error (F8-07).
 
 Las sesiones no usan un secreto de firma: la cookie es un token aleatorio de 256 bits y Redis guarda su SHA-256.
 

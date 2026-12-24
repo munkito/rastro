@@ -175,3 +175,15 @@ class GraphPrefs(Base):
     )
     data: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False)
     updated_at: Mapped[datetime] = mapped_column(_TS, server_default=func.now(), nullable=False)
+
+
+class GraphOpRedaction(Base):
+    """Ids de entidad o enlace purgados por retención (F8-03, migración 0020): el trigger de
+    `graph_ops` solo deja tachar sus valores en el registro. Solo ids y fecha."""
+
+    __tablename__ = "graph_ops_redactions"
+    graph_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("graphs.id", ondelete="CASCADE"), primary_key=True
+    )
+    subject_id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    redacted_at: Mapped[datetime] = mapped_column(_TS, server_default=func.now(), nullable=False)

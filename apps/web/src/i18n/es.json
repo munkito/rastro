@@ -45,7 +45,9 @@
     "forbidden": "No tienes permiso para hacer esto.",
     "not_found": "No existe o no tienes acceso.",
     "quota_exceeded": "Has alcanzado el límite permitido. Borra algún elemento antes de crear otro.",
-    "unknown": "Ha ocurrido un error inesperado. Inténtalo de nuevo."
+    "unknown": "Ha ocurrido un error inesperado. Inténtalo de nuevo.",
+    "too_many_requests": "Demasiadas peticiones seguidas. Espera un minuto y vuelve a intentarlo.",
+    "case_purged": "Este caso se purgó al vencer su plazo de retención: ya no admite cambios."
   },
   "login": {
     "title": "Iniciar sesión",

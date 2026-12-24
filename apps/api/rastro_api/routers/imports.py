@@ -57,6 +57,8 @@ async def read_capped(request: Request, limit: int, code: str = "file_too_large"
 async def _legal_basis(db: DB, user: CurrentUser, case_id: Any) -> None:
     """Importar es tratar datos: como un transform, pide caso abierto y revisión sin vencer."""
     case, _ = await load_case(db, user, str(case_id))
+    if case.purged_at is not None:  # purgado por retención (F8-03): solo lectura
+        raise HTTPException(409, "case_purged")
     if not legal_basis_ok(case):
         raise HTTPException(403, "legal_basis_required")
 

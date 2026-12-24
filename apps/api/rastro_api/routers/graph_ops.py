@@ -15,6 +15,7 @@ from rastro_api.core.catalog.generation import CatalogChanged
 from rastro_api.core.graph.model import MAX_OPS_PER_REQUEST, OPS_MAX_BODY_BYTES
 from rastro_api.core.graph.oplog import ops_json
 from rastro_api.core.graph.ops import (
+    CasePurged,
     GraphNotFound,
     InvalidOps,
     OpIn,
@@ -143,6 +144,9 @@ async def post_ops(
         raise HTTPException(409, "catalog_changed") from exc
     except GraphNotFound as exc:
         raise HTTPException(404, "not_found") from exc
+    except CasePurged as exc:
+        await db.rollback()
+        raise HTTPException(409, "case_purged") from exc
     except VersionConflict as conflict:
         await db.rollback()
         more = "true" if conflict.more else "false"

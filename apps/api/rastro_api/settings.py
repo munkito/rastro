@@ -120,6 +120,14 @@ class Settings(BaseSettings):
         default=512, ge=128, le=4096, alias="RASTRO_DATASET_PARSE_MEM_MB"
     )
     datasets_enabled: bool = Field(default=True, alias="RASTRO_DATASETS")
+    # análisis de cada importación en un proceso hijo (F8-07): plazo de reloj y memoria; al pasar
+    # de cualquiera de los dos se mata y la importación termina en error
+    import_parse_seconds: int = Field(
+        default=120, ge=1, le=900, alias="RASTRO_IMPORT_PARSE_SECONDS"
+    )
+    import_parse_mem_mb: int = Field(
+        default=1024, ge=128, le=8192, alias="RASTRO_IMPORT_PARSE_MEM_MB"
+    )
     # carpeta de los temporales de las actualizaciones (vacía: la del sistema). En Docker, /tmp
     # es un tmpfs en RAM: mejor un volumen en disco (escaneo del 22/12/2026, F2)
     dataset_tmp_dir: str = Field(default="", alias="RASTRO_DATASET_TMP_DIR")

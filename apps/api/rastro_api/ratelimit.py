@@ -57,6 +57,8 @@ async def rate_limit(request: Request, call_next: Next) -> Response:
         if any(int(n) > limit for n, (_, limit) in zip(counts, keys, strict=True)):
             retry = max(1, int((window + 1) * WINDOW - now) + 1)
             return JSONResponse(
-                {"detail": "rate_limited"}, 429, headers={"Retry-After": str(min(retry, WINDOW))}
+                {"detail": "too_many_requests"},
+                429,
+                headers={"Retry-After": str(min(retry, WINDOW))},
             )
     return await call_next(request)

@@ -45,7 +45,9 @@
     "forbidden": "You do not have permission to do this.",
     "not_found": "It does not exist or you have no access.",
     "quota_exceeded": "You have reached the limit. Delete an item before creating another.",
-    "unknown": "Something unexpected happened. Try again."
+    "unknown": "Something unexpected happened. Try again.",
+    "too_many_requests": "Too many requests in a row. Wait a minute and try again.",
+    "case_purged": "This case was purged when its retention period ended: it no longer accepts changes."
   },
   "login": {
     "title": "Sign in",

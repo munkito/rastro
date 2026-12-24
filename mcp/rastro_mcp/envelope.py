@@ -55,6 +55,7 @@ KNOWN_CODES = frozenset(
         "disabled_transform", "unavailable_machine", "api_key_required", "invalid_setting",
         "note_too_long", "export_too_large", "internal_error", "agent_access_disabled",
         "too_many_pending_jobs", "machine_run_active", "machine_runs_limit", "unknown_format",
+        "case_purged",
     }
 )  # fmt: skip
 # códigos del núcleo (E3: `RequestError`) que el contrato del MCP llama de otra forma

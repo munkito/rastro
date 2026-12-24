@@ -10,7 +10,8 @@ grafo y recrea uno de ellos.
 
 Los campos que envía el cliente solo sirven para elegir el estado: deben coincidir con uno
 registrado (se toma el más reciente que coincida). Sin campos, el último estado registrado. Si no
-hay ninguno, 422 `not_restorable`. `value_norm` se recalcula y `updated_at` es la hora actual: no
+hay ninguno, 422 `not_restorable`; si lo tachó la purga por retención (`"redacted": true`), 422
+`purged`. `value_norm` se recalcula y `updated_at` es la hora actual: no
 se comparan.
 """
 
@@ -45,7 +46,11 @@ def pick_state(
 ) -> dict[str, Any]:
     """El estado registrado más reciente de `rid` que coincide con lo que envía el cliente."""
     keys = [k for k in (ENTITY_KEYS if kind == "entity" else LINK_KEYS) if k in sent]
-    for rec in st.recorded(kind, rid)[::-1]:
+    recorded = st.recorded(kind, rid)
+    if any(rec.get("redacted") for rec in recorded):
+        # tachado por la purga de retención (F8-03): lo que tuvo ya no existe en el registro
+        raise Problem((*loc, "id"), "Se purgó por retención: no se puede restaurar", "purged")
+    for rec in recorded[::-1]:
         if all(_same(st, k, sent[k], rec.get(k)) for k in keys):
             return rec
     what = "La entidad" if kind == "entity" else "El enlace"

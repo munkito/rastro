@@ -11,6 +11,7 @@ from typing import Any
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from rastro_api.core.catalog.generation import CatalogChanged
+from rastro_api.core.graph.ops import CasePurged
 from rastro_api.core.machines.advance import flush
 from rastro_api.core.machines.control import advance_run, fail_run
 from rastro_api.core.machines.deps import Deps
@@ -47,6 +48,9 @@ async def advance_machine(ctx: dict[str, Any], run_id: str, seq: int) -> str:
                 if attempt == 0:
                     continue
                 return await _fail(ctx, rid, "internal")
+            except CasePurged:  # se purgó a mitad de un paso (F8-03): no entra nada
+                await db.rollback()
+                return await _fail(ctx, rid, "case_purged")
             except Exception as exc:
                 await db.rollback()
                 log.error("machine.advance_failed", run_id=run_id, error=type(exc).__name__)

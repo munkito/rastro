@@ -64,7 +64,8 @@ async def test_purge_after_grace(make_user: MakeClient, audit_log: AuditReader) 
     assert rows[0]["actor_kind"] == "system"
     assert rows[0]["details"] == {
         "trigger": "auto", "graphs": 1, "entities": 2, "links": 2, "evidence": 1,
-        "cache": 1, "provenance": 1, "history": 1,
+        "cache": 1, "provenance": 1, "history": 1, "ops_redacted": 4, "imports": 0,
+        "reports": 0, "prefs": 0, "agent_requests": 0,
     }  # fmt: skip
     text = str(rows[0])
     assert "Ana Prueba" not in text and "ana@ejemplo.com" not in text

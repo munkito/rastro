@@ -27,6 +27,10 @@ los dos bajos, corregidos con TDD. Informe en `CLAUDE-SECURITY-20261223-155230/`
 - Los informes `CLAUDE-SECURITY-*` quedan fuera de git también desde el `.gitignore` raíz.
 - **SDK y paquetes con Apache-2.0**: `plugins/LICENSE`, `packages/sdk-python/LICENSE` y
   `license: Apache-2.0` en los 15 `package.yaml`; la única prueba de un paquete que importaba el núcleo pasa a la API.
+- **Importación en un proceso aparte** (F8-07, D4): el importador corre en un hijo con plazo
+  (`RASTRO_IMPORT_PARSE_SECONDS`, 120 s) y tope de memoria (`RASTRO_IMPORT_PARSE_MEM_MB`, 1024 MiB); al pasarse se mata
+  y la importación acaba en error con mensaje claro. Resultado en JSON Lines, nunca pickle; `core/childproc.py` lo
+  comparte con los conjuntos de datos.
 - **Procedencia de cada dato del panel por tipo** (F8-01): «Fuente: …» (hasta 4 y «+N») o «Añadido a mano o importado».
 - **Exportar la auditoría** (F8-04): `GET /api/audit/export?format=csv|jsonl` con los filtros de la lista, hasta 100.000
   filas, celdas de fórmula neutralizadas en CSV y la exportación auditada (`audit.exported`); enlaces en la página.
@@ -45,6 +49,12 @@ los dos bajos, corregidos con TDD. Informe en `CLAUDE-SECURITY-20261223-155230/`
   procedencia e historia, las evidencias y la caché del caso; lo archiva con `purged_at` y audita
   `case.retention_purged` con recuentos. Prorrogar audita `case.retention_changed`. Admin: `GET /api/admin/retention`
   y purga a mano con `?confirm=<nombre>`. Migración 0019; `RASTRO_RETENTION_WARN_DAYS` y `RASTRO_RETENTION_GRACE_DAYS`.
+- **La purga borra de verdad (revisión de F8-03):** tacha los valores personales en el registro de operaciones
+  (payload y efectos, también el `before` del `delete` y lo que se borró antes; migración 0020 con
+  `graph_ops_redactions` y un trigger que solo deja tachar), `restore` de lo purgado da 422 `purged`; borra
+  importaciones, informes y preferencias de sus grafos y cancela las propuestas pendientes del agente; un tipo
+  que ya no está en el catálogo cuenta como personal; y el caso queda de solo lectura (409 `case_purged`), también
+  para lo que estaba en cola o en marcha.
 
 ## [F6c] — 24/12/2026: detalle por tipo de entidad y consulta manual
 

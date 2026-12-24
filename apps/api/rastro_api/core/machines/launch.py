@@ -128,6 +128,8 @@ async def plan_launch(
     definition_sha256: str | None = None,
 ) -> Plan:
     """Todas las comprobaciones de `launch` sin escribir nada (ni aceptar disclaimers)."""
+    if case.purged_at is not None:  # purgado por retención (F8-03): solo lectura
+        raise LaunchRejected(409, "case_purged")
     if (problem := await author_problem(db, user, case)) is not None:
         raise LaunchRejected(403, problem)
     entry = await machines.get(db, machine_ref) if len(machine_ref) <= MAX_REF else None

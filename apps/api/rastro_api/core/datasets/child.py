@@ -17,21 +17,21 @@ llevar valores de registros).
 Este módulo no importa nada pesado al cargarse: el hijo pone los límites antes de importar el SDK.
 """
 
-import asyncio
 import json
 import os
-import resource
 import sys
 from collections.abc import Mapping
 from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any
 
+from rastro_api.core import childproc
+
 MAX_NORM = 4 * 512  # tope de un nombre normalizado: 4 x MAX_NAME (NFKD puede alargarlo)
 EXIT_PARSER = 3  # el analizador lanzó
 EXIT_LIMIT = 4  # pasó max_records
 EXIT_LOAD = 5  # no se pudo cargar el analizador
-ERR_BYTES = 300
+ERR_BYTES = childproc.ERR_BYTES
 
 
 class ParseFailed(Exception):
@@ -54,12 +54,9 @@ class ParseJob:
 
 
 def _limit(job: ParseJob) -> None:
-    if job.mem_mb > 0:
-        size = job.mem_mb * 1024 * 1024
-        resource.setrlimit(resource.RLIMIT_AS, (size, size))
-    cpu = max(1, job.cpu_seconds)
-    resource.setrlimit(resource.RLIMIT_CPU, (cpu, cpu + 1))
-    resource.setrlimit(resource.RLIMIT_FSIZE, (job.max_output_bytes, job.max_output_bytes))
+    childproc.set_limits(
+        mem_mb=job.mem_mb, cpu_seconds=job.cpu_seconds, max_output_bytes=job.max_output_bytes
+    )
 
 
 def names_of(rec: Any) -> list[str]:
@@ -157,12 +154,6 @@ def child_argv() -> list[str]:
     return [sys.executable, "-m", "rastro_api.core.datasets.child"]
 
 
-async def _reap(proc: asyncio.subprocess.Process) -> None:
-    if proc.returncode is None:
-        proc.kill()
-    await proc.wait()
-
-
 def _explain(code: int | None, err: bytes, timed_out: bool, job: ParseJob) -> str:
     if timed_out:
         return "el análisis pasó del plazo"
@@ -183,42 +174,15 @@ def _explain(code: int | None, err: bytes, timed_out: bool, job: ParseJob) -> st
 
 async def run_parser(job: ParseJob, *, timeout: float) -> Path:  # noqa: ASYNC109
     """Ejecuta el hijo y devuelve la ruta del JSON Lines. `ParseFailed` si no acaba bien."""
-    payload = json.dumps(asdict(job)).encode()
-    err_path = Path(f"{job.out}.err")
-    timed_out = False
-    # stderr a un fichero (con el tope de RLIMIT_FSIZE), no a una tubería: un analizador que
-    # imprime sin fin no llena la memoria del worker
-    with err_path.open("wb") as err_file:  # noqa: ASYNC230 - temporal local, sin espera de red
-        proc = await asyncio.create_subprocess_exec(
-            *child_argv(),
-            stdin=asyncio.subprocess.PIPE,
-            stdout=asyncio.subprocess.DEVNULL,
-            stderr=err_file,
-            env={**os.environ, "PYTHONDONTWRITEBYTECODE": "1"},
-        )
-        try:
-            await asyncio.wait_for(proc.communicate(payload), timeout)
-        except TimeoutError:
-            timed_out = True
-        finally:  # plazo vencido, cancelación o error: no queda ningún hijo vivo
-            await asyncio.shield(_reap(proc))
-    try:
-        if timed_out or proc.returncode != 0:
-            err = _tail(err_path)
-            raise ParseFailed(_explain(proc.returncode, err, timed_out, job))
-    finally:
-        _unlink(err_path)
+    res = await childproc.run_child(
+        child_argv(),
+        json.dumps(asdict(job)).encode(),
+        timeout=timeout,
+        err_path=Path(f"{job.out}.err"),
+    )
+    if res.timed_out or res.returncode != 0:
+        raise ParseFailed(_explain(res.returncode, res.err, res.timed_out, job))
     return Path(job.out)
-
-
-def _tail(path: Path) -> bytes:
-    with path.open("rb") as f:
-        f.seek(max(0, path.stat().st_size - ERR_BYTES))
-        return f.read()
-
-
-def _unlink(path: Path) -> None:
-    path.unlink(missing_ok=True)
 
 
 if __name__ == "__main__":

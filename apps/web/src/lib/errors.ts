@@ -17,6 +17,9 @@ const KNOWN = new Set([
   'user_not_found',
   'network',
   'quota_exceeded',
+  // F8: límite general de la API (429) y caso purgado por retención (409)
+  'too_many_requests',
+  'case_purged',
 ])
 
 /** Texto claro para un error de la API; los códigos desconocidos caen en uno genérico. */

@@ -35,7 +35,7 @@ async def test_session_limit_gives_429_with_retry_after(limits: None) -> None:
     codes = [(await c.get("/api/cases")).status_code for _ in range(6)]
     assert codes[:5] == [200] * 5
     r = await c.get("/api/cases")
-    assert r.status_code == 429 and r.json() == {"detail": "rate_limited"}
+    assert r.status_code == 429 and r.json() == {"detail": "too_many_requests"}
     assert 1 <= int(r.headers["retry-after"]) <= 60
     await c.aclose()
 

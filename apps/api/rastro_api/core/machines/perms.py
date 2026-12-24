@@ -24,6 +24,8 @@ async def author_problem(db: AsyncSession, user: User | None, case: Case | None)
     if not await can_write(db, user, case):
         return "forbidden"
     assert case is not None
+    if case.purged_at is not None:  # purgado por retención (F8-03)
+        return "case_purged"
     if not legal_basis_ok(case):
         return "legal_basis_required"
     return None

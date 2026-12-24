@@ -46,6 +46,8 @@ async def graph_for_write(db: AsyncSession, user: User, graph_id: uuid.UUID) -> 
     if not agent_allowed(case):
         raise ToolFail("agent_access_disabled")
     ensure_can_write(user, role)
+    if case.purged_at is not None:  # purgado por retención (F8-03)
+        raise ToolFail("case_purged")
     if case.status != "open":
         raise ToolFail("case_closed")
     return graph, case

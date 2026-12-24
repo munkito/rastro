@@ -1,6 +1,7 @@
 """Importación en el worker (F4a-PLAN §1.2, ADR 0011): analiza el fichero y lo aplica al grafo.
 
-El análisis corre en un hilo con tiempo máximo. La escritura va en una sola transacción: o entra
+El análisis corre en un proceso hijo con plazo y tope de memoria (F8-07, `parse_run`): si se pasa,
+se mata y la importación termina en error. La escritura va en una sola transacción: o entra
 la importación entera o nada. Como mucho `MAX_PARALLEL` importaciones a la vez en todo el worker,
 para no quitar sitio a los transforms.
 """
@@ -17,11 +18,19 @@ from sqlalchemy.orm import undefer
 
 from rastro_api.core.audit.log import record
 from rastro_api.core.catalog.generation import CatalogChanged
+from rastro_api.core.catalog.service import default_plugins_dir
 from rastro_api.core.graph.model import MAX_ENTITIES_PER_GRAPH, MAX_LINKS_PER_GRAPH, ts
-from rastro_api.core.graph.ops import InvalidOps, QuotaExceeded, VersionConflict
+from rastro_api.core.graph.ops import CasePurged, InvalidOps, QuotaExceeded, VersionConflict
 from rastro_api.core.imports import jobs
 from rastro_api.core.imports.apply import apply_import, free_space
 from rastro_api.core.imports.build import TooMany, build
+from rastro_api.core.imports.parse_run import (
+    ParseKilled,
+    ParserCrashed,
+    ParseTimeout,
+    output_cap,
+    parse_isolated,
+)
 from rastro_api.core.machines.perms import can_write
 from rastro_api.core.packages.runtime import refresh_ctx
 from rastro_api.core.transforms.runs import legal_basis_ok
@@ -30,10 +39,10 @@ from rastro_api.db.graph_models import Entity, Link
 from rastro_api.db.import_models import ImportJob
 from rastro_api.db.models import Case, Graph, User
 from rastro_api.logging_setup import log
-from rastro_sdk.formats import ImporterSpec, ImportSource, ParsedGraph
+from rastro_api.settings import get_settings
+from rastro_sdk.formats import ImporterSpec, ParsedGraph
 from rastro_sdk.safe_io import FormatError
 
-PARSE_TIMEOUT = 300.0
 MAX_PARALLEL = 2
 # Huecos que un mismo usuario puede tener a la vez: con 2 en total, uno no acapara los dos
 # mientras otros esperan (auditoría S5e, F15). Decidido por Claude; revisable.
@@ -42,14 +51,14 @@ MAX_IMPORT_ENTITIES = 100_000
 MAX_IMPORT_LINKS = 200_000
 INTERRUPTED = "El trabajo se interrumpió (tiempo máximo o reinicio del worker)"
 SLOT_KEY = "imports:slots"
-SLOT_TTL = int(PARSE_TIMEOUT) * 4
+# caducidad del hueco: más que el plazo máximo del análisis (900 s) más la escritura
+SLOT_TTL = 1200
 USER_SLOT_KEY = "imports:slots:user:"
 _SLOT_USERS: dict[str, str] = {}  # importación -> usuario, para soltar también su cuota
 
 
-# Parseos cuyo hilo sigue vivo, por id de importación. `wait_for` no para el hilo: el hueco de
-# Redis se libera cuando el hilo acaba de verdad, y mientras haya `MAX_PARALLEL` hilos vivos no
-# se arranca otro (F18). Decidido por Claude; revisable.
+# Análisis en curso, por id de importación: mientras haya `MAX_PARALLEL` vivos no se arranca otro
+# (F18), y el hueco de Redis se suelta cuando el proceso hijo ya está muerto. Decidido por Claude; revisable.
 _LIVE_PARSES: dict[str, "asyncio.Future[Any]"] = {}
 _BG: set["asyncio.Future[Any]"] = set()  # tareas sueltas: sin referencia las recoge el GC
 _ORPHANS: set[str] = set()  # importaciones que ya salieron de `run_import` con su hilo vivo
@@ -148,7 +157,7 @@ async def _zrem(redis: Any, import_id: str) -> None:
 
 
 async def _release_slot(redis: Any, import_id: str) -> None:
-    """Libera el hueco, salvo que el hilo de análisis siga vivo: entonces lo hará él al acabar."""
+    """Libera el hueco, salvo que el análisis siga vivo: entonces lo hará él al acabar."""
     if import_id in _LIVE_PARSES:
         _ORPHANS.add(import_id)
         return
@@ -203,16 +212,31 @@ async def run_import(ctx: dict[str, Any], import_id: str) -> str:
 
 
 async def _parse(ctx: dict[str, Any], job: ImportJob) -> ParsedGraph:
-    spec: ImporterSpec | None = ctx["formats"].importers.get(job.format_id)
+    formats = ctx["formats"]
+    spec: ImporterSpec | None = formats.importers.get(job.format_id)
     if spec is None:
         raise FormatError("unsupported_format", "El formato ya no está instalado")
     assert job.data is not None
-    src = ImportSource(job.data, job.filename, job.mapping, dict(job.options or {}))
+    settings = get_settings()
     key = str(job.id)
-    work = asyncio.ensure_future(asyncio.to_thread(spec.parse, src))
+    work = asyncio.ensure_future(
+        parse_isolated(
+            plugins_dir=getattr(formats, "root", None) or default_plugins_dir(),
+            format_id=spec.id,
+            data=job.data,
+            filename=job.filename,
+            mapping=job.mapping,
+            options=dict(job.options or {}),
+            timeout=settings.import_parse_seconds,
+            mem_mb=settings.import_parse_mem_mb,
+            max_output_bytes=output_cap(settings.import_max_bytes),
+            tmp_dir=settings.dataset_tmp_dir or None,
+        )
+    )
     _LIVE_PARSES[key] = work
     work.add_done_callback(lambda f: _parse_ended(ctx["redis"], key, f))
-    parsed: ParsedGraph = await asyncio.wait_for(asyncio.shield(work), PARSE_TIMEOUT)
+    # si `run_import` se cancela, se cancela el análisis: `run_child` mata al hijo
+    parsed: ParsedGraph = await work
     return parsed
 
 
@@ -232,10 +256,15 @@ async def _run(ctx: dict[str, Any], job_id: uuid.UUID) -> str:
     except FormatError as exc:
         await _finish(job_id, "error", error=exc.message)
         return "error"
-    except TimeoutError:
-        await _finish(job_id, "error", error="El fichero tarda demasiado en leerse")
+    except (ParseTimeout, ParseKilled) as exc:  # el hijo ya está muerto
+        log.warning("import.parse_killed", import_id=str(job_id), error=type(exc).__name__)
+        await _finish(job_id, "error", error=str(exc))
         return "error"
-    except Exception as exc:  # un plugin que falla no tumba el worker
+    except ParserCrashed as exc:  # solo el tipo: el texto podría llevar valores del fichero
+        log.warning("import.parse_failed", import_id=str(job_id), error=str(exc))
+        await _finish(job_id, "error", error=f"No se puede leer el fichero ({exc})")
+        return "error"
+    except Exception as exc:  # un fallo del worker al lanzar o leer el hijo no lo tumba
         log.exception("import.parse_failed", import_id=str(job_id))
         await _finish(job_id, "error", error=f"No se puede leer el fichero ({type(exc).__name__})")
         return "error"
@@ -254,6 +283,11 @@ async def _run(ctx: dict[str, Any], job_id: uuid.UUID) -> str:
         await refresh_ctx(ctx, force=True)
         msg = "Se instaló o desinstaló un paquete durante la importación: vuelve a lanzarla"
         await _finish(job_id, "error", error=msg)
+        return "error"
+    except CasePurged:  # se purgó mientras se importaba: no entra nada (F8-03)
+        await _finish(
+            job_id, "error", error="El caso se purgó por retención: importación no aplicada"
+        )
         return "error"
     except NoLegalBasis:
         await _finish(job_id, "error", error="El caso ya no tiene base jurídica válida")

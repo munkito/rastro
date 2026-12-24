@@ -5,12 +5,17 @@ caso y el worker (grafos y después caso):
 
 1. comprueba bajo el bloqueo que sigue vencido (y, en el barrido, pasada la gracia) y sin purgar:
    una prórroga que llegue a la vez gana;
-2. borra de cada grafo las entidades cuyo tipo es de categoría `personal` con la operación normal
-   `delete` (registro append-only, autor `system:retention`, `author_kind = system`): sus enlaces
-   caen con ellas y los clientes conectados lo reciben como cualquier otra operación;
-3. borra la procedencia (`provenance`) y la historia (`entity_history`) de lo borrado, las
-   evidencias (respuestas en bruto) de los grafos del caso y su caché de transforms;
-4. archiva el caso, pone `purged_at` y audita `case.retention_purged` con recuentos, sin valores.
+2. borra de cada grafo las entidades cuyo tipo es de categoría `personal` **o no está en el
+   catálogo** (un paquete desinstalado: ante la duda, personal) con la operación normal `delete`
+   (autor `system:retention`, `author_kind = system`): sus enlaces caen con ellas y los clientes
+   conectados lo reciben como cualquier otra operación;
+3. tacha sus valores en el registro de operaciones (`purge_redact.py`) y borra su procedencia e
+   historia, las evidencias (respuestas en bruto) de los grafos del caso y su caché de transforms;
+4. borra las importaciones, los informes y las preferencias de sus grafos y cancela las propuestas
+   pendientes del agente (`purge_extra.py`);
+5. archiva el caso, pone `purged_at` y audita `case.retention_purged` con recuentos, sin valores.
+   Desde ahí el caso es de solo lectura: `submit_ops`, transforms, machines, importaciones y
+   propuestas del agente dan 409 `case_purged`.
 
 Quien llama confirma. Si el catálogo cambió (`CatalogChanged`), deshace, recarga y reintenta.
 """
@@ -24,14 +29,14 @@ from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from rastro_api.core.audit.log import record
+from rastro_api.core.cases.purge_extra import purge_case_extra
+from rastro_api.core.cases.purge_redact import redact_graph
 from rastro_api.core.cases.retention import SYSTEM_ACTOR, SYSTEM_KIND
 from rastro_api.core.graph.model import MAX_DELETE_IDS
 from rastro_api.core.graph.ops import OpIn, submit_ops
-from rastro_api.db.graph_models import Entity, EntityHistory, Provenance
+from rastro_api.db.graph_models import Entity
 from rastro_api.db.models import Case, Graph
 from rastro_api.db.transform_models import Evidence, TransformCache
-
-IN_CHUNK = 10_000  # ids por `IN (...)`: lejos del tope de parámetros de asyncpg
 
 
 class PurgeCatalog(Protocol):
@@ -54,6 +59,12 @@ class PurgeRefused(Exception):
 
 def personal_types(catalog: PurgeCatalog) -> list[str]:
     return [t for t in catalog.type_ids() if (catalog.get(t) or {}).get("category") == "personal"]
+
+
+def safe_types(catalog: PurgeCatalog) -> list[str]:
+    """Los tipos del catálogo que no son personales: todo lo demás (también un tipo que ya no
+    está en el catálogo) se purga."""
+    return [t for t in catalog.type_ids() if (catalog.get(t) or {}).get("category") != "personal"]
 
 
 def _chunks(ids: Sequence[Any], size: int) -> Iterator[Sequence[Any]]:
@@ -82,15 +93,16 @@ def _check(case: Case | None, today: date, grace_days: int | None) -> Case:
 
 
 async def _purge_graph(
-    db: AsyncSession, gid: uuid.UUID, types: list[str], catalog: PurgeCatalog
+    db: AsyncSession, gid: uuid.UUID, safe: list[str], catalog: PurgeCatalog
 ) -> tuple[list[str], list[str]]:
-    """Borra las entidades personales del grafo; devuelve los ids de entidades y enlaces."""
+    """Borra las entidades personales (o de tipo desconocido) del grafo; devuelve los ids de
+    entidades y enlaces."""
     victims = [
         str(e)
         for e in (
             await db.scalars(
                 select(Entity.id)
-                .where(Entity.graph_id == gid, Entity.type_id.in_(types))
+                .where(Entity.graph_id == gid, Entity.type_id.not_in(safe))
                 .order_by(Entity.id)
             )
         ).all()
@@ -116,14 +128,6 @@ async def _purge_graph(
     return entities, links
 
 
-async def _delete_in(db: AsyncSession, model: Any, gid: uuid.UUID, col: Any, ids: list[str]) -> int:
-    n = 0
-    for part in _chunks([uuid.UUID(i) for i in ids], IN_CHUNK):
-        res = await db.execute(delete(model).where(model.graph_id == gid, col.in_(part)))
-        n += int(getattr(res, "rowcount", 0) or 0)
-    return n
-
-
 async def purge_case(
     db: AsyncSession,
     case_id: uuid.UUID,
@@ -139,23 +143,22 @@ async def purge_case(
     gracia; sin él (a mano), basta con que haya vencido."""
     case, gids = await _lock(db, case_id)
     case = _check(case, today, grace_days)
-    types = personal_types(catalog)
+    safe = safe_types(catalog)
     counts: dict[str, int] = {"graphs": len(gids), "entities": 0, "links": 0, "evidence": 0,
-                              "cache": 0, "provenance": 0, "history": 0}  # fmt: skip
+                              "cache": 0, "provenance": 0, "history": 0,
+                              "ops_redacted": 0}  # fmt: skip
     for gid in gids:
-        entities, links = await _purge_graph(db, gid, types, catalog) if types else ([], [])
+        entities, links = await _purge_graph(db, gid, safe, catalog)
         counts["entities"] += len(entities)
         counts["links"] += len(links)
-        counts["provenance"] += await _delete_in(
-            db, Provenance, gid, Provenance.subject_id, entities + links
-        )
-        counts["history"] += await _delete_in(
-            db, EntityHistory, gid, EntityHistory.entity_id, entities
-        )
+        red = await redact_graph(db, gid, safe_types=safe, entities=entities, links=links)
+        for key, n in red.items():
+            counts[key] += n
         res = await db.execute(delete(Evidence).where(Evidence.graph_id == gid))
         counts["evidence"] += int(getattr(res, "rowcount", 0) or 0)
     res = await db.execute(delete(TransformCache).where(TransformCache.case_id == case.id))
     counts["cache"] = int(getattr(res, "rowcount", 0) or 0)
+    counts.update(await purge_case_extra(db, case.id, gids))
     case.status = "archived"
     case.purged_at = datetime.now(UTC)
     record(

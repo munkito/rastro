@@ -1,19 +1,24 @@
 """F6 (F7, F16, F17, F18): ningún usuario acapara las vistas previas, la memoria de las subidas
-ni el disco de las importaciones pendientes; un parseo que se pasa de tiempo sigue ocupando su
-hueco hasta que el hilo acaba de verdad."""
+ni el disco de las importaciones pendientes; un parseo sigue ocupando su hueco hasta que su
+proceso hijo está muerto de verdad."""
 
 import asyncio
 import threading
+from pathlib import Path
 from typing import Any, ClassVar
 
 import pytest
 
+from rastro_api.core.formats.registry import load_format_registry
 from rastro_api.core.imports import jobs, limits
+from rastro_api.core.imports.parse_run import ParseTimeout
 from rastro_api.main import app
+from rastro_api.settings import get_settings
 from rastro_sdk.formats import ImporterSpec
 from rastro_worker import imports as wi
 from tests.conftest import Client
 from tests.graph_api_helpers import new_graph
+from tests.import_child_fixtures import write_format_package
 from tests.test_imports_api import CSV, upload
 
 
@@ -107,35 +112,36 @@ async def test_f6sec_f17_tope_de_pendientes_por_usuario(
     assert third.status_code == 201  # al cancelar, vuelve a haber sitio
 
 
-# --- F18: el hueco del worker no se libera con el hilo todavía vivo ----------------------------
+# --- F18: el hueco del worker no se libera con el análisis todavía vivo ------------------------
+# Desde F8-07 el análisis es un proceso hijo que se mata al vencer el plazo (antes, un hilo que
+# seguía vivo): el hueco se suelta cuando el hijo está muerto, no cuando `run_import` sale.
 
 
 class _Job:
     id = "00000000-0000-0000-0000-0000000000f1"
-    format_id = "x.slow"
-    filename = "a.slow"
+    format_id = "ftest.hostil"
+    filename = "a.hostil"
     mapping = None
     options: ClassVar[dict[str, Any]] = {}
-    data = b"x"
+    data = b"hang"
 
 
-async def test_f6sec_f18_el_hueco_se_libera_cuando_el_hilo_acaba(
-    monkeypatch: pytest.MonkeyPatch,
+async def test_f6sec_f18_el_hueco_se_libera_cuando_el_hijo_muere(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    release = threading.Event()
     redis = app.state.redis
-    spec = _slow_spec(release)
-    spec = ImporterSpec(**{**spec.__dict__, "parse": lambda s: release.wait(10)})
-    formats = type("F", (), {"importers": {"x.slow": spec}})()
-    monkeypatch.setattr(wi, "PARSE_TIMEOUT", 0.1)
+    formats = load_format_registry(write_format_package(tmp_path / "plugins"))
+    monkeypatch.setattr(get_settings(), "import_parse_seconds", 3)
     key = _Job.id
     assert await wi._slot(redis, key)
-    with pytest.raises(TimeoutError):
-        await wi._parse({"formats": formats, "redis": redis}, _Job())  # type: ignore[arg-type]
-    await wi._release_slot(redis, key)  # lo que hace `run_import` al salir
-    assert await redis.zscore(wi.SLOT_KEY, key) is not None  # el hilo sigue: el hueco, también
+    ctx = {"formats": formats, "redis": redis}
+    work = asyncio.ensure_future(wi._parse(ctx, _Job()))  # type: ignore[arg-type]
+    await asyncio.sleep(1)
+    await wi._release_slot(redis, key)  # lo que hace `run_import` si sale antes
+    assert await redis.zscore(wi.SLOT_KEY, key) is not None  # el hijo sigue: el hueco, también
     assert key in wi._LIVE_PARSES
-    release.set()
+    with pytest.raises(ParseTimeout):
+        await work
     await asyncio.sleep(0.3)
     assert await redis.zscore(wi.SLOT_KEY, key) is None and key not in wi._LIVE_PARSES
 

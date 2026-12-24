@@ -189,6 +189,8 @@ async def check_run(
     """Todas las comprobaciones de `create_run` salvo la cuota. Con `dry_run` (F7, comprobación
     en seco de una propuesta del agente) no escribe nada: ni acepta el disclaimer (lo decide
     quien llama), ni audita ni confirma el rechazo por base jurídica."""
+    if case.purged_at is not None:  # purgado por retención (F8-03): solo lectura
+        raise RunRejected(409, "case_purged")
     spec = registry.get(transform_id)
     if spec is None or transform_id not in await registry.enabled_ids(db):
         raise RunRejected(404, "transform_not_found")

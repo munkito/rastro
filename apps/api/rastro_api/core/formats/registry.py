@@ -11,7 +11,13 @@ from rastro_sdk.loader import discover_packages, load_manifest
 
 
 class FormatRegistry:
-    def __init__(self, importers: list[ImporterSpec], exporters: list[ExporterSpec]) -> None:
+    def __init__(
+        self,
+        importers: list[ImporterSpec],
+        exporters: list[ExporterSpec],
+        root: Path | None = None,
+    ) -> None:
+        self.root = root  # carpeta de los paquetes: el hijo de la importación los carga de ahí
         self.importers = {s.id: s for s in importers}
         self.exporters = {s.id: s for s in exporters}
         for kind, items, specs in (
@@ -40,7 +46,7 @@ def load_format_registry(plugins_dir: Path | str | None = None) -> FormatRegistr
         i, e = load_formats(load_manifest(d))
         imps += i
         exps += e
-    registry = FormatRegistry(imps, exps)
+    registry = FormatRegistry(imps, exps, root)
     log.info(
         "formats.loaded", importers=sorted(registry.importers), exporters=sorted(registry.exporters)
     )

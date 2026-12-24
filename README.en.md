@@ -119,6 +119,20 @@ To give other people access:
 4. Back up the database and `.env` (above all `RASTRO_MASTER_KEY`).
 5. Behind another proxy, set `RASTRO_TRUSTED_PROXIES`.
 
+## MCP server (for AI assistants)
+
+Rastro ships an MCP server so an AI assistant (Claude Code, Claude Desktop or any other MCP client) can read your cases
+and propose actions that a person approves. **It is off by default.** To use it:
+
+1. Set `RASTRO_MCP_ENABLED=true` in `.env` and restart the API (`docker compose up -d api`).
+2. Create an agent token in *Mi cuenta → Acceso de agentes (MCP)* (*My account → Agent access (MCP)* in English). It
+   is shown only once.
+3. In each case you want to open to the agent, turn on **«Acceso del agente»** (*Agent access*; also off by default,
+   and only the case owner or an admin can change it).
+4. Point the client at `https://<host>/mcp` with the header `Authorization: Bearer <token>`.
+
+How to connect each client, the tools and the local certificate: [mcp/README.md](mcp/README.md) (in Spanish).
+
 ## Responsible use
 
 Rastro is for investigations with a legitimate, documented purpose. Read the

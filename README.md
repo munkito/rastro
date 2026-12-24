@@ -116,6 +116,19 @@ probar en local. Para dar acceso a otras personas:
 4. Haz copias de seguridad de la base de datos y de `.env` (sobre todo de `RASTRO_MASTER_KEY`).
 5. Si va detrás de otro proxy, ajusta `RASTRO_TRUSTED_PROXIES`.
 
+## Servidor MCP (para asistentes IA)
+
+Rastro trae un servidor MCP para que un asistente IA (Claude Code, Claude Desktop u otro cliente MCP) consulte tus casos
+y proponga acciones que una persona aprueba. **Viene apagado por defecto.** Para usarlo:
+
+1. Pon `RASTRO_MCP_ENABLED=true` en `.env` y reinicia la API (`docker compose up -d api`).
+2. Crea un token de agente en *Mi cuenta → Acceso de agentes (MCP)*. Se muestra una sola vez.
+3. En cada caso que quieras abrir al agente, activa **«Acceso del agente»** (también viene apagado; solo lo cambia el
+   dueño del caso o un admin).
+4. Conecta el cliente a `https://<host>/mcp` con la cabecera `Authorization: Bearer <token>`.
+
+Cómo conectar cada cliente, las herramientas y el certificado local: [mcp/README.md](mcp/README.md).
+
 ## Uso responsable
 
 Rastro sirve para investigar con un fin legítimo y documentado. Lee el [aviso legal y de uso responsable](docs/AVISO-LEGAL.md)

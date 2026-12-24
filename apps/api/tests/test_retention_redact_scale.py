@@ -45,8 +45,10 @@ async def _timed_redaction(client: httpx.AsyncClient, n: int) -> float:
 
 async def test_redaction_cost_is_linear_in_op_items(make_user: MakeClient) -> None:
     ana = await make_user("ana")
-    reference = await _timed_redaction(ana, SMALL)
-    big = await _timed_redaction(ana, BIG)
+    # el mejor de 3 por tamaño: con la máquina cargada, un pico suelto en la referencia pequeña
+    # (décimas de segundo) bastaba para fallar (check_full de F8); el mínimo no oculta lo cuadrático
+    reference = min([await _timed_redaction(ana, SMALL) for _ in range(3)])
+    big = min([await _timed_redaction(ana, BIG) for _ in range(3)])
     # lineal ≈ 4 veces; cuadrático ≈ 16. Margen para el ruido de una máquina cargada.
     assert big < reference * 9, f"{SMALL} elementos: {reference:.2f}s; {BIG}: {big:.2f}s"
 

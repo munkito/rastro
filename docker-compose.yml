@@ -12,6 +12,8 @@ x-python-env: &python-env
   RASTRO_TRUSTED_PROXIES: ${RASTRO_TRUSTED_PROXIES:-172.16.0.0/12,10.0.0.0/8,192.168.0.0/16}
   RASTRO_LOG_LEVEL: ${RASTRO_LOG_LEVEL:-INFO}
   RASTRO_EGRESS_ALLOW: ${RASTRO_EGRESS_ALLOW:-}
+  # correo del User-Agent de SEC, Wikidata y Nominatim: sin él, esas fuentes fallan sin llamar (F8)
+  RASTRO_CONTACT_EMAIL: ${RASTRO_CONTACT_EMAIL:-}
 
 services:
   caddy:

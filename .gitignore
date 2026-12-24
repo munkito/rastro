@@ -39,3 +39,6 @@ test-results/
 data/
 evidence/
 *.log
+
+# informes del escaneo de seguridad (claude-security): nunca van al repositorio
+CLAUDE-SECURITY-*/

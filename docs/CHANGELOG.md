@@ -16,6 +16,16 @@ los dos bajos, corregidos con TDD. Informe en `CLAUDE-SECURITY-20261223-155230/`
 - Pasada dirigida a las 5 pistas sin seguimiento (informes, carga de conjuntos, TRX, servidores remotos y límites por
   fuente): ninguna era un fallo.
 
+## [F8] — en curso: retención, endurecimiento, documentación y preparación para repositorio público
+
+- **Licencia AGPL-3.0**: `LICENSE` y campo `license` en los `pyproject.toml` y
+  en `apps/web/package.json`.
+- **Auditoría de repositorio público** (solo lectura, ADR 0019): 0 secretos en todo el historial; ninguna dependencia
+  incompatible con AGPL; ninguna persona real en pruebas ni capturas.
+- **`RASTRO_CONTACT_EMAIL` llega a la API y al worker** con `docker-compose.yml` (antes solo con el de E2E: ponerla en
+  `.env` no servía).
+- Los informes `CLAUDE-SECURITY-*` quedan fuera de git también desde el `.gitignore` raíz.
+
 ## [F6c] — 24/12/2026: detalle por tipo de entidad y consulta manual
 
 - **E1, contrato `entity_details` (ADR 0018):** cada paquete declara qué datos se ven de cada tipo (`property` o

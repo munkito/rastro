@@ -2,6 +2,7 @@
 name = "rastro-workspace"
 version = "0.0.0"
 requires-python = ">=3.12,<3.13"
+license = "AGPL-3.0-only"
 
 [tool.uv.workspace]
 members = ["apps/api", "apps/worker", "packages/sdk-python", "mcp"]

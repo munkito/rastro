@@ -16,6 +16,7 @@ export interface AuditQuery {
 export const listAudit = (q: AuditQuery) => api<AuditEntry[]>('/audit', { query: { ...q } })
 
 export const AUDIT_ACTIONS = [
+  'audit.exported',
   'auth.login',
   'auth.login_failed',
   'auth.logout',

@@ -23,6 +23,18 @@ def parse_networks(raw: str) -> tuple[IPNetwork, ...]:
     return tuple(ipaddress.ip_network(p.strip(), strict=False) for p in raw.split(",") if p.strip())
 
 
+def parse_warn_days(raw: str) -> tuple[int, ...]:
+    """«30,7» → (30, 7): enteros de 1 a 365, sin repetir, de mayor a menor (vacía: solo el aviso
+    del día que vence)."""
+    try:
+        days = {int(p) for p in raw.split(",") if p.strip()}
+    except ValueError:
+        raise ValueError("RASTRO_RETENTION_WARN_DAYS: enteros separados por comas") from None
+    if any(d < 1 or d > 365 for d in days) or len(days) > 10:
+        raise ValueError("RASTRO_RETENTION_WARN_DAYS: hasta 10 valores entre 1 y 365")
+    return tuple(sorted(days, reverse=True))
+
+
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_prefix="", extra="ignore")
 
@@ -104,6 +116,10 @@ class Settings(BaseSettings):
     dataset_tmp_dir: str = Field(default="", alias="RASTRO_DATASET_TMP_DIR")
     # ficheros de los conjuntos en modo file (GeoLite2, F6b-3): un volumen del worker
     dataset_files_dir: str = Field(default="", alias="RASTRO_DATASET_FILES_DIR")
+    # retención (F8-02 y F8-03): días antes de `retention_until` en que se avisa al dueño (y el
+    # mismo día) y días de gracia tras vencer antes de que el barrido diario purgue el caso
+    retention_warn_days_raw: str = Field(default="30,7", alias="RASTRO_RETENTION_WARN_DAYS")
+    retention_grace_days: int = Field(default=7, ge=0, le=365, alias="RASTRO_RETENTION_GRACE_DAYS")
 
     @field_validator("trusted_proxies_raw")
     @classmethod
@@ -115,6 +131,16 @@ class Settings(BaseSettings):
                 "RASTRO_TRUSTED_PROXIES: lista de redes CIDR separadas por comas"
             ) from None
         return v
+
+    @field_validator("retention_warn_days_raw")
+    @classmethod
+    def _check_warn_days(cls, v: str) -> str:
+        parse_warn_days(v)
+        return v
+
+    @property
+    def retention_warn_days(self) -> tuple[int, ...]:
+        return parse_warn_days(self.retention_warn_days_raw)
 
     @property
     def trusted_proxies(self) -> tuple[IPNetwork, ...]:

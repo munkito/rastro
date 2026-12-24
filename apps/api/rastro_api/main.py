@@ -32,6 +32,7 @@ from rastro_api.routers import (
     admin_packages,
     admin_remote,
     admin_remote_trx,
+    admin_retention,
     admin_transforms,
     admin_webhooks,
     agent_requests,
@@ -176,6 +177,8 @@ def create_app() -> FastAPI:
         admin_datasets,
         # F6b-2: asistente de credenciales
         admin_key_check,
+        # F8 · E2: retención y purga
+        admin_retention,
     ):
         app.include_router(module.router)
     app.state.mcp_lifespan = mount_mcp(app)

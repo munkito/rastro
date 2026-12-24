@@ -94,14 +94,18 @@ export function TypedDetail({ entity: e, onConsult }: { entity: Entity; onConsul
   )
 }
 
+const MAX_ORIGIN = 4
+
 /** De dónde sale el dato (F8-PLAN D6): la fuente y el transform, o «a mano o importado». */
 function OriginLine({ origin }: { origin: FactOrigin }) {
   const { t } = useTranslation()
   if (origin.kind === 'manual') return <p className="basis-full text-12 text-ink-2">{t('graph.typed.origin_manual')}</p>
-  const names = origin.items.map((c) => c.source ?? c.transform)
+  const names = [...new Set(origin.items.map((c) => c.source ?? c.transform))]
+  // una lista larga no llena el panel: las primeras y cuántas faltan (los ids de todos, en el `title`)
+  const shown = names.length > MAX_ORIGIN ? [...names.slice(0, MAX_ORIGIN), `+${names.length - MAX_ORIGIN}`] : names
   return (
     <p className="basis-full break-words text-12 text-ink-2" title={origin.items.map((c) => c.transform).join(', ')}>
-      {t('graph.typed.origin_sources', { list: [...new Set(names)].join(' · ') })}
+      {t('graph.typed.origin_sources', { list: shown.join(' · ') })}
     </p>
   )
 }

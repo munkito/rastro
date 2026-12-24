@@ -5,7 +5,7 @@ version: 0.1.0
 contract: 1
 name: Inteligencia de amenazas (abuse.ch, AlienVault OTX, urlscan.io, Hybrid Analysis, Pulsedive)
 author: Rastro
-license: MIT
+license: Apache-2.0
 depends: [{id: core, version: ">=1.0.0"}]
 disclaimer: >-
   Este paquete consulta cinco proveedores de inteligencia de amenazas con clave propia: abuse.ch

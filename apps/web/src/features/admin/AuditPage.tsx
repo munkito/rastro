@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { ChevronLeft, ChevronRight } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Download } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Alert } from '@/ui/Alert'
 import { Button } from '@/ui/Button'
@@ -43,9 +43,31 @@ export function AuditPage() {
   const rows = audit.data ?? []
   const last = rows[rows.length - 1]
   const reset = () => setCursors([undefined])
+  // la descarga lleva los mismos filtros que la lista, sin la página: sale desde la entrada más reciente (F8-04)
+  const exportHref = (format: 'csv' | 'jsonl') => {
+    const q = new URLSearchParams({ format })
+    if (action) q.set('action', action)
+    if (caseId) q.set('case_id', caseId)
+    if (kind) q.set('actor_kind', kind)
+    return `/api/audit/export?${q.toString()}`
+  }
+  const exportLink =
+    'inline-flex items-center justify-center gap-s2 rounded-md border border-line-strong bg-panel px-s3 text-14 font-medium text-ink hover:bg-panel-2 active:bg-line min-h-[44px] pointer-fine:min-h-0 pointer-fine:h-8'
+  const actions = (
+    <div className="flex flex-wrap gap-s2">
+      <a className={exportLink} href={exportHref('csv')} download>
+        <Download size={16} strokeWidth={1.75} aria-hidden />
+        {t('audit.export_csv')}
+      </a>
+      <a className={exportLink} href={exportHref('jsonl')} download>
+        <Download size={16} strokeWidth={1.75} aria-hidden />
+        {t('audit.export_jsonl')}
+      </a>
+    </div>
+  )
 
   return (
-    <Page title={t('audit.title')}>
+    <Page title={t('audit.title')} actions={actions}>
       <Panel>
         <div className="grid gap-s4 sm:grid-cols-3">
           <SelectInput label={t('audit.action')} value={action} onChange={(e) => (setAction(e.target.value), reset())}>
@@ -73,6 +95,7 @@ export function AuditPage() {
             ))}
           </SelectInput>
         </div>
+        <p className="mt-s3 text-13 text-ink-2">{t('audit.export_hint')}</p>
       </Panel>
       {audit.isError && <Alert>{errorText(t, audit.error)}</Alert>}
       {audit.isPending && <p>{t('common.loading')}</p>}

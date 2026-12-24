@@ -1,0 +1,87 @@
+"""Barrido diario de la retención (F8 · D1; F8-02 y F8-03): cron de arq a las 03:40 UTC.
+
+Con un cerrojo consultivo (`pg_try_advisory_lock`), envía los avisos que tocan hoy y purga los
+casos vencidos hace `RASTRO_RETENTION_GRACE_DAYS` días o más (`core/cases/purge.py`), uno por
+transacción: un caso que falla no para a los demás y se reintenta al día siguiente. Repetirlo el
+mismo día no hace nada nuevo (avisos una vez por etapa; un caso purgado ya no cuenta).
+"""
+
+from datetime import UTC, date, datetime
+from typing import Any
+
+from arq.cron import CronJob, cron
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from rastro_api.core.cases import retention
+from rastro_api.core.cases.purge import PurgeRefused, purge_case
+from rastro_api.core.catalog.generation import CatalogChanged
+from rastro_api.core.packages.runtime import refresh_ctx
+from rastro_api.db.base import get_engine
+from rastro_api.logging_setup import log
+from rastro_api.settings import get_settings
+
+LOCK = "retention_tick"
+
+
+async def _purge_one(ctx: dict[str, Any], case_id: Any, today: date, grace: int) -> bool:
+    for attempt in range(2):
+        async with AsyncSession(get_engine(), expire_on_commit=False) as db:
+            try:
+                counts = await purge_case(
+                    db, case_id, catalog=ctx["catalog"], today=today, grace_days=grace
+                )
+                await db.commit()
+            except CatalogChanged:
+                await db.rollback()
+                if attempt:
+                    raise
+                await refresh_ctx(ctx, force=True)
+                continue
+            except PurgeRefused:  # prorrogado o purgado entre la consulta y el bloqueo
+                await db.rollback()
+                return False
+        log.info("retention.purged", case_id=str(case_id), **counts)
+        return True
+    return False
+
+
+async def run(ctx: dict[str, Any], *, today: date | None = None) -> dict[str, int]:
+    """Avisos y purgas de `today` (por defecto, hoy en UTC). Sin cerrojo: lo pone `tick`."""
+    settings = get_settings()
+    today = today or datetime.now(UTC).date()
+    grace = settings.retention_grace_days
+    async with AsyncSession(get_engine()) as db:
+        warned = await retention.send_warnings(
+            db, today, warn_days=settings.retention_warn_days, grace_days=grace
+        )
+        await db.commit()
+        due = await retention.due_case_ids(db, today, grace_days=grace)
+    purged = failed = 0
+    for case_id in due:
+        try:
+            purged += await _purge_one(ctx, case_id, today, grace)
+        except Exception as exc:  # se registra el tipo, nunca valores
+            failed += 1
+            log.error("retention.purge_failed", case_id=str(case_id), error=type(exc).__name__)
+    return {"warned": warned, "purged": purged, "failed": failed}
+
+
+async def retention_tick(ctx: dict[str, Any]) -> dict[str, int] | None:
+    """`None` si otro barrido tiene el cerrojo."""
+    async with get_engine().connect() as conn:
+        key = {"k": LOCK}
+        got = await conn.scalar(text("SELECT pg_try_advisory_lock(hashtextextended(:k, 0))"), key)
+        await conn.commit()
+        if not got:
+            return None
+        try:
+            await refresh_ctx(ctx)
+            return await run(ctx)
+        finally:
+            await conn.execute(text("SELECT pg_advisory_unlock(hashtextextended(:k, 0))"), key)
+            await conn.commit()
+
+
+def cron_job() -> CronJob:
+    return cron(retention_tick, hour=3, minute=40, second=15, unique=True, run_at_startup=False)

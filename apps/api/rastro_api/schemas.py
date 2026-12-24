@@ -179,6 +179,7 @@ class CaseOut(BaseModel):
     agent_access: bool = False
     created_by: uuid.UUID
     created_at: datetime
+    purged_at: datetime | None = None  # F8-03: la retención lo purgó
     my_role: CaseRole | None = None
 
 

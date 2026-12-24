@@ -25,6 +25,20 @@ los dos bajos, corregidos con TDD. Informe en `CLAUDE-SECURITY-20261223-155230/`
 - **`RASTRO_CONTACT_EMAIL` llega a la API y al worker** con `docker-compose.yml` (antes solo con el de E2E: ponerla en
   `.env` no servía).
 - Los informes `CLAUDE-SECURITY-*` quedan fuera de git también desde el `.gitignore` raíz.
+- **SDK y paquetes con Apache-2.0**: `plugins/LICENSE`, `packages/sdk-python/LICENSE` y
+  `license: Apache-2.0` en los 15 `package.yaml`; la única prueba de un paquete que importaba el núcleo pasa a la API.
+- **Procedencia de cada dato del panel por tipo** (F8-01): «Fuente: …» (hasta 4 y «+N») o «Añadido a mano o importado».
+- **Exportar la auditoría** (F8-04): `GET /api/audit/export?format=csv|jsonl` con los filtros de la lista, hasta 100.000
+  filas, celdas de fórmula neutralizadas en CSV y la exportación auditada (`audit.exported`); enlaces en la página.
+- Ficheros para el repositorio público: README en español e inglés, SECURITY, CONTRIBUTING, código de conducta,
+  plantillas de issue y PR, aviso legal y de uso responsable, `THIRD_PARTY_NOTICES.md` (con su generador) y guía de
+  usuario en `docs/usuario/`.
+- **E2, retención y purga (D1; F8-02 y F8-03):** barrido diario del worker (`retention_tick`, 03:40 UTC) que avisa a
+  los dueños 30 y 7 días antes de `retention_until` y el día que vence (una vez por etapa y fecha) y, a los 7 días de
+  vencer, borra las entidades `personal` y sus enlaces (operación `delete` de autor `system:retention`), su
+  procedencia e historia, las evidencias y la caché del caso; lo archiva con `purged_at` y audita
+  `case.retention_purged` con recuentos. Prorrogar audita `case.retention_changed`. Admin: `GET /api/admin/retention`
+  y purga a mano con `?confirm=<nombre>`. Migración 0019; `RASTRO_RETENTION_WARN_DAYS` y `RASTRO_RETENTION_GRACE_DAYS`.
 
 ## [F6c] — 24/12/2026: detalle por tipo de entidad y consulta manual
 

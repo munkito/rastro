@@ -95,6 +95,18 @@ async def update_case(case_id: str, patch: dict[str, object], user: CurrentUser,
             target=case.name,
             details={"agent_access": merged.agent_access},
         )
+    if merged.retention_until != case.retention_until:  # F8-02: prorrogar queda auditado
+        record(
+            db,
+            actor=user.username,
+            action="case.retention_changed",
+            case_id=case.id,
+            target=case.name,
+            details={
+                "from": case.retention_until.isoformat(),
+                "to": merged.retention_until.isoformat(),
+            },
+        )
     for field in changed:
         setattr(case, field, getattr(merged, field))
     record(

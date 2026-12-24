@@ -9,8 +9,16 @@
   1. **Licencia AGPL-3.0** (`LICENSE`, texto oficial de la FSF; campo `license` en los `pyproject.toml` y en
      `apps/web/package.json`). Se declara `AGPL-3.0-only`.
      Rastro es un servicio en red: por la sección 13, la interfaz enlaza al código fuente de la versión que corre.
-  2. **Publicar lo decide y lo hace el propietario.** F8 no cambia la visibilidad del repositorio ni reescribe su historial.
-  3. **Lista «Antes de publicar»** en F8-PLAN y en el informe de cierre: lo que solo el propietario puede decidir o hacer.
+  2. **SDK y paquetes con Apache-2.0**: `packages/sdk-python/LICENSE`, `plugins/LICENSE` y `license: Apache-2.0` en los 15 `package.yaml` y
+     en el `pyproject.toml` del SDK. Así cualquiera puede escribir paquetes propios, incluso cerrados. Comprobado que
+     ni el SDK ni el código de los paquetes importan el núcleo: la única prueba de un paquete que lo hacía
+     (`plugins/geo/tests/test_on_demand_rule.py`) pasa a las pruebas de la API. Los iconos Lucide conservan su ISC.
+  3. **Historial publicado**: un
+     repositorio nuevo con los commits reescritos (`git filter-repo`): el correo del autor pasa al noreply de GitHub y
+     salen `docs/PROMPT.md` y `docs/01-analisis-maltego.md`. El repositorio privado actual no se toca. Se crea como
+     privado al final de F8 y el propietario lo hace público.
+  4. **Publicar lo decide y lo hace el propietario.** F8 no cambia la visibilidad del repositorio ni reescribe su historial.
+  5. **Lista «Antes de publicar»** en F8-PLAN y en el informe de cierre: lo que solo el propietario puede decidir o hacer.
 - **Auditoría del 24/12/2026 (solo lectura, F8 · E0):**
   - **Secretos:** gitleaks sobre todas las ramas (481 commits): 0 hallazgos. Ningún `.env` salvo `.env.example` en el
     historial. Los tokens que aparecen en pruebas y capturas son ficticios o de cuentas de prueba ya revocadas.
@@ -19,6 +27,8 @@
   - **Datos personales:** el historial publica el nombre y el correo del autor de los commits (dos identidades con el
     mismo correo). El nombre de pila del propietario aparece en comentarios y documentos («instrucción del propietario»).
     Ninguna persona real en pruebas ni capturas: todo es sintético (`example.com`, `192.0.2.x`, «Ana Pérez García»).
+    Revisadas las 79 capturas una a una: los nombres de la captura de BORME y de sanciones salen de los datos simulados
+    del E2E (`scripts/e2e/stub_data/`); los tokens `rst_pat_` solo muestran su prefijo.
   - **Documentos internos:** `CLAUDE.md` (rutas locales y reglas del entorno) y el plan interno (P6 y P7: carpeta
     local y equipo) se limpian en F8 · E6.
   - **Licencias de dependencias:** ninguna incompatible con AGPL-3.0. Duales o débiles, compatibles: elkjs
@@ -38,6 +48,7 @@
     en red (README, F8 · E6).
 - **Consecuencias:**
   - Quien ofrezca Rastro modificado como servicio debe publicar sus cambios. Un paquete de terceros que use
-    `rastro-sdk` queda sujeto a AGPL salvo que el SDK lleve otra licencia (F8-PLAN Q4).
+    `rastro-sdk` no queda sujeto a la AGPL (el SDK es Apache-2.0).
+  - Contactos de seguridad: solo el aviso privado de GitHub; ningún correo.
   - Los workflows de GitHub Actions siguen desactivados por decisión tomada; en un repositorio público Actions es
     gratuito, por si decide reactivarlos.

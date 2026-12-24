@@ -102,4 +102,18 @@ describe('panel por tipo (F6c-01)', () => {
     // la web no la trae ningún transform del `from` y el enlace NS se dibujó a mano
     expect(screen.getAllByText('Añadido a mano o importado')).toHaveLength(2)
   })
+
+  it('muchas fuentes: la línea de procedencia enseña las primeras y cuenta el resto (F8)', async () => {
+    mockFetch(() => ({ body: DETAILS }))
+    const server = new FakeServer()
+    const provs = ['A', 'B', 'C', 'D', 'E', 'F'].map((n) => ({ transform_id: `core.x.${n}`, source_name: `Fuente ${n}`, executed_at: '2026-12-24T00:00:00Z' }))
+    server.seed([entity('d', { type_id: 'rastro.Domain', value: 'ex.com', properties: { registrar: 'Reg SA' }, provenance: provs })], [])
+    DETAILS['rastro.Domain']![0]!.from = provs.map((p) => p.transform_id)
+    await st().open({ transport: server, types: [ty('rastro.Domain', 'Dominio')], icons: {}, readOnly: false })
+    renderApp(<TypedDetail entity={st().engine!.model.entities.get('d')!} />)
+    const line = await screen.findByText(/^Fuente: Fuente A/)
+    expect(line).toHaveTextContent('Fuente: Fuente A · Fuente B · Fuente C · Fuente D · +2')
+    expect(line).toHaveAttribute('title', expect.stringContaining('core.x.F'))
+    DETAILS['rastro.Domain']![0]!.from = ['core.rdap.domain']
+  })
 })

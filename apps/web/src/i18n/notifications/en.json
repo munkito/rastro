@@ -29,7 +29,10 @@
     "trigger_skipped": "\"{{name}}\": {{skipped}} graph changes were skipped {{reason}}. If you need them, launch the machine by hand on those entities.",
     "agent_request_other": "The agent proposes running \"{{name}}\" on {{count}} entities.",
     "agent_request_one": "The agent proposes running \"{{name}}\" on {{count}} entity.",
-    "agent_request_machine": "The agent proposes running the machine \"{{name}}\"."
+    "agent_request_machine": "The agent proposes running the machine \"{{name}}\".",
+    "retention_warning_one": "The case expires in 1 day ({{until}}). Extend it if you still need it; otherwise its personal data will be deleted on {{purge}}.",
+    "retention_warning_other": "The case expires in {{count}} days ({{until}}). Extend it if you still need it; otherwise its personal data will be deleted on {{purge}}.",
+    "retention_expired": "The case expired on {{until}}. Extend it if you still need it; otherwise its personal data will be deleted on {{purge}}."
   },
   "reason": {
     "legal_basis": "the case lost its legal basis",

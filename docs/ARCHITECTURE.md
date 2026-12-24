@@ -195,6 +195,9 @@ apps/api/rastro_api/
     search/             # F7 · E2: service.py, `search_entities` (filtros caso, grafo y tipo que solo restan a
                         #     la pertenencia; deja `search.global`); lo usan la ruta REST y el MCP
     cases/              # casos y grafos; listing.py (F7 · E2): `list_cases(db, user, status, limit, offset)`
+                        #     F8 · E2: retention.py (etapas y avisos de retención, casos vencidos) y purge.py
+                        #     (purga de un caso: `delete` del grafo como `system:retention`, procedencia,
+                        #     evidencias y caché; archiva, marca y audita con recuentos)
     graph/              # núcleo del grafo (F1, B2): normalizadores, fusión pura y motor de operaciones (§9)
     catalog/            # servicio de catálogo: carga plugins/*, herencia, aplicabilidad de transforms, iconos;
                         #     entity_details.py (F6c, ADR 0018): datos del panel por tipo, con los heredados
@@ -257,7 +260,8 @@ apps/api/rastro_api/
                         #     admin_packages.py: /api/admin/packages, listar, instalar y desinstalar;
                         #     F5: machines.py, machine_runs.py, ws_machines.py (WebSocket de una ejecución de
                         #     machine, con el mismo `relay` que ws.py), machine_triggers.py, machine_schedules.py (tope por usuario `schedule_limit` y huella revisada `machine_changed`),
-                        #     notifications.py, admin_machines.py y admin_webhooks.py; F6b-1: admin_datasets.py)
+                        #     notifications.py, admin_machines.py y admin_webhooks.py; F6b-1: admin_datasets.py;
+                        #     F8: admin_retention.py, casos vencidos y purga a mano)
   db/                   # modelos SQLAlchemy (models.py, graph_models.py, transform_models.py, remote_models.py,
                         #     package_models.py; F5: machine_models.py y notification_models.py; F6b-1: dataset_models.py) y migraciones
   credentials_cli.py    # claves de las fuentes desde la terminal (scripts/credenciales.py lo llama en el contenedor)
@@ -273,6 +277,7 @@ apps/worker/rastro_worker/
                         #     deliver_webhook (una entrega firmada, reintentos aplazados 30 s/2 min/10 min)
   agent_tick.py         # F7: gancho del barrido que caduca las solicitudes del agente vencidas
   datasets_tick.py      # F6b-1: cron de 5 min que encola las actualizaciones vencidas (cerrojo consultivo)
+  retention_tick.py     # F8 · E2: cron diario (03:40 UTC, cerrojo consultivo): avisos de retención y purgas vencidas
   datasets_job.py       # F6b-1: job refresh_dataset (descarga, hijo, carga, generación; relleno del BORME por tandas)
   transform_sources.py  # F6b-1: fuente del transform (User-Agent, límites, atribución), ctx.datasets y source_quota
   context.py            # implementación de TransformContext (tacha la clave de API, también codificada para URL, en logs, errores y procedencia; los loggers de httpx van a WARNING)

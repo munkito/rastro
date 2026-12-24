@@ -11,6 +11,7 @@ de resultados sin huellas) hasta que caduque.
 import dataclasses
 import hashlib
 import json
+import uuid
 from collections.abc import Sequence
 from datetime import UTC, datetime, timedelta
 from typing import Any
@@ -101,14 +102,17 @@ async def put(
     ttl: int,
     now: datetime | None = None,
     raws: Sequence[Raw] = (),
+    case_id: uuid.UUID | None = None,
 ) -> None:
-    """Guarda o sustituye. Con `ttl` 0 no guarda nada."""
+    """Guarda o sustituye. Con `ttl` 0 no guarda nada. `case_id` permite purgar la caché del caso
+    al vencer su retención (F8-03)."""
     if ttl <= 0:
         return
     now = now or datetime.now(UTC)
     values = {
         "key": key,
         "transform_id": transform_id,
+        "case_id": case_id,
         "results": {"results": dumps(results), "raws": [dict(r) for r in raws]},
         "created_at": now,
         "expires_at": now + timedelta(seconds=ttl),
@@ -117,7 +121,7 @@ async def put(
     await db.execute(
         stmt.on_conflict_do_update(
             index_elements=[TransformCache.key],
-            set_={k: stmt.excluded[k] for k in ("results", "created_at", "expires_at")},
+            set_={k: stmt.excluded[k] for k in ("results", "case_id", "created_at", "expires_at")},
         )
     )
 

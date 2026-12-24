@@ -29,7 +29,10 @@
     "trigger_skipped": "«{{name}}»: se han saltado {{skipped}} cambios del grafo {{reason}}. Si los necesitas, lanza la machine a mano sobre esas entidades.",
     "agent_request_other": "El agente propone ejecutar «{{name}}» sobre {{count}} entidades.",
     "agent_request_one": "El agente propone ejecutar «{{name}}» sobre {{count}} entidad.",
-    "agent_request_machine": "El agente propone ejecutar la machine «{{name}}»."
+    "agent_request_machine": "El agente propone ejecutar la machine «{{name}}».",
+    "retention_warning_one": "El caso vence en 1 día ({{until}}). Prorrógalo si lo sigues necesitando; si no, sus datos personales se borrarán el {{purge}}.",
+    "retention_warning_other": "El caso vence en {{count}} días ({{until}}). Prorrógalo si lo sigues necesitando; si no, sus datos personales se borrarán el {{purge}}.",
+    "retention_expired": "El caso ha vencido hoy ({{until}}). Prorrógalo si lo sigues necesitando; si no, sus datos personales se borrarán el {{purge}}."
   },
   "reason": {
     "legal_basis": "el caso perdió su base jurídica",

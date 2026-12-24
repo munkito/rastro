@@ -1,10 +1,13 @@
 """Regla `source_on_demand_only` del validador de machines (F6b-1 D1): Nominatim solo a mano.
 
 Se prueba la función pura `on_demand_problems`, sin base de datos: la regla va dentro de `check()`.
+Vive en las pruebas de la API (AGPL) y no en las del paquete `geo` (Apache-2.0) porque importa el
+núcleo (F8, ADR 0019).
 """
 
+from pathlib import Path
+
 import pytest
-from geo_tests_helpers import PKG, TO_ADDR, TO_LOC
 
 from rastro_api.core.machines.validation import Transforms, on_demand_problems
 from rastro_sdk.loader import load_manifest
@@ -12,6 +15,9 @@ from rastro_sdk.machines.load import load_machine
 from rastro_sdk.machines.model import MachineDef, TransformInfo
 from rastro_sdk.transforms_loader import load_transforms
 
+PKG = Path(__file__).resolve().parents[3] / "plugins" / "geo"
+TO_LOC = "geo.nominatim.address_to_location"
+TO_ADDR = "geo.nominatim.location_to_address"
 SPECS = {s.id: s for s in load_transforms(load_manifest(PKG))}
 TRANSFORMS = Transforms(
     {tid: TransformInfo.from_spec(s) for tid, s in SPECS.items()},

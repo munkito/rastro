@@ -87,6 +87,21 @@ class Case(Base):
         ForeignKey("users.id"), nullable=False, index=True
     )
     created_at: Mapped[datetime] = _created()
+    # F8 (F8-03): cuándo lo purgó la retención; un caso purgado no se vuelve a purgar ni avisar
+    purged_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class CaseRetentionNotice(Base):
+    """F8 (F8-02): aviso de retención ya enviado. Uno por caso, etapa (días antes del vencimiento;
+    0 el día que vence) y fecha de retención: prorrogar cambia la fecha y los avisos vuelven."""
+
+    __tablename__ = "case_retention_notices"
+    case_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("cases.id", ondelete="CASCADE"), primary_key=True
+    )
+    stage: Mapped[int] = mapped_column(Integer, primary_key=True)
+    retention_until: Mapped[date] = mapped_column(Date, primary_key=True)
+    sent_at: Mapped[datetime] = _created()
 
 
 class CaseMember(Base):

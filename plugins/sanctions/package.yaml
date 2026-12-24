@@ -4,7 +4,7 @@ version: 0.1.0
 contract: 1
 name: Listas de sanciones oficiales (UE, OFAC, ONU)
 author: Rastro
-license: MIT
+license: Apache-2.0
 depends: [{id: core, version: ">=1.0.0"}]
 sources:
   - id: lists

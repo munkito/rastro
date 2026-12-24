@@ -17,7 +17,7 @@ from rastro_api.core.transforms.registry import load_registry
 from rastro_api.db.base import get_engine, init_engine
 from rastro_api.logging_setup import configure_logging, log
 from rastro_api.settings import get_settings
-from rastro_worker import datasets_tick
+from rastro_worker import datasets_tick, retention_tick
 from rastro_worker.datasets_job import JOB_TIMEOUT, fail_running_datasets, refresh_dataset
 from rastro_worker.execute import run_transform
 from rastro_worker.fair_share import DEFER_MAX_TRIES
@@ -86,6 +86,7 @@ class WorkerSettings:
     cron_jobs: ClassVar[list[Any]] = [
         cron_job(get_settings().machine_tick_seconds),  # F5
         datasets_tick.cron_job(),  # F6b-1
+        retention_tick.cron_job(),  # F8 (F8-02 y F8-03)
     ]
     on_startup = startup
     on_shutdown = shutdown

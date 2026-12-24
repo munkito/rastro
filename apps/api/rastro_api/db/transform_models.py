@@ -162,6 +162,11 @@ class TransformCache(Base):
     __table_args__ = (Index("ix_transform_cache_expires_at", "expires_at"),)
     key: Mapped[str] = mapped_column(String(64), primary_key=True)
     transform_id: Mapped[str] = mapped_column(String(200), nullable=False)
+    # F8 (F8-03): caso de la consulta, para purgar su caché (la clave ya lo lleva, en hash). Las
+    # filas anteriores a 0019 no lo tienen y caducan solas
+    case_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("cases.id", ondelete="CASCADE"), index=True
+    )
     # {"results": [...], "raws": [{"sha256", "url"}]} (antes, solo la lista de resultados)
     results: Mapped[Any] = mapped_column(JSONB, nullable=False)
     created_at: Mapped[datetime] = _now()

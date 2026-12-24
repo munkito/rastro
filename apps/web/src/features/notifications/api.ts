@@ -13,6 +13,7 @@ export type NotificationKind =
   | 'schedule_machine_changed'
   | 'trigger_machine_changed'
   | 'agent_request'
+  | 'retention_warning'
 
 /** Solo ids, recuentos y enlaces: nunca valores de entidades. `case_id` (si llega) permite enlazar al grafo. */
 export interface NotificationPayload {
@@ -36,6 +37,10 @@ export interface NotificationPayload {
   entity_count?: number
   token_name?: string
   expires_at?: string
+  /** `retention_warning` (F8-02): días que quedan y fechas en ISO; nunca el nombre del caso. */
+  days_left?: number
+  retention_until?: string
+  purge_on?: string
 }
 
 export interface AppNotification {

@@ -575,15 +575,50 @@ Decisión de Claude; revisable.
    propio Rastro y van en la caché de TanStack Query. `match` se evalúa en el navegador sobre los primeros 512
    caracteres de cada valor.
 
+### 2.19 Retención y purga (F8 · E2, plan interno de F8 D1; F8-02 y F8-03)
+
+1. **Barrido diario** del worker (`rastro_worker/retention_tick.py`, cron de arq a las 03:40 UTC, con cerrojo
+   consultivo): primero los avisos, después las purgas, un caso por transacción (uno que falla no para a los demás
+   y se reintenta al día siguiente). Repetirlo no hace nada nuevo.
+2. **Avisos** (`core/cases/retention.py`): a los dueños del caso (`case_members.role = owner`), en la aplicación
+   (`notifications.kind = retention_warning`), 30 y 7 días antes de `retention_until` y el día que vence
+   (`RASTRO_RETENTION_WARN_DAYS`). Cada día cuenta solo la etapa más cercana (un caso que entra a 5 días recibe la
+   de 7, no también la de 30). Cada aviso sale una vez por caso, etapa y fecha (`case_retention_notices`, con
+   `ON CONFLICT DO NOTHING`). El aviso lleva solo `case_id`, etapa, días, `retention_until` y `purge_on`; nunca el
+   nombre del caso. Se audita `case.retention_warned` (etapa, días y número de dueños) con actor
+   `system:retention` y `actor_kind = system`.
+3. **Prorrogar** es cambiar `retention_until` con `PATCH /api/cases/{id}` (dueño o editor, fecha futura; un caso
+   vencido también se prorroga). Además de `case.updated`, se audita `case.retention_changed` con las dos fechas.
+   Con la fecha nueva, sus avisos vuelven a salir.
+4. **Purga** (`core/cases/purge.py`), a los `RASTRO_RETENTION_GRACE_DAYS` (7) de vencer y sin `purged_at`:
+   - bloquea los grafos y el caso (mismo orden que el borrado del caso) y repite la comprobación bajo el bloqueo:
+     una prórroga que llegue a la vez gana;
+   - borra de cada grafo las entidades cuyo tipo es de categoría `personal` con la operación normal `delete`
+     (autor `system:retention`, `author_kind = system`): sus enlaces caen con ellas y los clientes conectados lo
+     reciben como cualquier otra operación;
+   - borra la procedencia (`provenance`) y la historia (`entity_history`) de lo borrado, las evidencias
+     (respuestas en bruto) de sus grafos y su caché de transforms (`transform_cache.case_id`);
+   - deja el caso `archived` con `purged_at` y audita `case.retention_purged` con recuentos (`graphs`, `entities`,
+     `links`, `evidence`, `cache`, `provenance`, `history`) y `trigger` (`auto` o `manual`), sin valores.
+   No toca casos sin vencer, prorrogados, ya purgados ni las entidades de otras categorías.
+5. **Administración** (`admin`): `GET /api/admin/retention` lista los vencidos sin purgar (el más antiguo primero,
+   con `purge_on` y `due`) y `POST /api/admin/retention/{id}/purge?confirm=<nombre del caso>` purga uno ya vencido
+   aunque siga en la gracia (400 `confirm_mismatch`, 404, 409 `not_expired` o `already_purged`). Ver
+   [api/F8.md](api/F8.md).
+6. **Límite conocido:** el registro de operaciones es append-only, así que las operaciones antiguas (y el `before`
+   del propio `delete`) siguen guardando los valores borrados, y `restore` podría recrearlos. Pendiente de decidir
+   por el propietario.
+
 ## 3. Datos (PostgreSQL)
 
 | Tabla | Campos clave | Notas |
 |---|---|---|
 | `users` | id, username, password_hash, mfa_secret (cifrado), role, locale, credential_version, created_at | `credential_version` (0017): sube con cada cambio de credenciales; sesiones y tokens la llevan |
-| `cases` | id, name, description, purpose, legal_basis (enum), balancing_text, review_date, retention_until, status, tags[], keep_evidence, agent_access (F7, migración 0016: desactivado por defecto; solo el dueño lo enciende), created_by | `balancing_text` es obligatorio si `legal_basis = legitimate_interest` (CHECK) |
+| `cases` | id, name, description, purpose, legal_basis (enum), balancing_text, review_date, retention_until, status, tags[], keep_evidence, agent_access (F7, migración 0016: desactivado por defecto; solo el dueño lo enciende), created_by, purged_at (F8, 0019: purgado por retención) | `balancing_text` es obligatorio si `legal_basis = legitimate_interest` (CHECK) |
 | `case_members` | case_id, user_id, role | Permisos por caso |
+| `case_retention_notices` | case_id (en cascada), stage (días antes del vencimiento; 0 el día que vence), retention_until, sent_at | F8 (0019). Avisos de retención ya enviados; PK (case_id, stage, retention_until) |
 | `graphs` | id, case_id, name, version (bigint) | |
-| `graph_ops` | graph_id, seq, op_id, type, payload (JSONB), effects (JSONB), author, author_kind (user/transform/agent), created_at | Append-only: trigger que rechaza UPDATE y TRUNCATE, y DELETE salvo en cascada al borrar su grafo o su caso. PK (graph_id, seq); único (graph_id, op_id). `effects` es el resultado resuelto de la operación. Índice GIN sobre `graph_ops_restorable_ids(effects)` (ids con estado anterior restaurable, migración 0003) para que `restore` encuentre esos estados sin recorrer el registro |
+| `graph_ops` | graph_id, seq, op_id, type, payload (JSONB), effects (JSONB), author, author_kind (user/transform/import/machine/agent/system), created_at | Append-only: trigger que rechaza UPDATE y TRUNCATE, y DELETE salvo en cascada al borrar su grafo o su caso. PK (graph_id, seq); único (graph_id, op_id). `effects` es el resultado resuelto de la operación. Índice GIN sobre `graph_ops_restorable_ids(effects)` (ids con estado anterior restaurable, migración 0003) para que `restore` encuentre esos estados sin recorrer el registro |
 
 | `entity_history` | id, graph_id, entity_id, property, old_value (JSONB), replaced_at, op_id | Valores `loose` sustituidos al fusionar |
 | `links` | id, graph_id, source_id, target_id, label, properties, direction, style, thickness, color, count, manual, provenance (JSONB) | Único (graph_id, source_id, target_id, label), diferido a fin de transacción. FK a `entities` en cascada |
@@ -594,7 +629,7 @@ Decisión de Claude; revisable.
 | `api_keys` | id, source_id, owner_user_id (vacío = de la organización), ciphertext, daily_quota, monthly_quota, created_by | AES-256-GCM con la clave maestra; el id va como dato asociado (el cifrado de una fila no vale en otra). Una por fuente y dueño (índices únicos parciales) |
 | `transform_runs` | id, graph_id, case_id, transform_id, transform_version, settings (sin secretos), limit, status, total, finished, failed, created_by, created_at, finished_at | |
 | `transform_jobs` | id, run_id, input_entity_id, status, cached, results, error, started_at, finished_at | Un job de arq por entidad de entrada |
-| `transform_cache` | key (sha256 de transform, versión, valor exacto, settings y caso), transform_id, results (JSONB `{results, raws}`), created_at, expires_at | Guarda la salida del transform y el SHA-256 y la URL de cada respuesta (para que lo cacheado conserve su procedencia), nunca la respuesta en bruto. TTL 24 h por defecto |
+| `transform_cache` | key (sha256 de transform, versión, valor exacto, settings y caso), transform_id, case_id (F8, 0019: para purgar la caché del caso; nulo en las filas anteriores, que caducan solas), results (JSONB `{results, raws}`), created_at, expires_at | Guarda la salida del transform y el SHA-256 y la URL de cada respuesta (para que lo cacheado conserve su procedencia), nunca la respuesta en bruto. TTL 24 h por defecto |
 | `disclaimer_acceptances` | user_id, transform_id, text_sha256, accepted_at | Disclaimer aceptado por un usuario (PROMPT §6.1). Si cambia el texto, cambia el hash y se vuelve a pedir |
 | `evidence` | id, graph_id, run_id, sha256, url, body_gz, created_at | Solo si el caso tiene `keep_evidence` (desactivado por defecto). Se borra en cascada con el grafo |
 
@@ -711,6 +746,9 @@ F6b-1: `RASTRO_CONTACT_EMAIL` (vacía; correo del User-Agent de SEC, Wikidata y 
 proceso hijo que analiza) y `RASTRO_DATASETS` (`on` u `off`; `off` para el barrido y «Actualizar ahora» sin borrar
 datos). Los settings de cada conjunto (token público de la UE, `backfill_days` del BORME) se cambian en la
 administración, no por variables.
+
+F8: `RASTRO_RETENTION_WARN_DAYS` (`30,7`; días antes de `retention_until` en que se avisa, hasta 10 entre 1 y 365;
+el aviso del día que vence va siempre) y `RASTRO_RETENTION_GRACE_DAYS` (7, entre 0 y 365).
 
 Las sesiones no usan un secreto de firma: la cookie es un token aleatorio de 256 bits y Redis guarda su SHA-256.
 

@@ -185,7 +185,10 @@
     "details": "Details",
     "pagination": "Audit pagination",
     "newer": "Newer",
-    "older": "Older"
+    "older": "Older",
+    "export_csv": "Export CSV",
+    "export_jsonl": "Export JSON Lines",
+    "export_hint": "Downloads at most 100,000 entries, newest first, with the filters above. The download is audited."
   },
   "admin": {
     "transforms": {

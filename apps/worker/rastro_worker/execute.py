@@ -247,7 +247,7 @@ async def _run_spec(
     results = _valid_results(out, spec, state["catalog"], run.limit, wctx)
     if ttl > 0 and not wctx.cancelled():
         raws = [{"sha256": r.sha256, "url": r.url} for r in wctx.raws]
-        await cache.put(db, key, spec.id, results, ttl=ttl, raws=raws)
+        await cache.put(db, key, spec.id, results, ttl=ttl, raws=raws, case_id=run.case_id)
     return results, wctx, False
 
 

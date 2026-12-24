@@ -87,9 +87,12 @@ To report a vulnerability, follow [SECURITY.md](SECURITY.md). Please do not open
 
 ## Licence
 
-[GNU Affero General Public License v3.0](LICENSE) (`AGPL-3.0-only`). If you offer a modified Rastro as a network
-service, you must offer its users the source code of your version; the interface links to the source code
-(`RASTRO_SOURCE_URL`). Dependency licences are listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+- **Core** (API, worker, web interface and MCP server): [GNU Affero General Public License v3.0](LICENSE)
+  (`AGPL-3.0-only`). If you offer a modified Rastro as a network service, you must offer its users the source code of
+  your version; the interface links to the source code (`RASTRO_SOURCE_URL`).
+- **SDK** (`packages/sdk-python`) **and source packages** (`plugins/`): [Apache-2.0](plugins/LICENSE). You can write
+  your own packages for Rastro, even closed-source ones, without being bound by the AGPL.
+ Dependency licences are listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 Rastro is not affiliated with, sponsored or endorsed by the vendor of any other link-analysis tool. Third-party product
 and source names used in the docs and code (for example for TRX protocol and `.mtgx` format compatibility) are

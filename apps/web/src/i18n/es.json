@@ -185,7 +185,10 @@
     "details": "Detalles",
     "pagination": "Paginación de la auditoría",
     "newer": "Más recientes",
-    "older": "Más antiguas"
+    "older": "Más antiguas",
+    "export_csv": "Exportar CSV",
+    "export_jsonl": "Exportar JSON Lines",
+    "export_hint": "Se descargan como mucho 100.000 entradas, de la más reciente a la más antigua, con los filtros de arriba. La descarga queda en la auditoría."
   },
   "admin": {
     "transforms": {

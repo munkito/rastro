@@ -4,7 +4,7 @@ version: 0.1.0
 contract: 1
 name: Registros de empresas (GLEIF, SEC, Wikidata, BORME sin clave; Companies House con clave)
 author: Rastro
-license: MIT
+license: Apache-2.0
 depends: [{id: core, version: ">=1.0.0"}]
 sources:
   - id: gleif

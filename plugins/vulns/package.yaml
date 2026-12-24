@@ -4,7 +4,7 @@ version: 1.0.0
 contract: 1
 name: Vulnerabilidades sin clave (CISA KEV, EPSS, OSV, CIRCL hashlookup)
 author: Rastro
-license: MIT
+license: Apache-2.0
 depends: [{id: core, version: ">=1.0.0"}]
 sources:
   - id: kev

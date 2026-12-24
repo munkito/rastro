@@ -633,7 +633,8 @@ Decisión de Claude; revisable. Sin tokens de color nuevos.
   - Sí/no, fechas (`toLocaleDateString`, UTC) y números (`toLocaleString`) según el idioma.
   - El texto de las fuentes se pinta siempre como texto, nunca como HTML.
   - **Procedencia de cada dato** (F8, `origin.ts`): bajo el valor, a todo lo ancho, una línea `text-12 text-ink-2`
-    «Fuente: <fuentes>» (separadas por « · »; el `title` lleva los ids de transform) o «Añadido a mano o importado».
+    «Fuente: <fuentes>» (separadas por « · »; a partir de 4 muestra las 4 primeras y «+N»; el `title` lleva los ids de todos los transform, un
+    complemento para el ratón: el texto no depende de él) o «Añadido a mano o importado».
     Un dato «sin datos» no la lleva.
 - **«Conexiones»:** total de enlaces y recuento por tipo (`tabular-nums`), de mayor a menor.
 - **Botón «Consultar esta entidad»** (`Button` secundario con icono `Search` 16/1.75): solo si el grafo no es de solo

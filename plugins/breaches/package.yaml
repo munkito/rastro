@@ -4,7 +4,7 @@ version: 0.2.0
 contract: 1
 name: Correo → filtraciones (XposedOrNot sin clave; Have I Been Pwned con la clave del usuario)
 author: Rastro
-license: MIT
+license: Apache-2.0
 depends: [{id: core, version: ">=1.0.0"}]
 sources:
   - id: xposedornot

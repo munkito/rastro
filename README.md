@@ -87,9 +87,12 @@ Para avisar de una vulnerabilidad, sigue [SECURITY.md](SECURITY.md). No abras un
 
 ## Licencia
 
-[GNU Affero General Public License v3.0](LICENSE) (`AGPL-3.0-only`). Si ofreces Rastro modificado como servicio en
-red, tienes que ofrecer a sus usuarios el código fuente de tu versión; la interfaz enlaza al código fuente
-(`RASTRO_SOURCE_URL`). Las licencias de las dependencias están en [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+- **Núcleo** (API, worker, interfaz web y servidor MCP): [GNU Affero General Public License v3.0](LICENSE)
+  (`AGPL-3.0-only`). Si ofreces Rastro modificado como servicio en red, tienes que ofrecer a sus usuarios el código
+  fuente de tu versión; la interfaz enlaza al código fuente (`RASTRO_SOURCE_URL`).
+- **SDK** (`packages/sdk-python`) **y paquetes de fuentes** (`plugins/`): [Apache-2.0](plugins/LICENSE). Puedes
+  escribir paquetes propios para Rastro, incluso cerrados, sin quedar sujeto a la AGPL.
+ Las licencias de las dependencias están en [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 Rastro no está afiliado, patrocinado ni respaldado por ningún fabricante de otras herramientas de análisis de
 vínculos. Los nombres de productos y fuentes de terceros que aparecen en la documentación y el código (por ejemplo, para

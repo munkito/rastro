@@ -3,7 +3,7 @@ version: 1.0.0
 contract: 1
 name: Rastro core (tipos de entidad base y transforms 1–6)
 author: Rastro
-license: MIT
+license: Apache-2.0
 depends: []
 sources:
   - id: dns

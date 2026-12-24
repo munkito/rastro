@@ -4,7 +4,7 @@ version: 0.2.0
 contract: 1
 name: Geolocalización (Nominatim de OpenStreetMap, sin clave; IPinfo Lite y MaxMind GeoLite2, con clave)
 author: Rastro
-license: MIT
+license: Apache-2.0
 depends: [{id: core, version: ">=1.0.0"}]
 sources:
   - id: nominatim

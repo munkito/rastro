@@ -632,6 +632,9 @@ Decisión de Claude; revisable. Sin tokens de color nuevos.
   - URL: enlace solo si empieza por `http(s)://` (`rel="noopener noreferrer nofollow"`); si no, texto.
   - Sí/no, fechas (`toLocaleDateString`, UTC) y números (`toLocaleString`) según el idioma.
   - El texto de las fuentes se pinta siempre como texto, nunca como HTML.
+  - **Procedencia de cada dato** (F8, `origin.ts`): bajo el valor, a todo lo ancho, una línea `text-12 text-ink-2`
+    «Fuente: <fuentes>» (separadas por « · »; el `title` lleva los ids de transform) o «Añadido a mano o importado».
+    Un dato «sin datos» no la lleva.
 - **«Conexiones»:** total de enlaces y recuento por tipo (`tabular-nums`), de mayor a menor.
 - **Botón «Consultar esta entidad»** (`Button` secundario con icono `Search` 16/1.75): solo si el grafo no es de solo
   lectura y el tipo tiene datos con `from`.

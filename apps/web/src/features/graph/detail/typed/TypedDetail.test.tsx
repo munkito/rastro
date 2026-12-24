@@ -84,4 +84,22 @@ describe('panel por tipo (F6c-01)', () => {
     expect(await screen.findByText('Conexiones')).toBeInTheDocument()
     expect(screen.queryByText('Datos de esta entidad')).toBeNull()
   })
+
+  it('cada dato dice de dónde sale: la fuente del transform o «a mano» (F8)', async () => {
+    mockFetch(() => ({ body: DETAILS }))
+    const server = new FakeServer()
+    const rdap = { transform_id: 'core.rdap.domain', source_name: 'RDAP de IANA', executed_at: '2026-12-24T00:00:00Z' }
+    server.seed(
+      [
+        entity('d', { type_id: 'rastro.Domain', value: 'ex.com', properties: { registrar: 'Reg SA', site: 'https://ex.com' }, provenance: [rdap] }),
+        entity('n', { type_id: 'rastro.NSRecord', value: 'a.ns.net' }),
+      ],
+      [L('l1', 'd', 'n', 'NS')],
+    )
+    await st().open({ transport: server, types: [ty('rastro.Domain', 'Dominio'), ty('rastro.NSRecord', 'Registro NS')], icons: {}, readOnly: false })
+    renderApp(<TypedDetail entity={st().engine!.model.entities.get('d')!} />)
+    expect(await screen.findByText('Fuente: RDAP de IANA')).toHaveAttribute('title', 'core.rdap.domain')
+    // la web no la trae ningún transform del `from` y el enlace NS se dibujó a mano
+    expect(screen.getAllByText('Añadido a mano o importado')).toHaveLength(2)
+  })
 })

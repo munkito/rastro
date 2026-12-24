@@ -311,6 +311,21 @@ Decisiones tomadas por Claude; revisables. Las condiciones de cada fuente están
 | F6c-03 | Contrato `active` (cumplido desde F6) | Todo transform declara `active: bool` (el verificador del SDK rechaza el que no lo declare, desde F6); la interfaz y la API lo exponen |
 | F6c-04 | Contrato `entity_details` (ADR 0018) | `rastro-sdk verify` rechaza, nombrando el dato, un tipo desconocido, un `id` repetido en el mismo tipo, un `from` que no es transform del paquete ni de sus `depends`, `property` y `neighbors` a la vez (o ninguno), `max` fuera de 1–50, `min_max` sin `property`, `property_max` sin `min_max` y un `match` de más de 200 caracteres, que no compila o con referencias hacia atrás, aserciones o cuantificadores anidados (`(a+)+`). `GET /api/catalog/entity-details` da a cada tipo sus datos y los de sus antepasados; al apagar un paquete desaparecen sus datos y sus transforms de los `from`. Un paquete instalable con `entity_details` se rechaza (422). `GET /api/transforms` da `has_api_key` con la clave propia o de la organización |
 
+## 5e. F8 — Retención, endurecimiento, documentación y repositorio público (plan en F8-PLAN.md; ADR 0019)
+
+| ID | Requisito | Criterio de aceptación |
+|---|---|---|
+| F8-01 | Procedencia de cada dato del panel por tipo | Cada dato con valor dice la fuente y el transform que lo trajo (los de su `from` en la entidad, o los de los enlaces de sus vecinas) o «Añadido a mano o importado»; una procedencia malformada no rompe el panel; sin peticiones nuevas |
+| F8-02 | Avisos de retención | El propietario recibe aviso 30 y 7 días antes de `retention_until` y el día que vence, una sola vez cada uno; prorrogar queda auditado |
+| F8-03 | Purga por retención | A los 7 días de vencido sin prórroga se borran las entidades de categoría `personal` (y sus enlaces), las evidencias, las respuestas en bruto y la caché del caso; el caso queda archivado y marcado como purgado; `case.retention_purged` lleva recuentos sin valores; no toca casos sin vencer, prorrogados o ya purgados (prueba) |
+| F8-04 | Exportar la auditoría | `admin` y `auditor` descargan CSV o JSON Lines con los filtros de la página; el resto, 403; tope de filas; la exportación queda auditada; las celdas que empiezan por `= + - @` se neutralizan en CSV |
+| F8-05 | Límite de peticiones a la API | Por usuario e IP con 429 y `Retry-After`; configurable por variable; no afecta a `GET /api/health` |
+| F8-06 | Análisis de seguridad automático | Semgrep, pip-audit y npm audit en `check_full`; 0 vulnerabilidades altas o críticas sin aceptar |
+| F8-07 | Importación en un proceso aparte | Un análisis que pasa de su tope de tiempo se mata y el trabajo termina en error con mensaje claro (prueba con un analizador que no vuelve) |
+| F8-08 | Grafo por partes | `GET /state` puede servir primero entidades y luego enlaces; el cliente pinta las entidades antes de recibir los enlaces; mismo resultado final |
+| F8-09 | Código fuente enlazado (AGPL §13) | La interfaz enlaza al código fuente (`RASTRO_SOURCE_URL`) desde el pie o «Acerca de», también sin sesión |
+| F8-10 | Repositorio listo para publicar | LICENSE, SECURITY.md, CONTRIBUTING.md, CODE_OF_CONDUCT.md, plantillas de issue y PR, README en español e inglés con capturas, THIRD_PARTY_NOTICES, aviso legal y de uso responsable; sin rutas locales ni datos personales en los ficheros versionados; gitleaks sin hallazgos en todo el historial |
+
 ## 6. Requisitos no funcionales (aplican al MVP)
 
 | Id | Requisito | Criterio de aceptación |

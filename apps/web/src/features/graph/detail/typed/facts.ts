@@ -1,5 +1,5 @@
 import type { GraphModel } from '../../sync/model'
-import type { Entity } from '../../sync/types'
+import type { Entity, Link } from '../../sync/types'
 import { isSafePattern } from './safeRegex'
 
 /** Un dato del panel por tipo, como lo declara un paquete en `entity_details` (F6c, ADR 0018). */
@@ -47,18 +47,39 @@ function compile(src: string | undefined): RegExp | null | undefined {
   }
 }
 
-/** Vecinas de `e` (en los dos sentidos) que son de uno de `types` (o un subtipo) y, si se da, con esa etiqueta. */
-function neighbors(e: Entity, model: GraphModel, types: string[], labels: string[] | undefined, info: TypeInfo): Entity[] {
+/** Vecinas de `e` (en los dos sentidos) que son de uno de `types` (o un subtipo) y, si se da, con esa etiqueta, con los
+ * enlaces que las unen a `e`. */
+function neighborLinks(e: Entity, model: GraphModel, types: string[], labels: string[] | undefined, info: TypeInfo) {
   const want = new Set(types)
   const isA = (t: string) => want.has(t) || (info[t]?.ancestors ?? []).some((a) => want.has(a))
-  const out = new Map<string, Entity>()
+  const out = new Map<string, { entity: Entity; links: Link[] }>()
   for (const lid of model.linkIdsOf(e.id)) {
     const l = model.links.get(lid)
     if (!l || (labels && !labels.includes(l.label))) continue
     const other = model.entities.get(l.source_id === e.id ? l.target_id : l.source_id)
-    if (other && other.id !== e.id && isA(other.type_id)) out.set(other.id, other)
+    if (!other || other.id === e.id || !isA(other.type_id)) continue
+    const cur = out.get(other.id)
+    if (cur) cur.links.push(l)
+    else out.set(other.id, { entity: other, links: [l] })
   }
   return [...out.values()]
+}
+
+/** Las vecinas de un dato `neighbors` y sus enlaces: las que encajan con `match` o, si ninguna encaja (un «no» de
+ * `exists`), todas, porque son las que dan esa respuesta. */
+function matched(f: EntityFact, e: Entity, model: GraphModel, info: TypeInfo) {
+  const n = f.neighbors
+  if (!n) return { re: undefined, all: [], found: [] }
+  const re = compile(n.match)
+  const all = re === null ? [] : neighborLinks(e, model, n.types, n.labels, info)
+  const found = re ? all.filter((x) => re.test(x.entity.value.slice(0, MATCH_SPAN))) : all
+  return { re, all, found }
+}
+
+/** Los enlaces que forman un dato de vecinas (para su procedencia, F8-PLAN D6). */
+export function matchedLinks(f: EntityFact, e: Entity, model: GraphModel, info: TypeInfo = {}): Link[] {
+  const { all, found } = matched(f, e, model, info)
+  return (found.length ? found : all).flatMap((x) => x.links)
 }
 
 /** Calcula un dato solo con lo que ya está en el grafo cargado: no hace ninguna petición (F6c-01). */
@@ -69,10 +90,10 @@ export function evaluate(f: EntityFact, e: Entity, model: GraphModel, info: Type
   }
   const n = f.neighbors
   if (!n) return EMPTY
-  const re = compile(n.match)
+  const { re, all: entries, found: hits } = matched(f, e, model, info)
   if (re === null) return EMPTY
-  const all = neighbors(e, model, n.types, n.labels, info)
-  const found = re ? all.filter((x) => re.test(x.value.slice(0, MATCH_SPAN))) : all
+  const all = entries.map((x) => x.entity)
+  const found = hits.map((x) => x.entity)
   // con `match`, si hay vecinas pero ninguna encaja, la respuesta es «no» (p. ej. TXT sin SPF), no «sin datos»
   if (found.length === 0) return n.show === 'exists' && re && all.length > 0 ? { kind: 'value', value: false } : EMPTY
   switch (n.show) {

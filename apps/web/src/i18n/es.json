@@ -800,7 +800,9 @@
       "no_connections": "Sin conexiones en este grafo.",
       "degree_one": "{{count, number}} enlace en total",
       "degree_other": "{{count, number}} enlaces en total",
-      "consult_aria": "Consultar: {{label}}"
+      "consult_aria": "Consultar: {{label}}",
+      "origin_sources": "Fuente: {{list}}",
+      "origin_manual": "Añadido a mano o importado"
     },
     "consult": {
       "button": "Consultar esta entidad",

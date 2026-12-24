@@ -800,7 +800,9 @@
       "no_connections": "No connections in this graph.",
       "degree_one": "{{count, number}} link in total",
       "degree_other": "{{count, number}} links in total",
-      "consult_aria": "Look up: {{label}}"
+      "consult_aria": "Look up: {{label}}",
+      "origin_sources": "Source: {{list}}",
+      "origin_manual": "Added by hand or imported"
     },
     "consult": {
       "button": "Look up this entity",

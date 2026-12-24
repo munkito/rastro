@@ -8,6 +8,7 @@ import { Section } from '../fields'
 import { useEntityDetails } from './api'
 import { evaluate, type EntityFact } from './facts'
 import { FactValue } from './FactValue'
+import { factOrigin, type FactOrigin } from './origin'
 
 /**
  * Panel por tipo (F6c-01): lo que ya trajeron los transforms, según lo declaran los paquetes (`entity_details`).
@@ -25,7 +26,7 @@ export function TypedDetail({ entity: e, onConsult }: { entity: Entity; onConsul
   const model = engine?.model
 
   const rows = useMemo(
-    () => (model ? facts.map((f) => ({ f, r: evaluate(f, e, model, types) })) : []),
+    () => (model ? facts.map((f) => ({ f, r: evaluate(f, e, model, types), o: factOrigin(f, e, model, types) })) : []),
     // rev: el modelo es mutable; cada cambio del grafo sube `rev`
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [facts, e, model, types, rev],
@@ -50,7 +51,7 @@ export function TypedDetail({ entity: e, onConsult }: { entity: Entity; onConsul
       {facts.length > 0 && (
         <Section title={t('graph.typed.title')}>
           <dl className="grid grid-cols-[minmax(6rem,40%)_1fr] gap-x-s3 gap-y-s2 text-13">
-            {rows.map(({ f, r }) => (
+            {rows.map(({ f, r, o }) => (
               <div key={`${f.package}.${f.id}`} className="contents">
                 <dt className="break-words text-ink-2">{label(f)}</dt>
                 <dd className="flex min-w-0 flex-wrap items-baseline gap-x-s2">
@@ -65,6 +66,7 @@ export function TypedDetail({ entity: e, onConsult }: { entity: Entity; onConsul
                       {t('graph.typed.consult_one')}
                     </Button>
                   )}
+                  {o && <OriginLine origin={o} />}
                 </dd>
               </div>
             ))}
@@ -89,5 +91,17 @@ export function TypedDetail({ entity: e, onConsult }: { entity: Entity; onConsul
         )}
       </Section>
     </>
+  )
+}
+
+/** De dónde sale el dato (F8-PLAN D6): la fuente y el transform, o «a mano o importado». */
+function OriginLine({ origin }: { origin: FactOrigin }) {
+  const { t } = useTranslation()
+  if (origin.kind === 'manual') return <p className="basis-full text-12 text-ink-2">{t('graph.typed.origin_manual')}</p>
+  const names = origin.items.map((c) => c.source ?? c.transform)
+  return (
+    <p className="basis-full break-words text-12 text-ink-2" title={origin.items.map((c) => c.transform).join(', ')}>
+      {t('graph.typed.origin_sources', { list: [...new Set(names)].join(' · ') })}
+    </p>
   )
 }

@@ -20,7 +20,7 @@ export function SourceLink({ className = '' }: { className?: string }) {
   const about = useQuery({ queryKey: ['about'], queryFn: () => api<About>('/about'), staleTime: Infinity, retry: false })
   const url = about.data?.source_url
   return (
-    <footer className={`text-12 text-ink-2 ${className}`}>
+    <footer className={`text-center text-12 text-ink-2 ${className}`}>
       {t('about.license')}
       {url && HTTP.test(url) && (
         <>

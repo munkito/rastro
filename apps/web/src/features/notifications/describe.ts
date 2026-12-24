@@ -52,7 +52,7 @@ export function notificationLink(n: AppNotification): string | null {
 
 /** Qué hace el enlace de un aviso: responder, ver la ejecución o abrir el grafo (clave de `notifications.*`). */
 export function notificationAction(n: AppNotification): 'answer' | 'view_run' | 'open' | 'review' {
-  if (n.kind === 'agent_request') return 'review'
+  if (n.kind === 'agent_request' || n.kind === 'retention_warning') return 'review'
   if (!n.payload?.machine_run_id) return 'open'
   return n.kind === 'prompt_pending' ? 'answer' : n.kind === 'machine_failed' ? 'view_run' : 'open'
 }

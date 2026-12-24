@@ -652,7 +652,8 @@ Decisión de Claude; revisable. Sin tokens de color nuevos.
 
 ## 22. Pie con la licencia y el código fuente (F8-09)
 
-- `SourceLink` (`apps/web/src/app/SourceLink.tsx`): una línea `text-12 text-ink-2` «Rastro · software libre con licencia
+- `SourceLink` (`apps/web/src/app/SourceLink.tsx`): una línea centrada `text-12 text-ink-2` (contraste ≥ 7:1 en ambos temas) «Rastro · software libre con licencia
   AGPL-3.0 · Código fuente», bajo el formulario del login y al final de cada página (mismo ancho que `Page`, `max-w-5xl`).
+- Es un `<footer>`: en las páginas con sesión es el pie de la página (`contentinfo`); en el login va dentro de `<main>`, sin rol propio.
 - El enlace sale de `GET /api/about` (`RASTRO_SOURCE_URL`), solo si es `http(s)://`; subrayado, `target="_blank"` con
   `rel="noopener noreferrer"`. Si la API falla, queda la licencia sin enlace.

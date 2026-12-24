@@ -3,7 +3,7 @@ import { useQuery } from '@tanstack/react-query'
 import { ChevronLeft, ChevronRight, Download } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Alert } from '@/ui/Alert'
-import { Button } from '@/ui/Button'
+import { Button, buttonClass } from '@/ui/Button'
 import { SelectInput } from '@/ui/Field'
 import { Page, Panel, TableWrap, td, th } from '@/ui/Page'
 import { errorText } from '@/lib/errors'
@@ -51,8 +51,7 @@ export function AuditPage() {
     if (kind) q.set('actor_kind', kind)
     return `/api/audit/export?${q.toString()}`
   }
-  const exportLink =
-    'inline-flex items-center justify-center gap-s2 rounded-md border border-line-strong bg-panel px-s3 text-14 font-medium text-ink hover:bg-panel-2 active:bg-line min-h-[44px] pointer-fine:min-h-0 pointer-fine:h-8'
+  const exportLink = buttonClass()
   const actions = (
     <div className="flex flex-wrap gap-s2">
       <a className={exportLink} href={exportHref('csv')} download>

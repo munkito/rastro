@@ -20,6 +20,20 @@ const variants: Record<Variant, string> = {
   danger: 'bg-err text-accent-ink hover:brightness-110 active:brightness-95',
 }
 
+/** Clases de un botón; también para un enlace con aspecto de botón (p. ej. una descarga `<a download>`). */
+export function buttonClass(variant: Variant = 'secondary', size: 'md' | 'lg' = 'md', className?: string) {
+  return cn(
+    'inline-flex items-center justify-center gap-s2 rounded-md px-s3 text-14 font-medium',
+    'min-h-[44px] pointer-fine:min-h-0',
+    size === 'lg' ? 'pointer-fine:h-10' : 'pointer-fine:h-8',
+    'disabled:cursor-not-allowed disabled:opacity-50',
+    // aria-disabled (bloqueado sin perder el foco) se ve igual que disabled y no se ilumina al pasar el ratón
+    'aria-disabled:cursor-not-allowed aria-disabled:opacity-50 aria-disabled:hover:brightness-100 aria-disabled:active:brightness-100',
+    variants[variant],
+    className,
+  )
+}
+
 export function Button({
   variant = 'secondary',
   loading = false,
@@ -37,16 +51,7 @@ export function Button({
       type={type}
       disabled={disabled || loading}
       aria-busy={loading || undefined}
-      className={cn(
-        'inline-flex items-center justify-center gap-s2 rounded-md px-s3 text-14 font-medium',
-        'min-h-[44px] pointer-fine:min-h-0',
-        size === 'lg' ? 'pointer-fine:h-10' : 'pointer-fine:h-8',
-        'disabled:cursor-not-allowed disabled:opacity-50',
-        // aria-disabled (bloqueado sin perder el foco) se ve igual que disabled y no se ilumina al pasar el ratón
-        'aria-disabled:cursor-not-allowed aria-disabled:opacity-50 aria-disabled:hover:brightness-100 aria-disabled:active:brightness-100',
-        variants[variant],
-        className,
-      )}
+      className={buttonClass(variant, size, className)}
       {...rest}
       // bloqueado: ni el clic ni Intro/Espacio (que llegan como clic) lanzan la acción
       onClick={blocked ? (e) => e.preventDefault() : onClick}

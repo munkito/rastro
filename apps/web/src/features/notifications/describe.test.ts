@@ -33,7 +33,7 @@ describe('aviso retention_warning (F8-02)', () => {
     expect(txt).toContain('2027-01-08')
     expect(txt).toContain('2027-01-15')
     expect(notificationLink(n)).toBe('/cases/c%201')
-    expect(notificationAction(n)).toBe('open')
+    expect(notificationAction(n)).toBe('review') // abre el caso, no un grafo
   })
 
   it('el día que vence usa otro texto, y una fecha mal formada no se pinta', () => {

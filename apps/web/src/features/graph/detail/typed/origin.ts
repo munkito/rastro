@@ -14,7 +14,7 @@ interface Contribution {
 /** Las aportaciones de procedencia bien formadas; una malformada se ignora, no rompe el panel. */
 function contributions(items: unknown[] | undefined): Contribution[] {
   const out: Contribution[] = []
-  for (const x of items ?? []) {
+  for (const x of Array.isArray(items) ? items : []) {
     if (!x || typeof x !== 'object') continue
     const { transform_id, source_name } = x as { transform_id?: unknown; source_name?: unknown }
     if (typeof transform_id !== 'string' || !transform_id) continue

@@ -58,7 +58,7 @@ los dos bajos, corregidos con TDD. Informe en `CLAUDE-SECURITY-20261223-155230/`
 - Pasada dirigida a las 5 pistas sin seguimiento (informes, carga de conjuntos, TRX, servidores remotos y límites por
   fuente): ninguna era un fallo.
 
-## [F8] — en curso: retención, endurecimiento, documentación y preparación para repositorio público
+## [F8] — 24/12/2026: retención, endurecimiento, documentación y preparación para repositorio público
 
 - **Licencia AGPL-3.0**: `LICENSE` y campo `license` en los `pyproject.toml` y
   en `apps/web/package.json`.

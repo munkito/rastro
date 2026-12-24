@@ -24,8 +24,9 @@
     historial. Los tokens que aparecen en pruebas y capturas son ficticios o de cuentas de prueba ya revocadas.
     trufflehog queda pendiente de que el propietario permita descargar su imagen.
   - **Binarios:** los únicos binarios son PNG de `docs/capturas/`, sin metadatos de texto.
-  - **Datos personales:** el historial publica el nombre y el correo del autor de los commits (dos identidades con el
-    mismo correo). El nombre de pila del propietario aparece en comentarios y documentos («instrucción del propietario»).
+  - **Datos personales:** el historial del repositorio de trabajo lleva el nombre y el correo del autor (dos identidades
+    con el mismo correo) y el nombre de pila del propietario en comentarios y documentos. En la copia pública el autor
+    es `munkito` con el correo noreply de GitHub, y ese nombre y esas notas no aparecen.
     Ninguna persona real en pruebas ni capturas: todo es sintético (`example.com`, `192.0.2.x`, «Ana Pérez García»).
     Revisadas las 79 capturas una a una: los nombres de la captura de BORME y de sanciones salen de los datos simulados
     del E2E (`scripts/e2e/stub_data/`); los tokens `rst_pat_` solo muestran su prefijo.

@@ -141,7 +141,8 @@ ya un informe en marcha (409 `report_running`, antes de descodificar) y el tope 
 imagen (Pillow, en un hilo y de una en una; 20 MiB, 8.000 px por lado y 16 Mpx) y deja el pedido en `report_jobs`. El worker
 (`run_report`) vuelve a comprobar base jurídica y tope, reúne los datos (`core/reports/gather.py`, la misma consulta que la
 exportación) y compone el documento en un proceso hijo (`python -m rastro_worker.report_child`) con la memoria limitada
-(`RASTRO_REPORT_MEM_MB`, 768 por defecto): se mata al vencer los 300 s, al cancelar o al fallar, y el job pasa a error solo
+(`RASTRO_REPORT_MEM_MB`, 768 por defecto) y el entorno mínimo de `childproc.child_env` más `RASTRO_PLUGINS_DIR`
+y `RASTRO_REPORT_MEM_MB` (sin secretos; no lee `get_settings()`): se mata al vencer los 300 s, al cancelar o al fallar, y el job pasa a error solo
 con el hijo muerto. Un informe a la vez por worker. El worker lee por SQL solo las entidades del alcance, los enlaces entre ellas y su procedencia, y comprueba el tope de 2.000 entidades y un presupuesto de 64 MiB de JSON estimado por SQL (`estimate_report_bytes`; `report_too_large`) antes de cargar nada; el padre serializa para el hijo solo con el turno y suelta los datos al hacerlo (una sola copia a la vez); esperar turno de render tiene tope (300 s). Un informe o importación cancelados pasan a error, y al arrancar el worker pasa a error los que quedaron en curso (supone un solo worker por despliegue). El fichero se descarga una vez (`GET /api/reports/{id}/file`, auditado
 como `graph.report` con su SHA-256) y se borra; a las 24 h se borra lo que quede. Contrato en `docs/api/F4b.md`;
 decisión en ADR 0012.
@@ -617,7 +618,8 @@ Decisión de Claude; revisable.
      el fichero) y las preferencias (`graph_prefs`) de sus grafos, cancela las propuestas pendientes del agente y
      vacía el texto libre del agente (`reason_text`) en las del caso, y sustituye por `[redacted]` el `error` de los
    trabajos de transform del caso (`transform_jobs.error`: puede llevar el valor de entrada o lo que devuelva un
-   servidor remoto; el código del error se conserva). No hay ficheros en disco: subidas e
+   servidor remoto; el código del error se conserva) y vacía los ajustes de sus ejecuciones
+     (`transform_runs.settings`). No hay ficheros en disco: subidas e
      informes viven en la BD y las exportaciones se generan al vuelo. El índice `pg_trgm` es de `entities`: las
      filas borradas salen de él (físicamente, tras el VACUUM);
    - deja el caso `archived` con `purged_at` y audita `case.retention_purged` con recuentos (`graphs`, `entities`,

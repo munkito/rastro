@@ -30,6 +30,10 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 - Pistas 19 y 29: `PATCH /api/cases/{id}` de un caso purgado da 409 `case_purged`.
 - Pista 28: una propuesta del agente que coincide con la purga vuelve a mirar `purged_at` con grafo y caso bloqueados en compartido y ya no queda, con su texto, en el caso purgado.
 - Pista 35: el límite general por IP agrupa IPv6 por /64, como el de inicio de sesión.
+- Purga: vacía también los ajustes de cada ejecución de transform (`transform_runs.settings`), que pueden llevar texto
+  del analista.
+- Informes: el proceso hijo que los compone arranca con el entorno mínimo y solo recibe `RASTRO_PLUGINS_DIR` y
+  `RASTRO_REPORT_MEM_MB`; ya no lee la configuración completa (`get_settings()`), que necesitaba los secretos.
 
 ## [Seguridad] — 23/12/2026: escaneo de código de F6b-3
 

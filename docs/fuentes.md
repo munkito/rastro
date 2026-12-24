@@ -1,6 +1,6 @@
 # Fuentes de datos
 
-Condiciones de uso de cada fuente, comprobadas en su documentación oficial (F2-12 y PROMPT §6.8). Rastro es una herramienta self-hosted de uso personal y no comercial (SYSTEM_DESIGN §7). Si una fuente cambia sus condiciones, se actualiza esta tabla y se avisa antes de seguir usándola.
+Condiciones de uso de cada fuente, comprobadas en su documentación oficial (F2-12 y PROMPT §6.8). Rastro es software self-hosted: **las condiciones de cada fuente las acepta y debe cumplirlas quien la activa y pone su clave**. Esta tabla se pensó para un uso personal y no comercial (SYSTEM_DESIGN §7); si tu uso es comercial o a gran escala, varias fuentes (marcadas «no comercial») exigen otra licencia. Ver el [aviso legal](AVISO-LEGAL.md). Si una fuente cambia sus condiciones, se actualiza esta tabla y se avisa antes de seguir usándola.
 
 Leídas el 18/12/2026.
 

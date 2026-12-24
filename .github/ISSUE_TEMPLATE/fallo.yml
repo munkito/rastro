@@ -1,0 +1,37 @@
+name: Fallo / Bug
+description: Algo no funciona como debería. (Las vulnerabilidades, por SECURITY.md, no aquí.)
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        No pegues claves, tokens, contraseñas ni datos personales reales. Las vulnerabilidades se avisan en privado: ver SECURITY.md.
+  - type: textarea
+    id: que
+    attributes:
+      label: Qué pasa
+      description: Qué esperabas y qué ha pasado.
+    validations:
+      required: true
+  - type: textarea
+    id: pasos
+    attributes:
+      label: Pasos para reproducirlo
+      placeholder: "1. …\n2. …"
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Versión o commit
+  - type: dropdown
+    id: parte
+    attributes:
+      label: Parte afectada
+      options: [Interfaz, API, Worker o transforms, Un paquete de fuentes, Importar o exportar, Machines, Servidor MCP, Despliegue, Otra]
+  - type: textarea
+    id: registros
+    attributes:
+      label: Registros o capturas
+      description: Sin secretos ni datos personales.
+      render: text

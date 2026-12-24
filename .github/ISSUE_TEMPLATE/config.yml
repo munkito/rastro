@@ -1,0 +1,5 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Avisar de una vulnerabilidad
+    url: https://docs.github.com/es/code-security/security-advisories/guidance-on-reporting-and-writing-information-about-vulnerabilities/privately-reporting-a-security-vulnerability
+    about: Usa el aviso privado de la pestaña Security del repositorio, no una issue pública.

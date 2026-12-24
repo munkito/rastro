@@ -1,0 +1,26 @@
+name: Propuesta / Feature request
+description: Una idea nueva o una mejora (una fuente nueva, un tipo de entidad, una función).
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problema
+    attributes:
+      label: Qué problema resuelve
+    validations:
+      required: true
+  - type: textarea
+    id: propuesta
+    attributes:
+      label: Qué propones
+  - type: textarea
+    id: fuente
+    attributes:
+      label: Si es una fuente nueva
+      description: Enlace a sus condiciones de uso, si necesita clave y si devuelve datos personales.
+  - type: checkboxes
+    id: uso
+    attributes:
+      label: Uso responsable
+      options:
+        - label: La propuesta no está pensada para acosar, perseguir o vigilar de forma ilegal a personas.
+          required: true

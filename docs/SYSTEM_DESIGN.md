@@ -762,7 +762,7 @@ administración, no por variables.
 F8: `RASTRO_RETENTION_WARN_DAYS` (`30,7`; días antes de `retention_until` en que se avisa, hasta 10 entre 1 y 365;
 el aviso del día que vence va siempre) y `RASTRO_RETENTION_GRACE_DAYS` (7, entre 0 y 365). `RASTRO_API_RATE_PER_MIN` (1200 por minuto y sesión) y
 `RASTRO_API_RATE_PER_IP_MIN` (3000 por minuto e IP): límite general de la API; `0` lo apaga (así va en el E2E y en las
-pruebas).
+pruebas). `RASTRO_SOURCE_URL` (URL `http(s)` del código fuente que enlaza la interfaz; AGPL-3.0 §13).
 
 Las sesiones no usan un secreto de firma: la cookie es un token aleatorio de 256 bits y Redis guarda su SHA-256.
 

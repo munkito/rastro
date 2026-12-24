@@ -17,6 +17,7 @@ x-python-env: &python-env
   # límite general de peticiones a la API (F8-05): por minuto y sesión, y por minuto e IP; 0 lo apaga
   RASTRO_API_RATE_PER_MIN: ${RASTRO_API_RATE_PER_MIN:-1200}
   RASTRO_API_RATE_PER_IP_MIN: ${RASTRO_API_RATE_PER_IP_MIN:-3000}
+  RASTRO_SOURCE_URL: ${RASTRO_SOURCE_URL:-https://github.com/munkito/Rastro}
 
 services:
   caddy:

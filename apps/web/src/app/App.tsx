@@ -12,6 +12,7 @@ import { CasesListPage } from '@/features/cases/CasesListPage'
 import { SearchPage } from '@/features/search/SearchPage'
 import { setUnauthorizedHandler } from '@/lib/api'
 import type { GlobalRole } from '@/lib/types'
+import { SourceLink } from './SourceLink'
 import { TopBar } from './TopBar'
 
 // sigma pesa y necesita WebGL: se carga solo al abrir un grafo.
@@ -73,6 +74,7 @@ function Shell() {
       <main id="main" ref={mainRef} tabIndex={-1} className="outline-none">
         <Outlet />
       </main>
+      <SourceLink className="mx-auto w-full max-w-5xl px-s4 pb-s4" />
     </>
   )
 }

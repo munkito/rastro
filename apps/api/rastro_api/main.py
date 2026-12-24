@@ -185,6 +185,16 @@ def create_app() -> FastAPI:
         app.include_router(module.router)
     app.state.mcp_lifespan = mount_mcp(app)
 
+    @app.get("/api/about")
+    async def about() -> dict[str, str]:
+        """Nombre, versión, licencia y código fuente (AGPL-3.0, §13; F8-09). Sin sesión."""
+        return {
+            "name": "Rastro",
+            "version": app.version,
+            "license": "AGPL-3.0-only",
+            "source_url": get_settings().source_url,
+        }
+
     @app.get("/api/health")
     async def health() -> dict[str, str]:
         status = {"status": "ok", "db": "ok", "redis": "ok"}

@@ -7,6 +7,10 @@ from functools import lru_cache
 from pydantic import Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+# repositorio público del proyecto; con una versión modificada, cámbialo con RASTRO_SOURCE_URL
+DEFAULT_SOURCE_URL = "https://github.com/munkito/Rastro"
+_SOURCE_URL = re.compile(r"https?://[A-Za-z0-9.-]+(:\d+)?(/[^\s]*)?")
+
 # Redes desde las que se acepta `X-Forwarded-For` con RASTRO_TRUST_PROXY: por defecto, los rangos
 # privados de Docker (la red de Caddy). En producción conviene acotarla a la subred de Caddy.
 # Decidido por Claude; revisable.
@@ -125,6 +129,16 @@ class Settings(BaseSettings):
     # mismo día) y días de gracia tras vencer antes de que el barrido diario purgue el caso
     retention_warn_days_raw: str = Field(default="30,7", alias="RASTRO_RETENTION_WARN_DAYS")
     retention_grace_days: int = Field(default=7, ge=0, le=365, alias="RASTRO_RETENTION_GRACE_DAYS")
+    # código fuente de la versión que corre (AGPL-3.0, §13; F8-09): quien despliegue una versión
+    # modificada pone aquí la URL de su código
+    source_url: str = Field(default=DEFAULT_SOURCE_URL, alias="RASTRO_SOURCE_URL")
+
+    @field_validator("source_url")
+    @classmethod
+    def _check_source_url(cls, v: str) -> str:
+        if not _SOURCE_URL.fullmatch(v):
+            raise ValueError("RASTRO_SOURCE_URL debe ser una URL http(s) con host")
+        return v
 
     @field_validator("trusted_proxies_raw")
     @classmethod

@@ -1,3 +1,4 @@
+import { SourceLink } from '@/app/SourceLink'
 import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
@@ -48,7 +49,7 @@ export function LoginPage() {
   const showError = mut.error && mut.error.code !== 'mfa_required'
 
   return (
-    <main className="flex min-h-screen items-center justify-center p-s4">
+    <main className="flex min-h-screen flex-col items-center justify-center gap-s4 p-s4">
       <form
         onSubmit={submit}
         aria-labelledby="login-title"
@@ -94,6 +95,7 @@ export function LoginPage() {
           </Button>
         )}
       </form>
+      <SourceLink />
     </main>
   )
 }

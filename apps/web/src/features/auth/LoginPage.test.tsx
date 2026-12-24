@@ -63,6 +63,7 @@ describe('login', () => {
     let n = 0
     mockFetch((url) => {
       if (url === '/api/auth/me') return { status: 401, body: { detail: 'not_authenticated' } }
+      if (url === '/api/about') return { status: 404, body: {} } // el pie del código fuente (F8-09) no es un intento
       return { status: 401, body: { detail: n++ === 0 ? 'mfa_required' : 'invalid_totp' } }
     })
     const u = userEvent.setup()

@@ -34,6 +34,8 @@ los dos bajos, corregidos con TDD. Informe en `CLAUDE-SECURITY-20261223-155230/`
   `Retry-After`; `RASTRO_API_RATE_PER_MIN` y `RASTRO_API_RATE_PER_IP_MIN` (0 lo apaga). Caddy añade COOP, CORP y
   `object-src 'none'`. `check_full` pasa `npm audit` (0 vulnerabilidades hoy) y, si están instalados, pip-audit y
   Semgrep.
+- **Enlace al código fuente** (F8-09, AGPL-3.0 §13): `GET /api/about` (sin sesión) y un pie con la licencia y el enlace
+  en el login y en cada página; `RASTRO_SOURCE_URL` (por defecto, el repositorio del proyecto).
 - Ficheros para el repositorio público: README en español e inglés, SECURITY, CONTRIBUTING, código de conducta,
   plantillas de issue y PR, aviso legal y de uso responsable, `THIRD_PARTY_NOTICES.md` (con su generador) y guía de
   usuario en `docs/usuario/`.

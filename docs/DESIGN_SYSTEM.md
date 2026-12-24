@@ -649,3 +649,10 @@ Decisión de Claude; revisable. Sin tokens de color nuevos.
   - Condiciones sin aceptar: el texto en `bg-panel-2` y una casilla única «Acepto las condiciones…».
   - «Consultar (N)» va con `aria-disabled` y no hace nada si no hay ninguno marcado o faltan las condiciones.
     «Cancelar» no lanza nada.
+
+## 22. Pie con la licencia y el código fuente (F8-09)
+
+- `SourceLink` (`apps/web/src/app/SourceLink.tsx`): una línea `text-12 text-ink-2` «Rastro · software libre con licencia
+  AGPL-3.0 · Código fuente», bajo el formulario del login y al final de cada página (mismo ancho que `Page`, `max-w-5xl`).
+- El enlace sale de `GET /api/about` (`RASTRO_SOURCE_URL`), solo si es `http(s)://`; subrayado, `target="_blank"` con
+  `rel="noopener noreferrer"`. Si la API falla, queda la licencia sin enlace.

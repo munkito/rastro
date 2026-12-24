@@ -1568,5 +1568,9 @@
       "too_soon": "Se pidió hace poco. Espera {{seconds}} s y vuelve a intentarlo.",
       "contact_email": "Falta RASTRO_CONTACT_EMAIL: esta fuente exige un correo de contacto."
     }
+  },
+  "about": {
+    "license": "Rastro · software libre con licencia AGPL-3.0",
+    "source": "Código fuente"
   }
 }

@@ -1568,5 +1568,9 @@
       "too_soon": "It was requested a moment ago. Wait {{seconds}} s and try again.",
       "contact_email": "RASTRO_CONTACT_EMAIL is missing: this source requires a contact email."
     }
+  },
+  "about": {
+    "license": "Rastro · free software under the AGPL-3.0",
+    "source": "Source code"
   }
 }

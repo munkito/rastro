@@ -252,7 +252,7 @@ por separado.
 | Imagen | Uso | Licencia |
 |---|---|---|
 | `postgres:16-alpine` | Base de datos | PostgreSQL License (permisiva) |
-| `redis:7-alpine` | Cola y caché | Ver el aviso de abajo: depende de la versión que se resuelva |
+| `redis:7.2-alpine` | Cola y caché | BSD-3-Clause (ver el aviso de abajo) |
 | `caddy:2-alpine` | Proxy inverso y HTTPS | Apache-2.0 |
 | `python:3.12-slim` | Base de la API y el worker | PSF-2.0 (Debian y sus paquetes: licencias propias de cada uno) |
 | `node:24-alpine` | Solo para compilar la web | MIT (Node.js); no queda en la imagen final |
@@ -260,12 +260,11 @@ por separado.
 Rastro **no distribuye** estas imágenes: el despliegue las descarga de sus
 registros y cada una se rige por su licencia.
 
-**Aviso sobre Redis.** `redis:7-alpine` es una etiqueta móvil. Redis 7.2 y
-anteriores son BSD-3-Clause, pero desde la 7.4 la licencia pasó a RSALv2 / SSPLv1
-(no libres y no compatibles con AGPL), y desde la 8 se añadió AGPLv3 como opción.
-Quien despliega descarga la imagen, no Rastro, pero conviene **fijar
-`redis:7.2-alpine`** o cambiar a **Valkey** (BSD-3-Clause, compatible con el
-protocolo). El fichero `docker-compose.yml` no se ha tocado.
+**Aviso sobre Redis.** Redis 7.2 y anteriores son BSD-3-Clause; desde la 7.4 la
+licencia pasó a RSALv2 / SSPLv1 (no libres y no compatibles con AGPL), y desde la 8
+se añadió AGPLv3 como opción. Por eso `docker-compose.yml` fija **`redis:7.2-alpine`**.
+Cuando la 7.2 deje de recibir parches, la alternativa es **Valkey** (BSD-3-Clause,
+compatible con el protocolo).
 
 ## Datos y fuentes externas
 

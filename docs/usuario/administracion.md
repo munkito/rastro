@@ -46,7 +46,7 @@ administrador. En F8 se está añadiendo la **exportación** a CSV y JSON Lines 
 ## Retención y purga
 
 Cada caso tiene una fecha **«Conservar hasta»** (`retention_until`). Los datos personales no deben guardarse más allá de
-lo necesario, así que al vencer esa fecha se purgan. Esto **se está añadiendo en F8**; así funcionará:
+lo necesario, así que al vencer esa fecha se purgan:
 
 | Cuándo | Qué pasa |
 |---|---|
@@ -56,10 +56,18 @@ lo necesario, así que al vencer esa fecha se purgan. Esto **se está añadiendo
 | 7 días después, sin prórroga | Purga automática. |
 
 - **Prorrogar:** cambia «Conservar hasta» a una fecha posterior antes de la purga. Queda en la auditoría.
-- **Qué se purga:** las entidades de categoría *personal* y sus enlaces, las evidencias, las respuestas en bruto y la
-  caché del caso.
-- **Qué queda:** el resto del grafo. El caso pasa a **archivado** con la marca de purgado, y la auditoría registra
-  `case.retention_purged` con los recuentos (nunca los valores).
+- **Qué se purga:** las entidades de categoría *personal* y sus enlaces, las evidencias, las respuestas en bruto, la
+  caché del caso y la configuración guardada de sus ejecuciones; en el historial de cambios del grafo se tachan los
+  valores de lo purgado.
+- **Qué queda:** el resto del grafo. El caso pasa a **archivado** con la marca de purgado y ya no admite cambios, y la
+  auditoría registra `case.retention_purged` con los recuentos (nunca los valores).
+- **Lo que la purga no alcanza** (límites aceptados; tenlos en cuenta en tu registro de tratamientos):
+  - la **auditoría** guarda los recuentos y el **nombre y la descripción del caso**: no pongas datos personales en
+    ellos;
+  - los **avisos ya enviados** (campana, correo o webhook) no se borran del destino;
+  - las **copias de seguridad** conservan los datos hasta que caduquen según tu propia política de copias;
+  - la atribución de un dato del panel a un transform se calcula en la web con una regla de **60 segundos** entre el
+    alta de la entidad y la ejecución; es orientativa, y la procedencia guardada en el servidor es la que manda.
 
 Antes de la purga, exporta lo que necesites conservar con una base jurídica distinta.
 

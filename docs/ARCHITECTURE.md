@@ -385,7 +385,7 @@ Caddy publica 443 y 80 **solo en IPv4** (`0.0.0.0:…`). Sin IPv6 en la red de D
 | api | python:3.12-slim + uv | 8000 (solo red interna) | Usuario no root, FS de solo lectura salvo `/tmp` |
 | worker | misma imagen que api | — | Límite de memoria de 1 GiB. En `backend` y `egress`. Jobs de arq en JSON, no pickle, con `max_tries = 1` (un job que falla no se repite solo) |
 | postgres | postgres:16 | — | Volumen `pgdata`, `pg_trgm` |
-| redis | redis:7 | — | Con contraseña (`REDIS_PASSWORD`, `--requirepass`), `--maxmemory 200mb` y `noeviction` (si se llena, las escrituras fallan en vez de perder sesiones o jobs en silencio). Sin persistencia (las sesiones se pierden al reiniciar, que es aceptable) |
+| redis | redis:7.2 (la última BSD-3-Clause) | — | Con contraseña (`REDIS_PASSWORD`, `--requirepass`), `--maxmemory 200mb` y `noeviction` (si se llena, las escrituras fallan en vez de perder sesiones o jobs en silencio). Sin persistencia (las sesiones se pierden al reiniciar, que es aceptable) |
 
 Volúmenes: `pgdata` y `evidence`. Límites de memoria pensados para el PC de referencia (15 GiB): postgres 1 GiB, redis 256 MiB (con `maxmemory` de 200 MiB), api 512 MiB y worker 1 GiB.
 

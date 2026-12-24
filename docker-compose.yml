@@ -123,7 +123,8 @@ services:
     restart: unless-stopped
 
   redis:
-    image: redis:7-alpine
+    # 7.2: la última con licencia BSD-3-Clause (desde la 7.4, RSALv2/SSPLv1; ver THIRD_PARTY_NOTICES.md)
+    image: redis:7.2-alpine
     networks: [backend]
     # Con contraseña, por debajo del límite del contenedor y sin desalojar claves: si se
     # llena, las escrituras fallan en vez de perder sesiones o jobs en silencio.

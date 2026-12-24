@@ -34,8 +34,8 @@
   - **Licencias de dependencias:** ninguna incompatible con AGPL-3.0. Duales o débiles, compatibles: elkjs
     (EPL-2.0 o GPL-3.0), pyphen (GPL/LGPL/MPL), certifi y otros MPL-2.0; fuentes Inter y JetBrains Mono (OFL-1.1),
     iconos Lucide (ISC). Lista completa en `THIRD_PARTY_NOTICES.md`.
-  - **Imagen de Redis:** `redis:7-alpine` puede resolver a 7.4 o posterior, con licencia RSALv2/SSPLv1. No se
-    distribuye, pero se fija una versión con licencia libre o Valkey (F8 · E6).
+  - **Imagen de Redis:** `redis:7-alpine` podía resolver a 7.4 o posterior, con licencia RSALv2/SSPLv1. Se fija
+    `redis:7.2-alpine`, la última BSD-3-Clause; cuando deje de recibir parches, Valkey (24/12/2026).
   - **Fuentes:** ningún manifiesto incrusta claves. La URL de la lista de sanciones de la UE lleva un `token` público
     (`token-2017` en base64) que usa la web de la Comisión; no está documentado como de uso abierto: se anota en
     `docs/fuentes.md` y se cambia en la administración (setting del conjunto). Varias fuentes son de uso no comercial o sin redistribución de

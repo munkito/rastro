@@ -27,7 +27,7 @@ Gracias por querer mejorar Rastro. Antes de empezar algo grande, abre una issue 
 ```bash
 uv sync --all-packages
 docker run -d --rm --name rastro-testpg -e POSTGRES_USER=rastro -e POSTGRES_PASSWORD=test -e POSTGRES_DB=rastro -p 55432:5432 postgres:16-alpine
-docker run -d --rm --name rastro-testredis -p 56379:6379 redis:7-alpine
+docker run -d --rm --name rastro-testredis -p 56379:6379 redis:7.2-alpine
 cd apps/web && npm ci
 ```
 

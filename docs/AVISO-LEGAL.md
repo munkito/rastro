@@ -27,7 +27,10 @@ Que un dato sea público **no** significa que se pueda tratar sin más. Antes de
 - **Minimización:** consulta solo lo necesario para la finalidad. Los transforms que traen datos personales están
   marcados y piden confirmación.
 - **Retención:** cada caso tiene una fecha de retención. Al vencer, si no se prorroga con motivo, Rastro avisa y purga
-  los datos personales del caso.
+  los datos personales del caso. La purga **no alcanza** la auditoría (que guarda recuentos y el nombre y la
+  descripción del caso), los avisos ya enviados ni las copias de seguridad: quien despliega Rastro debe tenerlo en su
+  registro de tratamientos y en su política de copias. Detalle en
+  [la guía de administración](usuario/administracion.md#retención-y-purga).
 - **Derechos de los interesados:** el responsable debe poder atender el acceso, la rectificación, la supresión y la
   oposición. La auditoría y la procedencia de cada dato ayudan a hacerlo.
 - **Categorías especiales y menores:** no investigues datos de salud, ideología, religión, orientación sexual, origen
@@ -69,7 +72,8 @@ se usan solo para identificarlos o para la compatibilidad de formatos y protocol
 
 Rastro is a tool; whoever deploys it is normally the GDPR data controller for what it stores, and users must act within
 a legitimate, documented purpose. Each case requires a purpose and legal basis (Art. 6 GDPR), a retention date and
-minimisation; personal data is purged when retention expires. Do not use Rastro to harass, stalk, profile or unlawfully
+minimisation; personal data is purged when retention expires (the purge does not reach the audit log, which keeps
+counts and the case name and description, notifications already sent, or backups). Do not use Rastro to harass, stalk, profile or unlawfully
 surveil people, to access systems without authorisation, or for any unlawful purpose; active transforms require the
 target owner's permission. Every data source has its own terms, which whoever enables it accepts. Rastro is not
 affiliated with any other link-analysis vendor or data provider. This is not legal advice; the software is provided

@@ -2,6 +2,13 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 
+## [F8 · remates] — 24/12/2026
+
+Decisiones revisables.
+
+- **Redis fijado en `redis:7.2-alpine`**, la última versión con licencia BSD-3-Clause (desde la 7.4, RSALv2/SSPLv1), en `docker-compose.yml`, los workflows de referencia, `CONTRIBUTING.md`, `THIRD_PARTY_NOTICES.md` y ADR 0019. Redis no guarda nada en disco en Rastro, así que bajar de 7.4 a 7.2 no pierde datos (solo las sesiones abiertas).
+- **Límites de la purga aceptados y documentados** en el aviso legal y en la guía de administración: la auditoría guarda recuentos y el nombre y la descripción del caso, los avisos ya enviados y las copias de seguridad no se purgan, y la atribución de un dato a un transform en el panel es una regla de 60 s de la web.
+
 ## [Seguridad] — 24/12/2026: escaneo de F8
 
 - **F5, F12, F19, F20, F24** (exportación, memoria y límites): el tope de la exportación mide el JSON real escapado, `/state` y exportar reservan de un presupuesto de memoria común (`core/membudget.py`; topes de exportación a 24 MiB de estado y 24/16 MiB de evidencias), el CSV de auditoría neutraliza espacios, anchos completos y tramos tras `;` y va entrecomillado, la exportación de auditoría lee por lotes sin guardar las filas y los WebSocket de `/api/ws/*` cuentan para el límite de peticiones (cierre 4429).

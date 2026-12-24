@@ -37,6 +37,8 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
   los 30 s (lo encontró la adversarial F7-17 en `check_full`; venía de F6).
 - Pie de la licencia: el enlace «Código fuente» medía 15 px de alto; ahora tiene el objetivo táctil de 44 px (lo
   encontró la E2E a 375 px de `check_full`, ya con la web de F8 en la pila).
+- Revisión de frontend: lanzar un transform con 429 `too_many_requests` o 409 `case_purged`, y una solicitud del
+  agente con esos códigos, dan su texto en vez del genérico.
 - `check_full`: la batería adversarial corre sin el límite general de peticiones de F8 (miles desde una sola IP); su
   prueba está en las unitarias. La prueba de escala del tachado compara el mejor de 3 por tamaño.
 - Informes: el proceso hijo que los compone arranca con el entorno mínimo y solo recibe `RASTRO_PLUGINS_DIR` y

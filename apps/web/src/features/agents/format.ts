@@ -25,7 +25,10 @@ const OWN = new Set([
 
 /** Texto de un código de error de agentes (también el `error_code` de una solicitud `failed`). */
 export function agentCodeText(t: TFunction, code: string | null | undefined): string {
-  return code && OWN.has(code) ? t(`agents.error.${code}`) : t('agents.error.unknown')
+  if (code && OWN.has(code)) return t(`agents.error.${code}`)
+  // códigos generales de la API (F8): una propuesta que coincide con la purga, o el límite general
+  if (code === 'case_purged' || code === 'too_many_requests') return t(`errors.${code}`)
+  return t('agents.error.unknown')
 }
 
 /** Texto claro para un error de la API en esta zona; lo que no es de agentes cae en los errores comunes. */

@@ -230,7 +230,7 @@ no es de F7.
 | F7-17 | Topes | 60 llamadas/min y 20 de escritura/min por token (`rate_limited`); 5 solicitudes pendientes por token y 20 por usuario; 100 entidades por propuesta y 500 por alta; respuesta ≤ 256 KiB con `truncated` y cursor firmado; `export_graph` ≤ 1 MiB (`export_too_large`); 10 fallos de autenticación por minuto e IP |
 | F7-18 | Exportar | `export_graph` solo para `analyst` y `admin` con acceso al caso, sin evidencias; auditado `graph.export` como agente |
 | F7-19 | Aceptación | E2E con las fuentes simuladas: un cliente MCP con un token busca una entidad, propone un transform con `personal_data`, la persona lo aprueba en la web (Playwright), las entidades nuevas aparecen en el grafo y la auditoría muestra la solicitud, la aprobación y la ejecución como «agente». Variante: rechazada, no se ejecuta nada |
-| F7-20 | Acceso del agente por caso | Cada caso tiene `agent_access`, desactivado por defecto (también en los casos que ya existían). Solo su dueño (o un `admin`) lo enciende o apaga (un editor: 403), auditado `case.agent_access_changed`. Apagado: el caso no aparece en el MCP, proponer da `agent_access_disabled` y aprobar una pendiente la deja `failed` con ese código (Q2) |
+| F7-20 | Acceso del agente por caso | Cada caso tiene `agent_access`, desactivado por defecto (también en los casos que ya existían). Solo su dueño (o un `admin`) lo enciende o apaga (un editor: 403), auditado `case.agent_access_changed`. Apagado: el caso no aparece en el MCP, proponer da `agent_access_disabled` y aprobar una pendiente la deja `failed` con ese código |
 
 ## 5c-septies. F6b-1 — Infraestructura y reputación sin clave (plan en F6b-1-PLAN.md; ADR 0015)
 

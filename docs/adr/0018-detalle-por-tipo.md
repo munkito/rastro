@@ -4,7 +4,7 @@
 - **Contexto:** el panel de detalle de F6c tiene que enseñar, por tipo (Dominio, IP, AS, Correo, Persona y
   Organización), lo que ya trajeron los transforms. Cada fuente lo guarda a su manera: como propiedades de la entidad
   (`abuse_confidence_score`, `vt_registrar`…) o como vecinas con una etiqueta (TXT, NS, Port…). Si el núcleo
-  supiera qué escribe cada fuente, rompería la regla de plugins (CLAUDE.md, regla 7). El panel no puede lanzar
+  supiera qué escribe cada fuente, rompería la regla de plugins (CLAUDE.md, regla 1). El panel no puede lanzar
   consultas al abrirse (F6c-01) y, para «Consultar esta entidad», necesita saber qué transforms traen cada dato y si
   el usuario tiene su clave.
 - **Decisión:**

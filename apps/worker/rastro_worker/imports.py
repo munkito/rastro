@@ -60,7 +60,8 @@ _SLOT_USERS: dict[str, str] = {}  # importación -> usuario, para soltar tambié
 
 
 # Análisis en curso, por id de importación: mientras haya `MAX_PARALLEL` vivos no se arranca otro
-# (F18), y el hueco de Redis se suelta cuando el proceso hijo ya está muerto. Decidido por Claude; revisable.
+# (F18), y el hueco de Redis se suelta cuando el proceso hijo ya está muerto.
+# Decidido por Claude; revisable.
 _LIVE_PARSES: dict[str, "asyncio.Future[Any]"] = {}
 _BG: set["asyncio.Future[Any]"] = set()  # tareas sueltas: sin referencia las recoge el GC
 _ORPHANS: set[str] = set()  # importaciones que ya salieron de `run_import` con su hilo vivo

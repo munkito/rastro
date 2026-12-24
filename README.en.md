@@ -2,6 +2,13 @@
 
 *[Versión en español](README.md)*
 
+[![Licence: AGPL-3.0](https://img.shields.io/badge/licence-AGPL--3.0-blue.svg)](LICENSE)
+[![SDK and packages: Apache-2.0](https://img.shields.io/badge/SDK%20and%20packages-Apache--2.0-green.svg)](plugins/LICENSE)
+
+> **Project status:** initial release (0.1.0), built by one person. There is no public continuous integration for now:
+> every check (unit, adversarial, E2E and performance) runs locally with `scripts/check_full.sh`. Use it at your own
+> risk and read the [legal notice](docs/AVISO-LEGAL.md) before investigating anyone.
+
 Self-hosted link-analysis and OSINT investigation platform. A graph of typed entities (domains, IPs, emails, people,
 organisations…) that grows by querying data sources, keeps the provenance of every fact and has GDPR compliance built
 in: purpose and legal basis per case, retention with purge, and an audit trail of everything.
@@ -27,15 +34,56 @@ The interface and most documentation are in Spanish, with an English translation
 
 | | |
 |---|---|
-| ![Entity facts with their source](docs/capturas/F6c/detalle-dominio-claro.png) | ![Transforms menu](docs/capturas/F2/01-menu-transforms.png) |
+| ![Entity facts with their source](docs/capturas/F8/procedencia-dato-transform.png) | ![Transforms menu](docs/capturas/F2/01-menu-transforms.png) |
 | ![Machines](docs/capturas/F5/machines-lista.png) | ![Import wizard](docs/capturas/F4a/02-asistente-mapeo.png) |
+
+## Included sources
+
+55 sources in 14 packages, with 60 transforms. Each package is enabled or disabled in *Administración → Paquetes*, and
+a source that needs a key is not queried until you add yours.
+
+| Package | Sources | No key | Optional key | Free key | Paid | On install |
+|---|---|---:|---:|---:|---:|---|
+| `core` | DNS, RDAP, crt.sh, Shodan InternetDB, RIPEstat, disposable email, NVD, VirusTotal, AbuseIPDB | 6 | 1 | 2 | — | Enabled |
+| `infra` | Team Cymru, Tor exit nodes, domain permutations, mnemonic PassiveDNS, PeeringDB, LeakIX, GreyNoise | 3 | 4 | — | — | Enabled |
+| `vulns` | CISA KEV, FIRST EPSS, OSV.dev, CIRCL hashlookup | 4 | — | — | — | Enabled |
+| `registries` | GLEIF, SEC EDGAR, Wikidata, BOE · BORME, Companies House | 4 | — | 1 | — | Enabled; BORME index off |
+| `sanctions` | EU, OFAC and UN sanctions lists (local copy) | 3 | — | — | — | Enabled |
+| `crypto` | mempool.space, Blockstream Esplora, Etherscan | 2 | — | 1 | — | Enabled |
+| `geo` | Nominatim, IPinfo Lite, MaxMind GeoLite2 | 1 | — | 2 | — | Enabled; GeoLite2 off |
+| `breaches` | XposedOrNot, Have I Been Pwned | 1 | — | — | 1 | Enabled |
+| `people` | GitHub, Gravatar | — | 2 | — | — | Enabled |
+| `contacts` | Hunter.io, ViewDNS, WhoisXML API | — | — | 3 | — | Enabled |
+| `webtech` | Open Wappalyzer fingerprints, BuiltWith | 1 | — | — | 1 | Enabled |
+| `threatintel` | abuse.ch, AlienVault OTX, urlscan.io, Hybrid Analysis, Pulsedive | — | — | 5 | — | **Off** |
+| `exposure` | Shodan, Censys, SecurityTrails, Netlas, Criminal IP | — | — | 4 | 1 | **Off** |
+| `exposure_cn` | FOFA, ZoomEye (providers under Chinese jurisdiction) | — | — | 2 | — | **Off** |
+| **Total** | 55 | **25** | **7** | **20** | **3** | |
+
+- **Optional key:** works without one, with less quota or less data.
+- **Free key:** needs an account. Many allow only personal or non-commercial use, and some (ViewDNS, WhoisXML) give
+  very little free quota.
+- **Paid:** Have I Been Pwned (subscription), BuiltWith (credits) and the Shodan API (paid plan).
+- **Off on install:** the `threatintel`, `exposure` and `exposure_cn` packages, which ask you to accept their terms
+  when you enable them, and the BORME index and GeoLite2 datasets.
+
+Terms of use, limits and the date each source was checked are in [docs/fuentes.md](docs/fuentes.md) (in Spanish).
+
+## Requirements
+
+- Docker with **Compose v2**.
+- **Memory:** at least 4 GiB free. The limits in `docker-compose.yml` add up to about 2.75 GiB (API 512 MiB, worker
+  1 GiB, PostgreSQL 1 GiB and Redis 256 MiB), plus Caddy and the web server, which use little. Building the images is
+  more comfortable with 8 GiB.
+- **Disk:** about 3 GB for the images, plus your cases.
+- **Reference machine:** where it is developed and tested, a PC with Ubuntu, 12 threads and 15 GiB of RAM. The
+  performance bench opens a 100,000-entity graph there at over 40 fps.
 
 ## Quick start
 
-Requirements: Docker with Compose v2.
-
 ```bash
 cp .env.example .env    # fill in POSTGRES_PASSWORD, REDIS_PASSWORD, RASTRO_MASTER_KEY and RASTRO_BOOTSTRAP_ADMIN_PASSWORD
+openssl rand -base64 32 # generates RASTRO_MASTER_KEY (32 bytes, base64)
 docker compose up -d --build
 ```
 
@@ -47,6 +95,16 @@ Open https://localhost (internal certificate: accept the browser warning) and si
 - **Source API keys:** in *Administración → Transforms* or with `scripts/credenciales.py set <source>`. Never in the
   repository.
 - **Keep `RASTRO_MASTER_KEY` safe:** without it, stored keys and MFA secrets cannot be decrypted.
+
+### Updating
+
+```bash
+git pull
+docker compose up -d --build
+```
+
+Database migrations run by themselves when the API starts (`alembic upgrade head`). Back up the database and `.env`
+before updating.
 
 ### Before exposing it on a network
 
@@ -83,6 +141,13 @@ scripts/check_push.sh                   # checks to run before pushing
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) and the [user guide](docs/usuario/README.md).
 
+## Roadmap
+
+- **AI assistant in the interface:** a chat panel with a configurable model and the same tools as the MCP server. It
+  will summarise the investigation, answer questions about the graph, propose the next transforms (which the user
+  approves before they run) and help clean up duplicates. It can be turned off per case and warns that content is sent
+  to the model provider.
+
 ## Security
 
 To report a vulnerability, follow [SECURITY.md](SECURITY.md). Please do not open a public issue.
@@ -94,7 +159,8 @@ To report a vulnerability, follow [SECURITY.md](SECURITY.md). Please do not open
   your version; the interface links to the source code (`RASTRO_SOURCE_URL`).
 - **SDK** (`packages/sdk-python`) **and source packages** (`plugins/`): [Apache-2.0](plugins/LICENSE). You can write
   your own packages for Rastro, even closed-source ones, without being bound by the AGPL.
- Dependency licences are listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+
+Dependency licences are listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 Rastro is not affiliated with, sponsored or endorsed by the vendor of any other link-analysis tool. Third-party product
 and source names used in the docs and code (for example for TRX protocol and `.mtgx` format compatibility) are

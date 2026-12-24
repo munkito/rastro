@@ -29,8 +29,10 @@
     Ninguna persona real en pruebas ni capturas: todo es sintético (`example.com`, `192.0.2.x`, «Ana Pérez García»).
     Revisadas las 79 capturas una a una: los nombres de la captura de BORME y de sanciones salen de los datos simulados
     del E2E (`scripts/e2e/stub_data/`); los tokens `rst_pat_` solo muestran su prefijo.
-  - **Documentos internos:** `CLAUDE.md` (rutas locales y reglas del entorno) y el plan interno (P6 y P7: carpeta
-    local y equipo) se limpian en F8 · E6.
+  - **Documentos internos:** los planes por fase, el plan general, la especificación, el análisis de referencia, el
+    diario de trabajo (`interno/`) y las versiones antiguas de `CLAUDE.md` no van a la copia pública, que se regenera
+    sin ellos en todo el historial; las citas y notas de trabajo de los demás ficheros se quitan con las mismas reglas
+    en el historial y en el árbol. La copia lleva un `CLAUDE.md` breve para contribuidores.
   - **Licencias de dependencias:** ninguna incompatible con AGPL-3.0. Duales o débiles, compatibles: elkjs
     (EPL-2.0 o GPL-3.0), pyphen (GPL/LGPL/MPL), certifi y otros MPL-2.0; fuentes Inter y JetBrains Mono (OFL-1.1),
     iconos Lucide (ISC). Lista completa en `THIRD_PARTY_NOTICES.md`.

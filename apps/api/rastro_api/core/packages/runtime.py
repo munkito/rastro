@@ -88,6 +88,10 @@ class CatalogRuntime:
         """Recarga si la generación cambió. True si recargó."""
         if not force and time.monotonic() - self._checked < self.check_seconds:
             return False
+        if not force and self._lock.locked():
+            # otra petición ya recarga: se sigue con el catálogo cargado. Esperar el cerrojo con una
+            # conexión ya cogida (una llamada MCP) agotaba el pool (check_full de F8)
+            return False
         async with self._lock:
             async with AsyncSession(get_engine()) as db:
                 gen = await generation.current(db)

@@ -32,6 +32,11 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 - Pista 35: el límite general por IP agrupa IPv6 por /64, como el de inicio de sesión.
 - Purga: vacía también los ajustes de cada ejecución de transform (`transform_runs.settings`), que pueden llevar texto
   del analista.
+- Catálogo: una petición que ve otra recarga en curso sigue con el catálogo cargado en vez de esperar su cerrojo.
+  Las llamadas MCP piden la recarga con su conexión ya cogida: con muchas a la vez, el pool se agotaba y daban 500 a
+  los 30 s (lo encontró la adversarial F7-17 en `check_full`; venía de F6).
+- `check_full`: la batería adversarial corre sin el límite general de peticiones de F8 (miles desde una sola IP); su
+  prueba está en las unitarias. La prueba de escala del tachado compara el mejor de 3 por tamaño.
 - Informes: el proceso hijo que los compone arranca con el entorno mínimo y solo recibe `RASTRO_PLUGINS_DIR` y
   `RASTRO_REPORT_MEM_MB`; ya no lee la configuración completa (`get_settings()`), que necesitaba los secretos.
 

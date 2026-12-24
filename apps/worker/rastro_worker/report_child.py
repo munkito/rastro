@@ -28,10 +28,10 @@ def main(format_id: str) -> int:
     os.dup2(2, 1)
     _limit_memory()
     from rastro_api.core.reports.registry import load_report_registry
-    from rastro_api.settings import get_settings
 
     data = pickle.loads(sys.stdin.buffer.read())  # noqa: S301 - lo envía el propio worker
-    spec = load_report_registry(get_settings().plugins_dir).writers[format_id]
+    # sin `get_settings()`: el hijo no recibe la configuración completa (ni secretos), solo esto
+    spec = load_report_registry(os.environ.get("RASTRO_PLUGINS_DIR")).writers[format_id]
     out.write(spec.write(data))
     out.flush()
     return 0

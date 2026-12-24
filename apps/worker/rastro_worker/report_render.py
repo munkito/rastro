@@ -6,6 +6,7 @@ la tarea se cancela, se mata y se espera a que muera antes de volver.
 """
 
 import asyncio
+import os
 import pickle
 import sys
 from collections.abc import Sequence
@@ -22,6 +23,14 @@ SLOT_WAIT = 300.0  # esperar turno también tiene tope: no queda un trabajo colg
 
 class RenderFailed(Exception):
     """El proceso hijo terminó con error (código distinto de 0 o salida desmedida)."""
+
+
+# lo único de la configuración que necesita el hijo; el resto del entorno no le llega
+CHILD_KEYS = ("RASTRO_PLUGINS_DIR", "RASTRO_REPORT_MEM_MB")
+
+
+def _env() -> dict[str, str]:
+    return child_env() | {k: os.environ[k] for k in CHILD_KEYS if k in os.environ}
 
 
 def child_argv(format_id: str) -> list[str]:
@@ -55,7 +64,7 @@ async def render_report(
             stdin=asyncio.subprocess.PIPE,
             stdout=asyncio.subprocess.PIPE,
             stderr=asyncio.subprocess.DEVNULL,
-            env=child_env(),  # sin la clave maestra ni las URL con contraseña (pasada de F8)
+            env=_env(),  # sin la clave maestra ni las URL con contraseña (pasada de F8)
         )
         try:
             out, _ = await asyncio.wait_for(proc.communicate(payload), timeout)

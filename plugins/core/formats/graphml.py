@@ -1,9 +1,10 @@
 """GraphML: exporta un grafo dirigido e importa el GraphML genérico de Gephi y yEd."""
 
+import io
 import json
 import re
 from typing import Any
-from xml.etree import ElementTree as ET  # solo para escribir; leer va por safe_io.parse_xml
+from xml.etree import ElementTree as ET  # solo tipos: leer va por safe_io.parse_xml
 
 from rastro_sdk import formats
 from rastro_sdk.formats import (
@@ -58,8 +59,44 @@ def _text(value: Any, kind: str) -> str:
     return _CTRL.sub("", json.dumps(value, ensure_ascii=False, sort_keys=True))
 
 
+def _attr(value: str) -> str:
+    """Un atributo escapado como lo hacía ElementTree (también \\r, \\n y \\t)."""
+    value = value.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+    value = value.replace('"', "&quot;").replace("\r", "&#13;").replace("\n", "&#10;")
+    return value.replace("\t", "&#09;")
+
+
+def _cdata(value: str) -> str:
+    # XML convierte un retorno de carro suelto en salto de línea al leer: va como referencia
+    value = value.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+    return value.replace("\r", "&#13;")
+
+
+def _open(tag: str, attrs: dict[str, str]) -> str:
+    return "<" + tag + "".join(f' {k}="{_attr(v)}"' for k, v in attrs.items())
+
+
+class _Out:
+    """Escribe el XML sobre la marcha, con la sangría de `ET.indent`. Antes se construía un
+    ElementTree entero: un objeto por dato, ~28 veces el estado que mide el tope de la
+    exportación (pasada dirigida del escaneo de F8). Ahora lo extra es del orden del fichero."""
+
+    def __init__(self) -> None:
+        self.buf = io.BytesIO()
+
+    def put(self, text: str) -> None:
+        self.buf.write(text.encode("utf-8"))
+
+    def element(self, level: int, tag: str, attrs: dict[str, str], data: list[str]) -> None:
+        pad = "\n" + "  " * level
+        if not data:
+            self.put(f"{pad}{_open(tag, attrs)} />")
+            return
+        self.put(f"{pad}{_open(tag, attrs)}>{''.join(data)}{pad}</{tag}>")
+
+
 def _declare(
-    root: ET.Element,
+    out: _Out,
     scope: str,
     prefix: str,
     fixed: tuple[tuple[str, str], ...],
@@ -69,11 +106,8 @@ def _declare(
     ids: dict[str, str] = {}
     for i, (name, kind) in enumerate([*fixed, *((f"p:{n}", k) for n, k in props.items())]):
         ids[name] = f"{prefix}{i}"
-        ET.SubElement(
-            root,
-            "key",
-            {"id": ids[name], "for": scope, "attr.name": _CTRL.sub("", name), "attr.type": kind},
-        )
+        attrs = {"id": ids[name], "for": scope, "attr.name": _CTRL.sub("", name), "attr.type": kind}
+        out.element(1, "key", attrs, [])
     return ids
 
 
@@ -85,10 +119,12 @@ def _prop_kinds(items: list[Any]) -> dict[str, str]:
     return {k: _kind(seen[k]) for k in sorted(seen)}
 
 
-def _add(parent: ET.Element, key: str, value: Any, kind: str) -> None:
+def _add(data: list[str], key: str, value: Any, kind: str) -> None:
     if value is None:
         return
-    ET.SubElement(parent, "data", {"key": key}).text = _text(value, kind)
+    text = _cdata(_text(value, kind))
+    head = _open("data", {"key": key})
+    data.append(f"\n{'  ' * 3}{head}>{text}</data>" if text else f"\n{'  ' * 3}{head} />")
 
 
 @exporter(
@@ -101,15 +137,19 @@ def write(graph: ExportGraph) -> bytes:
     ents, ids = list(graph.entities), {e["id"] for e in graph.entities}
     links = [ln for ln in graph.links if ln["source_id"] in ids and ln["target_id"] in ids]
     nprops, eprops = _prop_kinds(ents), _prop_kinds(links)
-    ET.register_namespace("", NS)
-    root = ET.Element(f"{{{NS}}}graphml")
-    # Los hijos van sin espacio de nombres explícito y se heredan del raíz al serializar.
-    nk = _declare(root, "node", "n", NODE_KEYS, nprops)
-    ek = _declare(root, "edge", "e", EDGE_KEYS, eprops)
-    g = ET.SubElement(root, "graph", {"id": "G", "edgedefault": "directed"})
+    out = _Out()
+    out.put(f"<?xml version='1.0' encoding='utf-8'?>\n<graphml xmlns=\"{NS}\">")
+    nk = _declare(out, "node", "n", NODE_KEYS, nprops)
+    ek = _declare(out, "edge", "e", EDGE_KEYS, eprops)
+    g_attrs = {"id": "G", "edgedefault": "directed"}
+    if not ents:  # sin nodos no hay enlaces: <graph ... />
+        out.element(1, "graph", g_attrs, [])
+        out.put("\n</graphml>")
+        return out.buf.getvalue()
+    out.put("\n  " + _open("graph", g_attrs) + ">")
     kinds = dict(NODE_KEYS)
     for e in ents:
-        node = ET.SubElement(g, "node", {"id": str(e["id"])})
+        data: list[str] = []
         flat = {
             "type": e["type_id"],
             "value": e["value"],
@@ -121,23 +161,24 @@ def write(graph: ExportGraph) -> bytes:
             "bookmark": e.get("bookmark"),
         }
         for name, val in flat.items():
-            _add(node, nk[name], val, kinds[name])
+            _add(data, nk[name], val, kinds[name])
         for name, val in (e.get("properties") or {}).items():
-            _add(node, nk[f"p:{name}"], val, nprops[str(name)])
-    kinds = dict(EDGE_KEYS)
+            _add(data, nk[f"p:{name}"], val, nprops[str(name)])
+        out.element(2, "node", {"id": str(e["id"])}, data)
     for ln in links:
-        edge = ET.SubElement(
-            g,
-            "edge",
-            {"id": str(ln["id"]), "source": str(ln["source_id"]), "target": str(ln["target_id"])},
-        )
-        _add(edge, ek["label"], ln.get("label") or None, "string")
-        _add(edge, ek["count"], ln.get("count"), "int")
+        data = []
+        _add(data, ek["label"], ln.get("label") or None, "string")
+        _add(data, ek["count"], ln.get("count"), "int")
         for name, val in (ln.get("properties") or {}).items():
-            _add(edge, ek[f"p:{name}"], val, eprops[str(name)])
-    ET.indent(root)
-    # XML convierte un retorno de carro suelto en salto de línea al leer: va como referencia
-    return ET.tostring(root, encoding="utf-8", xml_declaration=True).replace(b"\r", b"&#13;")
+            _add(data, ek[f"p:{name}"], val, eprops[str(name)])
+        attrs = {
+            "id": str(ln["id"]),
+            "source": str(ln["source_id"]),
+            "target": str(ln["target_id"]),
+        }
+        out.element(2, "edge", attrs, data)
+    out.put("\n  </graph>\n</graphml>")
+    return out.buf.getvalue()
 
 
 # --- Importar --------------------------------------------------------------------------------

@@ -58,11 +58,38 @@ def can_merge(catalog: CatalogLike, existing: Entity, incoming: Entity) -> bool:
     )
 
 
+def _personal(catalog: CatalogLike, type_id: str) -> bool:
+    return (catalog.get(type_id) or {}).get("category") == "personal"
+
+
+def hides_personal(catalog: CatalogLike, existing: Entity, incoming: Entity) -> bool:
+    """Con `append_only` el tipo no cambia: una entrante de un tipo personal más específico que
+    la existente (un `Document` sobre un `File`) quedaría con el tipo no personal y sus datos
+    no se purgarían por retención (pista del escaneo de F8). Esa no se funde."""
+    a, b = existing["type_id"], incoming["type_id"]
+    return (
+        a != b and catalog.is_ancestor(a, b) and _personal(catalog, b) and not _personal(catalog, a)
+    )
+
+
 def pick_target(
-    catalog: CatalogLike, incoming: Entity, candidates: Iterable[Entity]
+    catalog: CatalogLike,
+    incoming: Entity,
+    candidates: Iterable[Entity],
+    *,
+    append_only: bool = False,
 ) -> Entity | None:
-    """La primera candidata (en el orden dado) con la que se puede fusionar."""
-    return next((c for c in candidates if can_merge(catalog, c, incoming)), None)
+    """La primera candidata (en el orden dado) con la que se puede fusionar. Con `append_only`
+    (agente), nunca una en la que la entrante perdería su tipo personal (`hides_personal`)."""
+    return next(
+        (
+            c
+            for c in candidates
+            if can_merge(catalog, c, incoming)
+            and not (append_only and hides_personal(catalog, c, incoming))
+        ),
+        None,
+    )
 
 
 def merge_note(existing: str, incoming: str, author: str) -> str:
@@ -81,13 +108,20 @@ def merge_note(existing: str, incoming: str, author: str) -> str:
 
 
 def union_by_id(a: list[dict[str, Any]], b: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    """Procedencia acumulada sin duplicados, en orden de llegada y con tope (las últimas)."""
+    """Procedencia acumulada sin duplicados, en orden de llegada y con tope (las últimas).
+
+    Si `b` no añade nada, devuelve `a` misma: copiarla (hasta 1.000) en cada alta repetida de un
+    enlace o una entidad era el coste de cada elemento del lote (pista del escaneo de F8)."""
+    if not b and len(a) <= MAX_PROVENANCE_PER_OBJECT:
+        return a
     out = list(a)
     seen = {p["id"] for p in a}
     for p in b:
         if p["id"] not in seen:
             seen.add(p["id"])
             out.append(p)
+    if len(out) == len(a) <= MAX_PROVENANCE_PER_OBJECT:
+        return a
     return out[-MAX_PROVENANCE_PER_OBJECT:]
 
 

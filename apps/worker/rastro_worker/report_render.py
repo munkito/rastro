@@ -10,6 +10,7 @@ import pickle
 import sys
 from collections.abc import Sequence
 
+from rastro_api.core.childproc import child_env
 from rastro_sdk.reports import ReportData
 
 MAX_OUTPUT = 256 * 1024 * 1024  # el informe ya hecho; más sería un fallo del plugin
@@ -54,6 +55,7 @@ async def render_report(
             stdin=asyncio.subprocess.PIPE,
             stdout=asyncio.subprocess.PIPE,
             stderr=asyncio.subprocess.DEVNULL,
+            env=child_env(),  # sin la clave maestra ni las URL con contraseña (pasada de F8)
         )
         try:
             out, _ = await asyncio.wait_for(proc.communicate(payload), timeout)

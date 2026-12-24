@@ -19,8 +19,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from rastro_api.core.formats.registry import FormatRegistry
 from rastro_api.core.imports import limits, parse_run
 from rastro_api.core.imports.limits import ImportRejected as ImportRejected
+from rastro_api.core.transforms.runs import legal_basis_ok
 from rastro_api.db.import_models import ImportJob
-from rastro_api.db.models import Graph, User
+from rastro_api.db.models import Case, Graph, User
 from rastro_api.settings import get_settings
 from rastro_sdk.formats import ImporterSpec, ImportSource
 from rastro_sdk.read_errors import FormatError
@@ -162,6 +163,7 @@ async def create(
         raise ImportRejected(422, "empty_file", "El fichero está vacío")
     # el bloqueo del grafo ordena dos subidas a la vez: solo una ve el grafo libre
     await db.scalar(select(Graph.id).where(Graph.id == graph.id).with_for_update())
+    await _check_case(db, graph)
     busy = (
         await db.execute(
             select(ImportJob.id, ImportJob.user_id).where(
@@ -198,6 +200,16 @@ async def create(
     )
     db.add(job)
     return job, pv
+
+
+async def _check_case(db: AsyncSession, graph: Graph) -> None:
+    """Otra vez, bajo el cerrojo del grafo que la purga también toma: entre la comprobación de la
+    API y aquí llega el cuerpo, y el caso pudo cerrarse o purgarse (pasada dirigida de F8)."""
+    case = await db.get(Case, graph.case_id, populate_existing=True)
+    if case is None or case.purged_at is not None:
+        raise ImportRejected(409, "case_purged", "El caso se purgó por retención")
+    if not legal_basis_ok(case):
+        raise ImportRejected(403, "legal_basis_required", "El caso no tiene base jurídica válida")
 
 
 async def _check_user_caps(db: AsyncSession, user: User, needs_mapping: bool, nbytes: int) -> None:

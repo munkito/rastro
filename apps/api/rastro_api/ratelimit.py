@@ -20,6 +20,7 @@ from starlette.requests import HTTPConnection
 from starlette.types import ASGIApp, Receive, Scope, Send
 
 from rastro_api.core.auth.deps import client_ip
+from rastro_api.core.auth.ratelimit import ip_bucket
 from rastro_api.core.auth.sessions import COOKIE_NAME
 from rastro_api.settings import get_settings
 
@@ -34,7 +35,9 @@ def _keys(request: HTTPConnection, window: int) -> list[tuple[str, int]]:
     s = get_settings()
     keys: list[tuple[str, int]] = []
     if s.api_rate_per_ip_min:
-        keys.append((f"rl:ip:{client_ip(cast(Request, request))}:{window}", s.api_rate_per_ip_min))
+        # IPv6 por su /64, como el límite de inicio de sesión (pista 35 del escaneo de F8)
+        ip = ip_bucket(client_ip(cast(Request, request)))
+        keys.append((f"rl:ip:{ip}:{window}", s.api_rate_per_ip_min))
     cookie = request.cookies.get(COOKIE_NAME)
     if cookie and s.api_rate_per_min:
         digest = hashlib.sha256(cookie.encode()).hexdigest()[:32]

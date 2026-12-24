@@ -1,6 +1,7 @@
 """Barrido diario de la retención (F8 · D1; F8-02 y F8-03): cron de arq a las 03:40 UTC.
 
-Con un cerrojo consultivo (`pg_try_advisory_lock`), envía los avisos que tocan hoy y purga los
+Con un cerrojo consultivo (`pg_try_advisory_lock`), envía los avisos que tocan hoy, borra la
+caché de transforms caducada (también la anterior a 0019, sin caso) y purga los
 casos vencidos hace `RASTRO_RETENTION_GRACE_DAYS` días o más (`core/cases/purge.py`), uno por
 transacción y con un presupuesto de tiempo cada uno (`CASE_BUDGET_S`): un caso que falla o no cabe
 en su presupuesto se deshace y no para a los demás; se reintenta al día siguiente. Repetirlo el
@@ -19,6 +20,7 @@ from rastro_api.core.cases import retention
 from rastro_api.core.cases.purge import PurgeRefused, purge_case
 from rastro_api.core.catalog.generation import CatalogChanged
 from rastro_api.core.packages.runtime import refresh_ctx
+from rastro_api.core.transforms.cache import purge_expired
 from rastro_api.db.base import get_engine
 from rastro_api.logging_setup import log
 from rastro_api.settings import get_settings
@@ -60,8 +62,12 @@ async def run(ctx: dict[str, Any], *, today: date | None = None) -> dict[str, in
         warned = await retention.send_warnings(
             db, today, warn_days=settings.retention_warn_days, grace_days=grace
         )
+        # la caché caducada ya no se sirve, pero guarda resultados: se borra (pista 23)
+        expired = await purge_expired(db)
         await db.commit()
         due = await retention.due_case_ids(db, today, grace_days=grace)
+    if expired:
+        log.info("retention.cache_expired_deleted", count=expired)
     purged = failed = 0
     for case_id in due:
         try:

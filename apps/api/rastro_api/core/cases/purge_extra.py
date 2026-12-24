@@ -7,7 +7,8 @@
   se borran.
 - Trabajos de transform (`transform_jobs.error`): el texto del error de un transform puede llevar
   el valor de entrada (un teléfono, un correo) o lo que el servidor remoto devuelva; se sustituye
-  por `[redacted]` y se conserva el código del error.
+  por `[redacted]` y se conserva el código del error. Los ajustes de cada ejecución
+  (`transform_runs.settings`, que pueden llevar texto del analista) se vacían.
 - Propuestas del agente del caso: las pendientes se cancelan y el texto libre del agente
   (`reason_text`) se vacía en todas.
 """
@@ -40,6 +41,9 @@ async def purge_case_extra(
         .values(error="[redacted]")
     )
     out["job_errors"] = _rowcount(res)
+    await db.execute(
+        update(TransformRun).where(TransformRun.case_id == case_id).values(settings={})
+    )
     if gids:
         for key, model in (("imports", ImportJob), ("reports", ReportJob), ("prefs", GraphPrefs)):
             out[key] = _rowcount(await db.execute(delete(model).where(model.graph_id.in_(gids))))

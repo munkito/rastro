@@ -21,7 +21,7 @@ from rastro_worker import datasets_tick, retention_tick
 from rastro_worker.datasets_job import JOB_TIMEOUT, fail_running_datasets, refresh_dataset
 from rastro_worker.execute import run_transform
 from rastro_worker.fair_share import DEFER_MAX_TRIES
-from rastro_worker.imports import run_import
+from rastro_worker.imports import SLOT_KEY, USER_SLOT_KEY, run_import
 from rastro_worker.machine_tick import cron_job
 from rastro_worker.machines import advance_machine
 from rastro_worker.recovery import fail_running_jobs, fail_running_transform_jobs
@@ -31,6 +31,14 @@ from rastro_worker.webhook_job import deliver_webhook
 
 async def ping(ctx: dict[str, Any]) -> str:
     return "pong"
+
+
+async def release_import_slots(redis: Any) -> None:
+    """Suelta los huecos de importación que quedaron en Redis: con un único worker por
+    despliegue (`recovery.py`), son de un proceso que ya no existe y, si no, bloquean todas las
+    importaciones hasta su caducidad (`SLOT_TTL`, pista 14 del escaneo de F8)."""
+    keys = [SLOT_KEY, *[k async for k in redis.scan_iter(match=USER_SLOT_KEY + "*", count=500)]]
+    await redis.delete(*keys)
 
 
 async def startup(ctx: dict[str, Any]) -> None:
@@ -61,6 +69,7 @@ async def startup(ctx: dict[str, Any]) -> None:
     if ctx["source_stub"]:
         log.warning("worker.source_stub", url=ctx["source_stub"], note="fuentes simuladas (E2E)")
     await fail_running_jobs()
+    await release_import_slots(ctx["redis"])
     await fail_running_datasets()  # F6b-1: un conjunto «en curso» no se queda así para siempre
     await fail_running_transform_jobs(ctx["redis"])  # F5: las machines no esperan a huérfanos
     # arq pone en ctx["redis"] su propio cliente: sirve también para publicar eventos

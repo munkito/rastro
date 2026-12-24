@@ -19,6 +19,7 @@ Este módulo no importa nada pesado al cargarse: el hijo pone los límites antes
 
 import json
 import os
+import re
 import sys
 from collections.abc import Mapping
 from dataclasses import asdict, dataclass
@@ -154,12 +155,28 @@ def child_argv() -> list[str]:
     return [sys.executable, "-m", "rastro_api.core.datasets.child"]
 
 
+_TYPE = r"[A-Za-z_][A-Za-z0-9_]{0,80}"
+_FIXED = re.compile(
+    rf"(el (?:analizador|extractor) (?:lanzó {_TYPE}|pasó del tope de memoria)"
+    r"|el extractor no dejó el fichero|más de \d{1,12} registros"
+    r"|no se pudo cargar el analizador)\Z"
+)
+
+
+def fixed_tail(text: str, pattern: "re.Pattern[str]") -> str | None:
+    """El mensaje fijo con que acaba el stderr del hijo, o None. Nunca el resto: el hijo pasa su
+    salida estándar a stderr y lo que imprimieran el paquete o sus bibliotecas podría llevar
+    valores de registros (pasada dirigida del escaneo de F8)."""
+    m = pattern.search(text.strip())
+    return m.group(1) if m else None
+
+
 def _explain(code: int | None, err: bytes, timed_out: bool, job: ParseJob) -> str:
     if timed_out:
         return "el análisis pasó del plazo"
     text = err.decode("utf-8", "replace")[-ERR_BYTES:].strip()
-    if code in (EXIT_PARSER, EXIT_LIMIT, EXIT_LOAD) and text:
-        return text
+    if code in (EXIT_PARSER, EXIT_LIMIT, EXIT_LOAD) and (fixed := fixed_tail(text, _FIXED)):
+        return fixed
     if code is not None and code < 0:
         sig = -code
         if sig in (9, 24):  # SIGKILL / SIGXCPU
@@ -179,6 +196,7 @@ async def run_parser(job: ParseJob, *, timeout: float) -> Path:  # noqa: ASYNC10
         json.dumps(asdict(job)).encode(),
         timeout=timeout,
         err_path=Path(f"{job.out}.err"),
+        mem_mb=job.mem_mb,
     )
     if res.timed_out or res.returncode != 0:
         raise ParseFailed(_explain(res.returncode, res.err, res.timed_out, job))

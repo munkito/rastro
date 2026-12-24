@@ -7,6 +7,11 @@ a un fichero (con el tope de escritura del hijo: un analizador que imprime sin f
 memoria del worker) y lo mata si vence el plazo o si la tarea se cancela. No queda ningún hijo
 vivo al salir, pase lo que pase.
 
+El hijo recibe un entorno mínimo (`child_env`): nunca la clave maestra ni las URL de la BD y de
+Redis con su contraseña, que el código del paquete o un fichero hostil podrían sacar. Y lo que los
+hijos piden de memoria a la vez sale de un presupuesto del proceso (`BUDGET`, por su `RLIMIT_AS`):
+si no cabe, el hijo espera turno (pasada dirigida del escaneo de F8).
+
 Este módulo no importa nada pesado: se carga en el hijo antes de los límites.
 """
 
@@ -19,6 +24,54 @@ from pathlib import Path
 
 ERR_BYTES = 300
 SIGKILL, SIGSEGV, SIGXCPU, SIGXFSZ = 9, 11, 24, 25
+# Lo que el hijo hereda del entorno: lo justo para que arranque Python; nada con secretos.
+ENV_KEEP = (
+    "PATH",
+    "HOME",
+    "LANG",
+    "LC_ALL",
+    "LC_CTYPE",
+    "TZ",
+    "TMPDIR",
+    "PYTHONPATH",
+    "PYTHONHOME",
+)
+# Memoria (`RLIMIT_AS`) de los hijos de un proceso a la vez. El worker tiene 1 GiB (docker-compose):
+# 640 MiB para hijos (un análisis de importación de 512 MiB, o uno de conjuntos de 512, o dos
+# vistas previas de 256 en la API) y el resto para el propio worker, que rehace lo leído
+# (`parse_wire`) y aplica la importación. Decidido por Claude en la pasada dirigida de F8;
+# revisable.
+CHILD_MEM_BUDGET_MB = 640
+WORKER_SELF_MB = 384
+POLL = 0.05
+
+
+def child_env() -> dict[str, str]:
+    env = {k: os.environ[k] for k in ENV_KEEP if k in os.environ}
+    env["PYTHONDONTWRITEBYTECODE"] = "1"
+    return env
+
+
+class ChildBudget:
+    """MiB reservables para hijos. Uno que pide más que el total (o sin tope, `mb <= 0`) reserva
+    el total: corre solo. Con asyncio, comprobar y tomar sin `await` en medio es atómico."""
+
+    def __init__(self, total_mb: int) -> None:
+        self.total = self.free = total_mb
+
+    async def acquire(self, mb: int) -> int:
+        need = self.total if mb <= 0 else min(mb, self.total)
+        while True:  # un `Event` del módulo quedaría atado al primer bucle de eventos
+            if self.free >= need:
+                self.free -= need
+                return need
+            await asyncio.sleep(POLL)
+
+    def release(self, mb: int) -> None:
+        self.free = min(self.total, self.free + mb)
+
+
+BUDGET = ChildBudget(CHILD_MEM_BUDGET_MB)
 
 
 @dataclass(frozen=True)
@@ -70,9 +123,26 @@ async def run_child(
     *,
     timeout: float,  # noqa: ASYNC109
     err_path: Path,
+    mem_mb: int = 0,
 ) -> ChildResult:
     """Lanza `argv`, le escribe `payload` y espera como mucho `timeout` segundos. La salida
-    estándar se descarta: el hijo escribe su resultado en un fichero que él mismo abre."""
+    estándar se descarta: el hijo escribe su resultado en un fichero que él mismo abre. Antes
+    reserva `mem_mb` de `BUDGET` (el tope de memoria que se pondrá el hijo); la espera de turno
+    no cuenta en el plazo."""
+    budget = BUDGET
+    held = await budget.acquire(mem_mb)
+    try:
+        return await _run(argv, payload, timeout, err_path)
+    finally:
+        budget.release(held)
+
+
+async def _run(
+    argv: Sequence[str],
+    payload: bytes,
+    timeout: float,  # noqa: ASYNC109
+    err_path: Path,
+) -> ChildResult:
     timed_out = False
     try:
         with err_path.open("wb") as err_file:
@@ -81,7 +151,7 @@ async def run_child(
                 stdin=asyncio.subprocess.PIPE,
                 stdout=asyncio.subprocess.DEVNULL,
                 stderr=err_file,
-                env={**os.environ, "PYTHONDONTWRITEBYTECODE": "1"},
+                env=child_env(),
             )
             try:
                 await asyncio.wait_for(proc.communicate(payload), timeout)

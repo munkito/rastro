@@ -108,3 +108,19 @@ async def test_el_pickle_se_hace_con_el_turno_y_no_queda_copia(
     await task
     gc.collect()
     assert calls == [1] and ref() is None
+
+
+async def test_el_hijo_no_hereda_secretos(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Pasada dirigida de F8: el hijo que pinta el informe no ve la clave maestra ni las URL."""
+    monkeypatch.setenv("RASTRO_MASTER_KEY", "secreto-de-prueba")
+    monkeypatch.setenv("DATABASE_URL", "postgresql://u:secreto@h/db")
+    spy = script(
+        tmp_path,
+        """
+        import os, sys
+        sys.stdin.buffer.read()
+        seen = [k for k in ("RASTRO_MASTER_KEY", "DATABASE_URL") if k in os.environ]
+        sys.stdout.buffer.write(",".join(seen).encode() or b"none")
+        """,
+    )
+    assert await render_report("x.y", data(), 10.0, spy) == b"none"

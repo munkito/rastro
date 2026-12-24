@@ -10,7 +10,6 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
 from redis.asyncio import Redis
-from sqlalchemy import text
 
 from rastro_api.bootstrap import ensure_bootstrap_admin
 from rastro_api.core.catalog import load_catalog_service
@@ -23,6 +22,7 @@ from rastro_api.core.secrets.crypto import load_master_key
 from rastro_api.core.transforms import queue
 from rastro_api.core.transforms.registry import load_registry
 from rastro_api.db.base import get_engine, init_engine
+from rastro_api.health import HealthCheck
 from rastro_api.logging_setup import configure_logging, log
 from rastro_api.middleware import JsonDepthLimit, make_middleware
 from rastro_api.ratelimit import WebSocketRateLimit, rate_limit
@@ -196,19 +196,11 @@ def create_app() -> FastAPI:
             "source_url": get_settings().source_url,
         }
 
+    health_check = HealthCheck()
+
     @app.get("/api/health")
     async def health() -> dict[str, str]:
-        status = {"status": "ok", "db": "ok", "redis": "ok"}
-        try:
-            async with get_engine().connect() as conn:
-                await conn.execute(text("SELECT 1"))
-        except Exception:
-            status["db"] = status["status"] = "error"
-        try:
-            await app.state.redis.ping()
-        except Exception:
-            status["redis"] = status["status"] = "error"
-        return status
+        return await health_check(app.state.redis)
 
     @app.get("/metrics", include_in_schema=False)
     async def metrics() -> Response:

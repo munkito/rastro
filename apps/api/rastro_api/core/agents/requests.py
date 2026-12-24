@@ -150,8 +150,21 @@ def _audit_created(db: AsyncSession, p: Principal, req: AgentRequest) -> None:
     )  # fmt: skip
 
 
+async def _not_purged(db: AsyncSession, req: AgentRequest) -> None:
+    """Vuelve a mirar `purged_at` con el grafo y el caso bloqueados en compartido, en el orden de
+    la purga (grafo y después caso): si no, una propuesta que leyó el caso antes de que la purga
+    confirmara quedaba pendiente, con su texto libre, en el caso purgado (pista 28 del escaneo)."""
+    await db.execute(select(Graph.id).where(Graph.id == req.graph_id).with_for_update(read=True))
+    purged = await db.scalar(
+        select(Case.purged_at).where(Case.id == req.case_id).with_for_update(read=True)
+    )
+    if purged is not None:
+        raise RequestError(409, "case_purged")
+
+
 async def _keep_pending(db: AsyncSession, p: Principal, req: AgentRequest) -> Outcome:
     await _pending_caps(db, p.token)
+    await _not_purged(db, req)
     db.add(req)
     await db.flush()
     notify.created(db, req, p.token.name)
@@ -183,6 +196,7 @@ async def propose_transform(
     req = _new(p, graph, "transform", params, reasons, reason)
     if reasons:
         return await _keep_pending(db, p, req)
+    await _not_purged(db, req)
     req.status, req.auto, req.decided_at = "approved", True, req.created_at
     agent = current_agent()
     jobs = await start_transform(

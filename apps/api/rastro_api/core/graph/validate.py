@@ -65,10 +65,21 @@ def metering(meter: WorkMeter | None) -> Iterator[None]:
         _METER.reset(token)
 
 
+# Recorrer una candidata con el mismo `value_norm` cuenta como medir este número de bytes: muchas
+# entidades que no se pueden fundir entre sí (ficheros con el mismo nombre y distinto sha256)
+# hacían cada alta lineal y el lote cuadrático (pista del escaneo de F8). Con el presupuesto de
+# `ops.WORK_BUDGET_BYTES`, ≈ 2 millones de candidatas por petición.
+CANDIDATE_WORK = 128
+
+
 def _charge(n: int) -> None:
     meter = _METER.get()
     if meter is not None:
         meter.charge(n)
+
+
+def charge_candidates(n: int) -> None:
+    _charge(n * CANDIDATE_WORK)
 
 
 def check_value(info: TypeInfo, value: str) -> str:

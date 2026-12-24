@@ -83,6 +83,15 @@ class ReplayTooLarge(Exception):
     """Los `effects` de los `op_id` reenviados pasan de `REPLAY_MAX_BYTES`."""
 
 
+class OpIdTaken(Exception):
+    """El `op_id` ya lo usó otra clase de autor (pista del escaneo de F8): machines y transforms
+    derivan los suyos del id de la ejecución, que ve cualquier editor del caso."""
+
+    def __init__(self, op_id: uuid.UUID) -> None:
+        super().__init__(str(op_id))
+        self.op_id = op_id
+
+
 async def recorded_states(
     db: AsyncSession, graph_id: uuid.UUID, ids: list[str]
 ) -> list[tuple[str, str, dict[str, Any]]]:
@@ -116,18 +125,25 @@ async def ops_json(
 
 
 async def known_results(
-    db: AsyncSession, graph_id: uuid.UUID, op_ids: list[uuid.UUID]
+    db: AsyncSession,
+    graph_id: uuid.UUID,
+    op_ids: list[uuid.UUID],
+    author_kind: str | None = None,
 ) -> dict[str, dict[str, Any]]:
     """Resultado original de las operaciones ya aplicadas (idempotencia por `op_id`).
 
-    `ReplayTooLarge` si sus `effects` pasan de `REPLAY_MAX_BYTES` (se mide en PostgreSQL)."""
+    `OpIdTaken` si alguna la aplicó otra clase de autor que `author_kind` (antes de medir ni
+    leer sus `effects`); `ReplayTooLarge` si sus `effects` pasan de `REPLAY_MAX_BYTES` (se mide
+    en PostgreSQL)."""
     where = (GraphOp.graph_id == graph_id, GraphOp.op_id.in_(op_ids))
+    if author_kind is not None:
+        stmt_kind = select(GraphOp.op_id).where(*where, GraphOp.author_kind != author_kind)
+        if (taken := await db.scalar(stmt_kind.limit(1))) is not None:
+            raise OpIdTaken(taken)
     used = func.coalesce(func.sum(func.octet_length(sql_cast(GraphOp.effects, Text))), 0)
     if int(await db.scalar(select(used).where(*where)) or 0) > REPLAY_MAX_BYTES:
         raise ReplayTooLarge
-    stmt = select(GraphOp.op_id, GraphOp.seq, GraphOp.effects).where(
-        GraphOp.graph_id == graph_id, GraphOp.op_id.in_(op_ids)
-    )
+    stmt = select(GraphOp.op_id, GraphOp.seq, GraphOp.effects).where(*where)
     return {
         str(r.op_id): {"op_id": str(r.op_id), "seq": r.seq, "effects": r.effects}
         for r in (await db.execute(stmt)).all()

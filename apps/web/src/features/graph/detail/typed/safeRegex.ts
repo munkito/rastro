@@ -19,8 +19,8 @@ export function isSafePattern(src: string, { maxLen = MAX_LEN, maxVariable = MAX
   if (src.length > maxLen) return false
   if (/\\[1-9k]|\(\?[^:]/.test(src)) return false // \1, \k<n>, (?=, (?!, (?<, (?P, (?i…
   // `[]` y `[^]` son clases completas en JavaScript (sin la bandera u) y el principio de una clase en Python y RE2:
-  // las dos lecturas no coinciden, así que no se admiten (hallazgo F1 de la pasada dirigida)
-  if (/(^|[^\\])\[\^?\]/.test(src)) return false
+  // las dos lecturas no coinciden, así que no se admiten (hallazgo F1 de la pasada dirigida). Se mira en el recorrido,
+  // que ya sabe qué barra escapa a qué: una expresión regular sobre el texto se dejaba engañar por `\\[]`.
   let alternatives = 0
   const stack: { inner: boolean }[] = []
   let variable = 0
@@ -36,7 +36,7 @@ export function isSafePattern(src: string, { maxLen = MAX_LEN, maxVariable = MAX
       // salta la clase entera (los `\]` escapados incluidos)
       i++
       if (src[i] === '^') i++
-      if (src[i] === ']') i++
+      if (src[i] === ']') return false
       while (i < src.length && src[i] !== ']') i += src[i] === '\\' ? 2 : 1
       lastGroupInner = null
       continue

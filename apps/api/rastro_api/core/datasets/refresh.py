@@ -22,6 +22,7 @@ from typing import Any
 from sqlalchemy import update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from rastro_api.core import tmpsweep
 from rastro_api.core.audit.log import record
 from rastro_api.core.datasets import fetch, load
 from rastro_api.core.datasets.base import (
@@ -42,6 +43,7 @@ from rastro_api.core.transforms.source_limits import ContactEmailMissing
 from rastro_api.db.dataset_models import Dataset
 from rastro_api.logging_setup import log
 
+STALE_TMP_SECONDS = 6 * 3600
 __all__ = ["FAILED_RETRY", "TOTAL_TIMEOUT", "Outcome", "RefreshDeps", "refresh"]
 
 CANCELLED = "actualización cancelada (plazo del job o parada del worker)"
@@ -137,6 +139,8 @@ async def refresh(
     started = time.monotonic()
     every = timedelta(seconds=entry.spec.refresh_seconds)
     try:
+        # restos de un worker muerto a mitad: el volumen sobrevive a los reinicios (F8)
+        tmpsweep.sweep(deps.tmp_root, "rastro-ds-", max(STALE_TMP_SECONDS, 2 * deps.total_timeout))
         with tempfile.TemporaryDirectory(prefix="rastro-ds-", dir=deps.tmp_root) as tmp:
             async with asyncio.timeout(deps.total_timeout):
                 # restos de cortes anteriores: solo queda la generación vigente (F8)

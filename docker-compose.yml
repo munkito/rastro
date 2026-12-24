@@ -88,6 +88,9 @@ services:
       RASTRO_DATASET_TMP_DIR: /var/lib/rastro/tmp
       # Conjuntos en modo file (GeoLite2, F6b-3, ADR 0017): solo la generación vigente.
       RASTRO_DATASET_FILES_DIR: /var/lib/rastro/datasets
+      # Memoria del proceso hijo que lee una importación: con el presupuesto de hijos del worker
+      # (640 MiB, `core/childproc.py`) y el propio worker cabe en su 1 GiB (pasada dirigida de F8).
+      RASTRO_IMPORT_PARSE_MEM_MB: ${RASTRO_IMPORT_PARSE_MEM_MB:-512}
     volumes:
       - dataset_tmp:/var/lib/rastro/tmp
       - dataset_files:/var/lib/rastro/datasets

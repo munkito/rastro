@@ -187,6 +187,9 @@ async def repreview(
     el fichero (escaneo de F8, F14): se lee sin bloqueo, se suelta la conexión durante la vista
     previa y solo al guardar se bloquea y se comprueba que sigue esperando mapeo."""
     job = await _load_job(db, user, import_id, write=True, with_data=True, lock=False)
+    # releer el fichero es tratar datos: como al subir y al empezar (pasada dirigida de F8)
+    graph = await db.get(Graph, job.graph_id)
+    await _legal_basis(db, user, graph.case_id if graph else None)
     spec = formats(request).importers.get(job.format_id)
     if job.status != "awaiting_mapping" or spec is None or job.data is None:
         return JSONResponse({"detail": "not_awaiting_mapping"}, status_code=409)

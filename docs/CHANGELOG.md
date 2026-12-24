@@ -9,6 +9,28 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 - **F3, F13, F16, F21, F23** (TLS, purga y procedencia): Caddy ya no fija `tls internal`: `RASTRO_TLS` (por defecto `internal`, para localhost) acepta el correo de contacto y entonces pide un certificado público por ACME; el tachado del registro de la migración 0020 es lineal (el mapa `tmp_id` → id se construye una vez por operación) y el barrido da a cada caso un presupuesto de 300 s para que uno enorme no bloquee los siguientes; la purga también sustituye `transform_jobs.error` por `[redacted]` y relee los grafos con el caso bloqueado (un grafo creado durante la purga ya no sobrevive; un caso purgado no admite grafos nuevos); la línea de origen de un dato de propiedad deja de atribuirlo a un transform si la entidad se tocó después de su última aportación.
 - **F1, F27, F6, F7, F14, F17, F18, F22** (importación): el worker deja de rehacer sin tope lo que lee el hijo (`parse_wire.decode` corta por entidades, enlaces, 1 MiB por línea, 128 MiB de texto, 2,5 millones de elementos, 64 MiB de evidencias y 2.000 tipos; la salida del hijo, a unos 214 MiB) y el esquema de un `.rastro` se lee sin alias YAML; la vista previa corre en un proceso hijo con 256 MiB y 30 s (la de XLSX, con 64 MiB de ZIP); un usuario no reserva más de un fichero de subidas y el cuerpo tiene 300 s para llegar (408 `upload_too_slow`); la vista previa repetida no bloquea la fila; empezar una importación con mapeo respeta el tope de cola; la segunda comprobación del autor relee usuario y caso; los op_ids de la importación son aleatorios y el 409 `import_running` solo da el id a su dueño.
 
+### Pasada dirigida
+
+- Importación (`pasada_imports.md`): la exportación GraphML escribe el XML sobre la marcha; el ElementTree que construía ocupaba ~28 veces el estado que mide el tope (24 MiB de estado, ~700 MB en la API de 512 MiB). Salida idéntica byte a byte.
+- Importación: repetir la vista previa exige base jurídica (403 `legal_basis_required`, 409 `case_purged`), y subir la vuelve a comprobar bajo el cerrojo del grafo tras recibir el cuerpo (un caso cerrado o purgado mientras llegaba ya no guarda el fichero).
+- Importación: si arq cancela la importación durante `build`, el hueco sigue cogido hasta que el hilo acaba, y ese hilo cuenta para `MAX_PARALLEL`.
+- Importación: la auditoría (`graph.import`, `graph.import_failed`), que sobrevive a la purga, ya no guarda el nombre del fichero ni el texto de un `FormatError` (solo su código).
+- Temporales: las carpetas `rastro-import-*` y `rastro-ds-*` que deja un worker muerto a mitad en el volumen de temporales se borran al empezar la siguiente importación o descarga, pasadas 6 h sin cambios (`core/tmpsweep.py`).
+- Conjuntos de datos: `datasets.last_error` solo guarda el mensaje fijo del proceso hijo, nunca lo que el analizador o `urls_for_day` imprimieran antes (podía llevar valores de registros).
+- Procesos hijos (`core/childproc.py`): arrancan con un entorno mínimo (`child_env`), sin `RASTRO_MASTER_KEY` ni las URL de la BD y de Redis con su contraseña; y reservan su tope de memoria de un presupuesto de 640 MiB por proceso (esperan turno si no cabe). En Docker, `RASTRO_IMPORT_PARSE_MEM_MB` baja a 512: dos hijos de 1 GiB no cabían en el worker de 1 GiB.
+- Grafo (`pasada_graph.md`): un `op_id` ya aplicado por otra clase de autor da 422 `op_id_taken`; un editor podía plantar los `op_id` uuid5 de una machine o un transform (derivados del id de la ejecución) y suprimir sus marcas y pasos o hacer que el transform adoptara entidades ajenas.
+- Grafo: cada candidata con el mismo `value_norm` cuenta 128 bytes en el presupuesto de trabajo (`batch_too_complex`); miles de ficheros con el mismo nombre y distinto sha256 hacían el lote cuadrático (2.000 altas, 6 s; un cuerpo de 5 MiB, decenas de minutos con el grafo bloqueado).
+- Grafo: una procedencia sin nada nuevo ya no se copia (hasta 1.000 registros) en cada alta repetida de un enlace o una entidad.
+- Grafo: el agente (`append_only`) ya no funde un tipo personal más específico (`rastro.Document`) en una entidad no personal (`rastro.File`), donde quedaba con tipo no personal y sin purgar: se crea aparte (F1.md §4, regla 8).
+- Worker: un job de transform sin resultados que termina tras la purga ya no deja su fila de caché (no pasaba por `submit_ops`), y un error escrito después de la purga queda `[redacted]` (`purge_guard.py`).
+- Pista 1 (pistas restantes, `pasada_rest.md`): la barrera de expresiones del panel ya no se salta con `\\[]`: la clase vacía se mira en el recorrido, que sabe qué barra escapa a qué.
+- Pista 5: `/api/health` agrupa sus comprobaciones (una a la vez, válida 1 s): un aluvión sin límite ya no toma una conexión del pool por petición.
+- Pista 14: el worker suelta al arrancar los huecos de importación que dejó un proceso muerto (antes bloqueaban todas las importaciones hasta 20 min).
+- Pista 23: el barrido diario borra la caché de transforms caducada; nadie la borraba (tampoco la anterior a 0019, sin caso).
+- Pistas 19 y 29: `PATCH /api/cases/{id}` de un caso purgado da 409 `case_purged`.
+- Pista 28: una propuesta del agente que coincide con la purga vuelve a mirar `purged_at` con grafo y caso bloqueados en compartido y ya no queda, con su texto, en el caso purgado.
+- Pista 35: el límite general por IP agrupa IPv6 por /64, como el de inicio de sesión.
+
 ## [Seguridad] — 23/12/2026: escaneo de código de F6b-3
 
 Escaneo de código (claude-security, esfuerzo medio, 29 min) de los 25 ficheros de F6b-3: 2 hallazgos verificados,

@@ -41,7 +41,7 @@ from rastro_api.settings import get_settings
 from rastro_sdk import InEntity, OutEntity, TransformSpec
 from rastro_sdk.datasets import DatasetError
 from rastro_sdk.errors import QuotaExhausted
-from rastro_worker import fair_share, machine_hooks
+from rastro_worker import fair_share, machine_hooks, purge_guard
 from rastro_worker.context import WorkerContext, event_json, redact
 from rastro_worker.sanitize import clean_result, clean_text
 from rastro_worker.transform_sources import (
@@ -363,6 +363,7 @@ async def run_transform(ctx: dict[str, Any], job_id: str) -> str:
             )
             # se leen antes de aplicar: con un catálogo nuevo la fila puede quedar caducada
             mrun_id, mstep, graph_id = run.machine_run_id, run.machine_step, run.graph_id
+            case_id = run.case_id
             input_entity = {"id": str(entity.id), "x": entity.x, "y": entity.y}
             applied, n_results = await _apply_current(
                 db,
@@ -374,6 +375,8 @@ async def run_transform(ctx: dict[str, Any], job_id: str) -> str:
                 input_entity=input_entity,
                 raws=raws,
             )
+            if applied is None and await purge_guard.case_purged(db, case_id):
+                raise CasePurged  # sin resultados no pasó por `submit_ops`: se deshace la caché
             job.cached, job.results = cached, n_results
             await machine_hooks.record_applied(db, mrun_id, mstep, applied)  # F5: alcance
             await db.commit()
@@ -439,6 +442,7 @@ async def finish(
     """Cierra el job y, si era el último, la ejecución. Publica los dos eventos."""
     # Postgres no guarda U+0000 ni sustitutos sueltos (un servidor remoto puede mandarlos).
     error = clean_text(error).replace("\x00", "") if error else error
+    error = await purge_guard.scrub_error(db, run_id, error, error_code)  # antes del job: orden
     job = await db.get(TransformJob, job_id, with_for_update=True, populate_existing=True)
     if job is None:  # se borró el grafo (y con él el job) mientras corría
         await db.rollback()

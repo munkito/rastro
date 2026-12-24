@@ -111,3 +111,28 @@ async def test_purged_case_refuses_new_graphs(make_user: MakeClient) -> None:
     await mark_purged(case_id)
     r = await ana.post(f"/api/cases/{case_id}/graphs", json={"name": "otro"})
     assert (r.status_code, r.json()["detail"]) == (409, "case_purged")
+
+
+async def test_purge_clears_run_settings(make_user: MakeClient) -> None:
+    """Los ajustes de una ejecución (`transform_runs.settings`) pueden llevar texto del analista
+    (una consulta, un nombre): la purga los vacía (pasada dirigida de F8)."""
+    ana = await make_user("ana")
+    case_id, gid = await make_case(ana, "ajustes")
+    await populate(ana, gid)
+    uid = await user_id(ana)
+    async with AsyncSession(get_engine()) as db:
+        run = TransformRun(
+            graph_id=uuid.UUID(gid), case_id=uuid.UUID(case_id), transform_id="core.search.q",
+            transform_version="1", settings={"query": PHONE}, limit=10, created_by=uuid.UUID(uid),
+        )  # fmt: skip
+        db.add(run)
+        await db.flush()
+        run_id = run.id
+        await db.commit()
+    await set_retention(case_id, TODAY - days(7))
+
+    assert (await retention_tick.run(_ctx(), today=TODAY))["purged"] == 1
+
+    async with AsyncSession(get_engine()) as db:
+        got = await db.get(TransformRun, run_id)
+    assert got is not None and got.settings == {}

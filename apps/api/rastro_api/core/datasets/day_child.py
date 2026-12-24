@@ -20,6 +20,7 @@ como mucho `MAX_FETCHES` peticiones, y el resultado se recorta a `MAX_URLS` URL 
 import asyncio
 import json
 import os
+import re
 import resource
 import sys
 from collections.abc import Awaitable, Callable
@@ -27,6 +28,9 @@ from dataclasses import asdict, dataclass
 from datetime import date
 from pathlib import Path
 from typing import Any
+
+from rastro_api.core import childproc
+from rastro_api.core.datasets.child import fixed_tail
 
 INDEX_MAX_BYTES = 2 * 1024 * 1024  # un sumario real del BORME ocupa decenas de KiB
 MAX_FETCHES = 8
@@ -132,10 +136,17 @@ async def _reap(proc: asyncio.subprocess.Process) -> None:
     await proc.wait()
 
 
+_FIXED = re.compile(
+    r"(no se pudo cargar urls_for_day del paquete|descarga del índice rechazada"
+    r"|urls_for_day pasó del tope de memoria|urls_for_day lanzó [A-Za-z_][A-Za-z0-9_]{0,80})\Z"
+)
+
+
 def _explain(code: int | None, err: bytes) -> str:
     text = err.decode("utf-8", "replace")[-300:].strip()
-    if code == EXIT_FAIL and text:
-        return text
+    # solo el mensaje fijo: lo que imprima el paquete va a stderr (pasada dirigida de F8)
+    if code == EXIT_FAIL and (fixed := fixed_tail(text, _FIXED)):
+        return fixed
     if code is not None and code < 0 and -code in (9, 24):  # SIGKILL / SIGXCPU
         return "urls_for_day pasó del tope de CPU o de memoria"
     return f"urls_for_day falló (código {code})"
@@ -177,6 +188,21 @@ async def urls_in_child(
 ) -> list[str]:
     """Ejecuta `urls_for_day` en el hijo. Un error de `fetch` se relanza; los demás,
     `DayFailed`. Nunca queda un hijo vivo."""
+    budget = childproc.BUDGET
+    held = await budget.acquire(job.mem_mb)  # memoria de los hijos a la vez (pasada de F8)
+    try:
+        return await _urls(job, fetch, err_path=err_path, timeout=timeout)
+    finally:
+        budget.release(held)
+
+
+async def _urls(
+    job: DayJob,
+    fetch: Callable[[str], Awaitable[bytes]],
+    *,
+    err_path: Path,
+    timeout: float,  # noqa: ASYNC109
+) -> list[str]:
     urls: list[str] | None = None
     errors: list[Exception] = []
     with err_path.open("wb") as err_file:
@@ -188,7 +214,7 @@ async def urls_in_child(
             stdout=asyncio.subprocess.PIPE,
             stderr=err_file,
             limit=LINE_LIMIT,
-            env={**os.environ, "PYTHONDONTWRITEBYTECODE": "1"},
+            env=childproc.child_env(),  # sin secretos (pasada dirigida de F8)
         )
         try:
             async with asyncio.timeout(timeout):

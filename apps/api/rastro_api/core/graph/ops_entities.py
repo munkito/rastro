@@ -86,7 +86,8 @@ def add_entities(st: GraphState, payload: dict[str, Any]) -> None:
         if item["tmp_id"] in st.tmp:
             raise Problem((*loc, "tmp_id"), "tmp_id repetido en la petición", "duplicate_tmp_id")
         incoming = build_entity(st, item, loc, st.new_id())
-        target = pick_target(st.catalog, incoming, st.candidates(incoming["value_norm"]))
+        cands = st.candidates(incoming["value_norm"])
+        target = pick_target(st.catalog, incoming, cands, append_only=st.append_only)
         if target is None:
             st.put_entity(incoming, None)
             st.id_map(item["tmp_id"], incoming["id"], merged=False)
@@ -134,7 +135,7 @@ def update_entity(st: GraphState, payload: dict[str, Any]) -> None:
         return
     if norm != cur["value_norm"] or type_id != cur["type_id"]:
         others = [c for c in st.candidates(norm) if c["id"] != eid]
-        target = pick_target(st.catalog, new, others)
+        target = pick_target(st.catalog, new, others, append_only=st.append_only)
         if target is not None:
             _absorb(st, cur, new, target, loc)
             return

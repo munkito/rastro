@@ -76,6 +76,8 @@ async def get_case(case_id: str, user: CurrentUser, db: DB) -> CaseOut:
 async def update_case(case_id: str, patch: dict[str, object], user: CurrentUser, db: DB) -> CaseOut:
     case, role = await load_case(db, user, case_id, for_update=True)
     ensure_can_write(user, role)
+    if case.purged_at is not None:  # F8-03: de solo lectura, también sus campos (pista 29)
+        raise HTTPException(409, "case_purged")
     current = CaseFields.model_construct(**{f: getattr(case, f) for f in CaseFields.model_fields})
     try:
         merged = CaseFields.model_validate({**current.model_dump(), **patch})

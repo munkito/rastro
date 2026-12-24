@@ -7,6 +7,8 @@ para no quitar sitio a los transforms.
 """
 
 import asyncio
+import contextlib
+import re
 import time
 import uuid
 from datetime import UTC, datetime
@@ -82,7 +84,10 @@ async def _finish(
     *,
     error: str | None = None,
     summary: dict[str, Any] | None = None,
+    audit_error: str | None = None,
 ) -> None:
+    """`audit_error`: lo que va a la auditoría si no es `error` (que el usuario sí ve). La
+    auditoría sobrevive a la purga del caso: nunca un texto que pueda citar el fichero."""
     async with AsyncSession(get_engine(), expire_on_commit=False) as db:
         job = await db.get(ImportJob, job_id, with_for_update=True)
         if job is None:
@@ -102,7 +107,11 @@ async def _finish(
                 action="graph.import_failed",
                 case_id=graph.case_id if graph else None,
                 target=str(job.graph_id),
-                details={"import_id": str(job.id), "format": job.format_id, "error": job.error},
+                details={
+                    "import_id": str(job.id),
+                    "format": job.format_id,
+                    "error": (audit_error or job.error or "")[:200],
+                },
             )
         await db.commit()
 
@@ -173,6 +182,29 @@ def _parse_ended(redis: Any, import_id: str, work: "asyncio.Future[Any]") -> Non
         task = asyncio.ensure_future(_zrem(redis, import_id))
         _BG.add(task)
         task.add_done_callback(_BG.discard)
+
+
+async def _in_thread(key: str, redis: Any, fn: Any, *args: Any, **kwargs: Any) -> Any:
+    """`fn` en un hilo que cuenta como análisis vivo hasta que el hilo acaba de verdad. Si arq
+    cancela `run_import` durante `build`, el hilo sigue y su memoria también: el hueco no se
+    suelta hasta entonces y no arranca otra importación en su lugar (pasada dirigida de F8)."""
+    loop = asyncio.get_running_loop()
+    ended: asyncio.Future[Any] = loop.create_future()
+
+    def _ended() -> None:
+        if not ended.done():
+            ended.set_result(None)
+
+    def run() -> Any:
+        try:
+            return fn(*args, **kwargs)
+        finally:
+            with contextlib.suppress(RuntimeError):  # el bucle ya se cerró (apagado)
+                loop.call_soon_threadsafe(_ended)
+
+    _LIVE_PARSES[key] = ended
+    ended.add_done_callback(lambda f: _parse_ended(redis, key, f))
+    return await loop.run_in_executor(None, run)
 
 
 async def _queued_owner(job_id: uuid.UUID) -> str | None:
@@ -253,8 +285,9 @@ async def _run(ctx: dict[str, Any], job_id: uuid.UUID) -> str:
         await db.commit()
     try:
         parsed = await _parse(ctx, job)
-    except FormatError as exc:
-        await _finish(job_id, "error", error=exc.message)
+    except FormatError as exc:  # el mensaje puede citar el fichero (nombres de miembros, valores)
+        code = re.sub(r"[^a-z0-9_]", "", str(exc.code).lower())[:64]
+        await _finish(job_id, "error", error=exc.message, audit_error=f"Formato no válido ({code})")
         return "error"
     except (ParseTimeout, ParseKilled) as exc:  # el hijo ya está muerto
         log.warning("import.parse_killed", import_id=str(job_id), error=type(exc).__name__)
@@ -369,7 +402,9 @@ async def _apply(
             "raw_response_ref": None,
         }
         # fuera del bucle de eventos: con cientos de miles de elementos bloquearía a los demás
-        built = await asyncio.to_thread(
+        built = await _in_thread(
+            str(job.id),
+            ctx["redis"],
             build,
             parsed,
             ctx["catalog"],
@@ -416,7 +451,8 @@ async def _apply(
                 "graph_id": str(graph.id),
                 "import_id": str(job.id),
                 "format": job.format_id,
-                "filename": job.filename,
+                # sin el nombre del fichero: puede llevar el de una persona y la auditoría
+                # sobrevive a la purga (pasada dirigida de F8); el hash lo identifica
                 "sha256": job.sha256,
                 "bytes": job.size,
                 **{k: v for k, v in summary.items() if isinstance(v, int)},

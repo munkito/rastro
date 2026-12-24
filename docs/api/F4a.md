@@ -44,7 +44,8 @@ Los formatos sin mapeo (`core.rastro`, `core.graphml`, `core.csv`) salen ya `que
 
 ## `POST /api/imports/{id}/preview?sheet=<hoja>` → 200
 
-Otra hoja del mismo XLSX, sin volver a subirlo. Solo en `awaiting_mapping` (409 si no).
+Otra hoja del mismo XLSX, sin volver a subirlo. Solo en `awaiting_mapping` (409 si no). Como al subir, exige base
+jurídica válida (403 `legal_basis_required`; 409 `case_purged` si el caso se purgó).
 
 ## `POST /api/imports/{id}/start` → 202
 

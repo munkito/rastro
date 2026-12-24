@@ -232,7 +232,12 @@ async def submit_ops(
         body, upto, more = await oplog.ops_json(db, graph_id, since, MAX_OPS_PER_REQUEST)
         raise VersionConflict(upto, body, more)
     try:
-        known = await oplog.known_results(db, graph_id, op_ids)
+        # solo la misma clase de autor reenvía un `op_id`: una machine o un transform no adoptan
+        # una operación que un editor plantó con su `op_id` predecible (pista del escaneo de F8)
+        known = await oplog.known_results(db, graph_id, op_ids, author_kind)
+    except oplog.OpIdTaken as exc:
+        loc = ("ops", op_ids.index(exc.op_id), "op_id")
+        raise _too_large(loc, "Ese op_id ya lo usó otro autor", "op_id_taken") from None
     except oplog.ReplayTooLarge:
         msg = "Las operaciones reenviadas ocupan demasiado; reenvíalas en lotes más pequeños"
         raise _too_large(("ops",), msg, "replay_too_large") from None

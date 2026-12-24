@@ -18,7 +18,7 @@ from typing import Any
 
 from rastro_api.core.graph.model import Effect, Entity, Link, link_key
 from rastro_api.core.graph.typeinfo import CatalogLike
-from rastro_api.core.graph.validate import check_entity_size, check_link_size
+from rastro_api.core.graph.validate import charge_candidates, check_entity_size, check_link_size
 
 
 class NeedMore(Exception):
@@ -155,6 +155,8 @@ class GraphState:
         if norm not in self.snap.norms and not self.snap.complete:
             raise NeedMore(norms={norm})
         found = [self.entities[i] for i in self.by_norm.get(norm, ())]
+        # quien llama las recorre todas si no se funde: cuenta en el presupuesto (validate)
+        charge_candidates(len(found))
         return sorted(found, key=lambda e: (e["created_at"], self.order.get(e["id"], 0), e["id"]))
 
     def links_of(self, eid: str) -> list[Link]:

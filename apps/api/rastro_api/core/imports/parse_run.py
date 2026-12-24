@@ -7,7 +7,8 @@
 inesperado como `ParserCrashed` con el tipo de la excepción: el worker los enseña como antes.
 
 Los temporales (salida y stderr) van en una carpeta propia, dentro de `RASTRO_DATASET_TMP_DIR`
-si se definió (en Docker, /tmp es RAM), y se borran al acabar, pase lo que pase.
+si se definió (en Docker, /tmp es RAM), y se borran al acabar, pase lo que pase; las que dejó un
+worker muerto a mitad se borran al empezar la siguiente, pasadas 6 h sin cambios (`tmpsweep`).
 """
 
 import asyncio
@@ -19,7 +20,7 @@ from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
-from rastro_api.core import childproc
+from rastro_api.core import childproc, tmpsweep
 from rastro_api.core.imports import parse_wire
 from rastro_api.core.imports.parse_child import EXIT_FAILED, EXIT_LOAD
 from rastro_api.core.imports.parse_wire import (
@@ -99,6 +100,15 @@ def _read(out: Path) -> ParsedGraph:
 
 
 PREVIEW_OUTPUT_BYTES = 4 * 1024 * 1024  # una vista previa son 20 filas
+TMP_PREFIX = "rastro-import-"
+# restos de un worker muerto a mitad: ninguna importación dura tanto sin escribir nada
+STALE_TMP_SECONDS = 6 * 3600
+
+
+def _workdir(tmp_dir: str | None) -> Path:
+    """Carpeta propia; antes, barre las que dejó un proceso muerto (pasada dirigida de F8)."""
+    tmpsweep.sweep(tmp_dir, TMP_PREFIX, STALE_TMP_SECONDS)
+    return Path(tempfile.mkdtemp(prefix=TMP_PREFIX, dir=tmp_dir or None))
 
 
 async def _spawn(
@@ -117,7 +127,7 @@ async def _spawn(
     }
     payload = json.dumps(job).encode() + b"\n" + data
     res = await childproc.run_child(
-        child_argv(), payload, timeout=timeout, err_path=work / "stderr"
+        child_argv(), payload, timeout=timeout, err_path=work / "stderr", mem_mb=int(job["mem_mb"])
     )
     if res.timed_out:
         raise ParseTimeout(TIMEOUT_MSG)
@@ -159,7 +169,7 @@ async def parse_isolated(
     max_output_bytes: int,
     tmp_dir: str | None = None,
 ) -> ParsedGraph:
-    work = Path(tempfile.mkdtemp(prefix="rastro-import-", dir=tmp_dir or None))
+    work = _workdir(tmp_dir)
     try:
         job = _job(plugins_dir, format_id, filename, mapping, options, mem_mb, max_output_bytes)
         out = await _spawn(work, job, data, timeout)
@@ -187,7 +197,7 @@ async def preview_isolated(
 ) -> dict[str, Any]:
     """La vista previa en un hijo con plazo y tope de memoria (escaneo de F8, F6): lo que el
     importador necesite para leer el fichero no cuenta en la memoria de la API."""
-    work = Path(tempfile.mkdtemp(prefix="rastro-import-", dir=tmp_dir or None))
+    work = _workdir(tmp_dir)
     try:
         job = {
             **_job(plugins_dir, format_id, filename, None, options, mem_mb, PREVIEW_OUTPUT_BYTES),

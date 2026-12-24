@@ -199,7 +199,9 @@ Notación: `?` = opcional. «Lee» = alcance `read`; «escribe» = `read_write`.
 - **Solo añade** (escaneo CLAUDE-SECURITY-20261222-003033, F9): al fundirse con una entidad, nunca le cambia el
   tipo (aunque el entrante sea más específico) ni un valor de propiedad que ya tenga; solo le añade las que le
   faltan. Las que no se aplicaron por eso van en `ignored_properties`. Lo hace el motor (`merge(...,
-  append_only=True)`, con `author_kind = agent`), no deja historial que deshacer.
+  append_only=True)`, con `author_kind = agent`), no deja historial que deshacer. Por eso una entidad de tipo
+  personal más específico que la existente no personal (un `rastro.Document` sobre un `rastro.File`) no se funde:
+  se crea aparte (`merged: false`) y la purga por retención la borra (F1.md §4, regla 8).
 - **`op_id`** (también en `add_link`; F12): el que manda el agente se guarda como
   `uuid5(AGENT_OP_NS, "agent:<token_id>:<op_id>")`, un espacio propio de cada token: repetir con el mismo `op_id`
   no duplica, pero nunca coincide con el de una machine, un transform, la web u otro token.
